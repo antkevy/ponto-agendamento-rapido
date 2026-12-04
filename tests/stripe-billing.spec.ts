@@ -434,6 +434,57 @@ test.describe("§7/§8 correções da auditoria (código)", () => {
   });
 });
 
+test.describe("§11 estornos e disputas (código)", () => {
+  const code = readSrc(join("src", "lib", "stripe-billing.server.ts"));
+
+  test("eventos de estorno/disputa estão na allowlist do endpoint conectado", () => {
+    for (const type of [
+      "refund.created",
+      "refund.updated",
+      "charge.refunded",
+      "charge.dispute.created",
+      "charge.dispute.updated",
+      "charge.dispute.closed",
+    ]) {
+      expect(code).toContain(`"${type}"`);
+    }
+  });
+
+  test("estorno é idempotente pelo id do Stripe e só conclui com estado confirmado", () => {
+    expect(code).toContain("stripe_refund_id: refund.id");
+    expect(code).toContain("resolution=ignore-duplicates");
+    expect(code).toContain("{ stripe_refund_id: `eq.${refund.id}` }");
+    // status vem do mapa do Stripe, não de "requested"
+    expect(code).toContain('const status = REFUND_STATUS[refund.status ?? ""] ?? "pending";');
+  });
+
+  test("estorno integral atualiza o pagamento; parcial não reescreve histórico", () => {
+    expect(code).toContain("if (charge.refunded) {");
+    expect(code).toContain('body: { status: "refunded" }');
+  });
+
+  test("nunca apaga utilizações/histórico ao tratar estorno ou disputa", () => {
+    const refundBlock = code.slice(
+      code.indexOf("async function recordRefund"),
+      code.indexOf("async function recordDispute"),
+    );
+    const disputeBlock = code.slice(
+      code.indexOf("async function recordDispute"),
+      code.indexOf("async function claimEvent"),
+    );
+    for (const block of [refundBlock, disputeBlock]) {
+      expect(block).not.toMatch(/subscription_usage/);
+      expect(block).not.toMatch(/method:\s*"DELETE"/);
+      expect(block).not.toMatch(/DELETE FROM/i);
+    }
+  });
+
+  test("disputa aberta sinaliza revisão e segura novas utilizações", () => {
+    expect(code).toContain("billing_review_required: true");
+    expect(code).toContain("usage_allowed: false");
+  });
+});
+
 test.describe("§6 migrações novas — sem operações destrutivas", () => {
   /** Remove comentários de linha para não confundir "sem DROP" em texto. */
   const stripComments = (sql: string) => sql.replace(/--[^\n]*/g, "");

@@ -84,18 +84,24 @@ ALTER TABLE public.profissionais
 -- posteriores no plano/estabelecimento não mudam ciclos já criados.
 
 ALTER TABLE public.customer_subscriptions
-  ADD COLUMN IF NOT EXISTS contracted_grace_usage_days INT NOT NULL DEFAULT 0
-    CONSTRAINT chk_customer_subscriptions_grace CHECK (contracted_grace_usage_days >= 0);
+  -- Nullable de propósito: o checkout grava o snapshot quando o valor ainda é
+  -- NULL (filtro is.null). Com DEFAULT, a coluna nunca seria NULL e o
+  -- snapshot nunca seria aplicado. Uso sempre com coalesce.
+  ADD COLUMN IF NOT EXISTS contracted_grace_usage_days INT
+    CONSTRAINT chk_customer_subscriptions_grace CHECK (contracted_grace_usage_days >= 0),
+  -- Tolerância para pagamento recusado (dias), congelada na contratação.
+  ADD COLUMN IF NOT EXISTS contracted_payment_grace_days INT
+    CONSTRAINT chk_customer_subscriptions_payment_grace CHECK (contracted_payment_grace_days >= 0);
 
 ALTER TABLE public.subscription_periods
   ADD COLUMN IF NOT EXISTS grace_usage_days INT;
 
 UPDATE public.subscription_periods sp
-   SET grace_usage_days = cs.contracted_grace_usage_days
+   SET grace_usage_days = coalesce(cs.contracted_grace_usage_days, 0)
   FROM public.customer_subscriptions cs
  WHERE cs.id = sp.subscription_id AND sp.grace_usage_days IS NULL;
 
-GRANT UPDATE (contracted_grace_usage_days)
+GRANT UPDATE (contracted_grace_usage_days, contracted_payment_grace_days)
   ON TABLE public.customer_subscriptions TO service_role;
 
 -- Preenche o período a partir do snapshot da assinatura quando não informado.
@@ -105,7 +111,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp
 AS $$
 BEGIN
   IF NEW.grace_usage_days IS NULL THEN
-    SELECT cs.contracted_grace_usage_days INTO NEW.grace_usage_days
+    SELECT coalesce(cs.contracted_grace_usage_days, 0) INTO NEW.grace_usage_days
     FROM public.customer_subscriptions cs WHERE cs.id = NEW.subscription_id;
   END IF;
   RETURN NEW;

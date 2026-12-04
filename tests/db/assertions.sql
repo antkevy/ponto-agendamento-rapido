@@ -242,4 +242,87 @@ BEGIN
   END;
 END $$;
 
+\echo '--- §7: atraso de pagamento durante a tolerância só usa ciclo já pago ---'
+INSERT INTO public.subscription_periods (id, subscription_id, period_start, period_end, allowances, status)
+VALUES
+  -- ciclo pago que acabou de terminar
+  ('70000000-0000-0000-0000-000000000004', '60000000-0000-0000-0000-000000000001', now() - interval '30 days', now() - interval '1 hour', '{"20000000-0000-0000-0000-000000000001": 2}'::jsonb, 'open'),
+  -- ciclo novo ainda NÃO pago (allowance diferente para provar qual foi usado)
+  ('70000000-0000-0000-0000-000000000005', '60000000-0000-0000-0000-000000000001', now(), now() + interval '30 days', '{"20000000-0000-0000-0000-000000000001": 9}'::jsonb, 'open');
+UPDATE public.customer_subscriptions
+   SET status = 'past_due', usage_allowed = false, current_period_start = now(), current_period_end = now() + interval '30 days'
+ WHERE id = '60000000-0000-0000-0000-000000000001';
+SET ROLE service_role;
+DO $$
+DECLARE q INT;
+BEGIN
+  SELECT max(quantity) INTO q
+  FROM public.get_subscription_benefits('10000000-0000-0000-0000-000000000001', '11999990000', '123456');
+  IF q IS DISTINCT FROM 2 THEN
+    RAISE EXCEPTION '§7: durante a tolerância deveria usar o ciclo pago (2), obtido %', q;
+  END IF;
+END $$;
+RESET ROLE;
+-- Tolerância vencida (3 dias): nenhum benefício não pago pode ser usado.
+UPDATE public.customer_subscriptions
+   SET current_period_start = now() - interval '10 days'
+ WHERE id = '60000000-0000-0000-0000-000000000001';
+SET ROLE service_role;
+DO $$
+DECLARE n INT;
+BEGIN
+  SELECT count(*) INTO n
+  FROM public.get_subscription_benefits('10000000-0000-0000-0000-000000000001', '11999990000', '123456');
+  IF n <> 0 THEN
+    RAISE EXCEPTION '§7: tolerância vencida ainda concedeu % benefícios', n;
+  END IF;
+END $$;
+RESET ROLE;
+
+\echo '--- §11: estornos/disputas isolados por estabelecimento e sem DELETE ---'
+INSERT INTO public.subscription_refunds
+  (professional_id, stripe_refund_id, stripe_account_id, amount_cents, status)
+VALUES
+  ('10000000-0000-0000-0000-000000000001', 're_test_1', 'acct_test', 1500, 'succeeded');
+INSERT INTO public.billing_disputes
+  (professional_id, stripe_dispute_id, stripe_account_id, amount_cents, status)
+VALUES
+  ('10000000-0000-0000-0000-000000000001', 'dp_test_1', 'acct_test', 5000, 'needs_response');
+
+DO $$
+BEGIN
+  IF has_table_privilege('anon', 'public.subscription_refunds', 'SELECT')
+     OR has_table_privilege('anon', 'public.billing_disputes', 'SELECT') THEN
+    RAISE EXCEPTION '§11: anon não deveria ler estornos/disputas';
+  END IF;
+  IF has_table_privilege('service_role', 'public.subscription_refunds', 'DELETE')
+     OR has_table_privilege('service_role', 'public.billing_disputes', 'DELETE') THEN
+    RAISE EXCEPTION '§11: registro contábil não pode ter DELETE';
+  END IF;
+END $$;
+
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+DO $$
+DECLARE r INT; d INT;
+BEGIN
+  SELECT count(*) INTO r FROM public.subscription_refunds;
+  SELECT count(*) INTO d FROM public.billing_disputes;
+  IF r <> 1 OR d <> 1 THEN
+    RAISE EXCEPTION '§11: dono do estabelecimento deveria ver 1/1 (obtido %/%)', r, d;
+  END IF;
+END $$;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+DO $$
+DECLARE r INT; d INT;
+BEGIN
+  SELECT count(*) INTO r FROM public.subscription_refunds;
+  SELECT count(*) INTO d FROM public.billing_disputes;
+  IF r <> 0 OR d <> 0 THEN
+    RAISE EXCEPTION '§11: outro estabelecimento viu %/% (esperado 0/0)', r, d;
+  END IF;
+END $$;
+RESET ROLE;
+SELECT set_config('request.jwt.claim.sub', '', false);
+
 \echo 'TODOS OS TESTES DE BANCO PASSARAM'

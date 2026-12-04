@@ -88,12 +88,18 @@ BEGIN
     -- Fonte única: o snapshot do período contratado. A configuração atual de
     -- plano_servicos não pode conceder nem retirar benefícios de um ciclo.
     JOIN LATERAL (
-      SELECT sp2.id, sp2.period_end, sp2.allowances
+      SELECT sp2.id, sp2.period_end, sp2.allowances, sp2.grace_usage_days
       FROM public.subscription_periods sp2
       WHERE sp2.subscription_id = cs.id
         AND sp2.status = 'open'
         AND now() >= sp2.period_start
         AND now() < sp2.period_end + make_interval(days => coalesce(sp2.grace_usage_days, 0))
+        -- Em atraso, só ciclo JÁ PAGO (o período do novo ciclo pendente não
+        -- concede benefícios antes da confirmação do pagamento).
+        AND (
+          cs.status IN ('active', 'trialing')
+          OR sp2.period_end <= coalesce(cs.current_period_start, now())
+        )
       ORDER BY sp2.period_start DESC
       LIMIT 1
     ) sp ON TRUE
@@ -120,18 +126,28 @@ BEGIN
       WHERE su.subscription_id = cs.id
         AND su.period_id = sp.id
         AND su.servico_id = q.servico_id::UUID
+        AND su.status <> 'released'
     ) u ON TRUE
     WHERE cs.professional_id = _professional_id
       AND cs.client_id = v_client_id
-      AND cs.usage_allowed
-      AND cs.status IN ('active', 'trialing')
+      -- Ativo/trial usa normalmente; past_due só dentro da tolerância de
+      -- pagamento (dias configuráveis por estabelecimento e congelados no
+      -- contrato). Cancelado ou expirado nunca.
+      AND (
+        (cs.status IN ('active', 'trialing') AND cs.usage_allowed)
+        OR (
+          cs.status = 'past_due'
+          AND now() < coalesce(cs.current_period_start, now())
+                      + make_interval(days => coalesce(cs.contracted_payment_grace_days, 3))
+        )
+      )
       -- cancel_at é a data efetiva; canceled_at sem cancel_at é cancelamento imediato.
       AND CASE
             WHEN cs.cancel_at IS NOT NULL THEN now() < cs.cancel_at
             ELSE cs.canceled_at IS NULL
           END
       AND (cs.current_period_end IS NULL
-           OR now() < cs.current_period_end + make_interval(days => pl.grace_usage_days))
+           OR now() < cs.current_period_end + make_interval(days => coalesce(sp.grace_usage_days, 0)))
       AND q.quantity > 0
     ORDER BY pl.name, s.name;
 END;
@@ -268,8 +284,14 @@ BEGIN
   PERFORM pg_advisory_xact_lock(hashtext('agendai:sub:' || _subscription_id::text)::BIGINT);
   PERFORM pg_advisory_xact_lock(hashtext('agendai:agenda:' || _professional_id::text)::BIGINT);
 
-  IF NOT v_sub.usage_allowed
-     OR v_sub.status NOT IN ('active', 'trialing')
+  IF NOT (
+       (v_sub.status IN ('active', 'trialing') AND v_sub.usage_allowed)
+       OR (
+         v_sub.status = 'past_due'
+         AND now() < coalesce(v_sub.current_period_start, now())
+                     + make_interval(days => coalesce(v_sub.contracted_payment_grace_days, 3))
+       )
+     )
      OR (v_sub.cancel_at IS NOT NULL AND now() >= v_sub.cancel_at)
      OR (v_sub.cancel_at IS NULL AND v_sub.canceled_at IS NOT NULL)
      OR (v_sub.current_period_end IS NOT NULL
@@ -386,12 +408,18 @@ BEGIN
   WHERE sp.subscription_id = v_sub.id
     AND sp.status = 'open'
     AND now() >= sp.period_start
-    AND now() < sp.period_end + make_interval(days => v_plan.grace_usage_days)
+    AND now() < sp.period_end + make_interval(days => coalesce(sp.grace_usage_days, 0))
+    -- Em atraso, somente ciclo já pago (o ciclo pendente não é utilizável).
+    AND (
+      v_sub.status IN ('active', 'trialing')
+      OR sp.period_end <= coalesce(v_sub.current_period_start, now())
+    )
   ORDER BY sp.period_start DESC
   LIMIT 1;
 
   IF NOT FOUND THEN
-    IF v_sub.contracted_allowances IS NOT NULL
+    IF v_sub.status IN ('active', 'trialing')
+       AND v_sub.contracted_allowances IS NOT NULL
        AND public.is_valid_allowance_map(v_sub.contracted_allowances)
        AND v_sub.current_period_start IS NOT NULL
        AND v_sub.current_period_end IS NOT NULL
@@ -441,7 +469,9 @@ BEGIN
   FROM public.subscription_usage su
   WHERE su.subscription_id = v_sub.id
     AND su.period_id = v_period.id
-    AND su.servico_id = v_service.id;
+    AND su.servico_id = v_service.id
+    -- Crédito liberado volta ao saldo; só reservado/consumido ocupa.
+    AND su.status <> 'released';
   IF v_used >= v_allowance THEN
     RAISE EXCEPTION 'benefit_exhausted' USING ERRCODE = '22023';
   END IF;
