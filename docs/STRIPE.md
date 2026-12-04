@@ -26,6 +26,7 @@ supabase/migrations/20261208000000_client_appointment_rpcs_tenant.sql
 supabase/migrations/20261209000000_refunds_and_disputes.sql
 supabase/migrations/20261210000000_plan_change_pending.sql
 supabase/migrations/20261211000000_lookup_client_benefits.sql
+supabase/migrations/20261212000000_policy_acceptance.sql
 ```
 
 Ordem obrigatória (cada uma depende da anterior): validador de allowance →
@@ -452,6 +453,7 @@ at_period_end`): a renovação é desmarcada, mas os benefícios já pagos segue
 10. `20261209000000_refunds_and_disputes.sql`
 11. `20261210000000_plan_change_pending.sql`
 12. `20261211000000_lookup_client_benefits.sql`
+13. `20261212000000_policy_acceptance.sql`
 
 As migrações 2 e 3 também foram ajustadas para conviver com o schema legado
 (as tabelas de `20260916000000` já existem): colunas via `ALTER TABLE ...
@@ -494,7 +496,7 @@ PostgreSQL 17 local sem erros.
   cancelamento é ao final do período.
 - `POST /api/stripe/plan-change` (contato + código): valida o plano destino no
   mesmo estabelecimento, atualiza o **Stripe primeiro** (`proration_behavior:
-  none`) e só então grava `pending_plan_id`/`pending_plan_effective_at` +
+none`) e só então grava `pending_plan_id`/`pending_plan_effective_at` +
   `subscription_plan_changes`.
 - No início do novo ciclo, `syncPeriod` aplica o snapshot do plano pendente
   **somente se o preço vivo no Stripe conferir**; caso contrário, mantém o
