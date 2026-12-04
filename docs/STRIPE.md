@@ -135,9 +135,11 @@ A assinatura é verificada com `constructEventAsync` (v1) ou
 `parseEventNotificationAsync` (v2 thin events), sempre com o secret do respectivo
 endpoint. Ambos estão fora do rate limiter global por IP (o Stripe dispara de
 vários IPs). O claim de idempotência usa `INSERT ... ON CONFLICT DO NOTHING
-RETURNING`, então somente uma entrega processa cada `event_id`; eventos em
-processamento recebem `200` (sem retry desnecessário) e falhas recebem `500`
-(reenvio seguro).
+RETURNING`, então somente uma entrega processa cada `event_id`. Evento ainda em
+processamento por outra entrega responde **`500`** (não 200): com 200 o Stripe
+encerraria as reentregas e, se o processo tivesse morrido, o evento ficaria preso
+em `processing` para sempre. Falhas também respondem `500` para reenvio seguro;
+duplicados processados respondem `200`.
 
 ## 4. Conta Connect
 
@@ -351,3 +353,119 @@ cap em `amount_due`, lido em `invoice.paid` do snapshot salvo em `invoice.create
 cobertos por plano têm `service_snapshot_price_cents=0`, `billing_source='subscription'`,
 `covered_amount_cents` informativo; nunca somam receita avulsa nem comissão da equipe; nada
 altera registros históricos.
+
+## Segunda revisão (2026-12-04): benefícios, cancelamentos e tolerância
+
+Esta seção consolida a implementação da segunda revisão de segurança. Nada
+foi aplicado em banco remoto; tudo foi validado em PostgreSQL 17 descartável.
+
+### Modelo de benefícios (ledger, não saldo)
+
+`subscription_usage` é o registro de utilização. Cada linha nasce
+`reserved` (reserva atômica feita por `book_with_subscription` na mesma
+transação do agendamento, sob advisory locks por assinatura e agenda) e passa
+a:
+
+| Estado     | Quando                                                |
+| ---------- | ----------------------------------------------------- |
+| `consumed` | atendimento concluído, no-show ou cancelamento tardio |
+| `released` | cancelamento com antecedência ou pelo estabelecimento |
+
+- As transições são `UPDATE ... WHERE status = 'reserved'`: idempotentes por
+  construção (uma segunda tentativa não altera nada).
+- O banco é a fonte da verdade; o frontend nunca calcula saldo.
+- Reserva duplicada é impossível: `UNIQUE (subscription_id, period_id,
+servico_id, appointment_id)` + locks + checagem de allowance na mesma
+  transação.
+- O histórico nunca é apagado: linhas `released`/`consumed` permanecem.
+
+### Cancelamento e reagendamento
+
+- **Cliente, com antecedência** (`>= professionals.cancellation_window_hours`,
+  default 24): cancela e **libera** o crédito (`client_early_cancel`).
+- **Cliente, tardio**: cancela e **consome** (`client_late_cancel`) por padrão;
+  o estabelecimento pode configurar `late_cancel_policy = 'release'`.
+- **No-show**: `agendamento_status` ganhou o valor `no_show`; consome por
+  padrão (`no_show_policy` configurável).
+- **Estabelecimento**: sempre **libera** (`establishment_cancel`).
+- **Reagendamento**: não consome outro crédito; revalida o período (não pode
+  sair da janela `period_end + grace_usage_days` do snapshot).
+- As RPCs `client_cancel_appointment` e `client_reschedule_appointment`
+  agora exigem `_professional_id` (o agendamento precisa pertencer a ele),
+  normalizam o contato e foram testadas com dois estabelecimentos usando o
+  mesmo telefone e o mesmo código.
+
+### Tolerância (grace_usage_days)
+
+- `customer_subscriptions.contracted_grace_usage_days` é congelado na
+  contratação; `subscription_periods.grace_usage_days` é copiado do snapshot
+  no insert do período. Mudanças posteriores no plano não afetam ciclos
+  antigos.
+- Reserva em período expirado (`now() > period_end + grace`) é recusada com
+  `subscription_period_expired`; dentro da tolerância é permitida.
+- Default recomendado: 0 dias; o estabelecimento configura.
+
+### Assinatura, portal e planos
+
+- O Customer Portal permite consultar pagamentos, atualizar forma de pagamento
+  e **cancelar ao final do período** (`subscription_cancel.mode =
+at_period_end`): a renovação é desmarcada, mas os benefícios já pagos seguem
+  até o fim do período.
+- A **troca de preço pelo portal está desabilitada** (`subscription_update`):
+  alterar preço sem sincronizar plano/benefícios locais deixava o banco
+  divergente. A mudança de plano fica para um fluxo controlado do Agendaí
+  (upgrade com diferença calculada / downgrade na próxima renovação) — ainda
+  **não implementado**.
+- Cancelamento imediato, estorno e disputa exigem tratamento administrativo
+  com registro de motivo/resultado (ver pendências).
+
+### Segurança entre estabelecimentos
+
+- `lookup_client_appointments`, `lookup_client_subscriptions`,
+  `client_cancel_appointment` e `client_reschedule_appointment` exigem
+  contexto de estabelecimento; sem ele retornam vazio/falso.
+- A credencial (contato + código) é verificada dentro do tenant, com igualdade
+  de `professional_id` em todas as junções.
+- Campos financeiros de `agendamentos` têm **duas** camadas: revogação de
+  privilégio de coluna para `anon`/`authenticated` e trigger que só aceita o
+  marcador transacional quando o executor tem privilégios de dono da tabela
+  (`pg_has_role`). Falsificar o GUC como `authenticated` não autoriza nada.
+
+### Migrações (ordem)
+
+1. `20261201000000_allowance_map_validator.sql`
+2. `20261202000000_subscription_tables_additive.sql`
+3. `20261202500000_booking_billing_dependencies.sql`
+4. `20261203000000_book_subscription_additive.sql`
+5. `20261204000000_lookup_client_subscriptions.sql`
+6. `20261205000000_appointment_financial_privileges.sql`
+7. `20261206000000_lookup_client_appointments_tenant.sql`
+8. `20261207000000_subscription_entitlements_lifecycle.sql`
+9. `20261208000000_client_appointment_rpcs_tenant.sql`
+
+As migrações 2 e 3 também foram ajustadas para conviver com o schema legado
+(as tabelas de `20260916000000` já existem): colunas via `ALTER TABLE ...
+ADD COLUMN IF NOT EXISTS`, políticas e triggers idempotentes, e leitura de
+`grace_usage_days` a partir do snapshot. A cadeia inteira foi aplicada em
+PostgreSQL 17 local sem erros.
+
+### Testes
+
+- `npx playwright test` — suíte de mocks (sem banco/Stripe reais).
+- `node tests/db/run.mjs` com `TEST_DATABASE_URL` local — testes SQL reais:
+  isolamento entre tenants, falsificação do marcador financeiro, ciclo do
+  ledger (reserva/consumo/liberação/idempotência), snapshot de tolerância,
+  expiração e revalidação de reagendamento. Ver `tests/db/README.md`.
+- **Não executado** neste ambiente: webhooks reais, checkout/portal reais,
+  concorrência entre duas conexões, Stripe Sandbox. Ver
+  `docs/STRIPE_TEST_MATRIX.md`.
+
+### Pendências desta frente
+
+- Fluxo controlado de troca de plano (upgrade/downgrade) e tela correspondente.
+- Estornos e disputas: tabela de controle + eventos `charge.refunded`,
+  `invoice.voided`, `charge.dispute.*` no webhook (hoje não processados).
+- Enforço da tolerância de pagamento (3 dias) no bloqueio de novos
+  agendamentos após falha de renovação.
+- Telas: exibir benefícios reservados/utilizados, histórico e aviso de crédito
+  consumido no cancelamento tardio.

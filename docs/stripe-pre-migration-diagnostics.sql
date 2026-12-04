@@ -779,3 +779,40 @@ FROM public.agendamentos;
 -- ============================================================================
 -- FIM — nada escrito. Resultados reais ainda necessários antes da migration.
 -- ============================================================================
+
+-- ============================================================================
+-- BLOCKS N (SEGUNDA REVISÃO) — INCONDICIONAL catálogo; nada executado
+-- ============================================================================
+SELECT n.sig, (to_regprocedure(n.sig) IS NOT NULL) AS existe
+FROM (VALUES
+  ('public.lookup_client_appointments(text,text,uuid)'),
+  ('public.client_cancel_appointment(uuid,text,text,uuid)'),
+  ('public.client_reschedule_appointment(uuid,text,timestamp with time zone,text,uuid)'),
+  ('public.fill_period_grace_snapshot()'),
+  ('public.enforce_usage_period_validity()'),
+  ('public.classify_appointment_actor()'),
+  ('public.settle_subscription_usage()'),
+  ('public.enforce_reschedule_period_validity()')
+) n(sig) ORDER BY n.sig;
+
+SELECT n.tbl, n.col, EXISTS (
+  SELECT 1 FROM information_schema.columns c
+  WHERE c.table_schema='public' AND c.table_name=n.tbl AND c.column_name=n.col
+) AS existe
+FROM (VALUES
+  ('profissionais','cancellation_window_hours'),
+  ('profissionais','late_cancel_policy'),
+  ('profissionais','no_show_policy'),
+  ('profissionais','payment_grace_days'),
+  ('customer_subscriptions','contracted_grace_usage_days'),
+  ('subscription_periods','grace_usage_days'),
+  ('subscription_usage','status'),
+  ('subscription_usage','consumed_at'),
+  ('subscription_usage','released_at'),
+  ('subscription_usage','release_reason')
+) n(tbl, col) ORDER BY n.tbl, n.col;
+
+SELECT 'appointment_status no_show' AS obj, EXISTS (
+  SELECT 1 FROM pg_enum e JOIN pg_type t ON t.oid=e.enumtypid
+  WHERE t.typname='appointment_status' AND e.enumlabel='no_show'
+) AS existe;
