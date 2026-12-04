@@ -16,8 +16,7 @@ import {
   Sun,
   X,
   BarChart3,
-  Wallet,
-} from "lucide-react";
+  Wallet, Repeat } from "lucide-react";
 import { useState } from "react";
 
 const links: Array<{ to: string; label: string; icon: typeof Calendar; exact?: boolean }> = [
@@ -26,6 +25,7 @@ const links: Array<{ to: string; label: string; icon: typeof Calendar; exact?: b
   { to: "/app/servicos", label: "Serviços", icon: Briefcase },
   { to: "/app/relatorio", label: "Relatório", icon: BarChart3 },
   { to: "/app/faturamento", label: "Faturamento", icon: Wallet },
+  { to: "/app/assinantes", label: "Assinantes", icon: Repeat },
   { to: "/app/configuracoes", label: "Configurações", icon: Settings },
 ];
 
