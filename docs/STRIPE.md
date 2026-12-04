@@ -153,19 +153,19 @@ Não usar `transfer_data[destination]`, `on_behalf_of` ou
 
 ## Endpoints (somente Worker)
 
-| Rota                                | Autenticação                 | Finalidade                                |
-| ----------------------------------- | ---------------------------- | ----------------------------------------- |
-| `POST /api/stripe/connect/start`    | JWT do estabelecimento       | cria conta Connect e link de onboarding   |
-| `GET /api/stripe/connect/status`    | JWT                          | status da conta e comissão                |
-| `POST /api/stripe/connect/fee`      | JWT                          | define comissão fixa em centavos          |
-| `POST /api/stripe/plans/publish`    | JWT                          | cria/atualiza Product/Price e portal      |
-| `POST /api/stripe/checkout`         | origem + dados do cliente    | Checkout de assinatura                    |
-| `GET /api/stripe/checkout-status`   | session_id + slug            | estado real da assinatura após o retorno  |
+| Rota                                | Autenticação                           | Finalidade                                |
+| ----------------------------------- | -------------------------------------- | ----------------------------------------- |
+| `POST /api/stripe/connect/start`    | JWT do estabelecimento                 | cria conta Connect e link de onboarding   |
+| `GET /api/stripe/connect/status`    | JWT                                    | status da conta e comissão                |
+| `POST /api/stripe/connect/fee`      | JWT                                    | define comissão fixa em centavos          |
+| `POST /api/stripe/plans/publish`    | JWT                                    | cria/atualiza Product/Price e portal      |
+| `POST /api/stripe/checkout`         | origem + dados do cliente              | Checkout de assinatura                    |
+| `GET /api/stripe/checkout-status`   | session_id + slug                      | estado real da assinatura após o retorno  |
 | `POST /api/stripe/portal`           | origem + contato + código (rate limit) | sessão do Customer Portal                 |
-| `POST /api/stripe/webhook`          | assinatura Stripe            | eventos de contas conectadas (pagamentos) |
-| `POST /api/stripe/platform-webhook` | assinatura Stripe            | eventos da plataforma / Accounts v2       |
-| `POST /api/subscriptions/benefits`  | origem + slug/contato/código | benefícios confirmados pelo banco         |
-| `POST /api/subscriptions/book`      | origem + Turnstile + código  | agendamento + consumo atômicos            |
+| `POST /api/stripe/webhook`          | assinatura Stripe                      | eventos de contas conectadas (pagamentos) |
+| `POST /api/stripe/platform-webhook` | assinatura Stripe                      | eventos da plataforma / Accounts v2       |
+| `POST /api/subscriptions/benefits`  | origem + slug/contato/código           | benefícios confirmados pelo banco         |
+| `POST /api/subscriptions/book`      | origem + Turnstile + código            | agendamento + consumo atômicos            |
 
 ## Benefícios no agendamento
 
