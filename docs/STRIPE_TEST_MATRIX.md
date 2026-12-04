@@ -1,6 +1,23 @@
 # Matriz de testes — Stripe Billing / agendamentos
 
-**Não executado.** O repositório não possui test runner automatizado instalado. Esta matriz é um plano local; **não é afirmação de teste real contra Supabase/Stripe**. Aplicar migration em staging + rodar SQL read-only + testes controlados em Stripe Sandbox é obrigatório antes de homologação. Nenhum remoto foi tocado.
+**O que foi executado de fato (local, nesta revisão).** Existe uma suíte
+automatizada (Playwright, mocks only, sem Supabase real, sem Stripe real,
+sem cobranças): `tests/stripe-billing.spec.ts` — **28 verificações passando**
+(`npx playwright test tests/stripe-billing.spec.ts`). Ela cobre: unitário de
+`intervalFor`/`normalizePortalContact`, comportamento do endpoint de portal
+(com mock de `fetch`: erros genéricos 403 idênticos, 400 de formato, 429 no
+rate limit) e asserções estáticas sobre as migrações/código (§2 proteção
+financeira INSERT+UPDATE, §3 binding de estabelecimento e grants, §7 travas e
+RPCs de benefício, §8 assinatura→claim→idempotência, §6 ausência de operações
+destrutivas). Também rodam `npx playwright test` (E2E local com rotas
+mockadas) e `npm run lint` / `npm run typecheck` / `npm run build`.
+
+**Ainda NÃO executado:** nenhum cenário abaixo foi rodado contra Supabase
+remoto ou Stripe Sandbox — as migrações **não foram aplicadas** em banco
+algum, nenhum webhook real foi entregue e nenhum checkout/portal real foi
+criado. Esta matriz continua sendo plano de homologação; aplicar as migrações
+em staging + SQL read-only + testes em Stripe Sandbox é obrigatório antes de
+produção. Nenhum remoto foi tocado por esta revisão.
 
 ## 12 cenários obrigatórios
 
@@ -21,7 +38,7 @@
 
 ## Extra cenários mínimos sugeridos para staging/SQL
 
-- `lookup_client_subscriptions` sem `_professional_id`; `access_code` colisão; normalização; rate limit após normalização; tenant joins.
+- `lookup_client_subscriptions` **sem** `_professional_id` (agora devolve vazio por design — validar também a assinatura legada de 2 argumentos, que também retorna vazia); `access_code` colisão; normalização; rate limit após normalização; tenant joins.
 - `get_subscription_benefits` snapshot invalid; `jsonb_typeof(allowances)='object'`; `jsonb_each_text`; `subscription_periods` ausente; `contracted_allowances` ausente; período/carência; `cancel_at`; `canceled_at`.
 - `book_with_subscription` `_employee_id NULL` não contorna `no_conflito`,`horarios`,`bloqueios`,`disponibilidade_funcionario`,`bloqueios_funcionario`; funcionário ativo obrigatório; `no_conflito`; `appointment_status`; `service_id`; `professional_id`.
 - `set_plan_stripe_ids` `REVOKE/PUBLIC/anon/authenticated`, `GRANT service_role`, `to_regprocedure`, `pg_constraint`, `no_conflito`, `security_core`, `current_user_role`, `require_editor_role`, `require_admin_role`, `check_contact_rate_limit`, `update_updated_at_column`, `hashtext`, `public_contact_attempts`, `user_security`, `agendamentos`, `public_contact_attempts`, `service_role`, `anon`, `authenticated`, `PUBLIC`, `RETURN NEW`.
