@@ -3,6 +3,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { useMemo, useRef, useState, useEffect } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { untypedFrom } from "@/lib/untyped-db";
 import { db } from "@/lib/db-tables";
 import { cn } from "@/lib/utils";
 import { useBookingTheme } from "@/hooks/use-booking-theme";
@@ -349,12 +350,15 @@ function BookingPage() {
     queryKey: ["public-plano-servicos", pro.id, activePlanIds.join(",")],
     enabled: activePlanIds.length > 0,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from(db.planoServicos)
+      // plano_servicos só existe após a migração Stripe: acesso não tipado
+      // (mesmo padrão de src/lib/untyped-db.ts), RLS continua valendo.
+      const { data, error } = await untypedFrom<
+        { servico_id: string; plan_id: string; quantidade: number }[]
+      >("plano_servicos")
         .select("servico_id,plan_id,quantidade")
         .in("plan_id", activePlanIds);
       if (error) throw error;
-      return (data ?? []) as { servico_id: string; plan_id: string; quantidade: number }[];
+      return data ?? [];
     },
   });
   const eligibleServiceIds = useMemo(

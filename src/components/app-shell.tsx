@@ -16,7 +16,9 @@ import {
   Sun,
   X,
   BarChart3,
-  Wallet, Repeat } from "lucide-react";
+  Wallet,
+  Repeat,
+} from "lucide-react";
 import { useState } from "react";
 
 const links: Array<{ to: string; label: string; icon: typeof Calendar; exact?: boolean }> = [
