@@ -394,4 +394,20 @@ BEGIN
 END $$;
 RESET ROLE;
 
+\echo '--- §13: aceite da política registrado no agendamento ---'
+INSERT INTO public.agendamentos
+  (id, professional_id, service_id, client_name, client_phone, starts_at, ends_at, status, service_snapshot_name, service_snapshot_price_cents)
+VALUES
+  ('50000000-0000-0000-0000-000000000099', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'Cliente A', '(11) 99999-0000', now() + interval '90 days', now() + interval '90 days 30 minutes', 'confirmed', 'Corte A', 5000);
+DO $$
+DECLARE v TEXT; d TIMESTAMPTZ;
+BEGIN
+  SELECT policy_version, policy_accepted_at INTO v, d
+  FROM public.agendamentos WHERE id = '50000000-0000-0000-0000-000000000099';
+  IF v IS NULL OR d IS NULL THEN RAISE EXCEPTION '§13: aceite da política não registrado'; END IF;
+  IF v <> 'v1:cancel=24h;late=consume;noshow=consume' THEN
+    RAISE EXCEPTION '§13: versão da política inesperada: %', v;
+  END IF;
+END $$;
+
 \echo 'TODOS OS TESTES DE BANCO PASSARAM'

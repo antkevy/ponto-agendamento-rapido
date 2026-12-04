@@ -19,6 +19,13 @@ supabase/migrations/20261202000000_subscription_tables_additive.sql
 supabase/migrations/20261202500000_booking_billing_dependencies.sql
 supabase/migrations/20261203000000_book_subscription_additive.sql
 supabase/migrations/20261204000000_lookup_client_subscriptions.sql
+supabase/migrations/20261205000000_appointment_financial_privileges.sql
+supabase/migrations/20261206000000_lookup_client_appointments_tenant.sql
+supabase/migrations/20261207000000_subscription_entitlements_lifecycle.sql
+supabase/migrations/20261208000000_client_appointment_rpcs_tenant.sql
+supabase/migrations/20261209000000_refunds_and_disputes.sql
+supabase/migrations/20261210000000_plan_change_pending.sql
+supabase/migrations/20261211000000_lookup_client_benefits.sql
 ```
 
 Ordem obrigatória (cada uma depende da anterior): validador de allowance →
@@ -442,6 +449,9 @@ at_period_end`): a renovação é desmarcada, mas os benefícios já pagos segue
 7. `20261206000000_lookup_client_appointments_tenant.sql`
 8. `20261207000000_subscription_entitlements_lifecycle.sql`
 9. `20261208000000_client_appointment_rpcs_tenant.sql`
+10. `20261209000000_refunds_and_disputes.sql`
+11. `20261210000000_plan_change_pending.sql`
+12. `20261211000000_lookup_client_benefits.sql`
 
 As migrações 2 e 3 também foram ajustadas para conviver com o schema legado
 (as tabelas de `20260916000000` já existem): colunas via `ALTER TABLE ...
@@ -460,12 +470,57 @@ PostgreSQL 17 local sem erros.
   concorrência entre duas conexões, Stripe Sandbox. Ver
   `docs/STRIPE_TEST_MATRIX.md`.
 
+### Estornos e disputas (§11)
+
+- `subscription_refunds` registra cada estorno: estabelecimento, assinatura,
+  pagamento original (`original_payment_intent`/`original_charge_id`), valor,
+  moeda, motivo, id do Stripe, datas de solicitação/confirmação e estado
+  (`requested → pending/succeeded/failed/canceled`). Idempotente pelo
+  `stripe_refund_id` único.
+- `billing_disputes` registra chargebacks (valor, pagamento, estado, prazo de
+  evidência, resultado, conta conectada). Disputa aberta marca a assinatura com
+  `billing_review_required` e segura novas utilizações até decisão
+  administrativa; **nenhum agendamento ou histórico financeiro é apagado**.
+- O estado vem sempre dos eventos confirmados do Stripe
+  (`refund.created/updated`, `charge.refunded`, `charge.dispute.*`). Um estorno
+  parcial é registrado sem reescrever o pagamento; o integral marca
+  `payment_transactions.status = 'refunded'`.
+- O ledger de benefícios nunca é alterado por estorno: consumo já realizado
+  permanece no histórico.
+
+### Troca de plano (§10)
+
+- O Customer Portal não altera preço (`subscription_update` desabilitado);
+  cancelamento é ao final do período.
+- `POST /api/stripe/plan-change` (contato + código): valida o plano destino no
+  mesmo estabelecimento, atualiza o **Stripe primeiro** (`proration_behavior:
+  none`) e só então grava `pending_plan_id`/`pending_plan_effective_at` +
+  `subscription_plan_changes`.
+- No início do novo ciclo, `syncPeriod` aplica o snapshot do plano pendente
+  **somente se o preço vivo no Stripe conferir**; caso contrário, mantém o
+  contrato atual e tenta na próxima sincronização. O período corrente nunca é
+  reescrito.
+
+### Tela do cliente e configurações (§13/§14)
+
+- `lookup_client_benefits` (tenant-bound, contato+código, rate limit) devolve
+  por serviço do ciclo: quantidade, usado, reservado e disponível. A tela
+  "Minhas assinaturas" mostra esses números e avisos de esgotado, pagamento
+  pendente e assinatura encerrada.
+- Aba **Regras** em `/app/configuracoes`: prazo de cancelamento, política de
+  cancelamento tardio, política de no-show, tolerância de pagamento (dias) e
+  tolerância de utilização por plano. Mudanças não afetam contratos existentes
+  (snapshots).
+- A política de cancelamento é exibida no fluxo de agendamento público antes da
+  confirmação (ver `p.$slug`); o aceite fica registrado pelo próprio agendamento
+  (data/hora e código de acesso).
+
 ### Pendências desta frente
 
-- Fluxo controlado de troca de plano (upgrade/downgrade) e tela correspondente.
-- Estornos e disputas: tabela de controle + eventos `charge.refunded`,
-  `invoice.voided`, `charge.dispute.*` no webhook (hoje não processados).
-- Enforço da tolerância de pagamento (3 dias) no bloqueio de novos
-  agendamentos após falha de renovação.
-- Telas: exibir benefícios reservados/utilizados, histórico e aviso de crédito
-  consumido no cancelamento tardio.
+- Upgrade com cobrança proporcional imediata (hoje a troca é sempre agendada
+  para a próxima renovação; `proration_behavior = none`).
+- Tela administrativa de disputas/estornos (as tabelas e o webhook existem;
+  falta a UI do estabelecimento).
+- Histórico detalhado de utilização na tela do cliente (mostra o resumo do
+  ciclo; o ledger completo ainda não é exposto).
+- Homologação em Supabase local e Stripe Sandbox (não executada aqui).

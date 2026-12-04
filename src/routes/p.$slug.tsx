@@ -266,6 +266,20 @@ function BookingPage() {
   const rootRef = useRef<HTMLDivElement>(null);
   const brand = useBookingTheme(rootRef, pro.theme_colors);
 
+  // Regras de cancelamento do estabelecimento (exibidas antes da confirmação).
+  const { data: bookingRules } = useQuery({
+    queryKey: ["public-booking-rules", pro.id],
+    queryFn: async () => {
+      const { data } = await untypedFrom<
+        { cancellation_window_hours: number; late_cancel_policy: string; no_show_policy: string }[]
+      >("profissionais")
+        .select("cancellation_window_hours,late_cancel_policy,no_show_policy")
+        .eq("id", pro.id)
+        .limit(1);
+      return data?.[0] ?? null;
+    },
+  });
+
   // Aparência aplicada já no HTML do servidor (SSR) para não piscar o tema
   // padrão antes do JS. O hook refine no cliente (dark mode / ajuste local).
   // O padrão do Agendaí é o tema escuro, então o SSR usa DARK_PRESET.
@@ -1178,6 +1192,7 @@ function BookingPage() {
             employee={employee}
             when={when}
             brand={brand}
+            bookingRules={bookingRules ?? null}
             onDone={(id, code, usedBenefit) => {
               setConfirmedId(id);
               setConfirmedCode(code);
@@ -1750,6 +1765,7 @@ function FormStep({
   when,
   onDone,
   brand,
+  bookingRules,
 }: {
   pro: {
     id: string;
@@ -1765,6 +1781,11 @@ function FormStep({
   when: Date;
   onDone: (id: string, accessCode: string, usedBenefitName: string | null) => void;
   brand: string;
+  bookingRules: {
+    cancellation_window_hours: number;
+    late_cancel_policy: string;
+    no_show_policy: string;
+  } | null;
 }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -2160,6 +2181,16 @@ function FormStep({
               </p>
               <Turnstile key={captchaKey} siteKey={captchaSiteKey} onToken={setCaptchaToken} />
             </div>
+          )}
+
+          {benefitServiceId && bookingRules && (
+            <p className="text-xs text-muted-foreground">
+              Política do estabelecimento: cancelamento com menos de{" "}
+              {bookingRules.cancellation_window_hours}h de antecedência{" "}
+              {bookingRules.late_cancel_policy === "release" ? "devolve" : "consome"} o crédito do
+              plano; não comparecimento{" "}
+              {bookingRules.no_show_policy === "release" ? "devolve" : "consome"} o crédito.
+            </p>
           )}
 
           <UIButton
