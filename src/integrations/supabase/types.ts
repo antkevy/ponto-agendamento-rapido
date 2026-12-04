@@ -1017,6 +1017,22 @@ export type Database = {
           status: Database["public"]["Enums"]["appointment_status"]
         }[]
       }
+      lookup_client_benefits: {
+        Args: { _code: string; _contact: string; _professional_id: string }
+        Returns: {
+          grace_usage_days: number
+          period_end: string | null
+          plan_name: string
+          quantity: number
+          remaining: number
+          reserved: number
+          service_id: string
+          service_name: string
+          subscription_id: string
+          subscription_status: string
+          used: number
+        }[]
+      }
       lookup_client_subscriptions: {
         Args: { _code: string; _contact: string; _professional_id?: string }
         Returns: {

@@ -325,4 +325,73 @@ END $$;
 RESET ROLE;
 SELECT set_config('request.jwt.claim.sub', '', false);
 
+\echo '--- §10: troca de plano agendada é isolada e sem DELETE ---'
+INSERT INTO public.subscription_plan_changes
+  (professional_id, customer_subscription_id, from_plan_id, to_plan_id, status, direction)
+VALUES
+  ('10000000-0000-0000-0000-000000000001', '60000000-0000-0000-0000-000000000001',
+   '30000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001',
+   'scheduled', 'change');
+DO $$
+BEGIN
+  IF has_table_privilege('service_role', 'public.subscription_plan_changes', 'DELETE') THEN
+    RAISE EXCEPTION '§10: histórico de troca de plano não pode ter DELETE';
+  END IF;
+  IF has_table_privilege('anon', 'public.subscription_plan_changes', 'SELECT') THEN
+    RAISE EXCEPTION '§10: anon não deveria ler trocas de plano';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='customer_subscriptions'
+      AND column_name IN ('pending_plan_id','pending_plan_effective_at')
+    GROUP BY table_name HAVING count(*) = 2
+  ) THEN
+    RAISE EXCEPTION '§10: colunas de troca pendente ausentes';
+  END IF;
+END $$;
+
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+DO $$
+DECLARE n INT;
+BEGIN
+  SELECT count(*) INTO n FROM public.subscription_plan_changes;
+  IF n <> 1 THEN RAISE EXCEPTION '§10: dono deveria ver 1 troca (viu %)', n; END IF;
+END $$;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+DO $$
+DECLARE n INT;
+BEGIN
+  SELECT count(*) INTO n FROM public.subscription_plan_changes;
+  IF n <> 0 THEN RAISE EXCEPTION '§10: outro estabelecimento viu % trocas', n; END IF;
+END $$;
+RESET ROLE;
+SELECT set_config('request.jwt.claim.sub', '', false);
+
+\echo '--- §13: benefícios do cliente (reservado/consumido/disponível) ---'
+-- Novo cliente/assinatura limpos para provar a contagem do ledger.
+INSERT INTO public.clientes (id, professional_id, name, phone, access_code)
+VALUES ('40000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000001', 'Cliente C', '(11) 98888-7777', '654321');
+INSERT INTO public.customer_subscriptions (id, professional_id, client_id, plan_id, status, contracted_allowances)
+VALUES ('60000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000003', '30000000-0000-0000-0000-000000000001', 'active', '{"20000000-0000-0000-0000-000000000001": 2}'::jsonb);
+INSERT INTO public.subscription_periods (id, subscription_id, period_start, period_end, allowances, status)
+VALUES ('70000000-0000-0000-0000-000000000006', '60000000-0000-0000-0000-000000000002', now() - interval '1 day', now() + interval '29 days', '{"20000000-0000-0000-0000-000000000001": 2}'::jsonb, 'open');
+INSERT INTO public.subscription_usage (subscription_id, period_id, servico_id, appointment_id, quantity, status)
+VALUES ('60000000-0000-0000-0000-000000000002', '70000000-0000-0000-0000-000000000006', '20000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000002', 1, 'reserved');
+SET ROLE anon;
+DO $$
+DECLARE q INT; u INT; r INT; rem INT; n INT;
+BEGIN
+  SELECT quantity, used, reserved, remaining INTO q, u, r, rem
+  FROM public.lookup_client_benefits('10000000-0000-0000-0000-000000000001', '11988887777', '654321');
+  IF q IS NULL THEN RAISE EXCEPTION '§13: nenhum benefício retornado'; END IF;
+  IF q <> 2 OR u <> 0 OR r <> 1 OR rem <> 1 THEN
+    RAISE EXCEPTION '§13: esperado q=2 u=0 r=1 rem=1, obtido q=% u=% r=% rem=%', q, u, r, rem;
+  END IF;
+  SELECT count(*) INTO n
+  FROM public.lookup_client_benefits('10000000-0000-0000-0000-000000000002', '11988887777', '654321');
+  IF n <> 0 THEN RAISE EXCEPTION '§13: outro estabelecimento retornou % linhas', n; END IF;
+END $$;
+RESET ROLE;
+
 \echo 'TODOS OS TESTES DE BANCO PASSARAM'

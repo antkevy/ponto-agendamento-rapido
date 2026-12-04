@@ -485,6 +485,34 @@ test.describe("§11 estornos e disputas (código)", () => {
   });
 });
 
+test.describe("§10 troca de plano controlada (código)", () => {
+  const code = readSrc(join("src", "lib", "stripe-billing.server.ts"));
+
+  test("portal não permite mais trocar o preço", () => {
+    expect(code).toContain("subscription_update: { enabled: false }");
+    expect(code).not.toContain('default_allowed_updates: ["price"]');
+  });
+
+  test("Stripe é atualizado ANTES do banco local, sem cobrança imediata", () => {
+    const fn = code.slice(code.indexOf("export async function handleStripePlanChange"));
+    const stripeIdx = fn.indexOf("stripe.subscriptions.update(");
+    const localIdx = fn.indexOf('updateRow("customer_subscriptions"');
+    expect(stripeIdx).toBeGreaterThan(-1);
+    expect(localIdx).toBeGreaterThan(stripeIdx);
+    expect(fn).toContain('proration_behavior: "none"');
+    expect(fn).toContain("pending_plan_id");
+  });
+
+  test("troca pendente só aplica no novo ciclo e com o preço vivo conferido", () => {
+    const sync = code.slice(code.indexOf("async function syncPeriod"));
+    const checkIdx = sync.indexOf("target?.stripe_price_id === livePrice");
+    const insertIdx = sync.indexOf('"subscription_periods"');
+    expect(checkIdx).toBeGreaterThan(-1);
+    expect(checkIdx).toBeLessThan(insertIdx);
+    expect(sync).toContain("pending_plan_effective_at");
+  });
+});
+
 test.describe("§6 migrações novas — sem operações destrutivas", () => {
   /** Remove comentários de linha para não confundir "sem DROP" em texto. */
   const stripComments = (sql: string) => sql.replace(/--[^\n]*/g, "");
