@@ -17,46 +17,39 @@ export type Database = {
       agendamentos: {
         Row: {
           access_code: string | null
-          billing_source: string
           client_email: string | null
           client_id: string | null
           client_name: string
           client_phone: string
-          covered_amount_cents: number
           created_at: string
-          customer_subscription_id: string | null
           employee_id: string | null
           ends_at: string
           id: string
-          itens_snapshot: Json
+          itens_snapshot: NonNullable<Json>
           notes: string | null
           professional_id: string
           service_id: string
-          service_list_price_cents: number | null
           service_snapshot_name: string
           service_snapshot_price_cents: number
           starts_at: string
           status: Database["public"]["Enums"]["appointment_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           access_code?: string | null
-          billing_source?: string
           client_email?: string | null
           client_id?: string | null
           client_name: string
           client_phone: string
-          covered_amount_cents?: number
           created_at?: string
-          customer_subscription_id?: string | null
           employee_id?: string | null
           ends_at: string
           id?: string
-          itens_snapshot?: Json
+          itens_snapshot?: NonNullable<Json>
           notes?: string | null
           professional_id: string
           service_id: string
-          service_list_price_cents?: number | null
           service_snapshot_name: string
           service_snapshot_price_cents?: number
           starts_at: string
@@ -65,22 +58,18 @@ export type Database = {
         }
         Update: {
           access_code?: string | null
-          billing_source?: string
           client_email?: string | null
           client_id?: string | null
           client_name?: string
           client_phone?: string
-          covered_amount_cents?: number
           created_at?: string
-          customer_subscription_id?: string | null
           employee_id?: string | null
           ends_at?: string
           id?: string
-          itens_snapshot?: Json
+          itens_snapshot?: NonNullable<Json>
           notes?: string | null
           professional_id?: string
           service_id?: string
-          service_list_price_cents?: number | null
           service_snapshot_name?: string
           service_snapshot_price_cents?: number
           starts_at?: string
@@ -125,6 +114,7 @@ export type Database = {
           id: number
           kind: string
         }
+        ComputedFields: never
         Insert: {
           contact: string
           created_at?: string
@@ -148,6 +138,7 @@ export type Database = {
           reason: string | null
           starts_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           ends_at: string
@@ -183,6 +174,7 @@ export type Database = {
           reason: string | null
           starts_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           employee_id: string
@@ -221,6 +213,7 @@ export type Database = {
           professional_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           access_code?: string | null
           created_at?: string
@@ -265,6 +258,7 @@ export type Database = {
           rating: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           client_name: string
           client_photo?: string | null
@@ -306,6 +300,7 @@ export type Database = {
           start_time: string
           weekday: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           employee_id: string
@@ -341,6 +336,7 @@ export type Database = {
           question: string
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           answer: string
           created_at?: string
@@ -382,6 +378,7 @@ export type Database = {
           specialty: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           bio?: string | null
           commission_percent?: number
@@ -430,6 +427,7 @@ export type Database = {
           professional_id: string
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           caption?: string | null
           category?: string | null
@@ -467,6 +465,7 @@ export type Database = {
           start_time: string
           weekday: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           end_time: string
@@ -505,6 +504,7 @@ export type Database = {
           professional_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -537,45 +537,6 @@ export type Database = {
           },
         ]
       }
-      plano_servicos: {
-        Row: {
-          created_at: string
-          id: string
-          plan_id: string
-          quantidade: number
-          servico_id: string
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          plan_id: string
-          quantidade?: number
-          servico_id: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          plan_id?: string
-          quantidade?: number
-          servico_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "plano_servicos_plan_id_fkey"
-            columns: ["plan_id"]
-            isOneToOne: false
-            referencedRelation: "planos"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "plano_servicos_servico_id_fkey"
-            columns: ["servico_id"]
-            isOneToOne: false
-            referencedRelation: "servicos"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       produtos: {
         Row: {
           created_at: string
@@ -588,6 +549,7 @@ export type Database = {
           professional_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -666,6 +628,7 @@ export type Database = {
           whatsapp: string | null
           youtube: string | null
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           banner_url?: string | null
@@ -765,6 +728,7 @@ export type Database = {
           id: number
           op: string
         }
+        ComputedFields: never
         Insert: {
           contact: string
           created_at?: string
@@ -793,6 +757,7 @@ export type Database = {
           professional_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
           created_at?: string
@@ -835,6 +800,7 @@ export type Database = {
           employee_id: string
           service_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           employee_id: string
@@ -868,6 +834,7 @@ export type Database = {
           professional_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           professional_id: string
@@ -897,6 +864,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           mfa_enabled?: boolean
@@ -937,8 +905,11 @@ export type Database = {
         }
         Returns: boolean
       }
-      current_user_role: { Args: never; Returns: string }
-      generate_access_code: { Args: never; Returns: string }
+      current_user_role: { Args: Record<PropertyKey, never>; Returns: string }
+      generate_access_code: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       get_busy_slots: {
         Args: { _from: string; _professional_id: string; _to: string }
         Returns: {
@@ -954,7 +925,7 @@ export type Database = {
         }[]
       }
       get_my_professional: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           address: string | null
           banner_url: string | null
@@ -1014,7 +985,7 @@ export type Database = {
         Returns: boolean
       }
       list_team_members: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           email: string
           mfa_enabled: boolean
@@ -1062,13 +1033,19 @@ export type Database = {
           status: string
         }[]
       }
-      session_is_compliant: { Args: never; Returns: boolean }
+      session_is_compliant: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       set_mfa_enabled: { Args: { p_enabled: boolean }; Returns: boolean }
       set_user_role: {
         Args: { p_role: string; p_user_id: string }
         Returns: boolean
       }
-      touch_password_change: { Args: never; Returns: boolean }
+      touch_password_change: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
     }
     Enums: {
       appointment_status: "confirmed" | "cancelled" | "completed"
