@@ -63,6 +63,10 @@ type ApptRow = {
   service_snapshot_name: string;
   service_snapshot_price_cents: number;
   status: string;
+  /** 'single' = avulso; 'subscription' = coberto por plano. Ausente antes da migração Stripe. */
+  billing_source?: string;
+  /** Valor coberto pelo plano (informativo, não é receita avulsa). */
+  covered_amount_cents?: number;
 };
 
 type EmployeeRow = {
@@ -140,7 +144,7 @@ function periodBounds(
     };
   }
 
-  const back = (weekdayInTimeZone(new Date(), timeZone) + 6) % 7;
+  const back = (weekdayInTimeZone(civilDate(year, month, day), timeZone) + 6) % 7;
   const monday = civilDate(year, month, day - back);
   const sunday = civilDate(year, month, day - back + 6);
   return {
@@ -522,19 +526,35 @@ function Page() {
       const proId = pro!.id;
       const appts: ApptRow[] = [];
       const PAGE = 1000;
+      const BASE_COLS =
+        "id, starts_at, employee_id, service_snapshot_name, service_snapshot_price_cents, status";
       for (let range = 0; ; range += PAGE) {
-        const { data, error } = await supabase
+        let result = await supabase
           .from(db.agendamentos)
-          .select(
-            "id, starts_at, employee_id, service_snapshot_name, service_snapshot_price_cents, status",
-          )
+          .select(`${BASE_COLS}, billing_source, covered_amount_cents`)
           .eq("professional_id", proId)
           .gte("starts_at", bounds.start.toISOString())
           .lt("starts_at", bounds.end.toISOString())
           .order("starts_at", { ascending: true })
           .range(range, range + PAGE - 1);
-        if (error) throw error;
-        const page = (data ?? []) as ApptRow[];
+        // Base anterior à migração Stripe: colunas novas ausentes → reconsulta.
+        if (
+          result.error &&
+          (result.error.code === "42703" ||
+            /billing_source|covered_amount_cents/i.test(result.error.message))
+        ) {
+          const fallback = await supabase
+            .from(db.agendamentos)
+            .select(BASE_COLS)
+            .eq("professional_id", proId)
+            .gte("starts_at", bounds.start.toISOString())
+            .lt("starts_at", bounds.end.toISOString())
+            .order("starts_at", { ascending: true })
+            .range(range, range + PAGE - 1);
+          result = fallback as typeof result;
+        }
+        if (result.error) throw result.error;
+        const page = (result.data ?? []) as ApptRow[];
         appts.push(...page);
         if (page.length < PAGE) break;
       }
@@ -593,7 +613,14 @@ function Page() {
   const summary = useMemo(() => {
     if (!raw) return null;
     const active = raw.appts.filter((a) => a.status !== "cancelled");
-    const gross = active.reduce((sum, a) => sum + a.service_snapshot_price_cents, 0);
+    // Faturamento avulso: serviços com preço comercial cobrados ao cliente.
+    // Atendimentos incluídos em plano (billing_source='subscription') têm
+    // service_snapshot_price_cents=0 e NÃO somam receita avulsa nem comissão;
+    // a receita recorrente vem de payment_transactions (Stripe) separadamente.
+    const singleOnly = active.filter((a) => (a.billing_source ?? "single") !== "subscription");
+    const gross = singleOnly.reduce((sum, a) => sum + a.service_snapshot_price_cents, 0);
+    const coveredByPlans = active.reduce((sum, a) => sum + (a.covered_amount_cents ?? 0), 0);
+    const subscriptionVisits = active.filter((a) => a.billing_source === "subscription").length;
     const byEmployee = new Map<string, EmployeeTotal>();
     for (const employee of raw.employees) {
       byEmployee.set(employee.id, {
@@ -641,6 +668,11 @@ function Page() {
       net: gross - commissions,
       atendimentos: active.length,
       ticket: active.length ? Math.round(gross / active.length) : 0,
+      // Métrica informativa: valor que o plano cobriu (não é receita avulsa
+      // nem comissão). A receita recorrente da assinatura é medida em
+      // payment_transactions / Stripe, separada do faturamento avulso.
+      coveredByPlans,
+      subscriptionVisits,
       employees,
       unassignedCount,
       unassignedRevenue,
@@ -808,7 +840,11 @@ function Page() {
                 icon={Wallet}
                 label="Entradas"
                 value={formatBRL(summary.gross)}
-                hint={`${summary.atendimentos} atendimento(s)`}
+                hint={`${summary.atendimentos} atendimento(s)${
+                  summary.subscriptionVisits
+                    ? ` · ${summary.subscriptionVisits} por plano (não somam)`
+                    : ""
+                }`}
                 tone="accent"
               />
               <Metric

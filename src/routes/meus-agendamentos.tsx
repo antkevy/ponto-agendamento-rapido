@@ -8,6 +8,7 @@ import { BrandLogo } from "@/components/brand-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Modal } from "@/components/modal";
 import { useBookingTheme } from "@/hooks/use-booking-theme";
+import { ClientSubscriptions } from "@/components/client-subscriptions";
 import type { ProfessionalTheme } from "@/lib/appearance";
 import { optimizedImageUrl } from "@/lib/image";
 import {
@@ -355,6 +356,8 @@ function Page() {
             onReschedule={setRescheduling}
           />
         )}
+
+        {submitted && <ClientSubscriptions contact={submitted} code={submittedCode} />}
       </main>
 
       {rescheduling && (

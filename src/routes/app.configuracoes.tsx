@@ -15,6 +15,7 @@ import { CopyCheck, ExternalLink } from "lucide-react";
 import { AppearanceSettings } from "@/components/appearance-settings";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { SecuritySettings } from "@/components/security-settings";
+import { StripeConnectSettings } from "@/components/stripe-connect-settings";
 import type { ProfessionalTheme } from "@/lib/appearance";
 
 export const Route = createFileRoute("/app/configuracoes")({
@@ -142,6 +143,7 @@ function Page() {
               <TabsTrigger value="localizacao">Localização & Contato</TabsTrigger>
               <TabsTrigger value="mensagens">Mensagens</TabsTrigger>
               <TabsTrigger value="apariencia">Aparência</TabsTrigger>
+              <TabsTrigger value="pagamentos">Pagamentos</TabsTrigger>
               <TabsTrigger value="seguranca">Segurança</TabsTrigger>
             </TabsList>
 
@@ -258,6 +260,10 @@ function Page() {
                 proId={pro.id}
                 initialTheme={pro.theme_colors as ProfessionalTheme | null}
               />
+            </TabsContent>
+
+            <TabsContent value="pagamentos" className="space-y-6">
+              <StripeConnectSettings />
             </TabsContent>
 
             <TabsContent value="seguranca" className="space-y-6">

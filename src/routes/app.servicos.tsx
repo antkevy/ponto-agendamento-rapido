@@ -9,6 +9,7 @@ import { useUserRole } from "@/hooks/use-user-role";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
 import { formatBRL, WEEKDAYS_PT } from "@/lib/booking";
+import { publishStripePlans } from "@/lib/stripe-api";
 import { optimizedImageUrl, storagePathFromUrl } from "@/lib/image";
 import { cn } from "@/lib/utils";
 import { ViewToggle } from "@/components/view-toggle";
@@ -372,9 +373,40 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const publish = useMutation({
+    mutationFn: () => publishStripePlans(),
+    onSuccess: async ({ pricesCreated }) => {
+      await qc.invalidateQueries({ queryKey: ["planos"] });
+      toast.success(
+        pricesCreated > 0
+          ? `${pricesCreated} preço(s) criado(s) no Stripe.`
+          : "Planos sincronizados com o Stripe.",
+      );
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
   return (
     <>
       {readOnly && <ReadOnlyNotice />}
+      <div className="card-elevated p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <p className="font-semibold">Assinaturas com Stripe</p>
+          <p className="text-xs text-muted-foreground">
+            Cria/atualiza produtos e preços e configura o portal do cliente. Exige conta Connect
+            ativa.
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={readOnly || publish.isPending}
+          onClick={() => publish.mutate()}
+          className="btn-pill-outline inline-flex items-center gap-2 min-h-[44px] disabled:opacity-60"
+        >
+          <Sparkles className="h-4 w-4" />
+          {publish.isPending ? "Publicando..." : "Publicar planos"}
+        </button>
+      </div>
       <CatalogHeader
         countLabel={`${planos?.length ?? 0} ${(planos?.length ?? 0) === 1 ? "plano" : "planos"}`}
         onCreateLabel="Novo plano"

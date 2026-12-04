@@ -1,3 +1,4 @@
 # Arquivos gerenciados pelo Lovable/Supabase — não reformatar (evita diffs de 1.700 linhas).
 src/integrations/supabase/types.ts
 src/integrations/supabase/previewAuthStorage.ts
+src/routeTree.gen.ts

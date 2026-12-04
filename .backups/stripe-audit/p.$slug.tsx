@@ -1,0 +1,2571 @@
+import { createFileRoute, notFound } from "@tanstack/react-router";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useMemo, useRef, useState, useEffect } from "react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { db } from "@/lib/db-tables";
+import { cn } from "@/lib/utils";
+import { useBookingTheme } from "@/hooks/use-booking-theme";
+import {
+  appearanceCssVars,
+  DARK_PRESET,
+  type Appearance,
+  type ProfessionalTheme,
+} from "@/lib/appearance";
+import { optimizedImageUrl } from "@/lib/image";
+import {
+  computeSlots,
+  formatBRL,
+  formatLongDate,
+  formatTime,
+  hourInTimeZone,
+  weekdayInTimeZone,
+  zonedDateKey,
+  zonedDayBounds,
+  zonedMonthBounds,
+  zonedTodayKey,
+  WEEKDAYS_PT_SHORT,
+  type AvailabilityRow,
+  type Block,
+  type BusySlot,
+} from "@/lib/booking";
+import { PhoneInput } from "@/components/phone-input";
+import { Modal } from "@/components/modal";
+import { Turnstile } from "@/components/turnstile";
+import { publicRuntimeEnv } from "@/lib/runtime-env";
+import { copyText } from "@/lib/clipboard";
+import { isValidPhoneBR } from "@/lib/phone";
+import {
+  bookWithSubscription,
+  getCheckoutStatus,
+  getSubscriptionBenefits,
+  startPlanCheckout,
+  type SubscriptionBenefit,
+} from "@/lib/stripe-api";
+import {
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  MapPin,
+  Clock,
+  ArrowLeft,
+  ArrowRight,
+  User,
+  Home,
+  X,
+  MessageCircle,
+  BadgeCheck,
+  Sparkles,
+  Tag,
+  ShieldCheck,
+  Info,
+  CalendarCheck2,
+  Calendar as CalendarIcon,
+  CalendarX,
+  Mail,
+  Pencil,
+  Lock,
+  Check,
+  Copy,
+  MousePointerClick,
+  ShoppingBag,
+  CreditCard,
+  Gift,
+  type LucideIcon,
+} from "lucide-react";
+import {
+  UIBadge,
+  UIButton,
+  UICard,
+  UICardHeader,
+  UIInput,
+  UITextarea,
+  UINotice,
+  UISummaryRow,
+} from "@/components/ui-kit";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { ViewToggle } from "@/components/view-toggle";
+import { CATALOG_VIEWS, type ViewMode } from "@/lib/view-modes";
+import {
+  BorderBeam,
+  Magnet,
+  RotatingText,
+  ShineBorder,
+  SpotlightCard,
+  TextReveal,
+} from "@/components/effects";
+
+/** Diferenciais genéricos exibidos na página pública (sem tema de segmento). */
+const BENEFITS: Array<{ icon: LucideIcon; title: string; text: string }> = [
+  {
+    icon: CalendarCheck2,
+    title: "Agendamento online",
+    text: "Reserve em poucos cliques, 24h por dia",
+  },
+  { icon: Clock, title: "Horários reais", text: "Só aparece o que está mesmo disponível" },
+  { icon: BadgeCheck, title: "Confirmação na hora", text: "Você recebe o resumo do seu horário" },
+  { icon: ShieldCheck, title: "Seus dados seguros", text: "Usamos suas informações só no contato" },
+];
+
+/** Passos "Como funciona" exibidos no landing da página pública. */
+const HOW_IT_WORKS: Array<{ icon: LucideIcon; title: string; text: string }> = [
+  {
+    icon: MousePointerClick,
+    title: "Escolha o serviço",
+    text: "Selecione os serviços que você precisa, no seu ritmo.",
+  },
+  {
+    icon: CalendarCheck2,
+    title: "Escolha data e horário",
+    text: "Veja apenas horários reais e livres, sem precisar ligar.",
+  },
+  {
+    icon: BadgeCheck,
+    title: "Confirme na hora",
+    text: "Preencha seus dados e receba a confirmação imediata.",
+  },
+];
+
+/** Dados públicos de um profissional carregados pelo /p/:slug. */
+type PublicPro = {
+  id: string;
+  slug: string;
+  business_name: string;
+  logo_url: string | null;
+  brand_color: string;
+  description: string | null;
+  address: string | null;
+  phone: string | null;
+  lat: number | null;
+  lng: number | null;
+  timezone: string;
+  theme_colors: ProfessionalTheme | null;
+};
+
+export const Route = createFileRoute("/p/$slug")({
+  loader: async ({ params }) => {
+    const cols =
+      "id, slug, business_name, logo_url, brand_color, description, address, phone, lat, lng, timezone";
+    // theme_colors só existe depois de aplicar a migração
+    // 20260803100000_add_professional_theme_colors. Se a coluna ainda não
+    // existir no banco, cai no fallback (página segue funcional, cores padrão).
+    const { data, error } = await supabase
+      .from(db.profissionais)
+      .select(`${cols}, theme_colors`)
+      .eq("slug", params.slug)
+      .maybeSingle();
+    if (error) {
+      const fb = await supabase
+        .from(db.profissionais)
+        .select(cols)
+        .eq("slug", params.slug)
+        .maybeSingle();
+      if (fb.error) throw fb.error;
+      if (!fb.data) throw notFound();
+      return { pro: { ...fb.data, theme_colors: null } };
+    }
+    if (!data) throw notFound();
+    return { pro: data as PublicPro };
+  },
+  head: ({ loaderData }) => {
+    if (!loaderData)
+      return {
+        meta: [
+          { title: "Página não encontrada — Agendaí" },
+          { name: "robots", content: "noindex" },
+        ],
+      };
+    const p = loaderData.pro;
+    const logo = optimizedImageUrl(p.logo_url, 192);
+    const url = `https://agendai-br.lovable.app/p/${p.slug}`;
+    const description =
+      p.description || `Agende seu horário com ${p.business_name} online, 24h por dia.`;
+    return {
+      meta: [
+        { title: `Agendar com ${p.business_name} — Agendaí` },
+        { name: "description", content: description },
+        { property: "og:title", content: `Agendar com ${p.business_name}` },
+        {
+          property: "og:description",
+          content: p.description || `Marque seu horário online com ${p.business_name}.`,
+        },
+        { property: "og:type", content: "website" },
+        { property: "og:url", content: url },
+        { name: "twitter:card", content: "summary_large_image" },
+      ],
+      links: [
+        { rel: "canonical", href: url },
+        ...(logo ? [{ rel: "preload", as: "image", href: logo }] : []),
+      ],
+      scripts: [
+        {
+          type: "application/ld+json",
+          // O TanStack renderiza `children` de scripts com dangerouslySetInnerHTML:
+          // escapar '<', '>' e '&' impede que dados do perfil fechem a tag e injetem JS.
+          children: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "LocalBusiness",
+            name: p.business_name,
+            description,
+            url,
+            ...(logo ? { image: logo } : {}),
+            ...(p.phone ? { telephone: p.phone } : {}),
+            ...(p.address
+              ? { address: { "@type": "PostalAddress", streetAddress: p.address } }
+              : {}),
+            ...(p.lat != null && p.lng != null
+              ? { geo: { "@type": "GeoCoordinates", latitude: p.lat, longitude: p.lng } }
+              : {}),
+          })
+            .replace(/</g, "\\u003c")
+            .replace(/>/g, "\\u003e")
+            .replace(/&/g, "\\u0026")
+            .replace(/\u2028/g, "\\u2028")
+            .replace(/\u2029/g, "\\u2029"),
+        },
+      ],
+    };
+  },
+  component: BookingPage,
+});
+
+type Service = {
+  id: string;
+  name: string;
+  duration_minutes: number;
+  price_cents: number;
+  description: string | null;
+  image_url: string | null;
+  is_active: boolean;
+};
+type Employee = { id: string; name: string; photo_url: string | null; is_active: boolean };
+type Plano = {
+  id: string;
+  name: string;
+  description: string | null;
+  price_cents: number;
+  image_url: string | null;
+};
+type Produto = {
+  id: string;
+  name: string;
+  description: string | null;
+  price_cents: number;
+  image_url: string | null;
+};
+
+type Step = "landing" | "service" | "employee" | "when" | "form" | "done";
+
+function subscriptionBenefitKey(item: SubscriptionBenefit): string {
+  return `${item.subscriptionId}:${item.serviceId}`;
+}
+
+function BookingPage() {
+  const { pro } = Route.useLoaderData();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const brand = useBookingTheme(rootRef, pro.theme_colors);
+
+  // Aparência aplicada já no HTML do servidor (SSR) para não piscar o tema
+  // padrão antes do JS. O hook refine no cliente (dark mode / ajuste local).
+  // O padrão do Agendaí é o tema escuro, então o SSR usa DARK_PRESET.
+  const ssrAppearance = useMemo<Appearance>(() => {
+    const base: Appearance = { ...DARK_PRESET };
+    if (pro.theme_colors?.dark) Object.assign(base, pro.theme_colors.dark);
+    return base;
+  }, [pro.theme_colors]);
+  // SSR usa a mesma cor primária que o hook aplica em --brand no cliente.
+  const ssrBrand = ssrAppearance.primary;
+
+  const [step, setStep] = useState<Step>("landing");
+  const [selectedServices, setSelectedServices] = useState<Service[]>([]);
+  const [selectedProducts, setSelectedProducts] = useState<Produto[]>([]);
+  const [selectedPlan, setSelectedPlan] = useState<Plano | null>(null);
+  const [serviceView, setServiceView] = useState<ViewMode>("grid");
+  const [detailService, setDetailService] = useState<Service | null>(null);
+  const [employee, setEmployee] = useState<Employee | null>(null);
+  const [when, setWhen] = useState<Date | null>(null);
+  const [confirmedId, setConfirmedId] = useState<string | null>(null);
+  const [confirmedCode, setConfirmedCode] = useState<string | null>(null);
+  const [confirmedBenefit, setConfirmedBenefit] = useState<string | null>(null);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [step]);
+
+  // Retorno do Checkout hospedado / portal do Stripe. O parâmetro da URL é
+  // apenas um sinal de retorno: o estado real é consultado no Stripe.
+  type ReturnNotice =
+    { kind: "success"; sessionId: string } | { kind: "cancelled" } | { kind: "portal" };
+  const [returnNotice, setReturnNotice] = useState<ReturnNotice | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const checkoutStatus = params.get("checkout");
+    if (checkoutStatus === "success") {
+      const sessionId = params.get("session_id") ?? "";
+      if (sessionId) setReturnNotice({ kind: "success", sessionId });
+    } else if (checkoutStatus === "cancel" || checkoutStatus === "cancelled") {
+      setReturnNotice({ kind: "cancelled" });
+    } else if (params.get("portal") === "return") {
+      setReturnNotice({ kind: "portal" });
+    }
+    if (params.has("checkout") || params.has("portal")) {
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  }, []);
+
+  const checkoutReturn = useQuery({
+    queryKey: ["checkout-return", returnNotice?.kind === "success" ? returnNotice.sessionId : null],
+    enabled: returnNotice?.kind === "success",
+    queryFn: () => {
+      if (returnNotice?.kind !== "success") throw new Error("Sessão inválida.");
+      return getCheckoutStatus(returnNotice.sessionId, pro.slug);
+    },
+    retry: 1,
+  });
+
+  useEffect(() => {
+    if (checkoutReturn.data?.usageAllowed) {
+      toast.success("Assinatura confirmada e ativa no Stripe.");
+    }
+  }, [checkoutReturn.data?.usageAllowed]);
+
+  const { data: planos, isLoading: loadingPlanos } = useQuery({
+    queryKey: ["public-planos", pro.id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from(db.planos)
+        .select("*")
+        .eq("professional_id", pro.id)
+        .eq("is_active", true)
+        .order("price_cents");
+      if (error) throw error;
+      return (data ?? []) as Plano[];
+    },
+  });
+
+  const activePlanIds = useMemo(() => (planos ?? []).map((p) => p.id), [planos]);
+  const { data: planoServicos } = useQuery({
+    queryKey: ["public-plano-servicos", pro.id, activePlanIds.join(",")],
+    enabled: activePlanIds.length > 0,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from(db.planoServicos)
+        .select("servico_id,plan_id,quantidade")
+        .in("plan_id", activePlanIds);
+      if (error) throw error;
+      return (data ?? []) as { servico_id: string; plan_id: string; quantidade: number }[];
+    },
+  });
+  const eligibleServiceIds = useMemo(
+    () => new Set((planoServicos ?? []).map((item) => item.servico_id)),
+    [planoServicos],
+  );
+
+  const { data: services, isLoading: loadingServices } = useQuery({
+    queryKey: ["public-services", pro.id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from(db.servicos)
+        .select("*")
+        .eq("professional_id", pro.id)
+        .eq("is_active", true)
+        .order("created_at");
+      if (error) throw error;
+      return data as Service[];
+    },
+  });
+
+  const { data: produtos, isLoading: loadingProdutos } = useQuery({
+    queryKey: ["public-produtos", pro.id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from(db.produtos)
+        .select("*")
+        .eq("professional_id", pro.id)
+        .eq("is_active", true)
+        .order("created_at");
+      if (error) throw error;
+      return (data ?? []) as Produto[];
+    },
+  });
+
+  // Load active employees + their service links (used to decide if the employee
+  // step is shown and which employees can perform each service).
+  const { data: employeesData } = useQuery({
+    queryKey: ["public-employees", pro.id],
+    queryFn: async () => {
+      const { data: emps, error } = await supabase
+        .from(db.funcionarios)
+        .select("id, name, photo_url, is_active")
+        .eq("professional_id", pro.id)
+        .eq("is_active", true)
+        .order("name");
+      if (error) throw error;
+      const ids = (emps ?? []).map((e) => e.id);
+      if (ids.length === 0)
+        return {
+          employees: [] as Employee[],
+          links: [] as Array<{ employee_id: string; service_id: string }>,
+        };
+      const { data: links, error: linkErr } = await supabase
+        .from(db.servicosFuncionario)
+        .select("employee_id, service_id")
+        .in("employee_id", ids);
+      if (linkErr) throw linkErr;
+      return {
+        employees: emps as Employee[],
+        links: (links ?? []) as Array<{ employee_id: string; service_id: string }>,
+      };
+    },
+  });
+
+  const eligibleEmployees = useMemo(() => {
+    if (!employeesData || selectedServices.length === 0) return [] as Employee[];
+    const serviceIds = new Set(selectedServices.map((s) => s.id));
+    const linked = new Set(
+      employeesData.links.filter((l) => serviceIds.has(l.service_id)).map((l) => l.employee_id),
+    );
+    return employeesData.employees.filter((e) => linked.has(e.id));
+  }, [employeesData, selectedServices]);
+
+  const hasAnyEmployees = (employeesData?.employees.length ?? 0) > 0;
+
+  function toggleService(s: Service) {
+    setSelectedServices((prev) =>
+      prev.some((x) => x.id === s.id) ? prev.filter((x) => x.id !== s.id) : [...prev, s],
+    );
+  }
+
+  function toggleProduct(p: Produto) {
+    setSelectedProducts((prev) =>
+      prev.some((x) => x.id === p.id) ? prev.filter((x) => x.id !== p.id) : [...prev, p],
+    );
+  }
+
+  function togglePlan(p: Plano) {
+    setSelectedPlan((prev) => (prev?.id === p.id ? null : p));
+  }
+
+  function proceedFromServices() {
+    setEmployee(null);
+    setWhen(null);
+    if (hasAnyEmployees) setStep("employee");
+    else setStep("when");
+  }
+
+  function goBack() {
+    if (step === "form") setStep("when");
+    else if (step === "when") setStep(hasAnyEmployees ? "employee" : "service");
+    else if (step === "employee") setStep("service");
+    else if (step === "service") setStep("landing");
+    else if (step === "done") {
+      setSelectedServices([]);
+      setSelectedProducts([]);
+      setSelectedPlan(null);
+      setEmployee(null);
+      setWhen(null);
+      setConfirmedId(null);
+      setConfirmedCode(null);
+      setConfirmedBenefit(null);
+      setStep("landing");
+    }
+  }
+
+  return (
+    <div
+      ref={rootRef}
+      className="booking-page min-h-screen bg-booking-gradient"
+      style={
+        {
+          ...appearanceCssVars(ssrAppearance),
+          ["--brand" as string]: ssrBrand,
+        } as React.CSSProperties
+      }
+    >
+      <header
+        className="sticky top-0 z-30 border-b"
+        style={{
+          backgroundColor: "color-mix(in oklab, var(--header-color) 88%, transparent)",
+          borderColor: "color-mix(in oklab, var(--border) 70%, transparent)",
+          backdropFilter: "blur(18px) saturate(140%)",
+        }}
+      >
+        <div className="max-w-4xl mx-auto px-4 py-4 flex items-center gap-3.5">
+          {pro.logo_url ? (
+            <img
+              src={optimizedImageUrl(pro.logo_url, 192) ?? pro.logo_url}
+              alt={`Logo de ${pro.business_name}`}
+              decoding="async"
+              fetchPriority="high"
+              className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl object-cover border border-border shrink-0"
+            />
+          ) : (
+            <div
+              className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl grid place-items-center text-xl font-black text-brand-foreground shrink-0 shadow-md"
+              style={{ backgroundColor: "var(--brand)" }}
+            >
+              {pro.business_name.charAt(0).toUpperCase()}
+            </div>
+          )}
+          <div className="min-w-0 flex-1">
+            <h1 className="text-lg sm:text-2xl font-black tracking-tight text-foreground truncate leading-tight">
+              {pro.business_name}
+            </h1>
+            {pro.description && (
+              <p className="text-xs sm:text-sm mt-0.5 line-clamp-1 flex items-center gap-1.5">
+                <BadgeCheck className="h-3.5 w-3.5 shrink-0 ui-icon-color" />
+                <span className="ui-accent-text font-medium truncate">{pro.description}</span>
+              </p>
+            )}
+            {pro.address && (
+              <a
+                href={
+                  pro.lat && pro.lng
+                    ? `https://www.google.com/maps?q=${pro.lat},${pro.lng}`
+                    : `https://www.google.com/maps/search/${encodeURIComponent(pro.address)}`
+                }
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs text-muted-foreground mt-0.5 inline-flex items-center gap-1 hover:text-accent transition-colors max-w-full"
+              >
+                <MapPin className="h-3 w-3 shrink-0" />
+                <span className="truncate">{pro.address}</span>
+              </a>
+            )}
+          </div>
+          <ThemeToggle className="shrink-0" />
+          <button
+            type="button"
+            onClick={() => setStep("landing")}
+            className="shrink-0 p-2 min-h-[44px] min-w-[44px] grid place-items-center rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+            title="Voltar ao início"
+          >
+            <Home className="h-5 w-5" />
+          </button>
+        </div>
+      </header>
+
+      <main className="max-w-4xl mx-auto px-4 py-6 sm:py-8">
+        {returnNotice && (
+          <div
+            role="status"
+            className={`mb-4 flex items-start gap-2 rounded-xl border p-4 text-sm animate-ui-slide-up ${
+              returnNotice.kind === "success" && checkoutReturn.data?.usageAllowed
+                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                : returnNotice.kind === "cancelled" || checkoutReturn.isError
+                  ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                  : "border-border bg-muted/40 text-foreground"
+            }`}
+          >
+            {returnNotice.kind === "success" ? (
+              checkoutReturn.isFetching ? (
+                <>
+                  <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>Confirmando sua assinatura diretamente no Stripe...</span>
+                </>
+              ) : checkoutReturn.isError ? (
+                <>
+                  <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>
+                    Não foi possível confirmar automaticamente. Consulte sua assinatura em
+                    &quot;Meus agendamentos&quot; com seu WhatsApp e código de acesso.
+                  </span>
+                </>
+              ) : checkoutReturn.data?.usageAllowed ? (
+                <>
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>Assinatura ativa! Seu plano já pode ser usado nos agendamentos.</span>
+                </>
+              ) : (
+                <>
+                  <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>
+                    Pagamento registrado, mas a assinatura ainda não está ativa (status:{" "}
+                    {checkoutReturn.data?.status ?? "indefinido"}). Aguarde a confirmação do Stripe.
+                  </span>
+                </>
+              )
+            ) : returnNotice.kind === "cancelled" ? (
+              <>
+                <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>Checkout cancelado. Nenhuma cobrança foi realizada.</span>
+              </>
+            ) : (
+              <>
+                <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  Você voltou do portal do Stripe. Confira o estado da sua assinatura em &quot;Meus
+                  agendamentos&quot;.
+                </span>
+              </>
+            )}
+          </div>
+        )}
+        {step !== "landing" && step !== "service" && step !== "done" && (
+          <button
+            onClick={goBack}
+            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-4"
+          >
+            <ArrowLeft className="h-4 w-4" /> Voltar
+          </button>
+        )}
+
+        {step !== "landing" && <BookingStepper step={step} hasEmployees={hasAnyEmployees} />}
+
+        {step === "landing" && (
+          <section className="space-y-8 sm:space-y-10">
+            {/* Hero */}
+            <SpotlightCard
+              className="ui-card animate-ui-scale-in"
+              style={{ borderRadius: "1.75rem" }}
+              glow="var(--accent)"
+              dotColor="var(--border)"
+            >
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  backgroundImage:
+                    "radial-gradient(120% 90% at 100% 0%, color-mix(in oklab, var(--accent) 22%, transparent) 0%, transparent 60%)",
+                }}
+              />
+              <div className="relative p-6 sm:p-10">
+                <UIBadge icon={CalendarCheck2}>
+                  Agendamento <RotatingText texts={["fácil", "rápido", "seguro"]} accent />
+                </UIBadge>
+                <h2 className="mt-5 text-3xl sm:text-5xl font-black tracking-tight leading-[1.05] text-foreground">
+                  <TextReveal text="Seu tempo é importante." accentWords={["importante."]} />
+                  <br />
+                  <TextReveal text={`Na ${pro.business_name}, cuidamos dele.`} delay={220} />
+                </h2>
+                <p className="mt-4 text-sm sm:text-base text-muted-foreground leading-relaxed max-w-lg">
+                  Escolha o serviço, o horário e pronto: seu agendamento fica agendado em poucos
+                  cliques, com toda praticidade e segurança.
+                </p>
+                <Magnet className="mt-7 w-full sm:w-auto">
+                  <UIButton
+                    size="lg"
+                    className="w-full sm:w-auto"
+                    icon={CalendarCheck2}
+                    onClick={() => setStep("service")}
+                  >
+                    Agendar agora <ArrowRight className="h-5 w-5" />
+                  </UIButton>
+                </Magnet>
+                <p className="mt-4 sm:mt-10 text-xs sm:text-sm text-muted-foreground inline-flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 ui-icon-color" /> Ambiente seguro e atendimento de
+                  qualidade
+                </p>
+              </div>
+              <BorderBeam
+                duration={9}
+                delay={0.5}
+                size={48}
+                borderWidth={1}
+                colorFrom="var(--accent)"
+                colorTo="var(--brand)"
+              />
+              <ShineBorder duration={11} borderWidth={1} shineColor="var(--accent)" />
+            </SpotlightCard>
+
+            {/* Diferenciais */}
+            <div>
+              <h3 className="text-center text-lg sm:text-2xl font-black tracking-tight text-foreground">
+                Por que agendar com a gente?
+              </h3>
+              <div className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                {BENEFITS.map((b, i) => (
+                  <div
+                    key={b.title}
+                    className="ui-card p-4 sm:p-5 text-center ui-stagger"
+                    style={{ ["--i" as string]: i }}
+                  >
+                    <span className="ui-icon-bubble mx-auto h-11 w-11 grid place-items-center rounded-full">
+                      <b.icon className="h-5 w-5" />
+                    </span>
+                    <p className="mt-3 font-bold text-sm text-foreground">{b.title}</p>
+                    <p className="mt-1 text-xs text-muted-foreground leading-relaxed">{b.text}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Como funciona */}
+            <div>
+              <h3 className="flex items-center gap-2 text-lg sm:text-2xl font-black tracking-tight text-foreground mb-5">
+                <MousePointerClick className="h-5 w-5 ui-icon-color" /> Como funciona
+              </h3>
+              <div className="relative grid gap-4 sm:grid-cols-3">
+                <div
+                  aria-hidden
+                  className="hidden sm:block absolute top-7 left-[16%] right-[16%] border-t-2 border-dashed border-border"
+                />
+                {HOW_IT_WORKS.map((s, i) => (
+                  <SpotlightCard
+                    key={s.title}
+                    className="ui-card p-5 ui-stagger"
+                    style={{ ["--i" as string]: i }}
+                    glow="var(--accent)"
+                    dotColor="var(--border)"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="ui-icon-bubble h-12 w-12 grid place-items-center rounded-2xl">
+                        <s.icon className="h-6 w-6" />
+                      </span>
+                      <span className="text-xs font-black tracking-wider ui-accent-text">
+                        ETAPA {i + 1}
+                      </span>
+                    </div>
+                    <h4 className="mt-4 text-lg font-bold tracking-tight text-foreground">
+                      {s.title}
+                    </h4>
+                    <p className="mt-1 text-sm text-muted-foreground leading-relaxed">{s.text}</p>
+                  </SpotlightCard>
+                ))}
+              </div>
+            </div>
+
+            {/* CTA final */}
+            <div className="ui-card p-5 sm:p-6 flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
+              <span className="ui-icon-bubble h-14 w-14 grid place-items-center rounded-2xl shrink-0">
+                <CalendarCheck2 className="h-6 w-6" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="font-bold text-foreground">Garanta o melhor horário</p>
+                <p className="text-sm text-muted-foreground mt-0.5">
+                  Agende online 24h por dia, sem precisar ligar ou esperar resposta.
+                </p>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                <UIButton onClick={() => setStep("service")} icon={ArrowRight}>
+                  Agendar
+                </UIButton>
+                <a
+                  href={`/meus-agendamentos?pro=${encodeURIComponent(pro.slug)}`}
+                  className="ui-btn-outline ui-ripple inline-flex items-center justify-center gap-2 font-semibold rounded-2xl min-h-[48px] px-5 text-sm transition-all"
+                >
+                  <CalendarCheck2 className="h-4 w-4" /> Meus agendamentos
+                </a>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {step === "service" && (
+          <section className="animate-ui-slide-up space-y-4">
+            <div className="ui-card p-5 sm:p-6">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="text-xl sm:text-2xl font-black tracking-tight text-foreground">
+                    Escolha os serviços
+                  </h2>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Selecione um ou mais serviços para continuar.
+                  </p>
+                </div>
+                {(services ?? []).length > 0 && (
+                  <div className="shrink-0">
+                    <ViewToggle
+                      value={serviceView}
+                      onChange={setServiceView}
+                      availableViews={CATALOG_VIEWS}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {loadingServices ? (
+              <div className="space-y-3">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="skeleton h-24" />
+                ))}
+              </div>
+            ) : (services ?? []).length === 0 ? (
+              <div className="ui-card p-6 text-sm text-muted-foreground text-center">
+                Este profissional ainda não cadastrou serviços.
+              </div>
+            ) : (
+              <>
+                {serviceView === "list" ? (
+                  <ul className="space-y-3">
+                    {services!.map((s, i) => {
+                      const selected = selectedServices.some((x) => x.id === s.id);
+                      return (
+                        <li
+                          key={s.id}
+                          className="ui-stagger relative"
+                          style={{ ["--i" as string]: i }}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => toggleService(s)}
+                            aria-pressed={selected}
+                            aria-label={`${selected ? "Remover" : "Adicionar"} ${s.name}`}
+                            data-selected={selected || undefined}
+                            className="ui-card ui-ripple w-full text-left cursor-pointer p-4 pr-32 transition-all hover:-translate-y-0.5 active:scale-[0.99] data-[selected]:border-accent data-[selected]:ring-2 data-[selected]:ring-accent/30"
+                          >
+                            <div className="flex items-center gap-3.5">
+                              <div className="relative shrink-0">
+                                {s.image_url ? (
+                                  <img
+                                    src={optimizedImageUrl(s.image_url, 128) ?? s.image_url}
+                                    alt={s.name}
+                                    loading="lazy"
+                                    decoding="async"
+                                    className="h-16 w-16 rounded-2xl object-cover aspect-square border border-border"
+                                  />
+                                ) : (
+                                  <span className="ui-icon-bubble h-16 w-16 grid place-items-center rounded-2xl">
+                                    <Tag className="h-6 w-6" />
+                                  </span>
+                                )}
+                                {selected && (
+                                  <span
+                                    className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full grid place-items-center text-white shadow"
+                                    style={{ backgroundColor: "var(--accent)" }}
+                                  >
+                                    <Check className="h-3 w-3" />
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="font-bold text-foreground truncate">{s.name}</p>
+                                {s.description && (
+                                  <p className="text-sm text-muted-foreground mt-0.5 line-clamp-1">
+                                    {s.description}
+                                  </p>
+                                )}
+                                <p className="text-xs text-muted-foreground inline-flex items-center gap-1 mt-2">
+                                  <Clock className="h-3.5 w-3.5" /> {s.duration_minutes} min
+                                </p>
+                                {eligibleServiceIds.has(s.id) && (
+                                  <p className="mt-1 text-[11px] font-semibold ui-accent-text inline-flex items-center gap-1">
+                                    <Gift className="h-3 w-3" /> Incluído em plano
+                                  </p>
+                                )}
+                              </div>
+                              <div className="shrink-0 text-right">
+                                <p className="text-base font-black tracking-tight ui-accent-text">
+                                  {formatBRL(s.price_cents)}
+                                </p>
+                              </div>
+                            </div>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDetailService(s)}
+                            aria-label={`Ver detalhes de ${s.name}`}
+                            className="absolute bottom-4 right-4 min-h-[44px] inline-flex items-center gap-0.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
+                          >
+                            Ver detalhes <ChevronRight className="h-3.5 w-3.5" />
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <ul className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+                    {services!.map((s, i) => {
+                      const selected = selectedServices.some((x) => x.id === s.id);
+                      return (
+                        <li
+                          key={s.id}
+                          className="ui-stagger relative"
+                          style={{ ["--i" as string]: i }}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => toggleService(s)}
+                            aria-pressed={selected}
+                            aria-label={`${selected ? "Remover" : "Adicionar"} ${s.name}`}
+                            data-selected={selected || undefined}
+                            className="ui-card ui-ripple w-full h-full text-left cursor-pointer overflow-hidden transition-all hover:-translate-y-1 active:scale-[0.99] flex flex-col pb-12 data-[selected]:border-accent data-[selected]:ring-2 data-[selected]:ring-accent/30"
+                          >
+                            <div className="relative">
+                              {s.image_url ? (
+                                <img
+                                  src={optimizedImageUrl(s.image_url, 800) ?? s.image_url}
+                                  alt={s.name}
+                                  loading="lazy"
+                                  decoding="async"
+                                  className="w-full aspect-[4/3] object-cover"
+                                />
+                              ) : (
+                                <span className="w-full aspect-[4/3] grid place-items-center bg-secondary text-muted-foreground">
+                                  <Tag className="h-8 w-8" />
+                                </span>
+                              )}
+                              <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-background/90 backdrop-blur px-2.5 py-1 text-[11px] font-bold text-foreground border border-border">
+                                <Clock className="h-3 w-3" /> {s.duration_minutes} min
+                              </span>
+                              {selected && (
+                                <span
+                                  className="absolute top-2 right-2 h-7 w-7 rounded-full grid place-items-center text-white shadow-lg animate-check-in"
+                                  style={{ backgroundColor: "var(--accent)" }}
+                                >
+                                  <Check className="h-4 w-4" />
+                                </span>
+                              )}
+                            </div>
+                            <div className="p-3.5 flex flex-col gap-1.5 flex-1">
+                              <p className="font-bold truncate text-sm text-foreground">{s.name}</p>
+                              <p className="text-lg font-black tracking-tight ui-accent-text">
+                                {formatBRL(s.price_cents)}
+                              </p>
+                              {s.description && (
+                                <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+                                  {s.description}
+                                </p>
+                              )}
+                              {eligibleServiceIds.has(s.id) && (
+                                <p className="text-[11px] font-semibold ui-accent-text inline-flex items-center gap-1">
+                                  <Gift className="h-3 w-3" /> Incluído em plano
+                                </p>
+                              )}
+                            </div>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDetailService(s)}
+                            aria-label={`Ver detalhes de ${s.name}`}
+                            className="absolute bottom-3 right-3 min-h-[44px] inline-flex items-center gap-0.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
+                          >
+                            Ver mais <ChevronRight className="h-3.5 w-3.5" />
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+
+                <div className="ui-card p-4 sm:p-5 space-y-3 sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20">
+                  {selectedServices.length === 0 ? (
+                    <div
+                      className="rounded-2xl border border-dashed p-4 text-center"
+                      style={{ borderColor: "color-mix(in oklab, var(--border) 90%, transparent)" }}
+                    >
+                      <p className="text-sm text-muted-foreground">Nenhum serviço selecionado</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Adicione serviços para continuar
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between gap-3 text-sm flex-wrap">
+                      <span className="text-muted-foreground">
+                        <strong className="text-foreground">{selectedServices.length}</strong>{" "}
+                        serviço(s) · {selectedServices.reduce((a, s) => a + s.duration_minutes, 0)}{" "}
+                        min
+                        {selectedProducts.length > 0 && (
+                          <>
+                            {" · "}
+                            <strong className="text-foreground">
+                              {selectedProducts.length}
+                            </strong>{" "}
+                            produto(s)
+                          </>
+                        )}
+                        {selectedPlan && (
+                          <>
+                            {" · "}
+                            <strong className="text-foreground">1</strong> plano
+                          </>
+                        )}
+                      </span>
+                      <span className="text-lg font-black tracking-tight ui-accent-text">
+                        {formatBRL(
+                          selectedServices.reduce((a, s) => a + s.price_cents, 0) +
+                            selectedProducts.reduce((a, p) => a + p.price_cents, 0) +
+                            (selectedPlan?.price_cents ?? 0),
+                        )}
+                      </span>
+                    </div>
+                  )}
+                  <UIButton
+                    size="lg"
+                    fullWidth
+                    icon={CalendarCheck2}
+                    disabled={selectedServices.length === 0}
+                    onClick={proceedFromServices}
+                  >
+                    Continuar <ArrowRight className="h-5 w-5" />
+                  </UIButton>
+                </div>
+
+                <UINotice icon={Gift} title="Planos e benefícios">
+                  Serviços incluídos em um plano podem ser agendados sem pagar novamente. Para ver
+                  seus benefícios e utilizações restantes, informe seu WhatsApp e o código de acesso
+                  na etapa de confirmação. O agendamento avulso continua disponível para todos.
+                </UINotice>
+
+                {/* Planos mensais */}
+                {loadingPlanos ? (
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {[0, 1].map((i) => (
+                      <div key={i} className="skeleton h-48" />
+                    ))}
+                  </div>
+                ) : planos && planos.length > 0 ? (
+                  <div>
+                    <h3 className="text-lg sm:text-2xl font-black tracking-tight text-foreground mb-5 flex items-center gap-2">
+                      <Sparkles className="h-5 w-5 ui-icon-color" /> Planos mensais
+                      <span className="text-xs font-semibold ui-accent-text">
+                        · toque para assinar
+                      </span>
+                    </h3>
+                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      {planos.map((p, i) => {
+                        const selected = selectedPlan?.id === p.id;
+                        const includedCount = (planoServicos ?? []).filter(
+                          (item) => item.plan_id === p.id,
+                        ).length;
+                        const description = [
+                          p.description,
+                          includedCount > 0
+                            ? `Inclui ${includedCount} serviço(s) em cada ciclo.`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ");
+                        return (
+                          <SelectableItemCard
+                            key={p.id}
+                            name={p.name}
+                            description={description || null}
+                            priceCents={p.price_cents}
+                            image={p.image_url}
+                            chip="Plano mensal"
+                            selected={selected}
+                            actionLabel={selected ? "Plano assinado" : "Assinar plano"}
+                            onToggle={() => togglePlan(p)}
+                            icon={Sparkles}
+                            className="ui-stagger"
+                            style={{ ["--i" as string]: i }}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
+
+                {/* Produtos */}
+                {loadingProdutos ? (
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {[0, 1].map((i) => (
+                      <div key={i} className="skeleton h-48" />
+                    ))}
+                  </div>
+                ) : produtos && produtos.length > 0 ? (
+                  <div>
+                    <h3 className="text-lg sm:text-2xl font-black tracking-tight text-foreground mb-5 flex items-center gap-2">
+                      <ShoppingBag className="h-5 w-5 ui-icon-color" /> Produtos
+                      <span className="text-xs font-semibold ui-accent-text">
+                        · toque para adicionar
+                      </span>
+                    </h3>
+                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      {produtos.map((p, i) => {
+                        const selected = selectedProducts.some((x) => x.id === p.id);
+                        return (
+                          <SelectableItemCard
+                            key={p.id}
+                            name={p.name}
+                            description={p.description}
+                            priceCents={p.price_cents}
+                            image={p.image_url}
+                            chip="Produto"
+                            selected={selected}
+                            actionLabel={selected ? "Adicionado" : "Adicionar produto"}
+                            onToggle={() => toggleProduct(p)}
+                            icon={ShoppingBag}
+                            className="ui-stagger"
+                            style={{ ["--i" as string]: i }}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
+
+                <div className="ui-card grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-border overflow-hidden">
+                  {BENEFITS.map((b) => (
+                    <div key={b.title} className="p-4 text-center">
+                      <b.icon className="h-5 w-5 mx-auto ui-icon-color" />
+                      <p className="mt-2 text-xs font-bold text-foreground">{b.title}</p>
+                      <p className="mt-1 text-[11px] text-muted-foreground leading-snug">
+                        {b.text}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </section>
+        )}
+
+        {step === "employee" && selectedServices.length > 0 && (
+          <section className="animate-fade-in-up">
+            <h2 className="text-xl font-bold tracking-tight text-foreground mb-4">
+              Escolha o profissional
+            </h2>
+            <p className="text-sm text-muted-foreground mb-4">
+              {selectedServices.map((s) => s.name).join(" + ")} ·{" "}
+              {selectedServices.reduce((a, s) => a + s.duration_minutes, 0)} min
+            </p>
+            {eligibleEmployees.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Nenhum profissional disponível para esses serviços no momento.
+              </p>
+            ) : (
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {eligibleEmployees.map((emp) => (
+                  <li key={emp.id}>
+                    <button
+                      onClick={() => {
+                        setEmployee(emp);
+                        setStep("when");
+                      }}
+                      className="w-full text-left card-elevated p-4 hover:border-accent transition-all hover:-translate-y-0.5 flex items-center gap-3"
+                    >
+                      {emp.photo_url ? (
+                        <img
+                          src={optimizedImageUrl(emp.photo_url, 128) ?? emp.photo_url}
+                          alt={`Foto de ${emp.name}`}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-12 w-12 rounded-full object-cover border border-border shrink-0"
+                        />
+                      ) : (
+                        <div className="h-12 w-12 rounded-full grid place-items-center bg-secondary shrink-0">
+                          <User className="h-5 w-5 text-muted-foreground" />
+                        </div>
+                      )}
+                      <span className="font-semibold truncate">{emp.name}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+
+        {step === "when" && selectedServices.length > 0 && (
+          <WhenStep
+            pro={pro}
+            selectedServices={selectedServices}
+            selectedProducts={selectedProducts}
+            selectedPlan={selectedPlan}
+            employee={employee}
+            onPick={(d) => {
+              setWhen(d);
+              setStep("form");
+            }}
+            brand={brand}
+          />
+        )}
+
+        {step === "form" && selectedServices.length > 0 && when && (
+          <FormStep
+            pro={pro}
+            selectedServices={selectedServices}
+            selectedProducts={selectedProducts}
+            selectedPlan={selectedPlan}
+            employee={employee}
+            when={when}
+            brand={brand}
+            onDone={(id, code, usedBenefit) => {
+              setConfirmedId(id);
+              setConfirmedCode(code);
+              setConfirmedBenefit(usedBenefit);
+              setStep("done");
+            }}
+          />
+        )}
+
+        {step === "done" && selectedServices.length > 0 && when && confirmedId && (
+          <DoneStep
+            pro={pro}
+            selectedServices={selectedServices}
+            selectedProducts={selectedProducts}
+            selectedPlan={selectedPlan}
+            employee={employee}
+            when={when}
+            accessCode={confirmedCode}
+            usedBenefitName={confirmedBenefit}
+            onReset={() => {
+              setSelectedServices([]);
+              setSelectedProducts([]);
+              setSelectedPlan(null);
+              setEmployee(null);
+              setWhen(null);
+              setConfirmedId(null);
+              setConfirmedCode(null);
+              setConfirmedBenefit(null);
+              setStep("service");
+            }}
+          />
+        )}
+
+        {detailService && (
+          <Modal
+            onClose={() => setDetailService(null)}
+            hideFooter
+            ariaLabel={`Detalhes de ${detailService.name}`}
+            contentClassName="max-w-sm rounded-2xl overflow-hidden shadow-2xl p-0"
+          >
+            {detailService.image_url && (
+              <img
+                src={optimizedImageUrl(detailService.image_url, 768) ?? detailService.image_url}
+                alt={detailService.name}
+                loading="lazy"
+                decoding="async"
+                className="w-full aspect-square object-cover"
+              />
+            )}
+            <div className="p-5 space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <h3 className="text-xl font-bold tracking-tight">{detailService.name}</h3>
+                <button
+                  onClick={() => setDetailService(null)}
+                  className="min-h-[44px] min-w-[44px] grid place-items-center rounded-md hover:bg-muted shrink-0"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <div className="flex items-center gap-4 text-sm">
+                <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                  <Clock className="h-4 w-4" /> {detailService.duration_minutes} minutos
+                </span>
+                <span className="text-xl font-black text-primary">
+                  {formatBRL(detailService.price_cents)}
+                </span>
+              </div>
+              {detailService.description && (
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  {detailService.description}
+                </p>
+              )}
+              <button
+                onClick={() => {
+                  toggleService(detailService);
+                  setDetailService(null);
+                }}
+                className="btn-gradient w-full"
+              >
+                {selectedServices.some((x) => x.id === detailService.id)
+                  ? "Remover serviço"
+                  : "Adicionar este serviço"}
+              </button>
+            </div>
+          </Modal>
+        )}
+      </main>
+
+      <footer className="text-center py-8 text-xs text-muted-foreground">
+        Agendamento por{" "}
+        <a href="/" className="ui-link font-bold text-sm">
+          Agendaí
+        </a>
+      </footer>
+
+      {pro.phone && <WhatsAppFloat phone={pro.phone} />}
+    </div>
+  );
+}
+
+/** Card selecionável de catálogo (produto/plano) na página pública. */
+function SelectableItemCard({
+  name,
+  description,
+  priceCents,
+  image,
+  chip,
+  selected,
+  actionLabel,
+  onToggle,
+  icon: Icon,
+  className,
+  style,
+}: {
+  name: string;
+  description?: string | null;
+  priceCents: number;
+  image?: string | null;
+  chip: string;
+  selected: boolean;
+  actionLabel: string;
+  onToggle: () => void;
+  icon: LucideIcon;
+  className?: string;
+  style?: React.CSSProperties;
+}) {
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onToggle}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onToggle();
+        }
+      }}
+      data-selected={selected || undefined}
+      className={cn(
+        "ui-card ui-ripple w-full h-full text-left cursor-pointer overflow-hidden transition-all hover:-translate-y-1 active:scale-[0.99] flex flex-col data-[selected]:border-accent data-[selected]:ring-2 data-[selected]:ring-accent/30",
+        className,
+      )}
+      style={style}
+    >
+      <div className="relative">
+        {image ? (
+          <img
+            src={optimizedImageUrl(image, 800) ?? image}
+            alt={name}
+            loading="lazy"
+            decoding="async"
+            className="w-full aspect-[4/3] object-cover"
+          />
+        ) : (
+          <span className="w-full aspect-[4/3] grid place-items-center bg-secondary text-muted-foreground">
+            <Icon className="h-8 w-8" />
+          </span>
+        )}
+        <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-background/90 backdrop-blur px-2.5 py-1 text-[11px] font-bold text-foreground border border-border">
+          {chip}
+        </span>
+        {selected && (
+          <span
+            className="absolute top-2 right-2 h-7 w-7 rounded-full grid place-items-center text-white shadow-lg animate-check-in"
+            style={{ backgroundColor: "var(--accent)" }}
+          >
+            <Check className="h-4 w-4" />
+          </span>
+        )}
+      </div>
+      <div className="p-3.5 flex flex-col gap-1.5 flex-1">
+        <p className="font-bold truncate text-sm text-foreground">{name}</p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-lg font-black tracking-tight ui-accent-text">
+            {formatBRL(priceCents)}
+          </p>
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors",
+              selected ? "text-accent-foreground" : "text-muted-foreground border border-border",
+            )}
+            style={selected ? { backgroundColor: "var(--accent)" } : undefined}
+          >
+            {selected && <Check className="h-3 w-3" />}
+            {actionLabel}
+          </span>
+        </div>
+        {description && (
+          <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+            {description}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function WhatsAppFloat({ phone }: { phone: string }) {
+  const digits = phone.replace(/\D/g, "");
+  const full = digits.startsWith("55") ? digits : `55${digits}`;
+  return (
+    <a
+      href={`https://wa.me/${full}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] right-6 z-40 h-14 w-14 rounded-full grid place-items-center text-white shadow-lg hover:scale-110 transition-transform animate-fade-in-up"
+      style={{ backgroundColor: "#25D366" }}
+      aria-label="Fale conosco pelo WhatsApp"
+    >
+      <MessageCircle className="h-7 w-7" />
+    </a>
+  );
+}
+
+function WhenStep({
+  pro,
+  selectedServices,
+  selectedProducts,
+  selectedPlan,
+  employee,
+  onPick,
+  brand,
+}: {
+  pro: { id: string; business_name: string; address?: string | null; timezone?: string | null };
+  selectedServices: Service[];
+  selectedProducts: Produto[];
+  selectedPlan: Plano | null;
+  employee: Employee | null;
+  onPick: (d: Date) => void;
+  brand: string;
+}) {
+  const combinedDuration = useMemo(
+    () => selectedServices.reduce((a, s) => a + s.duration_minutes, 0),
+    [selectedServices],
+  );
+  const [monthStart, setMonthStart] = useState(() => {
+    const d = new Date();
+    d.setDate(1);
+    d.setHours(0, 0, 0, 0);
+    return d;
+  });
+  const [selectedDay, setSelectedDay] = useState<Date | null>(null);
+
+  // Professional-wide availability (fallback when employee has none).
+  const { data: proAvail } = useQuery({
+    queryKey: ["public-avail", pro.id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from(db.horarios)
+        .select("*")
+        .eq("professional_id", pro.id);
+      if (error) throw error;
+      return data as AvailabilityRow[];
+    },
+  });
+
+  const { data: empAvail } = useQuery({
+    queryKey: ["public-emp-avail", employee?.id],
+    enabled: !!employee,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from(db.disponibilidadeFuncionario)
+        .select("weekday, start_time, end_time")
+        .eq("employee_id", employee!.id);
+      if (error) throw error;
+      return data as AvailabilityRow[];
+    },
+  });
+
+  const avail: AvailabilityRow[] | undefined = useMemo(() => {
+    if (!employee) return proAvail;
+    if (!empAvail || !proAvail) return undefined;
+    // Use employee's own hours if defined; otherwise fall back to the business.
+    return empAvail.length > 0 ? empAvail : proAvail;
+  }, [employee, empAvail, proAvail]);
+
+  // Limites do mês no fuso do negócio: o grid é civil, as consultas são instantes.
+  const { start: rangeStart, end: rangeEnd } = useMemo(
+    () => zonedMonthBounds(monthStart.getFullYear(), monthStart.getMonth() + 1, pro.timezone),
+    [monthStart, pro.timezone],
+  );
+
+  const { data: proBlocks } = useQuery({
+    queryKey: ["public-blocks", pro.id, monthStart.toISOString()],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from(db.bloqueios)
+        .select("starts_at,ends_at")
+        .eq("professional_id", pro.id)
+        .lt("starts_at", rangeEnd.toISOString())
+        .gt("ends_at", rangeStart.toISOString());
+      if (error) throw error;
+      return data as Block[];
+    },
+  });
+
+  const { data: empBlocks } = useQuery({
+    queryKey: ["public-emp-blocks", employee?.id, monthStart.toISOString()],
+    enabled: !!employee,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from(db.bloqueiosFuncionario)
+        .select("starts_at,ends_at")
+        .eq("employee_id", employee!.id)
+        .lt("starts_at", rangeEnd.toISOString())
+        .gt("ends_at", rangeStart.toISOString());
+      if (error) throw error;
+      return data as Block[];
+    },
+  });
+
+  const { data: busy, isLoading: loadingBusy } = useQuery({
+    queryKey: ["public-busy", pro.id, employee?.id ?? "none", selectedDay?.toISOString()],
+    enabled: !!selectedDay,
+    queryFn: async () => {
+      const { start: from, end: to } = zonedDayBounds(
+        selectedDay!.getFullYear(),
+        selectedDay!.getMonth() + 1,
+        selectedDay!.getDate(),
+        pro.timezone,
+      );
+      if (employee) {
+        const { data, error } = await supabase.rpc("get_employee_busy_slots", {
+          _employee_id: employee.id,
+          _from: from.toISOString(),
+          _to: to.toISOString(),
+        });
+        if (error) throw error;
+        return (data as BusySlot[]) ?? [];
+      }
+      const { data, error } = await supabase.rpc("get_busy_slots", {
+        _professional_id: pro.id,
+        _from: from.toISOString(),
+        _to: to.toISOString(),
+      });
+      if (error) throw error;
+      return (data as BusySlot[]) ?? [];
+    },
+  });
+
+  const daysGrid = useMemo(() => {
+    const first = new Date(monthStart);
+    const startWeekday = weekdayInTimeZone(first, pro.timezone);
+    const cells: Array<Date | null> = [];
+    for (let i = 0; i < startWeekday; i++) cells.push(null);
+    const end = new Date(monthStart);
+    end.setMonth(end.getMonth() + 1);
+    for (let d = new Date(first); d < end; d.setDate(d.getDate() + 1)) cells.push(new Date(d));
+    while (cells.length % 7 !== 0) cells.push(null);
+    return cells;
+  }, [monthStart, pro.timezone]);
+
+  const todayKey = useMemo(() => zonedTodayKey(pro.timezone), [pro.timezone]);
+
+  const dayHasAvailability = (day: Date) => {
+    if (!avail) return false;
+    return avail.some((r) => r.weekday === weekdayInTimeZone(day, pro.timezone));
+  };
+
+  const combinedBlocks = useMemo<Block[]>(() => {
+    const list: Block[] = [];
+    if (proBlocks) list.push(...proBlocks);
+    if (employee && empBlocks) list.push(...empBlocks);
+    return list;
+  }, [proBlocks, empBlocks, employee]);
+
+  const slots = useMemo(() => {
+    if (!selectedDay || !avail || !proBlocks || !busy) return [];
+    if (employee && !empBlocks) return [];
+    return computeSlots({
+      day: selectedDay,
+      serviceDurationMinutes: combinedDuration,
+      availability: avail,
+      blocks: combinedBlocks,
+      busy,
+      timeZone: pro.timezone,
+    });
+  }, [
+    selectedDay,
+    avail,
+    proBlocks,
+    empBlocks,
+    busy,
+    combinedDuration,
+    employee,
+    combinedBlocks,
+    pro.timezone,
+  ]);
+
+  return (
+    <section className="animate-fade-in-up">
+      <div className="flex items-start justify-between gap-3 mb-4 flex-wrap">
+        <div className="min-w-0">
+          <h2 className="text-xl font-bold tracking-tight text-foreground">
+            Escolha data e horário
+          </h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            {selectedServices.map((s) => s.name).join(" + ")} · {combinedDuration} min
+            {employee ? ` · com ${employee.name}` : ""}
+          </p>
+        </div>
+        <span className="ui-badge shrink-0">
+          <Clock className="h-3.5 w-3.5" /> {combinedDuration} min no total
+        </span>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)] lg:items-start">
+        <div className="grid gap-4 sm:grid-cols-2 lg:items-start">
+          <div className="card-elevated p-4">
+            <div className="flex items-center justify-between mb-3">
+              <button
+                onClick={() => {
+                  const d = new Date(monthStart);
+                  d.setMonth(d.getMonth() - 1);
+                  const target = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+                  if (target >= todayKey.slice(0, 7)) setMonthStart(d);
+                }}
+                className="p-2 min-h-[44px] min-w-[44px] grid place-items-center rounded-md hover:bg-muted"
+                aria-label="Mês anterior"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <span className="font-semibold capitalize">
+                {monthStart.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}
+              </span>
+              <button
+                onClick={() => {
+                  const d = new Date(monthStart);
+                  d.setMonth(d.getMonth() + 1);
+                  setMonthStart(d);
+                }}
+                className="p-2 min-h-[44px] min-w-[44px] grid place-items-center rounded-md hover:bg-muted"
+                aria-label="Próximo mês"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-7 gap-1 text-center text-xs text-muted-foreground mb-1">
+              {WEEKDAYS_PT_SHORT.map((w) => (
+                <span key={w}>{w}</span>
+              ))}
+            </div>
+            <div className="grid grid-cols-7 gap-1">
+              {daysGrid.map((d, i) => {
+                if (!d) return <div key={i} />;
+                const pad = (n: number) => String(n).padStart(2, "0");
+                const key = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+                const past = key < todayKey;
+                const canSelect = !past && dayHasAvailability(d);
+                const selected =
+                  selectedDay &&
+                  key ===
+                    `${selectedDay.getFullYear()}-${pad(selectedDay.getMonth() + 1)}-${pad(selectedDay.getDate())}`;
+                const isToday = key === todayKey;
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    disabled={!canSelect}
+                    onClick={() => setSelectedDay(d)}
+                    aria-label={`${formatLongDate(d, pro.timezone)}${isToday ? " — hoje" : ""}`}
+                    data-selected={selected || undefined}
+                    data-today={isToday || undefined}
+                    className="h-11 w-full rounded-lg text-sm font-medium disabled:opacity-30 disabled:cursor-not-allowed hover:bg-accent/10 hover:text-accent transition-colors data-[today]:ring-1 data-[today]:ring-accent/40 data-[selected]:!bg-accent data-[selected]:!text-accent-foreground data-[selected]:ring-0"
+                  >
+                    {d.getDate()}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="animate-fade-in-up lg:min-h-[320px]">
+            {selectedDay ? (
+              <div className="card-elevated p-4 h-full">
+                <h3 className="font-semibold mb-3 capitalize flex items-center justify-between gap-2 flex-wrap">
+                  <span>Horários · {formatLongDate(selectedDay, pro.timezone)}</span>
+                  {!loadingBusy && slots.length > 0 && (
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold ui-accent-text">
+                      <CheckCircle2 className="h-3.5 w-3.5" /> {slots.length} disponíveis
+                    </span>
+                  )}
+                </h3>
+                {loadingBusy ? (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {Array.from({ length: 8 }).map((_, i) => (
+                      <div key={i} className="skeleton h-11" />
+                    ))}
+                  </div>
+                ) : slots.length === 0 ? (
+                  <div className="h-full grid place-items-center text-center py-10">
+                    <div>
+                      <CalendarX className="h-8 w-8 mx-auto text-muted-foreground/50 mb-2" />
+                      <p className="text-sm text-muted-foreground">
+                        Nenhum horário livre nesse dia. Tente outro.
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-5">
+                    {[
+                      { label: "Manhã", from: 6, to: 12 },
+                      { label: "Tarde", from: 12, to: 18 },
+                      { label: "Noite", from: 18, to: 24 },
+                    ].map(({ label, from, to }) => {
+                      const periodSlots = slots.filter((s) => {
+                        const h = hourInTimeZone(s, pro.timezone);
+                        return h >= from && h < to;
+                      });
+                      if (periodSlots.length === 0) return null;
+                      return (
+                        <div key={label}>
+                          <div className="flex items-center gap-2 mb-2">
+                            <span className="h-px w-4 bg-border" />
+                            <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                              {label}
+                            </h4>
+                            <span className="h-px flex-1 bg-border" />
+                          </div>
+                          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                            {periodSlots.map((s) => (
+                              <button
+                                key={s.toISOString()}
+                                onClick={() => onPick(s)}
+                                className="chip"
+                              >
+                                {formatTime(s, pro.timezone)}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="card-elevated p-4 h-full grid place-items-center text-center">
+                <div>
+                  <CalendarIcon className="h-8 w-8 mx-auto text-muted-foreground/50 mb-2" />
+                  <p className="text-sm text-muted-foreground">
+                    Selecione uma data no calendário para ver os horários disponíveis.
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <OrderSummary
+          services={selectedServices}
+          products={selectedProducts}
+          plan={selectedPlan}
+          employee={employee}
+          businessName={pro.business_name}
+          address={pro.address ?? null}
+          timeZone={pro.timezone}
+        />
+      </div>
+    </section>
+  );
+}
+
+function FormStep({
+  pro,
+  selectedServices,
+  selectedProducts,
+  selectedPlan,
+  employee,
+  when,
+  onDone,
+  brand,
+}: {
+  pro: {
+    id: string;
+    slug: string;
+    business_name: string;
+    address?: string | null;
+    timezone?: string | null;
+  };
+  selectedServices: Service[];
+  selectedProducts: Produto[];
+  selectedPlan: Plano | null;
+  employee: Employee | null;
+  when: Date;
+  onDone: (id: string, accessCode: string, usedBenefitName: string | null) => void;
+  brand: string;
+}) {
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [notes, setNotes] = useState("");
+  // Código de acesso do cliente: sem ele o servidor não revela benefícios.
+  const [accessCodeInput, setAccessCodeInput] = useState("");
+  // A chave inclui a assinatura: um mesmo serviço pode estar em mais de um plano.
+  const [selectedBenefitKey, setSelectedBenefitKey] = useState<string | null>(null);
+  // A site key é pública. Pode vir do build (VITE_) ou, em ambientes onde o
+  // .env não é editável (Lovable), de um secret lido via /api/site-config.
+  const [remoteSiteKey, setRemoteSiteKey] = useState<string | undefined>();
+  useEffect(() => {
+    let active = true;
+    fetch("/api/site-config")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { turnstileSiteKey?: string | null } | null) => {
+        if (active && typeof data?.turnstileSiteKey === "string" && data.turnstileSiteKey) {
+          setRemoteSiteKey(data.turnstileSiteKey);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+  const captchaSiteKey =
+    (import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined) ||
+    publicRuntimeEnv().TURNSTILE_SITE_KEY ||
+    remoteSiteKey;
+  // Em produção, booking sem CAPTCHA é recusado (fail-closed). Em dev, segue
+  // opcional para não travar desenvolvimento local.
+  const captchaRequired = import.meta.env.PROD;
+  const captchaUnavailable = captchaRequired && !captchaSiteKey;
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaKey, setCaptchaKey] = useState(0);
+
+  // Nenhum benefício é exibido até o servidor validar contato + código.
+  const benefitsQuery = useQuery({
+    queryKey: ["subscription-benefits", pro.slug, phone, accessCodeInput],
+    enabled: isValidPhoneBR(phone) && /^\d{6}$/.test(accessCodeInput),
+    queryFn: () =>
+      getSubscriptionBenefits({ slug: pro.slug, contact: phone, code: accessCodeInput }),
+    retry: 1,
+  });
+  const benefits = useMemo<SubscriptionBenefit[]>(
+    () => benefitsQuery.data?.benefits ?? [],
+    [benefitsQuery.data?.benefits],
+  );
+  const selectedBenefit =
+    benefits.find((item) => subscriptionBenefitKey(item) === selectedBenefitKey) ?? null;
+  const benefitServiceId = selectedBenefit?.serviceId ?? null;
+
+  useEffect(() => {
+    if (
+      selectedBenefitKey &&
+      !benefits.some((item) => subscriptionBenefitKey(item) === selectedBenefitKey)
+    ) {
+      setSelectedBenefitKey(null);
+    }
+  }, [benefits, selectedBenefitKey]);
+
+  const combinedPrice = useMemo(
+    () =>
+      selectedServices.reduce((a, s) => a + (s.id === benefitServiceId ? 0 : s.price_cents), 0) +
+      selectedProducts.reduce((a, p) => a + p.price_cents, 0) +
+      (selectedPlan?.price_cents ?? 0),
+    [selectedServices, selectedProducts, selectedPlan, benefitServiceId],
+  );
+  const combinedDuration = useMemo(
+    () => selectedServices.reduce((a, s) => a + s.duration_minutes, 0),
+    [selectedServices],
+  );
+  const combinedName = useMemo(
+    () => selectedServices.map((s) => s.name).join(" + "),
+    [selectedServices],
+  );
+
+  const create = useMutation({
+    mutationFn: async () => {
+      if (!name.trim()) throw new Error("Informe seu nome.");
+      if (!isValidPhoneBR(phone))
+        throw new Error("Informe um WhatsApp válido no formato (XX) XXXXX-XXXX.");
+      const ends = new Date(when.getTime() + combinedDuration * 60 * 1000);
+
+      // Caminho com assinatura: o servidor valida posse, tenant, período e limite,
+      // e grava agendamento + consumo em uma única transação no banco.
+      if (selectedBenefit) {
+        if (selectedServices.length !== 1 || selectedServices[0].id !== selectedBenefit.serviceId)
+          throw new Error("Selecione apenas o serviço escolhido para usar o benefício.");
+        if (selectedProducts.length > 0 || selectedPlan)
+          throw new Error(
+            "Não é possível combinar benefício do plano com produtos ou nova assinatura.",
+          );
+        if (email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()))
+          throw new Error("Informe um e-mail válido ou deixe em branco.");
+        if (captchaRequired) {
+          if (captchaUnavailable)
+            throw new Error("Verificação de segurança indisponível. Contate o estabelecimento.");
+          if (!captchaToken)
+            throw new Error("Conclua a verificação de segurança antes de continuar.");
+        }
+        return await bookWithSubscription({
+          slug: pro.slug,
+          contact: phone,
+          code: accessCodeInput,
+          subscription_id: selectedBenefit.subscriptionId,
+          service_id: selectedBenefit.serviceId,
+          employee_id: employee?.id ?? null,
+          starts_at: when.toISOString(),
+          ends_at: ends.toISOString(),
+          client_name: name.trim(),
+          client_phone: phone,
+          client_email: email.trim() || undefined,
+          notes: notes.trim() || undefined,
+          captchaToken: captchaToken ?? undefined,
+        });
+      }
+
+      // Agendamento avulso: fluxo original, preservado integralmente.
+      if (captchaRequired) {
+        if (captchaUnavailable)
+          throw new Error("Verificação de segurança indisponível. Contate o estabelecimento.");
+        if (!captchaToken)
+          throw new Error("Conclua a verificação de segurança antes de continuar.");
+        const response = await fetch("/api/turnstile-verify", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ token: captchaToken }),
+        });
+        if (!response.ok)
+          throw new Error("Não foi possível validar a verificação. Tente novamente.");
+        const result = (await response.json()) as { ok?: boolean };
+        if (!result.ok) throw new Error("Verificação de segurança expirada. Tente novamente.");
+      }
+      const appointmentId = crypto.randomUUID();
+      // Código de confirmação: prova de posse para consultar/cancelar depois
+      const accessCode = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(
+        6,
+        "0",
+      );
+      const { error } = await supabase.from(db.agendamentos).insert({
+        id: appointmentId,
+        professional_id: pro.id,
+        service_id: selectedServices[0].id,
+        employee_id: employee?.id ?? null,
+        starts_at: when.toISOString(),
+        ends_at: ends.toISOString(),
+        client_name: name.trim(),
+        client_phone: phone,
+        client_email: email.trim() || null,
+        notes: notes.trim() || null,
+        service_snapshot_name: combinedName,
+        service_snapshot_price_cents: combinedPrice,
+        // Detalhamento que o snapshot achatado não preserva (ver migração de itens_snapshot).
+        itens_snapshot: [
+          ...selectedServices.slice(1).map((s) => ({
+            tipo: "servico",
+            id: s.id,
+            nome: s.name,
+            preco_cents: s.price_cents,
+          })),
+          ...selectedProducts.map((p) => ({
+            tipo: "produto",
+            id: p.id,
+            nome: p.name,
+            preco_cents: p.price_cents,
+          })),
+          ...(selectedPlan
+            ? [
+                {
+                  tipo: "plano",
+                  id: selectedPlan.id,
+                  nome: selectedPlan.name,
+                  preco_cents: selectedPlan.price_cents,
+                },
+              ]
+            : []),
+        ],
+        access_code: accessCode,
+      });
+      if (error) throw error;
+      return { id: appointmentId, accessCode };
+    },
+    onSuccess: ({ id, accessCode }) => onDone(id, accessCode, selectedBenefit?.planName ?? null),
+    onError: (e: Error) => {
+      const msg =
+        e.message.includes("no_overlap_confirmed") ||
+        e.message.includes("no_conflito_agendamentos") ||
+        e.message.includes("exclusion")
+          ? "Esse horário acabou de ser reservado. Escolha outro."
+          : e.message;
+      toast.error(msg);
+    },
+    onSettled: () => {
+      setCaptchaToken(null);
+      setCaptchaKey((k) => k + 1);
+    },
+  });
+
+  const checkout = useMutation({
+    mutationFn: async () => {
+      if (!selectedPlan) throw new Error("Selecione um plano.");
+      if (!name.trim()) throw new Error("Informe seu nome.");
+      if (!isValidPhoneBR(phone))
+        throw new Error("Informe um WhatsApp válido no formato (XX) XXXXX-XXXX.");
+      if (email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()))
+        throw new Error("Informe um e-mail válido ou deixe em branco.");
+      const result = await startPlanCheckout({
+        plan_id: selectedPlan.id,
+        name: name.trim(),
+        phone,
+        email: email.trim() || undefined,
+      });
+      window.location.href = result.url;
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  return (
+    <section className="space-y-6">
+      <header className="text-center animate-ui-slide-up">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] ui-accent-text mb-2">
+          Último passo
+        </p>
+        <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">
+          Confirmar agendamento
+        </h2>
+        <p className="mt-2 inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+          <ShieldCheck className="h-4 w-4 ui-icon-color" /> Ambiente seguro · dados usados só para o
+          agendamento
+        </p>
+      </header>
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
+        {/* Resumo do pedido */}
+        <div className="lg:sticky lg:top-6">
+          <OrderSummary
+            services={selectedServices}
+            products={selectedProducts}
+            plan={selectedPlan}
+            benefitServiceId={benefitServiceId}
+            benefitLabel={selectedBenefit?.planName ?? null}
+            employee={employee}
+            when={when}
+            businessName={pro.business_name}
+            address={pro.address ?? null}
+            timeZone={pro.timezone}
+          />
+        </div>
+
+        {/* Seus dados */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            create.mutate();
+          }}
+          className="space-y-5"
+        >
+          <UICard className="p-5 sm:p-6 ui-stagger">
+            <UICardHeader icon={User} title="Seus dados" />
+            <div className="space-y-4">
+              <UIInput
+                label="Nome completo"
+                icon={User}
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                autoComplete="name"
+                placeholder="Seu nome completo"
+              />
+              <label className="block">
+                <span className="block text-sm font-semibold text-foreground mb-2">WhatsApp</span>
+                <span className="ui-field">
+                  <MessageCircle className="ui-field-icon" />
+                  <PhoneInput value={phone} onChange={setPhone} className="ui-field-input pl-11" />
+                </span>
+              </label>
+              <UIInput
+                label="E-mail (opcional)"
+                icon={Mail}
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="seu@email.com"
+              />
+              <UITextarea
+                label="Observação (opcional)"
+                icon={Pencil}
+                rows={3}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Alguma preferência ou observação?"
+              />
+            </div>
+
+            <div className="mt-5">
+              <UINotice icon={ShieldCheck} title="Importante">
+                Você poderá cancelar ou reagendar até 24 horas antes do horário marcado.
+              </UINotice>
+            </div>
+          </UICard>
+
+          <div className="card-elevated p-4 space-y-3">
+            <p className="text-sm font-semibold inline-flex items-center gap-2">
+              <Gift className="h-4 w-4 ui-icon-color" /> Usar benefício do plano
+            </p>
+            <UIInput
+              label="Código de acesso (6 dígitos)"
+              icon={Lock}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              value={accessCodeInput}
+              onChange={(e) => setAccessCodeInput(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              placeholder="000000"
+            />
+            {!isValidPhoneBR(phone) || accessCodeInput.length !== 6 ? (
+              <p className="text-xs text-muted-foreground">
+                Informe seu WhatsApp e o código de acesso para consultar benefícios disponíveis.
+              </p>
+            ) : benefitsQuery.isFetching ? (
+              <div className="skeleton h-16" />
+            ) : benefitsQuery.isError ? (
+              <p className="text-xs text-destructive">
+                Não foi possível confirmar seus benefícios agora. Tente novamente.
+              </p>
+            ) : benefits.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                Nenhum benefício disponível para este estabelecimento. Você pode agendar
+                normalmente.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-muted-foreground">
+                  Benefícios confirmados pelo servidor
+                </p>
+                {benefits.map((benefit) => {
+                  const key = subscriptionBenefitKey(benefit);
+                  const active = key === selectedBenefitKey;
+                  const exhausted = benefit.remaining <= 0;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      disabled={exhausted}
+                      onClick={() =>
+                        setSelectedBenefitKey((current) => (current === key ? null : key))
+                      }
+                      className={`w-full min-h-[44px] text-left rounded-xl border p-3 transition-colors disabled:opacity-50 ${
+                        active ? "border-accent bg-accent/10" : "border-border hover:border-accent"
+                      }`}
+                    >
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold truncate">
+                          {benefit.serviceName}
+                        </span>
+                        <span className="text-xs font-bold ui-accent-text shrink-0">
+                          {exhausted ? "Esgotado" : `${benefit.remaining}/${benefit.quantity}`}
+                        </span>
+                      </span>
+                      <span className="block text-xs text-muted-foreground mt-1">
+                        {benefit.planName} · já usadas {benefit.used}
+                        {benefit.currentPeriodEnd &&
+                          ` · até ${new Date(benefit.currentPeriodEnd).toLocaleDateString("pt-BR")}`}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {selectedBenefit && (
+              <UINotice icon={Check} title="Benefício selecionado">
+                Este agendamento usará 1 utilização do plano{" "}
+                <strong>{selectedBenefit.planName}</strong> para{" "}
+                <strong>{selectedBenefit.serviceName}</strong>, sem cobrar o serviço novamente.
+                Mantenha apenas este serviço selecionado no agendamento.
+              </UINotice>
+            )}
+          </div>
+
+          {captchaUnavailable && (
+            <p role="alert" className="text-sm text-destructive text-center">
+              Verificação de segurança não configurada. Não é possível concluir o agendamento.
+            </p>
+          )}
+          {captchaSiteKey && (
+            <div className="card-elevated p-4">
+              <p className="text-xs font-semibold text-muted-foreground mb-3 text-center">
+                Verificação de segurança
+              </p>
+              <Turnstile key={captchaKey} siteKey={captchaSiteKey} onToken={setCaptchaToken} />
+            </div>
+          )}
+
+          <UIButton
+            type="submit"
+            size="lg"
+            fullWidth
+            disabled={create.isPending || captchaUnavailable || (captchaRequired && !captchaToken)}
+            icon={CalendarCheck2}
+          >
+            {create.isPending
+              ? "Confirmando..."
+              : benefitServiceId
+                ? "Confirmar com benefício do plano"
+                : "Confirmar agendamento"}
+          </UIButton>
+
+          {selectedPlan && (
+            <div className="card-elevated p-4 space-y-3">
+              <p className="text-sm font-semibold inline-flex items-center gap-2">
+                <CreditCard className="h-4 w-4 ui-icon-color" /> Assinatura do plano
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Quer assinar <strong>{selectedPlan.name}</strong>? O pagamento é feito com segurança
+                no Stripe; seus dados de cartão não ficam salvos aqui.
+              </p>
+              <UIButton
+                type="button"
+                size="lg"
+                fullWidth
+                variant="outline"
+                disabled={checkout.isPending || !name.trim() || !isValidPhoneBR(phone)}
+                icon={CreditCard}
+                onClick={() => checkout.mutate()}
+              >
+                {checkout.isPending ? "Abrindo pagamento..." : "Assinar plano com Stripe"}
+              </UIButton>
+            </div>
+          )}
+
+          <p className="text-center text-xs text-muted-foreground inline-flex items-start gap-1.5 justify-center w-full">
+            <Lock className="h-3.5 w-3.5 shrink-0 mt-px" />
+            <span>
+              Ao confirmar, você concorda com nossos Termos de Uso e Política de Privacidade.
+            </span>
+          </p>
+        </form>
+      </div>
+    </section>
+  );
+}
+
+function DoneStep({
+  pro,
+  selectedServices,
+  selectedProducts,
+  selectedPlan,
+  employee,
+  when,
+  accessCode,
+  usedBenefitName,
+  onReset,
+}: {
+  pro: { business_name: string; slug: string; timezone?: string | null };
+  selectedServices: Service[];
+  selectedProducts: Produto[];
+  selectedPlan: Plano | null;
+  employee: Employee | null;
+  when: Date;
+  accessCode: string | null;
+  usedBenefitName: string | null;
+  onReset: () => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  const combinedName = useMemo(
+    () => selectedServices.map((s) => s.name).join(" + "),
+    [selectedServices],
+  );
+  const combinedPrice = useMemo(
+    () =>
+      selectedServices.reduce((a, s) => a + (usedBenefitName ? 0 : s.price_cents), 0) +
+      selectedProducts.reduce((a, p) => a + p.price_cents, 0) +
+      (selectedPlan?.price_cents ?? 0),
+    [selectedServices, selectedProducts, selectedPlan, usedBenefitName],
+  );
+  const extras = [
+    ...selectedProducts.map((p) => `Produto: ${p.name}`),
+    ...(selectedPlan ? [`Plano mensal: ${selectedPlan.name}`] : []),
+    ...(usedBenefitName ? [`Benefício usado: ${usedBenefitName}`] : []),
+  ];
+  return (
+    <section className="text-center py-8 animate-fade-in-up">
+      <div className="mx-auto w-20 h-20 rounded-full bg-success/10 grid place-items-center animate-check-in">
+        <CheckCircle2 className="h-10 w-10 text-success" />
+      </div>
+      <h2 className="mt-6 text-3xl font-black tracking-tight text-foreground">
+        Agendado com sucesso!
+      </h2>
+      <p className="mt-2 text-muted-foreground">{pro.business_name} está te esperando.</p>
+      <div className="mt-6 card-elevated p-4 max-w-sm mx-auto text-left space-y-1">
+        <p className="font-semibold">{combinedName}</p>
+        {extras.length > 0 && <p className="text-sm text-muted-foreground">{extras.join(" · ")}</p>}
+        <p className="text-sm text-muted-foreground">{formatBRL(combinedPrice)}</p>
+        <p className="text-sm text-muted-foreground capitalize">
+          {formatLongDate(when, pro.timezone)}
+        </p>
+        <p className="text-sm text-muted-foreground">às {formatTime(when, pro.timezone)}</p>
+        {employee && <p className="text-sm text-muted-foreground">com {employee.name}</p>}
+      </div>
+      {accessCode && (
+        <div className="mt-4 card-elevated p-4 max-w-sm mx-auto text-center">
+          <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+            <ShieldCheck className="h-4 w-4 ui-icon-color" /> Código de confirmação
+          </p>
+          <p className="mt-2 text-3xl font-black tracking-[0.35em] ui-accent-text">{accessCode}</p>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Toque em copiar ou tire um print. Ele é necessário para consultar seu agendamento em
+            "Meus agendamentos".
+          </p>
+          <button
+            type="button"
+            onClick={async () => {
+              const ok = await copyText(accessCode);
+              if (ok) {
+                setCopied(true);
+                toast.success("Código copiado!");
+              } else {
+                toast.error("Não foi possível copiar. Anote o código manualmente.");
+              }
+            }}
+            className="btn-pill-outline mt-3 w-full inline-flex items-center justify-center gap-2"
+          >
+            {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+            {copied ? "Código copiado" : "Copiar código"}
+          </button>
+        </div>
+      )}
+      <div className="mt-6 flex flex-col sm:flex-row justify-center gap-2">
+        <button onClick={onReset} className="btn-gradient inline-flex items-center justify-center">
+          Fazer outro agendamento
+        </button>
+        <a
+          href={`/meus-agendamentos?pro=${encodeURIComponent(pro.slug)}`}
+          className="btn-pill-outline inline-flex items-center justify-center"
+        >
+          Ver meus agendamentos
+        </a>
+      </div>
+    </section>
+  );
+}
+
+const cls =
+  "w-full min-h-[48px] px-3 py-2 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-ring mt-1";
+function F({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="text-sm font-medium">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+/** Resumo fixo do pedido durante o fluxo (serviços, produtos, plano, horário, profissional e total). */
+function OrderSummary({
+  services,
+  products,
+  plan,
+  benefitServiceId,
+  benefitLabel,
+  employee,
+  when,
+  businessName,
+  address,
+  timeZone,
+}: {
+  services: Service[];
+  products?: Produto[];
+  plan?: Plano | null;
+  benefitServiceId?: string | null;
+  benefitLabel?: string | null;
+  employee: Employee | null;
+  when?: Date | null;
+  businessName?: string | null;
+  address?: string | null;
+  timeZone?: string | null;
+}) {
+  const totalPrice =
+    services.reduce((a, s) => a + (s.id === benefitServiceId ? 0 : s.price_cents), 0) +
+    (products ?? []).reduce((a, p) => a + p.price_cents, 0) +
+    (plan?.price_cents ?? 0);
+  const totalDuration = services.reduce((a, s) => a + s.duration_minutes, 0);
+  const catalogItems = (products ?? []).map((p) => ({
+    id: p.id,
+    name: p.name,
+    meta: "Produto",
+    price: p.price_cents,
+    image: p.image_url,
+  }));
+  if (plan) {
+    catalogItems.push({
+      id: plan.id,
+      name: plan.name,
+      meta: "Plano mensal",
+      price: plan.price_cents,
+      image: plan.image_url,
+    });
+  }
+  return (
+    <div className="ui-card overflow-hidden lg:sticky lg:top-6">
+      <div className="h-1.5" style={{ background: "var(--brand)" }} />
+      <div className="p-5 sm:p-6">
+        <UICardHeader icon={ShoppingBag} title="Resumo do pedido" />
+        <ul className="space-y-3">
+          {services.map((s) => (
+            <li key={s.id} className="flex items-center gap-3">
+              {s.image_url ? (
+                <img
+                  src={optimizedImageUrl(s.image_url, 128) ?? s.image_url}
+                  alt={s.name}
+                  loading="lazy"
+                  decoding="async"
+                  className="h-10 w-10 rounded-xl object-cover shrink-0 border border-border"
+                />
+              ) : (
+                <span className="ui-icon-bubble h-10 w-10 grid place-items-center rounded-xl shrink-0">
+                  <Tag className="h-4 w-4" />
+                </span>
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-foreground truncate">{s.name}</p>
+                <p className="text-xs text-muted-foreground">
+                  {s.duration_minutes} min
+                  {s.id === benefitServiceId && benefitLabel && (
+                    <> · incluído no plano {benefitLabel}</>
+                  )}
+                </p>
+              </div>
+              <span className="text-sm font-bold ui-accent-text shrink-0">
+                {formatBRL(s.id === benefitServiceId ? 0 : s.price_cents)}
+              </span>
+            </li>
+          ))}
+          {catalogItems.map((item) => (
+            <li key={item.id} className="flex items-center gap-3">
+              {item.image ? (
+                <img
+                  src={optimizedImageUrl(item.image, 128) ?? item.image}
+                  alt={item.name}
+                  loading="lazy"
+                  decoding="async"
+                  className="h-10 w-10 rounded-xl object-cover shrink-0 border border-border"
+                />
+              ) : (
+                <span className="ui-icon-bubble h-10 w-10 grid place-items-center rounded-xl shrink-0">
+                  {plan && plan.id === item.id ? (
+                    <Sparkles className="h-4 w-4" />
+                  ) : (
+                    <ShoppingBag className="h-4 w-4" />
+                  )}
+                </span>
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-foreground truncate">{item.name}</p>
+                <p className="text-xs text-muted-foreground">
+                  {item.meta}
+                  {plan && plan.id === item.id && (
+                    <span className="font-semibold ui-accent-text"> · renovação mensal</span>
+                  )}
+                </p>
+              </div>
+              <span className="text-sm font-bold ui-accent-text shrink-0">
+                {formatBRL(item.price)}
+              </span>
+            </li>
+          ))}
+        </ul>
+
+        <div className="mt-4 pt-3 border-t border-border space-y-2">
+          {when && (
+            <UISummaryRow icon={CalendarIcon}>
+              <span className="capitalize">{formatLongDate(when, timeZone)}</span>
+            </UISummaryRow>
+          )}
+          {when && <UISummaryRow icon={Clock}>{formatTime(when, timeZone)}</UISummaryRow>}
+          {employee && <UISummaryRow icon={User}>com {employee.name}</UISummaryRow>}
+          {businessName && (
+            <UISummaryRow icon={MapPin} sub={address || undefined}>
+              {businessName}
+            </UISummaryRow>
+          )}
+        </div>
+
+        <div className="mt-4 pt-3 border-t border-border space-y-1.5">
+          <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
+            <span>Duração total</span>
+            <span className="font-semibold text-foreground">{totalDuration} min</span>
+          </div>
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-sm font-semibold text-muted-foreground">Total</span>
+            <span className="text-2xl font-black tracking-tight" style={{ color: "var(--brand)" }}>
+              {formatBRL(totalPrice)}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Indicador de progresso do fluxo de agendamento (estilo stepper com checks). */
+function BookingStepper({ step, hasEmployees }: { step: Step; hasEmployees: boolean }) {
+  const labels = hasEmployees
+    ? ["Serviços", "Profissional", "Data e horário", "Seus dados"]
+    : ["Serviços", "Data e horário", "Seus dados"];
+  const activeIndex = useMemo(() => {
+    switch (step) {
+      case "service":
+        return 0;
+      case "employee":
+        return 1;
+      case "when":
+        return hasEmployees ? 2 : 1;
+      case "form":
+        return hasEmployees ? 3 : 2;
+      default:
+        return labels.length - 1;
+    }
+  }, [step, hasEmployees, labels.length]);
+  const allDone = step === "done";
+
+  return (
+    <nav
+      aria-label="Progresso do agendamento"
+      className="ui-card px-4 py-3 mb-5 animate-fade-in-up"
+    >
+      <div className="sm:hidden">
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <span className="text-xs font-bold text-foreground">
+            Passo {Math.min(activeIndex + 1, labels.length)} de {labels.length}
+          </span>
+          <span className="text-xs font-semibold ui-accent-text">
+            {allDone ? "Concluído" : labels[Math.min(activeIndex, labels.length - 1)]}
+          </span>
+        </div>
+        <div
+          className="h-2 rounded-full bg-muted overflow-hidden"
+          role="progressbar"
+          aria-label="Progresso do agendamento"
+          aria-valuenow={Math.min(activeIndex + 1, labels.length)}
+          aria-valuemin={1}
+          aria-valuemax={labels.length}
+          aria-valuetext={`Passo ${Math.min(activeIndex + 1, labels.length)} de ${labels.length}: ${allDone ? "Concluído" : labels[Math.min(activeIndex, labels.length - 1)]}`}
+        >
+          <div
+            className="h-full rounded-full transition-all duration-500"
+            style={{
+              width: `${(Math.min(activeIndex + 1, labels.length) / labels.length) * 100}%`,
+              background: "var(--brand)",
+            }}
+          />
+        </div>
+      </div>
+
+      <ol className="hidden sm:flex items-start">
+        {labels.map((label, i) => {
+          const done = allDone || i < activeIndex;
+          const active = !allDone && i === activeIndex;
+          return (
+            <li key={label} className={cn("flex items-center", i < labels.length - 1 && "flex-1")}>
+              <div className="flex flex-col items-center gap-1.5">
+                <span
+                  className={cn(
+                    "h-9 w-9 rounded-full grid place-items-center text-sm font-bold border-2 transition-all duration-300",
+                    done && "border-transparent text-brand-foreground",
+                    active &&
+                      "border-transparent text-accent-foreground shadow-md ring-4 ring-accent/20",
+                    !done && !active && "border-border text-muted-foreground",
+                  )}
+                  style={
+                    done
+                      ? { backgroundColor: "var(--brand)" }
+                      : active
+                        ? { backgroundColor: "var(--accent)" }
+                        : undefined
+                  }
+                >
+                  {done ? <Check className="h-4 w-4" /> : i + 1}
+                </span>
+                <span
+                  className={cn(
+                    "text-xs font-semibold whitespace-nowrap",
+                    done || active ? "text-foreground" : "text-muted-foreground",
+                  )}
+                >
+                  {label}
+                </span>
+              </div>
+              {i < labels.length - 1 && (
+                <div
+                  className={cn(
+                    "h-0.5 flex-1 mx-3 mt-[18px] rounded-full transition-colors duration-300",
+                    done ? "" : "bg-border",
+                  )}
+                  style={done ? { backgroundColor: "var(--brand)" } : undefined}
+                />
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}

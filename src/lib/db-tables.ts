@@ -10,5 +10,6 @@ export const db = {
   horarios: "horarios",
   clientes: "clientes",
   planos: "planos",
+  planoServicos: "plano_servicos",
   produtos: "produtos",
 } as const;

@@ -1,0 +1,257 @@
+# Stripe — Billing + Payments (Connect SaaS, direct charges)
+
+Modelo escolhido: **SaaS Platform com Direct Charges**. O estabelecimento é
+_merchant of record_ (conta Connect `configuration.merchant`); a Agendaí cobra
+apenas uma **comissão fixa por fatura**, definida por estabelecimento em
+`stripe_accounts.saas_application_fee_amount` (centavos).
+
+O Asaas continua sendo usado apenas para a assinatura SaaS da plataforma
+(`saas_*`). Os dois fluxos são independentes.
+
+## 1. Banco
+
+Aplicar **uma vez** no Supabase → SQL Editor:
+
+```
+supabase/migrations/20261126020000_stripe_billing_bootstrap.sql
+```
+
+A migração é idempotente, reaproveita os nomes das tabelas antigas, adiciona as
+colunas de integração em `planos` e **não** reexecuta as 39 migrações
+anteriores. Triggers existentes (`trg_agendamentos_atualizado`,
+`trg_appointment_access_code`, `trg_auto_link_client`,
+`trg_prevent_booking_abuse`, `trg_rate_limit_public_booking`,
+`trg_client_access_code`) permanecem intactos.
+
+> Nenhum dado de cartão é salvo no Supabase. O cliente final é uma conta
+> Accounts v2 com `configuration.customer`, escopada ao estabelecimento e
+> referenciada em `customer_subscriptions.stripe_customer_account_id` — nunca
+> um `customer` global em `clientes`.
+
+## 2. Secrets do Worker (nunca no frontend)
+
+```bash
+npx wrangler secret put STRIPE_SECRET_KEY              # sk_test_... (teste primeiro)
+npx wrangler secret put STRIPE_WEBHOOK_SECRET          # whsec_... do endpoint CONECTADO
+npx wrangler secret put STRIPE_PLATFORM_WEBHOOK_SECRET # whsec_... do endpoint DA PLATAFORMA
+```
+
+Cada endpoint de webhook tem **um** signing secret. Usar o secret errado faz a
+verificação falhar (400) — isso é intencional e impede misturar escopos.
+
+Opcional: `APP_SITE_URL=https://agendai-br.lovable.app` para URLs canônicas de
+retorno. `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` já são necessários.
+`/api/diagnostics` mostra apenas `true/false` para cada secret.
+
+## 3. Webhooks — UM ENDPOINT POR ESCOPO
+
+O Stripe permite **um escopo por endpoint**. Não existe "contas conectadas +
+sua conta" no mesmo endpoint. Criar **dois** endpoints em Stripe → Developers
+→ Webhooks:
+
+### 3.1 Contas conectadas (pagamentos)
+
+```
+https://agendai-br.lovable.app/api/stripe/webhook
+```
+
+Escopo: **Contas conectadas**. Eventos:
+
+- `checkout.session.completed`
+- `invoice.created`, `invoice.paid`, `invoice.payment_failed`
+- `customer.subscription.updated`, `customer.subscription.deleted`
+- `payment_method.attached`, `payment_method.detached`
+
+Secret: `STRIPE_WEBHOOK_SECRET`. É o único endpoint que processa pagamentos;
+eventos que não trazem `event.account` são ignorados.
+
+### 3.2 Conta da plataforma (Accounts v2 / portal)
+
+```
+https://agendai-br.lovable.app/api/stripe/platform-webhook
+```
+
+Escopo: **Sua conta**. Eventos:
+
+- `v2.core.account.updated`
+- `v2.core.account[configuration.merchant].capability_status_updated`
+- `v2.core.account[configuration.customer].updated`
+- `billing_portal.configuration.created`, `billing_portal.configuration.updated`
+- `billing_portal.session.created`
+
+Secret: `STRIPE_PLATFORM_WEBHOOK_SECRET`. Este endpoint apenas registra os
+eventos em `webhook_events`; o estado completo é consultado sob demanda em
+`/api/stripe/connect/status`. Nunca processa `invoice.*` ou `checkout.*`.
+
+A assinatura é verificada com `constructEventAsync` (v1) ou
+`parseEventNotificationAsync` (v2 thin events), sempre com o secret do respectivo
+endpoint. Ambos estão fora do rate limiter global por IP (o Stripe dispara de
+vários IPs). O claim de idempotência usa `INSERT ... ON CONFLICT DO NOTHING
+RETURNING`, então somente uma entrega processa cada `event_id`; eventos em
+processamento recebem `200` (sem retry desnecessário) e falhas recebem `500`
+(reenvio seguro).
+
+## 4. Conta Connect
+
+`POST /api/stripe/connect/start` cria a conta Accounts v2 com:
+
+- `configuration.merchant` (card/boleto/pix) e `configuration.customer` para o
+  cliente final;
+- `defaults.responsibilities`: `fees_collector: "stripe"` e
+  `losses_collector: "stripe"` — Stripe responde por taxas e saldo negativo;
+- `dashboard: "full"` (compatível com essas responsibilities).
+
+Não usar `transfer_data[destination]`, `on_behalf_of` ou
+`application_fee_percent`: isso caracterizaria destination charges.
+
+## 5. Comissão
+
+- `invoice.created`: a comissão é limitada a `amount_due` e o valor efetivo é
+  gravado como snapshot em `payment_transactions.application_fee_amount` com
+  `status = pending`. A comissão zero **não** chama `invoices.update`.
+- O valor aplicado vem do metadata da assinatura (`saas_application_fee_amount`,
+  snapshot do checkout) com fallback para a configuração atual. Isso evita
+  alterações entre checkout e fatura.
+- `invoice.paid`: a transação é confirmada usando **o snapshot**, nunca a
+  configuração atual do estabelecimento.
+- Se o reprocessamento for necessário, o metadata `fee_applied` evita reaplicar
+  a mesma comissão na fatura.
+
+## 6. Fluxo (ambiente de teste)
+
+1. **Estabelecimento**: `/app/configuracoes` → aba **Pagamentos** → _Conectar com
+   Stripe_. O onboarding é hospedado pelo Stripe.
+2. Após a conta ficar ativa, definir a comissão fixa (R$) na mesma aba.
+3. **Planos**: `/app/servicos` → aba **Planos** → _Publicar planos_. Isso cria
+   Product/Price na conta conectada e a configuração do Customer Portal.
+4. **Cliente**: na página pública `/p/:slug`, selecionar um plano, preencher
+   nome/WhatsApp e clicar em _Assinar plano com Stripe_ (Checkout hospedado).
+5. **Retorno**: `?checkout=success&session_id=...` consulta o estado real no
+   Stripe antes de mostrar confirmação. `?checkout=cancel` e `?portal=return`
+   exibem mensagens neutras, sem afirmar pagamento aprovado.
+6. **Gestão**: `/meus-agendamentos` → buscar por WhatsApp/e-mail + código de 6
+   dígitos → _Gerenciar assinatura_ (Customer Portal com `customer_account`).
+
+## Endpoints (somente Worker)
+
+| Rota                                | Autenticação                 | Finalidade                                |
+| ----------------------------------- | ---------------------------- | ----------------------------------------- |
+| `POST /api/stripe/connect/start`    | JWT do estabelecimento       | cria conta Connect e link de onboarding   |
+| `GET /api/stripe/connect/status`    | JWT                          | status da conta e comissão                |
+| `POST /api/stripe/connect/fee`      | JWT                          | define comissão fixa em centavos          |
+| `POST /api/stripe/plans/publish`    | JWT                          | cria/atualiza Product/Price e portal      |
+| `POST /api/stripe/checkout`         | origem + dados do cliente    | Checkout de assinatura                    |
+| `GET /api/stripe/checkout-status`   | session_id + slug            | estado real da assinatura após o retorno  |
+| `POST /api/stripe/portal`           | origem + código de acesso    | sessão do Customer Portal                 |
+| `POST /api/stripe/webhook`          | assinatura Stripe            | eventos de contas conectadas (pagamentos) |
+| `POST /api/stripe/platform-webhook` | assinatura Stripe            | eventos da plataforma / Accounts v2       |
+| `POST /api/subscriptions/benefits`  | origem + slug/contato/código | benefícios confirmados pelo banco         |
+| `POST /api/subscriptions/book`      | origem + Turnstile + código  | agendamento + consumo atômicos            |
+
+## Benefícios no agendamento
+
+- A página pública só exibe benefícios depois que `/api/subscriptions/benefits`
+  valida WhatsApp/e-mail + código de acesso no banco. O navegador nunca envia
+  `professional_id` nem decide sozinho se a assinatura é válida.
+- Os serviços avulsos continuam selecionáveis normalmente; os serviços presentes
+  em `plano_servicos` recebem o selo "Incluído em plano" e os cards de plano
+  informam quantos serviços cada ciclo inclui.
+- `/api/subscriptions/book` chama `public.book_with_subscription`, que valida
+  tenant, assinatura, status, `cancel_at`/`canceled_at`, período/carência, o
+  snapshot de `subscription_periods.allowances` e funcionário. O agendamento e o
+  `subscription_usage` são gravados na mesma
+  transação, com advisory locks por assinatura e por agenda para impedir consumo
+  duplicado.
+- O snapshot do serviço é gravado com `service_snapshot_price_cents = 0` e
+  `beneficio_assinatura: true`; o fluxo avulso permanece inalterado.
+- Checkouts simultâneos usam o mesmo `customer_subscriptions.id`: a criação da
+  Account v2 e da Checkout Session enviam chaves de idempotência, e o vínculo da
+  conta só é gravado por quem atualizar a linha com `stripe_customer_account_id IS NULL`.
+  O campo `checkout_nonce` é compartilhado por cliques concorrentes e trocado
+  apenas quando a sessão anterior expira ou é concluída, permitindo uma nova
+  tentativa sem reaproveitar uma Checkout Session antiga.
+- As duas RPCs são executáveis somente por `service_role`; não foram concedidas
+  a `anon`/`authenticated`.
+
+## Observações
+
+- `@stripe/connect-js` está instalado, mas o onboarding atual é o hospedado pelo
+  Stripe (menor superfície de risco); embedded onboarding pode ser avaliado
+  depois.
+- Após commits do Lovable, conferir se esta migração e as anteriores estão
+  realmente aplicadas no Supabase antes de considerar a integração pronta.
+- Limitações que dependem da Stripe: combinação exata de capabilities
+  (card/boleto/pix) e `dashboard: "full"` no Brasil; nomes finais dos eventos v2
+  do Accounts; disponibilidade do Customer Portal para `customer_account`.
+  Validar tudo primeiro em Sandbox.
+
+## Snapshot contratado e ciclo (sem reconfigurar benefícios)
+
+- `customer_subscriptions.contracted_allowances` (JSONB `{servico_uuid: quantidade}`) é
+  capturado uma única vez no checkout (lendo `plano_servicos` naquele instante), gravado também
+  no `subscription_data.metadata.contracted_allowances` da assinatura Stripe e, em seguida,
+  imutável. O mesmo snapshot é copiado para `subscription_periods.allowances`.
+- `get_subscription_benefits` e `book_with_subscription` leem **somente** o snapshot do período
+  contratado. Editar `plano_servicos` depois não concede nem remove benefícios de ciclos já
+  abertos; não há `COALESCE` para a configuração atual do plano.
+- **Período ausente**: se não houver `subscription_periods` aberto cobrindo `now()`, a operação
+  falha seguro. O webhook (`syncPeriod`) só cria o período com o snapshot contratado (linha
+  local ou metadata imutável da Stripe); **não cria período a partir da `plano_servicos`
+  atual**. Sem snapshot, não cria ciclo e não concede benefício.
+- Períodos já criados são imutáveis (`ON CONFLICT DO NOTHING`, sem `UPDATE`).
+
+## Agendamento com benefício (`book_with_subscription`)
+
+Valida tenant, cliente (código + contato em conjunto), plano, status (`active`/`trialing`),
+`usage_allowed`, `cancel_at`/`canceled_at`, período/carência, serviço ativo do tenant,
+duração = `servicos.duration_minutes`, funcionário, **disponibilidade server-side**, e grava
+`agendamentos` + `subscription_usage` na mesma transação com `pg_advisory_xact_lock`.
+Espelha a reagendamento (`20260915000000_security_hardening.sql`):
+
+- horário do negócio (`horarios`, fuso do estabelecimento), `bloqueios`, `disponibilidade_funcionario`,
+  `bloqueios_funcionario`, sobreposição (`no_conflito_agendamentos`);
+- se existir funcionário ativo habilitado para o serviço, `_employee_id` é **obrigatório**;
+  `_employee_id NULL` não pode escapar da agenda/bloqueios do funcionário;
+- limite por serviço contado sobre `subscription_usage` no período; funcionário inválido/agenda
+  indisponível/conflito de horário abortam sem consumir;
+- os triggers existentes de `agendamentos`/`clientes` permanecem (não são alterados).
+
+Códigos de erro das RPCs → HTTP (sem expor detalhe interno):
+
+| RPC / condição                             | HTTP | Mensagem ao usuário                        |
+| ------------------------------------------ | ---- | ------------------------------------------ |
+| `invalid_request`, dados malformados       | 400  | dados inválidos                            |
+| `invalid_client`, contato/código           | 400  | contato ou código inválido                 |
+| `subscription_not_found`                   | 404  | assinatura não encontrada                  |
+| `subscription_unavailable`                 | 409  | vencida/cancelada/sem direito (não agenda) |
+| `benefit_exhausted`, `benefit_unavailable` | 409  | limite/serviço não incluído                |
+| `slot_conflict`, `schedule_unavailable`    | 409  | horário ocupado/bloqueado                  |
+| `rate_limited`                             | 429  | muitas tentativas                          |
+| erro interno / detalhe do banco            | 500  | indisponível (genérico)                    |
+
+## RBAC de planos Stripe (`set_plan_stripe_ids`)
+
+`public.set_plan_stripe_ids(...)` é `SECURITY DEFINER`, `search_path` fixo, executável **somente**
+por `service_role`; valida tenant (`_professional_id` + `_plan_id`), valida IDs Stripe
+(`prod_...`, `price_...`) e atualiza **somente** `stripe_product_id`, `stripe_price_id`,
+`periodicity`. O Worker não grava `planos` direto. `trg_rbac_write_planos` continua exigindo
+admin/editor em qualquer escrita pelo app; a liberação da sincronização é transaction-local,
+só marcada por esta RPC e só no `UPDATE` desses campos — não enfraquece o RBAC.
+
+## Legado `stripe_customer_id`
+
+A migração antiga criava `stripe_customer_id`. Em vez de descartar, a migration renomeia (com
+`DO` guardado por `information_schema`) para `legacy_stripe_customer_id` em `clientes` e
+`customer_subscriptions`, **preservando** IDs de customers antigos para auditoria. O código novo
+usa `stripe_customer_account_id` (Account v2 escopada ao estabelecimento). Sem uso no código,
+não se perde dado.
+
+## Contabilidade
+
+Ver `docs/FATURAMENTO.md` ("Separação contábil"). `payment_transactions.kind='subscription'`
+= receita recorrente; `kind='single'` = avulso; `application_fee_amount` = comissão fixa da
+plataforma (inicial zero, snapshot em `subscription_data.metadata.saas_application_fee_amount`,
+cap em `amount_due`, lido em `invoice.paid` do snapshot salvo em `invoice.created`). Atendimentos
+cobertos por plano têm `service_snapshot_price_cents=0`, `billing_source='subscription'`,
+`covered_amount_cents` informativo; nunca somam receita avulsa nem comissão da equipe; nada
+altera registros históricos.

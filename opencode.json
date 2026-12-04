@@ -1,0 +1,10 @@
+{
+  "mcp": {
+    "servers": {
+      "stripe": {
+        "type": "remote",
+        "url": "https://mcp.stripe.com"
+      }
+    }
+  }
+}

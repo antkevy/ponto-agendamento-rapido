@@ -1,0 +1,1517 @@
+/**
+ * Endpoints Stripe somente no Worker.
+ *
+ * NUNCA importar este módulo de arquivos de rota/componentes: ele usa a
+ * service_role do Supabase e a secret key do Stripe. O navegador fala apenas
+ * com as rotas /api/stripe/*, com o token JWT do usuário quando aplicável.
+ *
+ * Modelo: Stripe Connect SaaS com DIRECT CHARGES (Accounts v2, merchant).
+ * O estabelecimento é merchant of record; a plataforma cobra uma comissão
+ * fixa por fatura (application_fee_amount), aplicada no evento invoice.created.
+ */
+
+import Stripe from "stripe";
+import { supabaseAdmin } from "../integrations/supabase/client.server";
+import { normalizeBRNumber } from "./phone";
+
+const STRIPE_API_KEY = "STRIPE_SECRET_KEY";
+// Webhooks com escopos diferentes usam secrets diferentes (um por endpoint).
+const CONNECT_WEBHOOK_SECRET = "STRIPE_WEBHOOK_SECRET";
+const PLATFORM_WEBHOOK_SECRET = "STRIPE_PLATFORM_WEBHOOK_SECRET";
+
+type ProfessionalRow = { id: string; slug: string; business_name: string; user_id: string };
+type StripeAccountRow = {
+  id: string;
+  professional_id: string;
+  stripe_account_id: string;
+  account_status: string;
+  charges_enabled: boolean;
+  payouts_enabled: boolean;
+  details_submitted: boolean;
+  connected_at: string | null;
+  saas_application_fee_amount: number | null;
+  portal_configuration_id: string | null;
+  requirements: unknown;
+};
+type PlanRow = {
+  id: string;
+  professional_id: string;
+  name: string;
+  price_cents: number;
+  periodicity: string | null;
+  stripe_product_id: string | null;
+  stripe_price_id: string | null;
+  is_active: boolean;
+};
+type ClientRow = { id: string; access_code: string | null; name: string; phone: string };
+const SUBSCRIPTION_SELECT =
+  "id,professional_id,client_id,plan_id,stripe_customer_account_id,stripe_subscription_id,stripe_checkout_session_id,checkout_nonce,status,usage_allowed,current_period_end";
+
+type SubscriptionRow = {
+  id: string;
+  professional_id: string;
+  client_id: string;
+  plan_id: string;
+  stripe_customer_account_id: string | null;
+  stripe_subscription_id: string | null;
+  stripe_checkout_session_id?: string | null;
+  checkout_nonce?: string | null;
+  status: string;
+  usage_allowed?: boolean;
+  current_period_end?: string | null;
+};
+type WebhookRow = { id: string; status: string; created_at: string; attempts: number };
+type PaymentTransactionRow = {
+  id: string;
+  amount_cents: number;
+  application_fee_amount: number | null;
+  metadata: Record<string, unknown> | null;
+  status?: string;
+};
+
+// Eventos v1 de direct charges vivem na conta conectada. Eventos v2 da
+// plataforma (Accounts v2 / portal) vivem na conta da plataforma. Nunca misturar.
+const CONNECT_EVENT_TYPES = new Set([
+  "checkout.session.completed",
+  "invoice.created",
+  "invoice.paid",
+  "invoice.payment_failed",
+  "customer.subscription.updated",
+  "customer.subscription.deleted",
+  "payment_method.attached",
+  "payment_method.detached",
+]);
+const PLATFORM_EVENT_TYPES = new Set([
+  "v2.core.account.updated",
+  "v2.core.account[configuration.merchant].capability_status_updated",
+  "v2.core.account[configuration.customer].updated",
+  "billing_portal.configuration.created",
+  "billing_portal.configuration.updated",
+  "billing_portal.session.created",
+]);
+const WEBHOOK_CLAIM_STALE_MS = 2 * 60 * 1000;
+
+export class StripeBillingError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+function env(name: string): string | undefined {
+  return typeof process === "undefined" ? undefined : process.env[name];
+}
+
+function requireEnv(name: string): string {
+  const value = env(name);
+  if (!value) throw new StripeBillingError(500, `Configuração ${name} não foi fornecida.`);
+  return value;
+}
+
+function jsonResponse(payload: unknown, status = 200): Response {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+  });
+}
+
+let stripePromise: Promise<Stripe> | undefined;
+
+function getStripe(): Promise<Stripe> {
+  if (!stripePromise) {
+    stripePromise = Promise.resolve(
+      new Stripe(requireEnv(STRIPE_API_KEY), {
+        // Cloudflare Workers não tem socket Node; usa o fetch nativo.
+        httpClient: Stripe.createFetchHttpClient(),
+      }),
+    );
+  }
+  return stripePromise;
+}
+
+function baseUrl(): string {
+  return requireEnv("SUPABASE_URL").replace(/\/$/, "");
+}
+
+/** cliente REST de service_role, sem depender dos tipos gerados do Supabase. */
+async function rest<T>(
+  table: string,
+  params: Record<string, string> = {},
+  init: { method?: string; body?: unknown; prefer?: string } = {},
+): Promise<T | null> {
+  const key = requireEnv("SUPABASE_SERVICE_ROLE_KEY");
+  const url = new URL(`${baseUrl()}/rest/v1/${table}`);
+  for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
+
+  const headers: Record<string, string> = {
+    apikey: key,
+    "content-type": "application/json",
+  };
+  // sb_secret_* são opacos: não devem virar Bearer JWT.
+  if (!key.startsWith("sb_secret_") && !key.startsWith("sb_publishable_")) {
+    headers.authorization = `Bearer ${key}`;
+  }
+  if (init.prefer) headers.prefer = init.prefer;
+
+  const response = await fetch(url, {
+    method: init.method ?? "GET",
+    headers,
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(`Supabase REST ${table} falhou (${response.status}): ${detail.slice(0, 300)}`);
+  }
+  const text = await response.text();
+  return text ? (JSON.parse(text) as T) : null;
+}
+
+async function restList<T>(table: string, params: Record<string, string> = {}): Promise<T[]> {
+  const rows = await rest<unknown[]>(table, params);
+  return Array.isArray(rows) ? (rows as T[]) : [];
+}
+
+async function restOne<T>(table: string, params: Record<string, string> = {}): Promise<T | null> {
+  const rows = await restList<T>(table, { ...params, limit: "1" });
+  return rows[0] ?? null;
+}
+
+async function updateRow(table: string, id: string, body: Record<string, unknown>): Promise<void> {
+  await rest(table, { id: `eq.${id}` }, { method: "PATCH", body, prefer: "return=minimal" });
+}
+
+async function insertRow(
+  table: string,
+  body: Record<string, unknown>,
+  prefer = "return=minimal",
+): Promise<void> {
+  await rest(table, {}, { method: "POST", body, prefer });
+}
+
+/**
+ * INSERT ... ON CONFLICT DO NOTHING RETURNING *, via PostgREST.
+ * Retorna a linha apenas para quem venceu a inserção; em conflito, retorna null.
+ * É essa operação atômica que garante uma única execução por event_id.
+ */
+async function insertIfAbsent<T>(table: string, body: Record<string, unknown>): Promise<T | null> {
+  const rows = await rest<unknown[]>(
+    table,
+    {},
+    {
+      method: "POST",
+      body,
+      prefer: "return=representation,resolution=ignore-duplicates",
+    },
+  );
+  return Array.isArray(rows) && rows.length > 0 ? (rows[0] as T) : null;
+}
+
+async function authenticatedProfessional(request: Request): Promise<ProfessionalRow> {
+  const authorization = request.headers.get("authorization") ?? "";
+  const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  if (!token) throw new StripeBillingError(401, "Entre na sua conta para continuar.");
+
+  const { data, error } = await supabaseAdmin.auth.getUser(token);
+  if (error || !data.user) throw new StripeBillingError(401, "Sessão inválida. Entre novamente.");
+
+  const pro = await restOne<ProfessionalRow>("profissionais", {
+    select: "id,slug,business_name,user_id",
+    user_id: `eq.${data.user.id}`,
+  });
+  if (!pro) throw new StripeBillingError(403, "Perfil do estabelecimento não encontrado.");
+  return pro;
+}
+
+function requireAccountForPro(row: StripeAccountRow | null): StripeAccountRow {
+  if (!row?.charges_enabled) {
+    throw new StripeBillingError(
+      403,
+      "Conclua a configuração Stripe Connect antes de publicar ou vender planos.",
+    );
+  }
+  return row;
+}
+
+async function getAccountForPro(professionalId: string): Promise<StripeAccountRow | null> {
+  return restOne<StripeAccountRow>("stripe_accounts", {
+    select: "*",
+    professional_id: `eq.${professionalId}`,
+  });
+}
+
+function siteUrl(request: Request): string {
+  const configured = env("APP_SITE_URL");
+  return (configured ?? new URL(request.url).origin).replace(/\/$/, "");
+}
+
+function assertSameOrigin(request: Request): void {
+  const origin = request.headers.get("origin");
+  if (!origin) return;
+  if (origin !== new URL(siteUrl(request)).origin) {
+    throw new StripeBillingError(403, "Origem da requisição não autorizada.");
+  }
+}
+
+async function readJson(request: Request): Promise<Record<string, unknown>> {
+  try {
+    const body = await request.json();
+    return body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+  } catch {
+    throw new StripeBillingError(400, "Corpo JSON inválido.");
+  }
+}
+
+function sixDigitCode(): string {
+  const bytes = crypto.getRandomValues(new Uint32Array(1));
+  return String(bytes[0] % 1_000_000).padStart(6, "0");
+}
+
+function mapSubscriptionStatus(value: string): string {
+  const allowed = [
+    "incomplete",
+    "trialing",
+    "active",
+    "past_due",
+    "canceled",
+    "unpaid",
+    "incomplete_expired",
+  ];
+  return allowed.includes(value) ? value : "incomplete";
+}
+
+function unixToIso(value: number | null | undefined): string | null {
+  return typeof value === "number" ? new Date(value * 1000).toISOString() : null;
+}
+
+// ---------------------------------------------------------------------------
+// Connect: criar conta e link de onboarding (Stripe-hosted)
+// ---------------------------------------------------------------------------
+
+export async function handleStripeConnectStart(request: Request): Promise<Response> {
+  if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
+  const pro = await authenticatedProfessional(request);
+  const stripe = await getStripe();
+  let account = await getAccountForPro(pro.id);
+
+  if (!account) {
+    const body = await readJson(request).catch((): Record<string, unknown> => ({}));
+    const entityType = body.entity_type === "company" ? "company" : "individual";
+    const created = await stripe.v2.core.accounts.create({
+      contact_email: typeof body.contact_email === "string" ? body.contact_email : undefined,
+      display_name: pro.business_name,
+      // Modelo escolhido: Stripe é merchant of record e responde por taxas
+      // e perdas. "express" exigiria fees/losses = application, transferindo
+      // essa responsabilidade para a plataforma — por isso usamos "full".
+      dashboard: "full",
+      identity: { country: "BR", entity_type: entityType },
+      configuration: {
+        merchant: {
+          capabilities: {
+            card_payments: { requested: true },
+            boleto_payments: { requested: true },
+            pix_payments: { requested: true },
+          },
+        },
+      },
+      // Obrigatório ao adicionar "configuration.merchant" (Accounts v2) e
+      // imutável depois: Stripe cobra as taxas e absorve saldo negativo.
+      defaults: {
+        currency: "brl",
+        responsibilities: {
+          fees_collector: "stripe",
+          losses_collector: "stripe",
+        },
+      },
+      metadata: { professional_id: pro.id },
+    });
+    await insertRow("stripe_accounts", {
+      professional_id: pro.id,
+      stripe_account_id: created.id,
+      account_status: "onboarding",
+      metadata: {},
+    });
+    account = await getAccountForPro(pro.id);
+  }
+
+  if (!account) throw new StripeBillingError(500, "Não foi possível localizar a conta Connect.");
+
+  const refreshUrl = `${siteUrl(request)}/app/configuracoes?stripe=refresh`;
+  const returnUrl = `${siteUrl(request)}/app/configuracoes?stripe=return`;
+  const link = await stripe.v2.core.accountLinks.create({
+    account: account.stripe_account_id,
+    use_case: {
+      type: "account_onboarding",
+      account_onboarding: {
+        refresh_url: refreshUrl,
+        return_url: returnUrl,
+        collection_options: { fields: "eventually_due" },
+      },
+    },
+  });
+
+  return jsonResponse({ url: link.url, accountId: account.stripe_account_id });
+}
+
+export async function handleStripeConnectStatus(request: Request): Promise<Response> {
+  if (request.method !== "GET") return jsonResponse({ error: "method_not_allowed" }, 405);
+  const pro = await authenticatedProfessional(request);
+  const account = await getAccountForPro(pro.id);
+  if (!account) return jsonResponse({ connected: false, status: "not_connected" });
+
+  const stripe = await getStripe();
+  const current = await stripe.v2.core.accounts.retrieve(account.stripe_account_id, {
+    include: ["requirements", "configuration.merchant"],
+  });
+  const merchant = (
+    current as unknown as {
+      configuration?: { merchant?: { capabilities?: Record<string, { status?: string }> } };
+    }
+  ).configuration?.merchant;
+  const cardStatus = merchant?.capabilities?.card_payments?.status ?? "inactive";
+  const chargesEnabled = cardStatus === "active";
+  const requirements = (current as unknown as { requirements?: unknown }).requirements ?? {};
+  const status = chargesEnabled ? "active" : "onboarding";
+
+  await updateRow("stripe_accounts", account.id, {
+    account_status: status,
+    charges_enabled: chargesEnabled,
+    payouts_enabled: chargesEnabled,
+    details_submitted: Boolean(
+      (current as unknown as { details_submitted?: boolean }).details_submitted,
+    ),
+    requirements,
+    ...(status === "active" && !account.connected_at
+      ? { connected_at: new Date().toISOString() }
+      : {}),
+  });
+
+  return jsonResponse({
+    connected: true,
+    status,
+    chargesEnabled,
+    applicationFeeAmount: account.saas_application_fee_amount ?? 0,
+  });
+}
+
+export async function handleStripeFeeUpdate(request: Request): Promise<Response> {
+  if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
+  const pro = await authenticatedProfessional(request);
+  const account = await getAccountForPro(pro.id);
+  if (!account) throw new StripeBillingError(404, "Conta Connect não encontrada.");
+  const body = await readJson(request);
+  const amount = body.amount_cents;
+  if (typeof amount !== "number" || !Number.isInteger(amount) || amount < 0 || amount > 100_000) {
+    throw new StripeBillingError(400, "Informe a comissão em centavos (0 a 100000).");
+  }
+  await updateRow("stripe_accounts", account.id, { saas_application_fee_amount: amount });
+  return jsonResponse({ ok: true, amount_cents: amount });
+}
+
+// ---------------------------------------------------------------------------
+// Produto/Price e Customer Portal
+// ---------------------------------------------------------------------------
+
+function intervalFor(periodicity: string | null): "month" | "year" {
+  return periodicity === "annually" || periodicity === "yearly" ? "year" : "month";
+}
+
+async function configurePortal(
+  stripe: Stripe,
+  account: StripeAccountRow,
+  professionalName: string,
+): Promise<string> {
+  const priced = await restList<{ stripe_product_id: string; stripe_price_id: string }>("planos", {
+    select: "stripe_product_id,stripe_price_id",
+    professional_id: `eq.${account.professional_id}`,
+    stripe_price_id: "not.is.null",
+    stripe_product_id: "not.is.null",
+    is_active: "eq.true",
+  });
+
+  const products = priced.map((row) => ({
+    product: row.stripe_product_id,
+    prices: [row.stripe_price_id],
+  }));
+
+  const configuration = await stripe.billingPortal.configurations.create(
+    {
+      business_profile: { headline: professionalName },
+      features: {
+        invoice_history: { enabled: true },
+        payment_method_update: { enabled: true },
+        subscription_cancel: { enabled: true, mode: "immediately" },
+        subscription_update: {
+          enabled: products.length > 0,
+          default_allowed_updates: ["price"],
+          products,
+          proration_behavior: "create_prorations",
+        },
+      },
+      metadata: { professional_id: account.professional_id },
+    },
+    { stripeAccount: account.stripe_account_id },
+  );
+
+  await updateRow("stripe_accounts", account.id, { portal_configuration_id: configuration.id });
+  return configuration.id;
+}
+
+export async function handleStripePublishPlans(request: Request): Promise<Response> {
+  if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
+  const pro = await authenticatedProfessional(request);
+  const account = requireAccountForPro(await getAccountForPro(pro.id));
+  const stripe = await getStripe();
+  const body = await readJson(request).catch((): Record<string, unknown> => ({}));
+
+  const params: Record<string, string> = {
+    select:
+      "id,professional_id,name,price_cents,periodicity,stripe_product_id,stripe_price_id,is_active",
+    professional_id: `eq.${pro.id}`,
+    is_active: "eq.true",
+  };
+  if (Array.isArray(body.plan_ids) && body.plan_ids.length > 0) {
+    params.id = `in.(${body.plan_ids.filter((id): id is string => typeof id === "string").join(",")})`;
+  }
+  const plans = await restList<PlanRow>("planos", params);
+  let created = 0;
+
+  for (const plan of plans) {
+    if (!Number.isInteger(plan.price_cents) || plan.price_cents <= 0) continue;
+    const periodicity = plan.periodicity ?? "monthly";
+    const interval = intervalFor(periodicity);
+
+    let productId = plan.stripe_product_id;
+    if (!productId) {
+      const product = await stripe.products.create(
+        {
+          name: plan.name,
+          description: undefined,
+          metadata: { professional_id: pro.id, plan_id: plan.id },
+        },
+        { stripeAccount: account.stripe_account_id },
+      );
+      productId = product.id;
+    }
+
+    let priceId = plan.stripe_price_id;
+    let needsNewPrice = !priceId;
+    if (priceId) {
+      try {
+        const price = await stripe.prices.retrieve(priceId, undefined, {
+          stripeAccount: account.stripe_account_id,
+        });
+        needsNewPrice =
+          price.unit_amount !== plan.price_cents || price.recurring?.interval !== interval;
+      } catch {
+        needsNewPrice = true;
+      }
+    }
+    if (needsNewPrice) {
+      const price = await stripe.prices.create(
+        {
+          product: productId,
+          unit_amount: plan.price_cents,
+          currency: "brl",
+          recurring: { interval },
+          metadata: { professional_id: pro.id, plan_id: plan.id },
+        },
+        { stripeAccount: account.stripe_account_id },
+      );
+      priceId = price.id;
+      created += 1;
+    }
+
+    await updateRow("planos", plan.id, {
+      stripe_product_id: productId,
+      stripe_price_id: priceId,
+      periodicity,
+    });
+  }
+
+  const configurationId = await configurePortal(stripe, account, pro.business_name);
+  return jsonResponse({ ok: true, pricesCreated: created, portalConfigurationId: configurationId });
+}
+
+export async function handleStripePortalSession(request: Request): Promise<Response> {
+  if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
+  assertSameOrigin(request);
+  const body = await readJson(request);
+  const subscriptionId = body.subscription_id;
+  const code = typeof body.code === "string" ? body.code.replace(/\D/g, "") : "";
+  if (typeof subscriptionId !== "string" || !/^[0-9a-f-]{36}$/i.test(subscriptionId)) {
+    throw new StripeBillingError(400, "Assinatura inválida.");
+  }
+  if (!/^[0-9]{6}$/.test(code)) throw new StripeBillingError(400, "Código de acesso inválido.");
+
+  const subscription = await restOne<SubscriptionRow>("customer_subscriptions", {
+    select: SUBSCRIPTION_SELECT,
+    id: `eq.${subscriptionId}`,
+  });
+  if (!subscription?.stripe_customer_account_id) {
+    throw new StripeBillingError(404, "Assinatura Stripe não encontrada.");
+  }
+  const client = await restOne<ClientRow>("clientes", {
+    select: "id,access_code,name,phone",
+    id: `eq.${subscription.client_id}`,
+    access_code: `eq.${code}`,
+  });
+  if (!client) throw new StripeBillingError(403, "Código de acesso incorreto.");
+
+  const account = requireAccountForPro(await getAccountForPro(subscription.professional_id));
+  const pro = await restOne<ProfessionalRow>("profissionais", {
+    select: "id,slug,business_name,user_id",
+    id: `eq.${subscription.professional_id}`,
+  });
+  if (!pro) throw new StripeBillingError(404, "Estabelecimento não encontrado.");
+
+  const stripe = await getStripe();
+  const session = await stripe.billingPortal.sessions.create(
+    {
+      customer_account: subscription.stripe_customer_account_id,
+      return_url: `${siteUrl(request)}/p/${pro.slug}?portal=return`,
+      ...(account.portal_configuration_id
+        ? { configuration: account.portal_configuration_id }
+        : {}),
+    },
+    { stripeAccount: account.stripe_account_id },
+  );
+
+  return jsonResponse({ url: session.url });
+}
+
+// ---------------------------------------------------------------------------
+// Checkout hospedado da assinatura do cliente final
+// ---------------------------------------------------------------------------
+
+/** Sessão anterior ainda utilizável: evita criar outra em cliques repetidos. */
+async function reusableCheckoutSession(
+  stripe: Stripe,
+  accountId: string,
+  sessionId: string | null | undefined,
+): Promise<{ id: string; url: string } | null> {
+  if (!sessionId || !/^cs_(test|live)_/.test(sessionId)) return null;
+  try {
+    const session = await stripe.checkout.sessions.retrieve(sessionId, undefined, {
+      stripeAccount: accountId,
+    });
+    const notExpired = !session.expires_at || session.expires_at > Math.floor(Date.now() / 1000);
+    if (session.status === "open" && notExpired && session.url) {
+      return { id: session.id, url: session.url };
+    }
+  } catch {
+    // ID inválido ou sessão indisponível: a nova tentativa deve criar outra.
+  }
+  return null;
+}
+
+/**
+ * nonce compartilhado por requisições simultâneas. Somente quem consegue a
+ * atualização condicional troca o nonce; todos passam a usar o mesmo valor na
+ * chave de idempotência da Checkout Session.
+ */
+async function claimCheckoutNonce(
+  subscription: SubscriptionRow,
+  forceNew: boolean,
+): Promise<{ subscription: SubscriptionRow; nonce: string }> {
+  const currentNonce = subscription.checkout_nonce;
+  if (
+    !forceNew &&
+    currentNonce &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(currentNonce)
+  ) {
+    return { subscription, nonce: currentNonce };
+  }
+
+  const filter: Record<string, string> = { id: `eq.${subscription.id}` };
+  if (forceNew && currentNonce) filter.checkout_nonce = `eq.${currentNonce}`;
+  else filter.checkout_nonce = "is.null";
+
+  await rest("customer_subscriptions", filter, {
+    method: "PATCH",
+    prefer: "return=minimal",
+    body: { checkout_nonce: crypto.randomUUID(), stripe_checkout_session_id: null },
+  });
+  const current = await findSubscriptionByLocalId(subscription.id);
+  if (!current?.checkout_nonce) {
+    throw new StripeBillingError(500, "Não foi possível preparar o checkout da assinatura.");
+  }
+  return { subscription: current, nonce: current.checkout_nonce };
+}
+
+export async function handleStripeCheckout(request: Request): Promise<Response> {
+  if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
+  assertSameOrigin(request);
+  const body = await readJson(request);
+  const planId = body.plan_id;
+  const name = typeof body.name === "string" ? body.name.trim() : "";
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  const phone = typeof body.phone === "string" ? normalizeBRNumber(body.phone) : "";
+
+  if (typeof planId !== "string" || !/^[0-9a-f-]{36}$/i.test(planId)) {
+    throw new StripeBillingError(400, "Plano inválido.");
+  }
+  if (name.length < 3 || name.length > 120) {
+    throw new StripeBillingError(400, "Informe seu nome completo.");
+  }
+  if (!/^[0-9]{10,11}$/.test(phone)) {
+    throw new StripeBillingError(400, "Informe um WhatsApp válido.");
+  }
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    throw new StripeBillingError(400, "E-mail inválido.");
+  }
+
+  const plan = await restOne<PlanRow>("planos", {
+    select:
+      "id,professional_id,name,price_cents,periodicity,stripe_product_id,stripe_price_id,is_active",
+    id: `eq.${planId}`,
+    is_active: "eq.true",
+  });
+  if (!plan?.stripe_price_id) {
+    throw new StripeBillingError(404, "Este plano ainda não está disponível para assinatura.");
+  }
+
+  const account = requireAccountForPro(await getAccountForPro(plan.professional_id));
+  const pro = await restOne<ProfessionalRow>("profissionais", {
+    select: "id,slug,business_name,user_id",
+    id: `eq.${plan.professional_id}`,
+  });
+  if (!pro) throw new StripeBillingError(404, "Estabelecimento não encontrado.");
+
+  let client = await restOne<ClientRow>("clientes", {
+    select: "id,access_code,name,phone",
+    professional_id: `eq.${pro.id}`,
+    phone: `eq.${phone}`,
+  });
+  if (!client) {
+    const id = crypto.randomUUID();
+    const accessCode = sixDigitCode();
+    await insertRow(
+      "clientes",
+      {
+        id,
+        professional_id: pro.id,
+        name,
+        phone,
+        email: email || null,
+        access_code: accessCode,
+      },
+      "return=minimal,resolution=ignore-duplicates",
+    );
+    // Outra requisição pode ter criado o mesmo telefone no intervalo: relê.
+    client = await restOne<ClientRow>("clientes", {
+      select: "id,access_code,name,phone",
+      professional_id: `eq.${pro.id}`,
+      phone: `eq.${phone}`,
+    });
+    if (!client) client = { id, access_code: accessCode, name, phone };
+  }
+
+  const subscriptionTuple = {
+    professional_id: `eq.${pro.id}`,
+    client_id: `eq.${client.id}`,
+    plan_id: `eq.${plan.id}`,
+  };
+  let subscription = await restOne<SubscriptionRow>("customer_subscriptions", {
+    select: SUBSCRIPTION_SELECT,
+    ...subscriptionTuple,
+  });
+  if (!subscription) {
+    const id = crypto.randomUUID();
+    await insertRow(
+      "customer_subscriptions",
+      {
+        id,
+        professional_id: pro.id,
+        client_id: client.id,
+        plan_id: plan.id,
+        status: "incomplete",
+      },
+      "return=minimal,resolution=ignore-duplicates",
+    );
+    // Outra requisição pode ter criado a mesma tupla no intervalo: reler sempre
+    // pelo tuple único e usar o ID que realmente existe no banco. Continuar com
+    // o UUID local geraria uma Checkout Session órfã apontando para linha inexistente.
+    subscription = await restOne<SubscriptionRow>("customer_subscriptions", {
+      select: SUBSCRIPTION_SELECT,
+      ...subscriptionTuple,
+    });
+    if (!subscription) {
+      throw new StripeBillingError(500, "Não foi possível localizar a assinatura local.");
+    }
+  }
+
+  if (subscription.status === "active" || subscription.status === "trialing") {
+    throw new StripeBillingError(400, "Você já possui uma assinatura ativa deste plano.");
+  }
+
+  const stripe = await getStripe();
+  const reusable = await reusableCheckoutSession(
+    stripe,
+    account.stripe_account_id,
+    subscription.stripe_checkout_session_id,
+  );
+  if (reusable) return jsonResponse({ url: reusable.url, sessionId: reusable.id });
+
+  const { subscription: readySubscription, nonce } = await claimCheckoutNonce(
+    subscription,
+    Boolean(subscription.stripe_checkout_session_id),
+  );
+  subscription = readySubscription;
+
+  let customerAccountId = subscription.stripe_customer_account_id;
+  if (!customerAccountId) {
+    const [givenName, ...family] = name.split(/\s+/);
+    // Duas requisições simultâneas para a mesma assinatura devem retornar a
+    // mesma Account v2 — a chave de idempotência evita objeto órfão na Stripe.
+    const customerAccount = await stripe.v2.core.accounts.create(
+      {
+        contact_email: email || undefined,
+        display_name: name,
+        identity: {
+          country: "BR",
+          entity_type: "individual",
+          individual: { given_name: givenName, surname: family.join(" ") || undefined },
+        },
+        configuration: { customer: {} },
+        metadata: {
+          professional_id: pro.id,
+          client_id: client.id,
+          plan_id: plan.id,
+          subscription_id: subscription.id,
+        },
+      },
+      {
+        stripeAccount: account.stripe_account_id,
+        idempotencyKey: `agendai-customer-${subscription.id}`,
+      },
+    );
+    customerAccountId = customerAccount.id;
+    // Somente a primeira requisição pode gravar o vínculo; as demais relem a
+    // linha e usam o ID que venceu a condição.
+    const linked = await rest<unknown[]>(
+      "customer_subscriptions",
+      {
+        id: `eq.${subscription.id}`,
+        stripe_customer_account_id: "is.null",
+      },
+      {
+        method: "PATCH",
+        prefer: "return=representation",
+        body: { stripe_customer_account_id: customerAccountId },
+      },
+    );
+    if (!Array.isArray(linked) || linked.length === 0) {
+      const current = await findSubscriptionByLocalId(subscription.id);
+      if (!current?.stripe_customer_account_id) {
+        throw new StripeBillingError(500, "Não foi possível vincular a conta do cliente.");
+      }
+      customerAccountId = current.stripe_customer_account_id;
+    }
+  }
+
+  const fee = account.saas_application_fee_amount ?? 0;
+  // Idempotência também no Checkout: um duplo clique não gera duas sessões.
+  const session = await stripe.checkout.sessions.create(
+    {
+      mode: "subscription",
+      ui_mode: "hosted",
+      customer_account: customerAccountId,
+      client_reference_id: subscription.id,
+      line_items: [{ price: plan.stripe_price_id, quantity: 1 }],
+      subscription_data: {
+        metadata: {
+          professional_id: pro.id,
+          client_id: client.id,
+          plan_id: plan.id,
+          subscription_id: subscription.id,
+          saas_application_fee_amount: String(fee),
+        },
+      },
+      metadata: { subscription_id: subscription.id, professional_id: pro.id },
+      success_url: `${siteUrl(request)}/p/${pro.slug}?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${siteUrl(request)}/p/${pro.slug}?checkout=cancel`,
+    },
+    {
+      stripeAccount: account.stripe_account_id,
+      idempotencyKey: `agendai-checkout-${subscription.id}-${nonce}`,
+    },
+  );
+
+  await updateRow("customer_subscriptions", subscription.id, {
+    stripe_checkout_session_id: session.id,
+  });
+
+  return jsonResponse({ url: session.url, sessionId: session.id });
+}
+
+// ---------------------------------------------------------------------------
+// Webhook: assinatura verificada + idempotência
+// ---------------------------------------------------------------------------
+
+async function claimEvent(
+  id: string,
+  type: string,
+  payload: Record<string, unknown>,
+): Promise<"claimed" | "duplicate" | "busy"> {
+  const now = new Date().toISOString();
+  const staleBefore = new Date(Date.now() - WEBHOOK_CLAIM_STALE_MS).toISOString();
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    // 1) INSERT ... ON CONFLICT DO NOTHING RETURNING: apenas um vencedor.
+    const inserted = await insertIfAbsent<WebhookRow>("webhook_events", {
+      provider: "stripe",
+      event_id: id,
+      type,
+      payload,
+      status: "processing",
+      attempts: 1,
+      created_at: now,
+    });
+    if (inserted) return "claimed";
+
+    const existing = await restOne<WebhookRow>("webhook_events", {
+      select: "id,status,created_at,attempts",
+      provider: "eq.stripe",
+      event_id: `eq.${id}`,
+    });
+    // A linha pode ter sido excluída entre o INSERT e o SELECT.
+    if (!existing) continue;
+    if (existing.status === "processed") return "duplicate";
+    if (
+      existing.status === "processing" &&
+      Date.parse(existing.created_at) > Date.parse(staleBefore)
+    ) {
+      return "busy";
+    }
+
+    // 2) Reprocessamento: transição condicional. Somente quem altera o status
+    //    (failed/received/processing antigo) é dono da execução.
+    const claimed = await rest<unknown[]>(
+      "webhook_events",
+      {
+        id: `eq.${existing.id}`,
+        status: "in.(failed,processing,received,reprocessed)",
+        ...(existing.status === "processing" ? { created_at: `lt.${staleBefore}` } : {}),
+      },
+      {
+        method: "PATCH",
+        prefer: "return=representation",
+        body: {
+          status: "processing",
+          attempts: Number(existing.attempts ?? 0) + 1,
+          last_error: null,
+          created_at: now,
+        },
+      },
+    );
+    if (Array.isArray(claimed) && claimed.length > 0) return "claimed";
+
+    // Outra execução venceu a transição enquanto líamos a linha.
+    const after = await restOne<WebhookRow>("webhook_events", {
+      select: "id,status,created_at,attempts",
+      provider: "eq.stripe",
+      event_id: `eq.${id}`,
+    });
+    return after?.status === "processed" ? "duplicate" : "busy";
+  }
+  throw new StripeBillingError(500, "Não foi possível reivindicar o evento Stripe.");
+}
+
+async function finishEvent(id: string, status: "processed" | "failed", error?: string) {
+  // attempts já foi incrementado no claim; aqui só fechamos o ciclo.
+  await rest(
+    "webhook_events",
+    { provider: "eq.stripe", event_id: `eq.${id}` },
+    {
+      method: "PATCH",
+      prefer: "return=minimal",
+      body: {
+        status,
+        processed_at: status === "processed" ? new Date().toISOString() : null,
+        last_error: error?.slice(0, 400) ?? null,
+      },
+    },
+  );
+}
+
+function stripeIdFrom(value: unknown): string | null {
+  if (typeof value === "string") return value;
+  if (value && typeof value === "object" && "id" in value) {
+    const id = (value as { id?: unknown }).id;
+    return typeof id === "string" ? id : null;
+  }
+  return null;
+}
+
+async function findSubscriptionByStripeId(id: string): Promise<SubscriptionRow | null> {
+  return restOne<SubscriptionRow>("customer_subscriptions", {
+    select: SUBSCRIPTION_SELECT,
+    stripe_subscription_id: `eq.${id}`,
+  });
+}
+
+async function findSubscriptionByLocalId(id: string): Promise<SubscriptionRow | null> {
+  return restOne<SubscriptionRow>("customer_subscriptions", {
+    select: SUBSCRIPTION_SELECT,
+    id: `eq.${id}`,
+  });
+}
+
+/** Nunca loga IDs de conta, assinatura ou cliente: apenas o tipo do evento. */
+function logTenantMismatch(type: string): void {
+  console.warn("[stripe webhook] tenant_mismatch_ignored", type);
+}
+
+/**
+ * A conta do evento é a fonte da verdade para o estabelecimento. Um metadata
+ * forjado dentro de uma conta conectada não pode apontar para assinatura de
+ * outro tenant.
+ */
+async function belongsToEventAccount(
+  row: SubscriptionRow | null,
+  accountId: string | undefined,
+): Promise<boolean> {
+  if (!row || !accountId) return false;
+  const account = await getAccountForPro(row.professional_id);
+  return account?.stripe_account_id === accountId;
+}
+
+/**
+ * Quando a linha local só foi encontrada pelo metadata do invoice/sessão,
+ * confirma o vínculo buscando a Subscription dentro da conta do evento.
+ */
+async function remoteSubscriptionMatches(
+  stripe: Stripe,
+  subscriptionId: string | null | undefined,
+  accountId: string | undefined,
+  row: SubscriptionRow,
+): Promise<boolean> {
+  if (!subscriptionId || !accountId) return false;
+  try {
+    const current = await stripe.subscriptions.retrieve(subscriptionId, undefined, {
+      stripeAccount: accountId,
+    });
+    const remoteLocalId =
+      typeof current.metadata?.subscription_id === "string"
+        ? current.metadata.subscription_id
+        : null;
+    // Se a Stripe não devolver o metadata, a validação da conta já é suficiente.
+    return !remoteLocalId || remoteLocalId === row.id;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Validação usada por todos os eventos de assinatura/pagamento: a conta do
+ * evento precisa ser a conta conectada dona da linha local. Quando a linha foi
+ * encontrada só pelo metadata, a Subscription é buscada dentro da conta do
+ * evento para confirmar o vínculo.
+ */
+async function trustedSubscriptionRow(
+  stripe: Stripe,
+  subscriptionId: string | null | undefined,
+  accountId: string | undefined,
+  row: SubscriptionRow | null,
+  type: string,
+): Promise<SubscriptionRow | null> {
+  if (!(await belongsToEventAccount(row, accountId))) {
+    logTenantMismatch(type);
+    return null;
+  }
+  if (!subscriptionId) {
+    logTenantMismatch(type);
+    return null;
+  }
+  const byStripeId = await findSubscriptionByStripeId(subscriptionId);
+  if (byStripeId?.id === row?.id) return row;
+  if (!(await remoteSubscriptionMatches(stripe, subscriptionId, accountId, row!))) {
+    logTenantMismatch(type);
+    return null;
+  }
+  return row;
+}
+
+async function findInvoiceTransaction(invoiceId: string): Promise<PaymentTransactionRow | null> {
+  return restOne<PaymentTransactionRow>("payment_transactions", {
+    select: "id,amount_cents,application_fee_amount,metadata,status",
+    provider: "eq.stripe",
+    provider_payment_id: `eq.${invoiceId}`,
+  });
+}
+
+/** API 2026+: o período fica no item da assinatura, não na raiz. */
+function periodFromSubscription(subscription: Stripe.Subscription): {
+  start: number | null;
+  end: number | null;
+} {
+  const item = subscription.items?.data?.[0];
+  return { start: item?.current_period_start ?? null, end: item?.current_period_end ?? null };
+}
+
+/** API 2026+: invoice.subscription migrou para parent.subscription_details. */
+function subscriptionIdFromInvoice(invoice: Stripe.Invoice): string | null {
+  return stripeIdFrom(invoice.parent?.subscription_details?.subscription);
+}
+
+/**
+ * metadata da assinatura é um snapshot imutável no invoice. Permite encontrar a
+ * linha local mesmo se checkout.session.completed ainda não chegou (out-of-order).
+ */
+function localSubscriptionIdFromInvoice(invoice: Stripe.Invoice): string | null {
+  const id = invoice.parent?.subscription_details?.metadata?.subscription_id;
+  return typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id) ? id : null;
+}
+
+function feeFromInvoiceMetadata(invoice: Stripe.Invoice): number | null {
+  const raw = invoice.parent?.subscription_details?.metadata?.saas_application_fee_amount;
+  const value = typeof raw === "string" ? Number(raw) : typeof raw === "number" ? raw : NaN;
+  return Number.isInteger(value) && value >= 0 ? value : null;
+}
+
+async function findRowForInvoice(
+  invoice: Stripe.Invoice,
+  subscriptionId: string | null,
+): Promise<SubscriptionRow | null> {
+  if (subscriptionId) {
+    const byStripeId = await findSubscriptionByStripeId(subscriptionId);
+    if (byStripeId) return byStripeId;
+  }
+  const localId = localSubscriptionIdFromInvoice(invoice);
+  return localId ? findSubscriptionByLocalId(localId) : null;
+}
+
+async function syncPeriod(stripe: Stripe, subscriptionId: string, accountId: string) {
+  const subscription = await stripe.subscriptions.retrieve(subscriptionId, undefined, {
+    stripeAccount: accountId,
+  });
+  const row = await findSubscriptionByStripeId(subscriptionId);
+  if (!row || !(await belongsToEventAccount(row, accountId))) {
+    logTenantMismatch("syncPeriod");
+    return;
+  }
+
+  const { start, end } = periodFromSubscription(subscription);
+  await updateRow("customer_subscriptions", row.id, {
+    status: mapSubscriptionStatus(subscription.status),
+    current_period_start: unixToIso(start),
+    current_period_end: unixToIso(end),
+    cancel_at: unixToIso(subscription.cancel_at),
+    canceled_at: unixToIso(subscription.canceled_at),
+    usage_allowed: subscription.status === "active" || subscription.status === "trialing",
+  });
+
+  if (typeof start === "number" && typeof end === "number" && end > start) {
+    const services = await restList<{ servico_id: string; quantidade: number }>("plano_servicos", {
+      select: "servico_id,quantidade",
+      plan_id: `eq.${row.plan_id}`,
+    });
+    const allowances = Object.fromEntries(
+      services.map((service) => [service.servico_id, service.quantidade]),
+    );
+    await rest(
+      "subscription_periods",
+      {},
+      {
+        method: "POST",
+        prefer: "return=minimal,resolution=ignore-duplicates",
+        body: {
+          subscription_id: row.id,
+          period_start: new Date(start * 1000).toISOString(),
+          period_end: new Date(end * 1000).toISOString(),
+          allowances,
+          status: "open",
+        },
+      },
+    );
+  }
+}
+
+async function processStripeEvent(stripe: Stripe, event: Stripe.Event): Promise<void> {
+  const accountId = event.account ?? undefined;
+
+  switch (event.type) {
+    case "checkout.session.completed": {
+      const session = event.data.object as Stripe.Checkout.Session;
+      if (session.mode !== "subscription" || !accountId) return;
+      const localId = session.metadata?.subscription_id ?? session.client_reference_id;
+      const subscriptionId = stripeIdFrom(session.subscription);
+      if (!localId || !subscriptionId) return;
+      const row = await findSubscriptionByLocalId(localId);
+      // A conta da sessão precisa ser a mesma do estabelecimento da linha local.
+      const trusted = await trustedSubscriptionRow(
+        stripe,
+        subscriptionId,
+        accountId,
+        row,
+        event.type,
+      );
+      if (!trusted) return;
+      const customerAccountId = stripeIdFrom(session.customer_account);
+      // Pode haver uma tentativa antiga (expirada) e uma nova para a mesma
+      // assinatura local. Ambas são válidas desde que pertençam ao mesmo tenant;
+      // apenas não sobrescrevemos o ID da sessão mais recente.
+      const sessionLocalId = session.client_reference_id ?? session.metadata?.subscription_id;
+      if (sessionLocalId && sessionLocalId !== trusted.id) {
+        logTenantMismatch(event.type);
+        return;
+      }
+      if (
+        customerAccountId &&
+        trusted.stripe_customer_account_id &&
+        trusted.stripe_customer_account_id !== customerAccountId
+      ) {
+        logTenantMismatch(event.type);
+        return;
+      }
+      // Não escrever status fixo: se invoice.paid chegou primeiro, "trialing"
+      // reverteria um estado "active". O status vem sempre do Stripe.
+      const keepLatestSession =
+        Boolean(trusted.stripe_checkout_session_id) &&
+        trusted.stripe_checkout_session_id !== session.id;
+      await updateRow("customer_subscriptions", trusted.id, {
+        stripe_subscription_id: subscriptionId,
+        stripe_customer_account_id: customerAccountId ?? trusted.stripe_customer_account_id,
+        ...(keepLatestSession ? {} : { stripe_checkout_session_id: session.id }),
+      });
+      await syncPeriod(stripe, subscriptionId, accountId);
+      return;
+    }
+
+    case "invoice.created": {
+      const invoice = event.data.object as Stripe.Invoice;
+      if (!accountId) return;
+      const subscriptionId = subscriptionIdFromInvoice(invoice);
+      if (!subscriptionId) return;
+      const candidate = await findRowForInvoice(invoice, subscriptionId);
+      const row = await trustedSubscriptionRow(
+        stripe,
+        subscriptionId,
+        accountId,
+        candidate,
+        event.type,
+      );
+      if (!row) return;
+      const account = await getAccountForPro(row.professional_id);
+      const amountDue = typeof invoice.amount_due === "number" ? invoice.amount_due : 0;
+      // Preferir o snapshot gravado no checkout (metadata da assinatura); só
+      // usar a configuração atual se a fatura não trouxer esse valor.
+      const configuredFee =
+        feeFromInvoiceMetadata(invoice) ?? account?.saas_application_fee_amount ?? 0;
+      // Nunca aplicar comissão maior que a fatura. O valor efetivo é o snapshot
+      // usado depois em invoice.paid — não a configuração atual do estabelecimento.
+      const appliedFee = Math.max(0, Math.min(configuredFee, amountDue));
+
+      let transaction = await findInvoiceTransaction(invoice.id);
+      if (!transaction) {
+        transaction = await insertIfAbsent<PaymentTransactionRow>("payment_transactions", {
+          provider: "stripe",
+          provider_payment_id: invoice.id,
+          professional_id: row.professional_id,
+          subscription_type: "customer",
+          subscription_id: row.id,
+          amount_cents: amountDue,
+          application_fee_amount: appliedFee,
+          currency: "BRL",
+          status: "pending",
+          kind: "subscription",
+          metadata: {
+            invoice_id: invoice.id,
+            fee_applied: false,
+            ...(configuredFee > appliedFee ? { fee_capped: true } : {}),
+          },
+        });
+        if (!transaction) transaction = await findInvoiceTransaction(invoice.id);
+      }
+      if (!transaction || transaction.status === "confirmed") return;
+
+      // Evita reaplicar se uma tentativa anterior já conseguiu atualizar a fatura.
+      if (appliedFee > 0 && transaction.metadata?.fee_applied !== true) {
+        await stripe.invoices.update(
+          invoice.id,
+          { application_fee_amount: appliedFee },
+          { stripeAccount: accountId },
+        );
+        await updateRow("payment_transactions", transaction.id, {
+          metadata: {
+            invoice_id: invoice.id,
+            fee_applied: true,
+            application_fee_amount: appliedFee,
+            ...(configuredFee > appliedFee ? { fee_capped: true } : {}),
+          },
+        });
+      }
+      return;
+    }
+
+    case "invoice.paid": {
+      const invoice = event.data.object as Stripe.Invoice;
+      if (!accountId) return;
+      const subscriptionId = subscriptionIdFromInvoice(invoice);
+      const candidate = await findRowForInvoice(invoice, subscriptionId);
+      const row = await trustedSubscriptionRow(
+        stripe,
+        subscriptionId,
+        accountId,
+        candidate,
+        event.type,
+      );
+      if (!row) return;
+      const transaction = await findInvoiceTransaction(invoice.id);
+      // Snapshot gravado em invoice.created. Nunca usar a comissão atual do DB.
+      const appliedFee = transaction?.application_fee_amount ?? 0;
+
+      // Status real da assinatura, sem "active" fixo: cobre eventos fora de ordem.
+      await syncPeriod(stripe, subscriptionId!, accountId);
+
+      const confirmed = {
+        amount_cents: invoice.amount_paid ?? invoice.amount_due ?? 0,
+        application_fee_amount: appliedFee,
+        status: "confirmed",
+        metadata: { invoice_id: invoice.id, fee_source: "invoice_created_snapshot" },
+      };
+      if (transaction) {
+        await updateRow("payment_transactions", transaction.id, confirmed);
+      } else {
+        // Fatura paga sem invoice.created processado: registrar sem comissão.
+        await insertRow("payment_transactions", {
+          provider: "stripe",
+          provider_payment_id: invoice.id,
+          professional_id: row?.professional_id ?? null,
+          subscription_type: "customer",
+          subscription_id: row?.id ?? null,
+          currency: "BRL",
+          kind: "subscription",
+          ...confirmed,
+        });
+      }
+      return;
+    }
+
+    case "invoice.payment_failed": {
+      const invoice = event.data.object as Stripe.Invoice;
+      if (!accountId) return;
+      const subscriptionId = subscriptionIdFromInvoice(invoice);
+      const candidate = await findRowForInvoice(invoice, subscriptionId);
+      const row = await trustedSubscriptionRow(
+        stripe,
+        subscriptionId,
+        accountId,
+        candidate,
+        event.type,
+      );
+      if (!row) return;
+      await updateRow("customer_subscriptions", row.id, {
+        status: "past_due",
+        usage_allowed: false,
+      });
+      return;
+    }
+
+    case "customer.subscription.updated":
+    case "customer.subscription.deleted": {
+      const subscription = event.data.object as Stripe.Subscription;
+      if (!accountId) return;
+      const subscriptionId = subscription.id;
+      let candidate = await findSubscriptionByStripeId(subscriptionId);
+      const localId = subscription.metadata?.subscription_id;
+      if (!candidate && localId) candidate = await findSubscriptionByLocalId(localId);
+      const row = await trustedSubscriptionRow(
+        stripe,
+        subscriptionId,
+        accountId,
+        candidate,
+        event.type,
+      );
+      if (!row) return;
+      await updateRow("customer_subscriptions", row.id, {
+        stripe_subscription_id: subscriptionId,
+        status: mapSubscriptionStatus(subscription.status),
+        usage_allowed: subscription.status === "active" || subscription.status === "trialing",
+      });
+      await syncPeriod(stripe, subscriptionId, accountId);
+      return;
+    }
+
+    case "payment_method.attached":
+    case "payment_method.detached":
+      // Auditoria sem PII: só o tipo do evento. O estado real fica no Stripe.
+      return;
+
+    default:
+      return;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Retorno do Checkout: o estado real vem do Stripe, nunca da URL
+// ---------------------------------------------------------------------------
+
+export async function handleStripeCheckoutStatus(request: Request): Promise<Response> {
+  if (request.method !== "GET") return jsonResponse({ error: "method_not_allowed" }, 405);
+  const url = new URL(request.url);
+  const sessionId = url.searchParams.get("session_id") ?? "";
+  const slug = url.searchParams.get("slug") ?? "";
+  if (!/^cs_(test|live)_[A-Za-z0-9]+$/.test(sessionId) || !slug) {
+    throw new StripeBillingError(400, "Sessão de checkout inválida.");
+  }
+
+  const pro = await restOne<ProfessionalRow>("profissionais", {
+    select: "id,slug,business_name,user_id",
+    slug: `eq.${slug}`,
+  });
+  if (!pro) throw new StripeBillingError(404, "Sessão de checkout não encontrada.");
+  const account = await getAccountForPro(pro.id);
+  if (!account) throw new StripeBillingError(404, "Conta Connect não encontrada.");
+
+  const stripe = await getStripe();
+  // Consultar a sessão direto no Stripe: não depender do webhook ter gravado
+  // stripe_checkout_session_id evita falso erro logo após o retorno.
+  const session = await stripe.checkout.sessions.retrieve(sessionId, undefined, {
+    stripeAccount: account.stripe_account_id,
+  });
+  const stripeSubscriptionId = stripeIdFrom(session.subscription);
+  const localId = session.client_reference_id ?? session.metadata?.subscription_id;
+  const subscription = localId
+    ? await findSubscriptionByLocalId(localId)
+    : stripeSubscriptionId
+      ? await findSubscriptionByStripeId(stripeSubscriptionId)
+      : null;
+  if (!subscription || subscription.professional_id !== pro.id) {
+    throw new StripeBillingError(404, "Sessão de checkout não encontrada.");
+  }
+  // A sessão é buscada dentro da conta do estabelecimento; o ID local nela
+  // precisa apontar para esta assinatura. Sessões antigas da mesma assinatura
+  // continuam válidas para mostrar o estado real do pagamento.
+
+  let status = mapSubscriptionStatus(subscription.status);
+  let usageAllowed = Boolean(subscription.usage_allowed);
+  let currentPeriodEnd: string | null = subscription.current_period_end ?? null;
+  if (stripeSubscriptionId) {
+    const current = await stripe.subscriptions.retrieve(stripeSubscriptionId, undefined, {
+      stripeAccount: account.stripe_account_id,
+    });
+    status = mapSubscriptionStatus(current.status);
+    usageAllowed = current.status === "active" || current.status === "trialing";
+    currentPeriodEnd = unixToIso(periodFromSubscription(current).end);
+  }
+
+  return jsonResponse({
+    status,
+    paymentStatus: session.payment_status,
+    usageAllowed,
+    currentPeriodEnd,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Webhooks: um endpoint por escopo, cada um com seu próprio secret
+// ---------------------------------------------------------------------------
+
+type WebhookScope = "connected" | "platform";
+
+async function handleWebhook(request: Request, scope: WebhookScope): Promise<Response> {
+  if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
+  const secret = requireEnv(
+    scope === "connected" ? CONNECT_WEBHOOK_SECRET : PLATFORM_WEBHOOK_SECRET,
+  );
+  const signature = request.headers.get("stripe-signature");
+  if (!signature) throw new StripeBillingError(400, "Assinatura do webhook ausente.");
+
+  const raw = await request.text();
+  const stripe = await getStripe();
+  const cryptoProvider = Stripe.createSubtleCryptoProvider();
+
+  // O parse inicial serve apenas para escolher o método de verificação;
+  // id/tipo/idempotência vêm sempre do objeto verificado abaixo.
+  let looksLikeV2 = false;
+  try {
+    const probe = JSON.parse(raw) as { type?: unknown };
+    looksLikeV2 = typeof probe.type === "string" && probe.type.startsWith("v2.");
+  } catch {
+    throw new StripeBillingError(400, "Evento Stripe inválido.");
+  }
+
+  let snapshot: Stripe.Event | null = null;
+  let eventId: string;
+  let type: string;
+  let payload: Record<string, unknown> = {};
+
+  if (looksLikeV2) {
+    // Eventos thin da plataforma (Accounts v2): nunca processam pagamentos.
+    if (scope !== "platform") return jsonResponse({ received: true, ignored: true });
+    const notification = await stripe.parseEventNotificationAsync(
+      raw,
+      signature,
+      secret,
+      undefined,
+      cryptoProvider,
+    );
+    eventId = notification.id;
+    type = notification.type;
+    if (!PLATFORM_EVENT_TYPES.has(type) && !type.startsWith("v2.core.account")) {
+      return jsonResponse({ received: true, ignored: true });
+    }
+    payload = {
+      object_id: (notification as unknown as { object?: { id?: unknown } }).object?.id ?? null,
+    };
+  } else {
+    snapshot = await stripe.webhooks.constructEventAsync(
+      raw,
+      signature,
+      secret,
+      undefined,
+      cryptoProvider,
+    );
+    eventId = snapshot.id;
+    type = snapshot.type;
+    // Nunca misturar: eventos v1 de direct charge só no endpoint conectado;
+    // eventos v1 da plataforma (portal) só no endpoint da plataforma.
+    const allowed = scope === "connected" ? CONNECT_EVENT_TYPES : PLATFORM_EVENT_TYPES;
+    if (!allowed.has(type)) return jsonResponse({ received: true, ignored: true });
+    if (scope === "connected" && !snapshot.account) {
+      return jsonResponse({ received: true, ignored: true });
+    }
+    const object = (snapshot.data as unknown as { object?: { id?: unknown } })?.object;
+    payload = { object_id: object?.id ?? null, account: snapshot.account ?? null };
+  }
+
+  const claimed = await claimEvent(eventId, type, payload);
+  if (claimed === "duplicate") return jsonResponse({ received: true, duplicate: true });
+  // 200 para "em processamento": outra entrega já está cuidando do evento e
+  // um 500 aqui geraria retries desnecessários.
+  if (claimed === "busy") return jsonResponse({ received: true, busy: true });
+
+  try {
+    if (scope === "connected" && snapshot) await processStripeEvent(stripe, snapshot);
+    // Endpoint da plataforma apenas registra o evento (estado consultado sob demanda).
+    await finishEvent(eventId, "processed");
+    return jsonResponse({ received: true });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "erro desconhecido";
+    await finishEvent(eventId, "failed", message);
+    console.error("[stripe webhook]", scope, type, error);
+    return jsonResponse({ error: "webhook_processing_failed" }, 500);
+  }
+}
+
+/** Eventos v1 de direct charges (conta conectada). */
+export function handleStripeWebhook(request: Request): Promise<Response> {
+  return handleWebhook(request, "connected");
+}
+
+/** Eventos da plataforma, inclusive Accounts v2 (thin events). */
+export function handleStripePlatformWebhook(request: Request): Promise<Response> {
+  return handleWebhook(request, "platform");
+}
+
+/** Usado apenas pelo /api/diagnostics, sem expor valores. */
+export function stripeConfigStatus(): Record<string, boolean> {
+  return {
+    STRIPE_SECRET_KEY: Boolean(env(STRIPE_API_KEY)),
+    STRIPE_WEBHOOK_SECRET: Boolean(env(CONNECT_WEBHOOK_SECRET)),
+    STRIPE_PLATFORM_WEBHOOK_SECRET: Boolean(env(PLATFORM_WEBHOOK_SECRET)),
+  };
+}

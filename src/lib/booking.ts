@@ -170,7 +170,9 @@ export function zonedMonthBounds(
   month: number,
   timeZone?: string | null,
 ): { start: Date; end: Date } {
-  return zonedDayBounds(year, month, 1, timeZone);
+  const first = zonedDayBounds(year, month, 1, timeZone);
+  const next = zonedDayBounds(year, month + 1, 1, timeZone);
+  return { start: first.start, end: next.start };
 }
 
 /** Dia de hoje no fuso informado, como "AAAA-MM-DD". */
@@ -191,13 +193,9 @@ export function minuteInTimeZone(d: Date, timeZone?: string | null): number {
 /** Dia da semana (0=Dom) da data civil em determinado fuso IANA. */
 export function weekdayInTimeZone(d: Date, timeZone?: string | null): number {
   if (!isValidTimeZone(timeZone)) return d.getDay();
-  return zonedTimeToDate(
-    d.getFullYear(),
-    d.getMonth() + 1,
-    d.getDate(),
-    12 * 60,
-    timeZone,
-  ).getUTCDay();
+  const key = zonedDateKey(d, timeZone);
+  const [year, month, day] = key.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day, 12)).getUTCDay();
 }
 
 /** Hora civil (0–23) de um instante em determinado fuso IANA. */

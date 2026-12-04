@@ -6,6 +6,23 @@ import { accessLog, auditLog } from "./lib/audit";
 import { buildTooManyResponse, clientIp, GLOBAL_LIMIT, rateLimitRequest } from "./lib/rate-limit";
 import { verifyTurnstile } from "./lib/turnstile";
 import { setPublicRuntimeEnv } from "./lib/runtime-env";
+import {
+  handleStripeCheckout,
+  handleStripeCheckoutStatus,
+  handleStripeConnectStart,
+  handleStripeConnectStatus,
+  handleStripeFeeUpdate,
+  handleStripePortalSession,
+  handleStripePlatformWebhook,
+  handleStripePublishPlans,
+  handleStripeWebhook,
+  stripeConfigStatus,
+  StripeBillingError,
+} from "./lib/stripe-billing.server";
+import {
+  handleSubscriptionBenefits,
+  handleSubscriptionBooking,
+} from "./lib/subscription-booking.server";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -97,6 +114,9 @@ function mergeWorkerEnv(env: unknown) {
     "SUPABASE_SERVICE_ROLE_KEY",
     "TURNSTILE_SITE_KEY",
     "TURNSTILE_SECRET_KEY",
+    "STRIPE_SECRET_KEY",
+    "STRIPE_WEBHOOK_SECRET",
+    "STRIPE_PLATFORM_WEBHOOK_SECRET",
   ]) {
     if (bindings[key] && !process.env[key]) process.env[key] = bindings[key];
   }
@@ -188,6 +208,49 @@ async function handlePasswordCheck(request: Request): Promise<Response> {
   }
 }
 
+async function dispatchStripeRoute(request: Request, pathname: string): Promise<Response> {
+  try {
+    switch (pathname) {
+      case "/api/stripe/connect/start":
+        return await handleStripeConnectStart(request);
+      case "/api/stripe/connect/status":
+        return await handleStripeConnectStatus(request);
+      case "/api/stripe/connect/fee":
+        return await handleStripeFeeUpdate(request);
+      case "/api/stripe/plans/publish":
+        return await handleStripePublishPlans(request);
+      case "/api/stripe/checkout":
+        return await handleStripeCheckout(request);
+      case "/api/stripe/portal":
+        return await handleStripePortalSession(request);
+      case "/api/stripe/checkout-status":
+        return await handleStripeCheckoutStatus(request);
+      case "/api/stripe/webhook":
+        return await handleStripeWebhook(request);
+      case "/api/stripe/platform-webhook":
+        return await handleStripePlatformWebhook(request);
+      case "/api/subscriptions/benefits":
+        return await handleSubscriptionBenefits(request);
+      case "/api/subscriptions/book":
+        return await handleSubscriptionBooking(request);
+      default:
+        return jsonResponse({ error: "not_found" }, 404);
+    }
+  } catch (error) {
+    const known = error instanceof StripeBillingError;
+    const status = known ? error.status : 500;
+    console.error("[stripe]", pathname, error);
+    // Nunca devolve detalhe interno. 5xx recebe mensagem genérica e clara.
+    const message =
+      status >= 500
+        ? "Serviço temporariamente indisponível. Tente novamente em instantes."
+        : known
+          ? error.message
+          : "Não foi possível concluir a solicitação.";
+    return jsonResponse({ error: message }, status);
+  }
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     mergeWorkerEnv(env);
@@ -201,6 +264,17 @@ export default {
 
     try {
       const url = new URL(request.url);
+
+      // Webhooks Stripe verificam assinatura própria e não devem compartilhar
+      // o limitador por IP do Worker (Stripe dispara de vários IPs). Há um
+      // endpoint por escopo: contas conectadas e conta da plataforma.
+      if (
+        url.pathname === "/api/stripe/webhook" ||
+        url.pathname === "/api/stripe/platform-webhook"
+      ) {
+        return withSecurityHeaders(await dispatchStripeRoute(request, url.pathname));
+      }
+
       const limited = rateLimitRequest(request, GLOBAL_LIMIT);
       if (!limited.ok) {
         const response = withSecurityHeaders(buildTooManyResponse(limited.retryAfterMs));
@@ -238,9 +312,17 @@ export default {
               TURNSTILE_SITE_KEY: Boolean(process.env.TURNSTILE_SITE_KEY),
               TURNSTILE_SECRET_KEY: Boolean(process.env.TURNSTILE_SECRET_KEY),
               APP_SITE_URL: Boolean(process.env.APP_SITE_URL),
+              ...stripeConfigStatus(),
             },
           }),
         );
+      }
+
+      if (
+        url.pathname.startsWith("/api/stripe/") ||
+        url.pathname.startsWith("/api/subscriptions/")
+      ) {
+        return withSecurityHeaders(await dispatchStripeRoute(request, url.pathname));
       }
 
       if (url.pathname === "/api/turnstile-verify") {

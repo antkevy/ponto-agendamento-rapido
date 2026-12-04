@@ -17,11 +17,14 @@ export type Database = {
       agendamentos: {
         Row: {
           access_code: string | null
+          billing_source: string
           client_email: string | null
           client_id: string | null
           client_name: string
           client_phone: string
+          covered_amount_cents: number
           created_at: string
+          customer_subscription_id: string | null
           employee_id: string | null
           ends_at: string
           id: string
@@ -29,6 +32,7 @@ export type Database = {
           notes: string | null
           professional_id: string
           service_id: string
+          service_list_price_cents: number | null
           service_snapshot_name: string
           service_snapshot_price_cents: number
           starts_at: string
@@ -37,11 +41,14 @@ export type Database = {
         }
         Insert: {
           access_code?: string | null
+          billing_source?: string
           client_email?: string | null
           client_id?: string | null
           client_name: string
           client_phone: string
+          covered_amount_cents?: number
           created_at?: string
+          customer_subscription_id?: string | null
           employee_id?: string | null
           ends_at: string
           id?: string
@@ -49,6 +56,7 @@ export type Database = {
           notes?: string | null
           professional_id: string
           service_id: string
+          service_list_price_cents?: number | null
           service_snapshot_name: string
           service_snapshot_price_cents?: number
           starts_at: string
@@ -57,11 +65,14 @@ export type Database = {
         }
         Update: {
           access_code?: string | null
+          billing_source?: string
           client_email?: string | null
           client_id?: string | null
           client_name?: string
           client_phone?: string
+          covered_amount_cents?: number
           created_at?: string
+          customer_subscription_id?: string | null
           employee_id?: string | null
           ends_at?: string
           id?: string
@@ -69,6 +80,7 @@ export type Database = {
           notes?: string | null
           professional_id?: string
           service_id?: string
+          service_list_price_cents?: number | null
           service_snapshot_name?: string
           service_snapshot_price_cents?: number
           starts_at?: string
@@ -521,6 +533,45 @@ export type Database = {
             columns: ["professional_id"]
             isOneToOne: false
             referencedRelation: "profissionais"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      plano_servicos: {
+        Row: {
+          created_at: string
+          id: string
+          plan_id: string
+          quantidade: number
+          servico_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          plan_id: string
+          quantidade?: number
+          servico_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          plan_id?: string
+          quantidade?: number
+          servico_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plano_servicos_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "planos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "plano_servicos_servico_id_fkey"
+            columns: ["servico_id"]
+            isOneToOne: false
+            referencedRelation: "servicos"
             referencedColumns: ["id"]
           },
         ]
@@ -992,6 +1043,23 @@ export type Database = {
           service_name: string
           starts_at: string
           status: Database["public"]["Enums"]["appointment_status"]
+        }[]
+      }
+      lookup_client_subscriptions: {
+        Args: { _code: string; _contact: string }
+        Returns: {
+          cancel_at: string | null
+          client_name: string
+          current_period_end: string | null
+          current_period_start: string | null
+          id: string
+          plan_name: string
+          plan_periodicity: string
+          plan_price_cents: number
+          professional_business_name: string
+          professional_id: string
+          professional_slug: string
+          status: string
         }[]
       }
       session_is_compliant: { Args: never; Returns: boolean }

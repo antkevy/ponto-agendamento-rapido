@@ -36,6 +36,13 @@ import { publicRuntimeEnv } from "@/lib/runtime-env";
 import { copyText } from "@/lib/clipboard";
 import { isValidPhoneBR } from "@/lib/phone";
 import {
+  bookWithSubscription,
+  getCheckoutStatus,
+  getSubscriptionBenefits,
+  startPlanCheckout,
+  type SubscriptionBenefit,
+} from "@/lib/stripe-api";
+import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -51,6 +58,7 @@ import {
   Sparkles,
   Tag,
   ShieldCheck,
+  Info,
   CalendarCheck2,
   Calendar as CalendarIcon,
   CalendarX,
@@ -61,6 +69,8 @@ import {
   Copy,
   MousePointerClick,
   ShoppingBag,
+  CreditCard,
+  Gift,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -246,6 +256,10 @@ type Produto = {
 
 type Step = "landing" | "service" | "employee" | "when" | "form" | "done";
 
+function subscriptionBenefitKey(item: SubscriptionBenefit): string {
+  return `${item.subscriptionId}:${item.serviceId}`;
+}
+
 function BookingPage() {
   const { pro } = Route.useLoaderData();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -272,10 +286,49 @@ function BookingPage() {
   const [when, setWhen] = useState<Date | null>(null);
   const [confirmedId, setConfirmedId] = useState<string | null>(null);
   const [confirmedCode, setConfirmedCode] = useState<string | null>(null);
+  const [confirmedBenefit, setConfirmedBenefit] = useState<string | null>(null);
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [step]);
+
+  // Retorno do Checkout hospedado / portal do Stripe. O parâmetro da URL é
+  // apenas um sinal de retorno: o estado real é consultado no Stripe.
+  type ReturnNotice =
+    { kind: "success"; sessionId: string } | { kind: "cancelled" } | { kind: "portal" };
+  const [returnNotice, setReturnNotice] = useState<ReturnNotice | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const checkoutStatus = params.get("checkout");
+    if (checkoutStatus === "success") {
+      const sessionId = params.get("session_id") ?? "";
+      if (sessionId) setReturnNotice({ kind: "success", sessionId });
+    } else if (checkoutStatus === "cancel" || checkoutStatus === "cancelled") {
+      setReturnNotice({ kind: "cancelled" });
+    } else if (params.get("portal") === "return") {
+      setReturnNotice({ kind: "portal" });
+    }
+    if (params.has("checkout") || params.has("portal")) {
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  }, []);
+
+  const checkoutReturn = useQuery({
+    queryKey: ["checkout-return", returnNotice?.kind === "success" ? returnNotice.sessionId : null],
+    enabled: returnNotice?.kind === "success",
+    queryFn: () => {
+      if (returnNotice?.kind !== "success") throw new Error("Sessão inválida.");
+      return getCheckoutStatus(returnNotice.sessionId, pro.slug);
+    },
+    retry: 1,
+  });
+
+  useEffect(() => {
+    if (checkoutReturn.data?.usageAllowed) {
+      toast.success("Assinatura confirmada e ativa no Stripe.");
+    }
+  }, [checkoutReturn.data?.usageAllowed]);
 
   const { data: planos, isLoading: loadingPlanos } = useQuery({
     queryKey: ["public-planos", pro.id],
@@ -290,6 +343,24 @@ function BookingPage() {
       return (data ?? []) as Plano[];
     },
   });
+
+  const activePlanIds = useMemo(() => (planos ?? []).map((p) => p.id), [planos]);
+  const { data: planoServicos } = useQuery({
+    queryKey: ["public-plano-servicos", pro.id, activePlanIds.join(",")],
+    enabled: activePlanIds.length > 0,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from(db.planoServicos)
+        .select("servico_id,plan_id,quantidade")
+        .in("plan_id", activePlanIds);
+      if (error) throw error;
+      return (data ?? []) as { servico_id: string; plan_id: string; quantidade: number }[];
+    },
+  });
+  const eligibleServiceIds = useMemo(
+    () => new Set((planoServicos ?? []).map((item) => item.servico_id)),
+    [planoServicos],
+  );
 
   const { data: services, isLoading: loadingServices } = useQuery({
     queryKey: ["public-services", pro.id],
@@ -396,6 +467,7 @@ function BookingPage() {
       setWhen(null);
       setConfirmedId(null);
       setConfirmedCode(null);
+      setConfirmedBenefit(null);
       setStep("landing");
     }
   }
@@ -475,6 +547,61 @@ function BookingPage() {
       </header>
 
       <main className="max-w-4xl mx-auto px-4 py-6 sm:py-8">
+        {returnNotice && (
+          <div
+            role="status"
+            className={`mb-4 flex items-start gap-2 rounded-xl border p-4 text-sm animate-ui-slide-up ${
+              returnNotice.kind === "success" && checkoutReturn.data?.usageAllowed
+                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                : returnNotice.kind === "cancelled" || checkoutReturn.isError
+                  ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                  : "border-border bg-muted/40 text-foreground"
+            }`}
+          >
+            {returnNotice.kind === "success" ? (
+              checkoutReturn.isFetching ? (
+                <>
+                  <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>Confirmando sua assinatura diretamente no Stripe...</span>
+                </>
+              ) : checkoutReturn.isError ? (
+                <>
+                  <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>
+                    Não foi possível confirmar automaticamente. Consulte sua assinatura em
+                    &quot;Meus agendamentos&quot; com seu WhatsApp e código de acesso.
+                  </span>
+                </>
+              ) : checkoutReturn.data?.usageAllowed ? (
+                <>
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>Assinatura ativa! Seu plano já pode ser usado nos agendamentos.</span>
+                </>
+              ) : (
+                <>
+                  <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>
+                    Pagamento registrado, mas a assinatura ainda não está ativa (status:{" "}
+                    {checkoutReturn.data?.status ?? "indefinido"}). Aguarde a confirmação do Stripe.
+                  </span>
+                </>
+              )
+            ) : returnNotice.kind === "cancelled" ? (
+              <>
+                <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>Checkout cancelado. Nenhuma cobrança foi realizada.</span>
+              </>
+            ) : (
+              <>
+                <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  Você voltou do portal do Stripe. Confira o estado da sua assinatura em &quot;Meus
+                  agendamentos&quot;.
+                </span>
+              </>
+            )}
+          </div>
+        )}
         {step !== "landing" && step !== "service" && step !== "done" && (
           <button
             onClick={goBack}
@@ -713,6 +840,11 @@ function BookingPage() {
                                 <p className="text-xs text-muted-foreground inline-flex items-center gap-1 mt-2">
                                   <Clock className="h-3.5 w-3.5" /> {s.duration_minutes} min
                                 </p>
+                                {eligibleServiceIds.has(s.id) && (
+                                  <p className="mt-1 text-[11px] font-semibold ui-accent-text inline-flex items-center gap-1">
+                                    <Gift className="h-3 w-3" /> Incluído em plano
+                                  </p>
+                                )}
                               </div>
                               <div className="shrink-0 text-right">
                                 <p className="text-base font-black tracking-tight ui-accent-text">
@@ -787,6 +919,11 @@ function BookingPage() {
                                   {s.description}
                                 </p>
                               )}
+                              {eligibleServiceIds.has(s.id) && (
+                                <p className="text-[11px] font-semibold ui-accent-text inline-flex items-center gap-1">
+                                  <Gift className="h-3 w-3" /> Incluído em plano
+                                </p>
+                              )}
                             </div>
                           </button>
                           <button
@@ -856,6 +993,12 @@ function BookingPage() {
                   </UIButton>
                 </div>
 
+                <UINotice icon={Gift} title="Planos e benefícios">
+                  Serviços incluídos em um plano podem ser agendados sem pagar novamente. Para ver
+                  seus benefícios e utilizações restantes, informe seu WhatsApp e o código de acesso
+                  na etapa de confirmação. O agendamento avulso continua disponível para todos.
+                </UINotice>
+
                 {/* Planos mensais */}
                 {loadingPlanos ? (
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -874,11 +1017,22 @@ function BookingPage() {
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                       {planos.map((p, i) => {
                         const selected = selectedPlan?.id === p.id;
+                        const includedCount = (planoServicos ?? []).filter(
+                          (item) => item.plan_id === p.id,
+                        ).length;
+                        const description = [
+                          p.description,
+                          includedCount > 0
+                            ? `Inclui ${includedCount} serviço(s) em cada ciclo.`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ");
                         return (
                           <SelectableItemCard
                             key={p.id}
                             name={p.name}
-                            description={p.description}
+                            description={description || null}
                             priceCents={p.price_cents}
                             image={p.image_url}
                             chip="Plano mensal"
@@ -1020,9 +1174,10 @@ function BookingPage() {
             employee={employee}
             when={when}
             brand={brand}
-            onDone={(id, code) => {
+            onDone={(id, code, usedBenefit) => {
               setConfirmedId(id);
               setConfirmedCode(code);
+              setConfirmedBenefit(usedBenefit);
               setStep("done");
             }}
           />
@@ -1037,6 +1192,7 @@ function BookingPage() {
             employee={employee}
             when={when}
             accessCode={confirmedCode}
+            usedBenefitName={confirmedBenefit}
             onReset={() => {
               setSelectedServices([]);
               setSelectedProducts([]);
@@ -1045,6 +1201,7 @@ function BookingPage() {
               setWhen(null);
               setConfirmedId(null);
               setConfirmedCode(null);
+              setConfirmedBenefit(null);
               setStep("service");
             }}
           />
@@ -1590,19 +1747,29 @@ function FormStep({
   onDone,
   brand,
 }: {
-  pro: { id: string; business_name: string; address?: string | null; timezone?: string | null };
+  pro: {
+    id: string;
+    slug: string;
+    business_name: string;
+    address?: string | null;
+    timezone?: string | null;
+  };
   selectedServices: Service[];
   selectedProducts: Produto[];
   selectedPlan: Plano | null;
   employee: Employee | null;
   when: Date;
-  onDone: (id: string, accessCode: string) => void;
+  onDone: (id: string, accessCode: string, usedBenefitName: string | null) => void;
   brand: string;
 }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [notes, setNotes] = useState("");
+  // Código de acesso do cliente: sem ele o servidor não revela benefícios.
+  const [accessCodeInput, setAccessCodeInput] = useState("");
+  // A chave inclui a assinatura: um mesmo serviço pode estar em mais de um plano.
+  const [selectedBenefitKey, setSelectedBenefitKey] = useState<string | null>(null);
   // A site key é pública. Pode vir do build (VITE_) ou, em ambientes onde o
   // .env não é editável (Lovable), de um secret lido via /api/site-config.
   const [remoteSiteKey, setRemoteSiteKey] = useState<string | undefined>();
@@ -1631,12 +1798,37 @@ function FormStep({
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaKey, setCaptchaKey] = useState(0);
 
+  // Nenhum benefício é exibido até o servidor validar contato + código.
+  const benefitsQuery = useQuery({
+    queryKey: ["subscription-benefits", pro.slug, phone, accessCodeInput],
+    enabled: isValidPhoneBR(phone) && /^\d{6}$/.test(accessCodeInput),
+    queryFn: () =>
+      getSubscriptionBenefits({ slug: pro.slug, contact: phone, code: accessCodeInput }),
+    retry: 1,
+  });
+  const benefits = useMemo<SubscriptionBenefit[]>(
+    () => benefitsQuery.data?.benefits ?? [],
+    [benefitsQuery.data?.benefits],
+  );
+  const selectedBenefit =
+    benefits.find((item) => subscriptionBenefitKey(item) === selectedBenefitKey) ?? null;
+  const benefitServiceId = selectedBenefit?.serviceId ?? null;
+
+  useEffect(() => {
+    if (
+      selectedBenefitKey &&
+      !benefits.some((item) => subscriptionBenefitKey(item) === selectedBenefitKey)
+    ) {
+      setSelectedBenefitKey(null);
+    }
+  }, [benefits, selectedBenefitKey]);
+
   const combinedPrice = useMemo(
     () =>
-      selectedServices.reduce((a, s) => a + s.price_cents, 0) +
+      selectedServices.reduce((a, s) => a + (s.id === benefitServiceId ? 0 : s.price_cents), 0) +
       selectedProducts.reduce((a, p) => a + p.price_cents, 0) +
       (selectedPlan?.price_cents ?? 0),
-    [selectedServices, selectedProducts, selectedPlan],
+    [selectedServices, selectedProducts, selectedPlan, benefitServiceId],
   );
   const combinedDuration = useMemo(
     () => selectedServices.reduce((a, s) => a + s.duration_minutes, 0),
@@ -1652,6 +1844,43 @@ function FormStep({
       if (!name.trim()) throw new Error("Informe seu nome.");
       if (!isValidPhoneBR(phone))
         throw new Error("Informe um WhatsApp válido no formato (XX) XXXXX-XXXX.");
+      const ends = new Date(when.getTime() + combinedDuration * 60 * 1000);
+
+      // Caminho com assinatura: o servidor valida posse, tenant, período e limite,
+      // e grava agendamento + consumo em uma única transação no banco.
+      if (selectedBenefit) {
+        if (selectedServices.length !== 1 || selectedServices[0].id !== selectedBenefit.serviceId)
+          throw new Error("Selecione apenas o serviço escolhido para usar o benefício.");
+        if (selectedProducts.length > 0 || selectedPlan)
+          throw new Error(
+            "Não é possível combinar benefício do plano com produtos ou nova assinatura.",
+          );
+        if (email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()))
+          throw new Error("Informe um e-mail válido ou deixe em branco.");
+        if (captchaRequired) {
+          if (captchaUnavailable)
+            throw new Error("Verificação de segurança indisponível. Contate o estabelecimento.");
+          if (!captchaToken)
+            throw new Error("Conclua a verificação de segurança antes de continuar.");
+        }
+        return await bookWithSubscription({
+          slug: pro.slug,
+          contact: phone,
+          code: accessCodeInput,
+          subscription_id: selectedBenefit.subscriptionId,
+          service_id: selectedBenefit.serviceId,
+          employee_id: employee?.id ?? null,
+          starts_at: when.toISOString(),
+          ends_at: ends.toISOString(),
+          client_name: name.trim(),
+          client_phone: phone,
+          client_email: email.trim() || undefined,
+          notes: notes.trim() || undefined,
+          captchaToken: captchaToken ?? undefined,
+        });
+      }
+
+      // Agendamento avulso: fluxo original, preservado integralmente.
       if (captchaRequired) {
         if (captchaUnavailable)
           throw new Error("Verificação de segurança indisponível. Contate o estabelecimento.");
@@ -1667,7 +1896,6 @@ function FormStep({
         const result = (await response.json()) as { ok?: boolean };
         if (!result.ok) throw new Error("Verificação de segurança expirada. Tente novamente.");
       }
-      const ends = new Date(when.getTime() + combinedDuration * 60 * 1000);
       const appointmentId = crypto.randomUUID();
       // Código de confirmação: prova de posse para consultar/cancelar depois
       const accessCode = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(
@@ -1717,10 +1945,12 @@ function FormStep({
       if (error) throw error;
       return { id: appointmentId, accessCode };
     },
-    onSuccess: ({ id, accessCode }) => onDone(id, accessCode),
+    onSuccess: ({ id, accessCode }) => onDone(id, accessCode, selectedBenefit?.planName ?? null),
     onError: (e: Error) => {
       const msg =
-        e.message.includes("no_overlap_confirmed") || e.message.includes("exclusion")
+        e.message.includes("no_overlap_confirmed") ||
+        e.message.includes("no_conflito_agendamentos") ||
+        e.message.includes("exclusion")
           ? "Esse horário acabou de ser reservado. Escolha outro."
           : e.message;
       toast.error(msg);
@@ -1729,6 +1959,25 @@ function FormStep({
       setCaptchaToken(null);
       setCaptchaKey((k) => k + 1);
     },
+  });
+
+  const checkout = useMutation({
+    mutationFn: async () => {
+      if (!selectedPlan) throw new Error("Selecione um plano.");
+      if (!name.trim()) throw new Error("Informe seu nome.");
+      if (!isValidPhoneBR(phone))
+        throw new Error("Informe um WhatsApp válido no formato (XX) XXXXX-XXXX.");
+      if (email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()))
+        throw new Error("Informe um e-mail válido ou deixe em branco.");
+      const result = await startPlanCheckout({
+        plan_id: selectedPlan.id,
+        name: name.trim(),
+        phone,
+        email: email.trim() || undefined,
+      });
+      window.location.href = result.url;
+    },
+    onError: (e: Error) => toast.error(e.message),
   });
 
   return (
@@ -1753,6 +2002,8 @@ function FormStep({
             services={selectedServices}
             products={selectedProducts}
             plan={selectedPlan}
+            benefitServiceId={benefitServiceId}
+            benefitLabel={selectedBenefit?.planName ?? null}
             employee={employee}
             when={when}
             businessName={pro.business_name}
@@ -1815,6 +2066,84 @@ function FormStep({
             </div>
           </UICard>
 
+          <div className="card-elevated p-4 space-y-3">
+            <p className="text-sm font-semibold inline-flex items-center gap-2">
+              <Gift className="h-4 w-4 ui-icon-color" /> Usar benefício do plano
+            </p>
+            <UIInput
+              label="Código de acesso (6 dígitos)"
+              icon={Lock}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              value={accessCodeInput}
+              onChange={(e) => setAccessCodeInput(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              placeholder="000000"
+            />
+            {!isValidPhoneBR(phone) || accessCodeInput.length !== 6 ? (
+              <p className="text-xs text-muted-foreground">
+                Informe seu WhatsApp e o código de acesso para consultar benefícios disponíveis.
+              </p>
+            ) : benefitsQuery.isFetching ? (
+              <div className="skeleton h-16" />
+            ) : benefitsQuery.isError ? (
+              <p className="text-xs text-destructive">
+                Não foi possível confirmar seus benefícios agora. Tente novamente.
+              </p>
+            ) : benefits.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                Nenhum benefício disponível para este estabelecimento. Você pode agendar
+                normalmente.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-muted-foreground">
+                  Benefícios confirmados pelo servidor
+                </p>
+                {benefits.map((benefit) => {
+                  const key = subscriptionBenefitKey(benefit);
+                  const active = key === selectedBenefitKey;
+                  const exhausted = benefit.remaining <= 0;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      disabled={exhausted}
+                      onClick={() =>
+                        setSelectedBenefitKey((current) => (current === key ? null : key))
+                      }
+                      className={`w-full min-h-[44px] text-left rounded-xl border p-3 transition-colors disabled:opacity-50 ${
+                        active ? "border-accent bg-accent/10" : "border-border hover:border-accent"
+                      }`}
+                    >
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold truncate">
+                          {benefit.serviceName}
+                        </span>
+                        <span className="text-xs font-bold ui-accent-text shrink-0">
+                          {exhausted ? "Esgotado" : `${benefit.remaining}/${benefit.quantity}`}
+                        </span>
+                      </span>
+                      <span className="block text-xs text-muted-foreground mt-1">
+                        {benefit.planName} · já usadas {benefit.used}
+                        {benefit.currentPeriodEnd &&
+                          ` · até ${new Date(benefit.currentPeriodEnd).toLocaleDateString("pt-BR")}`}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {selectedBenefit && (
+              <UINotice icon={Check} title="Benefício selecionado">
+                Este agendamento usará 1 utilização do plano{" "}
+                <strong>{selectedBenefit.planName}</strong> para{" "}
+                <strong>{selectedBenefit.serviceName}</strong>, sem cobrar o serviço novamente.
+                Mantenha apenas este serviço selecionado no agendamento.
+              </UINotice>
+            )}
+          </div>
+
           {captchaUnavailable && (
             <p role="alert" className="text-sm text-destructive text-center">
               Verificação de segurança não configurada. Não é possível concluir o agendamento.
@@ -1836,8 +2165,35 @@ function FormStep({
             disabled={create.isPending || captchaUnavailable || (captchaRequired && !captchaToken)}
             icon={CalendarCheck2}
           >
-            {create.isPending ? "Confirmando..." : "Confirmar agendamento"}
+            {create.isPending
+              ? "Confirmando..."
+              : benefitServiceId
+                ? "Confirmar com benefício do plano"
+                : "Confirmar agendamento"}
           </UIButton>
+
+          {selectedPlan && (
+            <div className="card-elevated p-4 space-y-3">
+              <p className="text-sm font-semibold inline-flex items-center gap-2">
+                <CreditCard className="h-4 w-4 ui-icon-color" /> Assinatura do plano
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Quer assinar <strong>{selectedPlan.name}</strong>? O pagamento é feito com segurança
+                no Stripe; seus dados de cartão não ficam salvos aqui.
+              </p>
+              <UIButton
+                type="button"
+                size="lg"
+                fullWidth
+                variant="outline"
+                disabled={checkout.isPending || !name.trim() || !isValidPhoneBR(phone)}
+                icon={CreditCard}
+                onClick={() => checkout.mutate()}
+              >
+                {checkout.isPending ? "Abrindo pagamento..." : "Assinar plano com Stripe"}
+              </UIButton>
+            </div>
+          )}
 
           <p className="text-center text-xs text-muted-foreground inline-flex items-start gap-1.5 justify-center w-full">
             <Lock className="h-3.5 w-3.5 shrink-0 mt-px" />
@@ -1859,6 +2215,7 @@ function DoneStep({
   employee,
   when,
   accessCode,
+  usedBenefitName,
   onReset,
 }: {
   pro: { business_name: string; slug: string; timezone?: string | null };
@@ -1868,6 +2225,7 @@ function DoneStep({
   employee: Employee | null;
   when: Date;
   accessCode: string | null;
+  usedBenefitName: string | null;
   onReset: () => void;
 }) {
   const [copied, setCopied] = useState(false);
@@ -1877,18 +2235,16 @@ function DoneStep({
   );
   const combinedPrice = useMemo(
     () =>
-      selectedServices.reduce((a, s) => a + s.price_cents, 0) +
+      selectedServices.reduce((a, s) => a + (usedBenefitName ? 0 : s.price_cents), 0) +
       selectedProducts.reduce((a, p) => a + p.price_cents, 0) +
       (selectedPlan?.price_cents ?? 0),
-    [selectedServices, selectedProducts, selectedPlan],
+    [selectedServices, selectedProducts, selectedPlan, usedBenefitName],
   );
-  const extras =
-    selectedProducts.length > 0 || selectedPlan
-      ? [
-          ...selectedProducts.map((p) => `Produto: ${p.name}`),
-          ...(selectedPlan ? [`Plano mensal: ${selectedPlan.name}`] : []),
-        ]
-      : [];
+  const extras = [
+    ...selectedProducts.map((p) => `Produto: ${p.name}`),
+    ...(selectedPlan ? [`Plano mensal: ${selectedPlan.name}`] : []),
+    ...(usedBenefitName ? [`Benefício usado: ${usedBenefitName}`] : []),
+  ];
   return (
     <section className="text-center py-8 animate-fade-in-up">
       <div className="mx-auto w-20 h-20 rounded-full bg-success/10 grid place-items-center animate-check-in">
@@ -1967,6 +2323,8 @@ function OrderSummary({
   services,
   products,
   plan,
+  benefitServiceId,
+  benefitLabel,
   employee,
   when,
   businessName,
@@ -1976,6 +2334,8 @@ function OrderSummary({
   services: Service[];
   products?: Produto[];
   plan?: Plano | null;
+  benefitServiceId?: string | null;
+  benefitLabel?: string | null;
   employee: Employee | null;
   when?: Date | null;
   businessName?: string | null;
@@ -1983,7 +2343,7 @@ function OrderSummary({
   timeZone?: string | null;
 }) {
   const totalPrice =
-    services.reduce((a, s) => a + s.price_cents, 0) +
+    services.reduce((a, s) => a + (s.id === benefitServiceId ? 0 : s.price_cents), 0) +
     (products ?? []).reduce((a, p) => a + p.price_cents, 0) +
     (plan?.price_cents ?? 0);
   const totalDuration = services.reduce((a, s) => a + s.duration_minutes, 0);
@@ -2026,10 +2386,15 @@ function OrderSummary({
               )}
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-foreground truncate">{s.name}</p>
-                <p className="text-xs text-muted-foreground">{s.duration_minutes} min</p>
+                <p className="text-xs text-muted-foreground">
+                  {s.duration_minutes} min
+                  {s.id === benefitServiceId && benefitLabel && (
+                    <> · incluído no plano {benefitLabel}</>
+                  )}
+                </p>
               </div>
               <span className="text-sm font-bold ui-accent-text shrink-0">
-                {formatBRL(s.price_cents)}
+                {formatBRL(s.id === benefitServiceId ? 0 : s.price_cents)}
               </span>
             </li>
           ))}
