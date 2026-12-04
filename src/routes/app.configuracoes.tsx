@@ -16,6 +16,7 @@ import { AppearanceSettings } from "@/components/appearance-settings";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { SecuritySettings } from "@/components/security-settings";
 import { StripeConnectSettings } from "@/components/stripe-connect-settings";
+import { BookingRulesSettings } from "@/components/booking-rules-settings";
 import type { ProfessionalTheme } from "@/lib/appearance";
 
 export const Route = createFileRoute("/app/configuracoes")({
@@ -144,6 +145,7 @@ function Page() {
               <TabsTrigger value="mensagens">Mensagens</TabsTrigger>
               <TabsTrigger value="apariencia">Aparência</TabsTrigger>
               <TabsTrigger value="pagamentos">Pagamentos</TabsTrigger>
+              <TabsTrigger value="regras">Regras</TabsTrigger>
               <TabsTrigger value="seguranca">Segurança</TabsTrigger>
             </TabsList>
 
@@ -264,6 +266,10 @@ function Page() {
 
             <TabsContent value="pagamentos" className="space-y-6">
               <StripeConnectSettings />
+            </TabsContent>
+
+            <TabsContent value="regras" className="space-y-6">
+              <BookingRulesSettings />
             </TabsContent>
 
             <TabsContent value="seguranca" className="space-y-6">

@@ -20,7 +20,13 @@ const STRIPE_API_KEY = "STRIPE_SECRET_KEY";
 const CONNECT_WEBHOOK_SECRET = "STRIPE_WEBHOOK_SECRET";
 const PLATFORM_WEBHOOK_SECRET = "STRIPE_PLATFORM_WEBHOOK_SECRET";
 
-type ProfessionalRow = { id: string; slug: string; business_name: string; user_id: string };
+type ProfessionalRow = {
+  id: string;
+  slug: string;
+  business_name: string;
+  user_id: string;
+  payment_grace_days?: number | null;
+};
 type StripeAccountRow = {
   id: string;
   professional_id: string;
@@ -40,6 +46,7 @@ type PlanRow = {
   name: string;
   price_cents: number;
   periodicity: string | null;
+  grace_usage_days?: number | null;
   stripe_product_id: string | null;
   stripe_price_id: string | null;
   is_active: boolean;
@@ -53,7 +60,7 @@ type ClientRow = {
   email?: string | null;
 };
 const SUBSCRIPTION_SELECT =
-  "id,professional_id,client_id,plan_id,stripe_customer_account_id,stripe_subscription_id,stripe_checkout_session_id,checkout_nonce,status,usage_allowed,current_period_end,contracted_allowances";
+  "id,professional_id,client_id,plan_id,stripe_customer_account_id,stripe_subscription_id,stripe_checkout_session_id,checkout_nonce,status,usage_allowed,current_period_end,contracted_allowances,contracted_grace_usage_days,contracted_payment_grace_days,billing_review_required,pending_plan_id,pending_plan_effective_at";
 
 type AllowanceMap = Record<string, number>;
 
@@ -71,6 +78,15 @@ type SubscriptionRow = {
   current_period_end?: string | null;
   /** Snapshot {servico_id: quantidade} capturado no checkout. */
   contracted_allowances?: AllowanceMap | null;
+  /** Tolerância de uso (dias) congelada na contratação. */
+  contracted_grace_usage_days?: number | null;
+  /** Tolerância de pagamento (dias) congelada na contratação. */
+  contracted_payment_grace_days?: number | null;
+  /** Disputa aberta: segura novas utilizações até análise administrativa. */
+  billing_review_required?: boolean;
+  /** Troca de plano agendada (aplicada no início do próximo ciclo). */
+  pending_plan_id?: string | null;
+  pending_plan_effective_at?: string | null;
 };
 type WebhookRow = { id: string; status: string; created_at: string; attempts: number };
 type PaymentTransactionRow = {
@@ -92,6 +108,13 @@ const CONNECT_EVENT_TYPES = new Set([
   "customer.subscription.deleted",
   "payment_method.attached",
   "payment_method.detached",
+  // Estornos e disputas: alimentam o controle financeiro (§11).
+  "refund.created",
+  "refund.updated",
+  "charge.refunded",
+  "charge.dispute.created",
+  "charge.dispute.updated",
+  "charge.dispute.closed",
 ]);
 const PLATFORM_EVENT_TYPES = new Set([
   "v2.core.account.updated",
@@ -231,6 +254,149 @@ async function rpcOne<T>(name: string, body: Record<string, unknown>): Promise<T
   return (result as T) ?? null;
 }
 
+// ---------------------------------------------------------------------------
+// Estornos e disputas (§11): o estado vem SEMPRE do Stripe, nunca da intenção.
+// ---------------------------------------------------------------------------
+
+function isoFromUnix(value: number | null | undefined): string | null {
+  return typeof value === "number" ? new Date(value * 1000).toISOString() : null;
+}
+
+/** Estabelecimento dono da conta conectada que enviou o evento. */
+async function professionalIdForAccount(accountId: string): Promise<string | null> {
+  const account = await restOne<{ professional_id: string }>("stripe_accounts", {
+    select: "professional_id",
+    stripe_account_id: `eq.${accountId}`,
+  });
+  return account?.professional_id ?? null;
+}
+
+type PaymentLink = {
+  id: string;
+  professional_id: string | null;
+  subscription_type: string;
+  subscription_id: string | null;
+};
+
+async function paymentLinkForIntent(paymentIntentId: string | null): Promise<PaymentLink | null> {
+  if (!paymentIntentId) return null;
+  return restOne<PaymentLink>("payment_transactions", {
+    select: "id,professional_id,subscription_type,subscription_id",
+    provider: "eq.stripe",
+    provider_payment_id: `eq.${paymentIntentId}`,
+  });
+}
+
+const REFUND_STATUS: Record<string, string> = {
+  succeeded: "succeeded",
+  pending: "pending",
+  failed: "failed",
+  canceled: "canceled",
+};
+
+async function recordRefund(refund: Stripe.Refund, accountId: string): Promise<void> {
+  const professionalId = await professionalIdForAccount(accountId);
+  if (!professionalId) return;
+  const paymentIntentId =
+    typeof refund.payment_intent === "string"
+      ? refund.payment_intent
+      : (refund.payment_intent?.id ?? null);
+  const chargeId = typeof refund.charge === "string" ? refund.charge : (refund.charge?.id ?? null);
+  const link = await paymentLinkForIntent(paymentIntentId);
+  const status = REFUND_STATUS[refund.status ?? ""] ?? "pending";
+
+  await insertRow(
+    "subscription_refunds",
+    {
+      professional_id: professionalId,
+      customer_subscription_id:
+        link?.subscription_type === "customer" ? (link.subscription_id ?? null) : null,
+      payment_transaction_id: link?.id ?? null,
+      original_payment_intent: paymentIntentId,
+      original_charge_id: chargeId,
+      stripe_refund_id: refund.id,
+      stripe_account_id: accountId,
+      amount_cents: refund.amount,
+      currency: (refund.currency ?? "brl").toLowerCase(),
+      reason: refund.reason ?? null,
+      status: "requested",
+      requested_at: isoFromUnix(refund.created) ?? new Date().toISOString(),
+      metadata: {},
+    },
+    "return=minimal,resolution=ignore-duplicates",
+  );
+  // Só o estado confirmado pelo Stripe é gravado; "requested" fica para
+  // estornos iniciados pelo Agendaí ainda sem confirmação.
+  await rest(
+    "subscription_refunds",
+    { stripe_refund_id: `eq.${refund.id}` },
+    {
+      method: "PATCH",
+      prefer: "return=minimal",
+      body: {
+        status,
+        ...(status === "succeeded" ? { confirmed_at: new Date().toISOString() } : {}),
+      },
+    },
+  );
+}
+
+async function recordDispute(dispute: Stripe.Dispute, accountId: string): Promise<void> {
+  const professionalId = await professionalIdForAccount(accountId);
+  if (!professionalId) return;
+  const chargeId =
+    typeof dispute.charge === "string" ? dispute.charge : (dispute.charge?.id ?? null);
+  const paymentIntentId =
+    typeof dispute.payment_intent === "string"
+      ? dispute.payment_intent
+      : (dispute.payment_intent?.id ?? null);
+  const link = await paymentLinkForIntent(paymentIntentId);
+  const closed =
+    dispute.status === "won" || dispute.status === "lost" || dispute.status === "warning_closed";
+
+  await insertRow(
+    "billing_disputes",
+    {
+      professional_id: professionalId,
+      customer_subscription_id:
+        link?.subscription_type === "customer" ? (link.subscription_id ?? null) : null,
+      payment_transaction_id: link?.id ?? null,
+      stripe_dispute_id: dispute.id,
+      stripe_charge_id: chargeId,
+      stripe_account_id: accountId,
+      amount_cents: dispute.amount,
+      currency: (dispute.currency ?? "brl").toLowerCase(),
+      reason: dispute.reason ?? null,
+      status: dispute.status,
+      evidence_due_by: isoFromUnix(dispute.evidence_details?.due_by),
+      opened_at: isoFromUnix(dispute.created),
+      metadata: {},
+    },
+    "return=minimal,resolution=ignore-duplicates",
+  );
+  await rest(
+    "billing_disputes",
+    { stripe_dispute_id: `eq.${dispute.id}` },
+    {
+      method: "PATCH",
+      prefer: "return=minimal",
+      body: {
+        status: dispute.status,
+        ...(closed ? { closed_at: new Date().toISOString(), outcome: dispute.status } : {}),
+      },
+    },
+  );
+
+  // Disputa aberta: sinaliza a assinatura para análise administrativa e
+  // segura novas utilizações até decisão (não cancela agendamentos).
+  if (!closed && link?.subscription_type === "customer" && link.subscription_id) {
+    await updateRow("customer_subscriptions", link.subscription_id, {
+      billing_review_required: true,
+      usage_allowed: false,
+    });
+  }
+}
+
 const UUID_KEY_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PG_INT_MAX = 2_147_483_647;
 
@@ -279,9 +445,12 @@ function allowancesFromMetadata(metadata: Stripe.Metadata | null | undefined): A
  * contrato é imutável (snapshot), mesmo que o estabelecimento edite o plano.
  */
 async function planAllowancesForContract(planId: string): Promise<AllowanceMap | null> {
+  // Apenas serviços ativos entram em NOVAS vendas; direitos já vendidos vivem
+  // no snapshot e não são afetados por desativação (§8).
   const rows = await restList<{ servico_id: string; quantidade: number }>("plano_servicos", {
-    select: "servico_id,quantidade",
+    select: "servico_id,quantidade,servicos!inner(is_active)",
     plan_id: `eq.${planId}`,
+    "servicos.is_active": "eq.true",
   });
   if (rows.length === 0) return null;
   return sanitizeAllowances(
@@ -561,13 +730,10 @@ async function configurePortal(
       features: {
         invoice_history: { enabled: true },
         payment_method_update: { enabled: true },
-        subscription_cancel: { enabled: true, mode: "immediately" },
-        subscription_update: {
-          enabled: products.length > 0,
-          default_allowed_updates: ["price"],
-          products,
-          proration_behavior: "create_prorations",
-        },
+        subscription_cancel: { enabled: true, mode: "at_period_end" },
+        // Troca de preço pelo portal desincronizaria plano/benefícios locais.
+        // A mudança de plano é feita pelo fluxo controlado do Agendaí.
+        subscription_update: { enabled: false },
       },
       metadata: { professional_id: account.professional_id },
     },
@@ -779,6 +945,156 @@ export async function handleStripePortalSession(request: Request): Promise<Respo
 }
 
 // ---------------------------------------------------------------------------
+// Troca de plano controlada (§10): agenda para a próxima renovação
+// ---------------------------------------------------------------------------
+
+export async function handleStripePlanChange(request: Request): Promise<Response> {
+  if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
+  assertSameOrigin(request);
+  const body = await readJson(request);
+  const subscriptionId = body.subscription_id;
+  const planId = body.plan_id;
+  const code = typeof body.code === "string" ? body.code.replace(/\D/g, "") : "";
+  const contact = typeof body.contact === "string" ? body.contact : "";
+  if (typeof subscriptionId !== "string" || !/^[0-9a-f-]{36}$/i.test(subscriptionId)) {
+    throw new StripeBillingError(400, "Código de acesso inválido.");
+  }
+  if (typeof planId !== "string" || !/^[0-9a-f-]{36}$/i.test(planId)) {
+    throw new StripeBillingError(400, "Plano inválido.");
+  }
+  if (!/^[0-9]{6}$/.test(code)) throw new StripeBillingError(400, "Código de acesso inválido.");
+  const contactNorm = normalizePortalContact(contact);
+  if (!contactNorm || (!contactNorm.includes("@") && !/^[0-9]{10,11}$/.test(contactNorm))) {
+    throw new StripeBillingError(400, "Código de acesso inválido.");
+  }
+
+  const byIp = rateLimit(`stripe-plan-change:ip:${clientIp(request)}`, {
+    limit: 10,
+    windowMs: 15 * 60_000,
+  });
+  const bySubscription = rateLimit(`stripe-plan-change:sub:${subscriptionId}`, {
+    limit: 10,
+    windowMs: 15 * 60_000,
+  });
+  if (!byIp.ok || !bySubscription.ok) {
+    throw new StripeBillingError(429, "Muitas tentativas. Aguarde alguns minutos e tente de novo.");
+  }
+
+  // Mesma regra do portal: erro genérico até validar credencial + titularidade.
+  const subscription = await restOne<SubscriptionRow>("customer_subscriptions", {
+    select: SUBSCRIPTION_SELECT,
+    id: `eq.${subscriptionId}`,
+  });
+  if (!subscription?.stripe_customer_account_id || !subscription.stripe_subscription_id) {
+    throw portalCredentialError();
+  }
+  const client = await restOne<ClientRow>("clientes", {
+    select: "id,professional_id,access_code,name,phone,email",
+    id: `eq.${subscription.client_id}`,
+    professional_id: `eq.${subscription.professional_id}`,
+    access_code: `eq.${code}`,
+  });
+  if (!client) throw portalCredentialError();
+  const phoneNorm = normalizePortalContact(client.phone ?? "");
+  const emailNorm = normalizePortalContact(client.email ?? "");
+  if (contactNorm !== phoneNorm && contactNorm !== emailNorm) throw portalCredentialError();
+
+  // Credenciais ok: erros específicos passam a ser seguros.
+  const plan = await restOne<PlanRow>("planos", {
+    select:
+      "id,professional_id,name,price_cents,periodicity,grace_usage_days,stripe_product_id,stripe_price_id,is_active",
+    id: `eq.${planId}`,
+    professional_id: `eq.${subscription.professional_id}`,
+    is_active: "eq.true",
+  });
+  if (!plan?.stripe_price_id) {
+    throw new StripeBillingError(404, "Este plano não está disponível para assinatura.");
+  }
+  const interval = intervalFor(plan.periodicity);
+  if (!interval) throw unsupportedPeriodicityError([plan.name]);
+  if (plan.id === subscription.plan_id) {
+    throw new StripeBillingError(400, "Você já está neste plano.");
+  }
+  if (subscription.pending_plan_id) {
+    if (subscription.pending_plan_id === plan.id) {
+      return jsonResponse({
+        scheduled: true,
+        already: true,
+        effective_at: subscription.pending_plan_effective_at,
+      });
+    }
+    throw new StripeBillingError(
+      409,
+      "Já existe uma troca de plano agendada. Aguarde a renovação para trocar novamente.",
+    );
+  }
+
+  const account = requireAccountForPro(await getAccountForPro(subscription.professional_id));
+  const stripe = await getStripe();
+  const current = await stripe.subscriptions.retrieve(
+    subscription.stripe_subscription_id,
+    undefined,
+    { stripeAccount: account.stripe_account_id },
+  );
+  const item = current.items.data[0];
+  if (!item?.price?.id) throw new StripeBillingError(409, "Assinatura sem item no Stripe.");
+
+  // O preço vivo precisa ser o do plano atual: se divergir, há sincronização
+  // pendente e trocar agora deixaria o banco inconsistente.
+  const currentPlan = await restOne<PlanRow>("planos", {
+    select: "id,price_cents,stripe_price_id",
+    id: `eq.${subscription.plan_id}`,
+    professional_id: `eq.${subscription.professional_id}`,
+  });
+  if (!currentPlan?.stripe_price_id || currentPlan.stripe_price_id !== item.price.id) {
+    throw new StripeBillingError(
+      409,
+      "Sua assinatura está sendo sincronizada. Tente novamente em alguns minutos.",
+    );
+  }
+
+  const periodEnd = item.current_period_end;
+  if (typeof periodEnd !== "number") {
+    throw new StripeBillingError(409, "Não foi possível determinar o fim do período atual.");
+  }
+  const effectiveAt = new Date(periodEnd * 1000).toISOString();
+
+  // Stripe PRIMEIRO: sem cobrança imediata (proration none); o preço novo vale
+  // na próxima fatura. Só registramos localmente depois desta confirmação.
+  await stripe.subscriptions.update(
+    subscription.stripe_subscription_id,
+    {
+      items: [{ id: item.id, price: plan.stripe_price_id }],
+      proration_behavior: "none",
+    },
+    { stripeAccount: account.stripe_account_id },
+  );
+
+  await updateRow("customer_subscriptions", subscription.id, {
+    pending_plan_id: plan.id,
+    pending_plan_effective_at: effectiveAt,
+  });
+  await insertRow("subscription_plan_changes", {
+    professional_id: subscription.professional_id,
+    customer_subscription_id: subscription.id,
+    from_plan_id: subscription.plan_id,
+    to_plan_id: plan.id,
+    status: "scheduled",
+    direction:
+      plan.price_cents > (currentPlan?.price_cents ?? plan.price_cents)
+        ? "upgrade"
+        : plan.price_cents < (currentPlan?.price_cents ?? plan.price_cents)
+          ? "downgrade"
+          : "change",
+    stripe_subscription_id: subscription.stripe_subscription_id,
+    effective_at: effectiveAt,
+    metadata: {},
+  });
+
+  return jsonResponse({ scheduled: true, plan_name: plan.name, effective_at: effectiveAt });
+}
+
+// ---------------------------------------------------------------------------
 // Checkout hospedado da assinatura do cliente final
 // ---------------------------------------------------------------------------
 
@@ -861,7 +1177,7 @@ export async function handleStripeCheckout(request: Request): Promise<Response> 
 
   const plan = await restOne<PlanRow>("planos", {
     select:
-      "id,professional_id,name,price_cents,periodicity,stripe_product_id,stripe_price_id,is_active",
+      "id,professional_id,name,price_cents,periodicity,grace_usage_days,stripe_product_id,stripe_price_id,is_active",
     id: `eq.${planId}`,
     is_active: "eq.true",
   });
@@ -876,7 +1192,7 @@ export async function handleStripeCheckout(request: Request): Promise<Response> 
 
   const account = requireAccountForPro(await getAccountForPro(plan.professional_id));
   const pro = await restOne<ProfessionalRow>("profissionais", {
-    select: "id,slug,business_name,user_id",
+    select: "id,slug,business_name,user_id,payment_grace_days",
     id: `eq.${plan.professional_id}`,
   });
   if (!pro) throw new StripeBillingError(404, "Estabelecimento não encontrado.");
@@ -946,6 +1262,38 @@ export async function handleStripeCheckout(request: Request): Promise<Response> 
     if (!subscription) {
       throw new StripeBillingError(500, "Não foi possível localizar a assinatura local.");
     }
+  }
+
+  // Snapshot da tolerância de uso: congela o valor vigente na contratação.
+  // Períodos futuros herdam este valor e mudanças no plano não os afetam.
+  if (subscription.contracted_grace_usage_days == null) {
+    await rest(
+      "customer_subscriptions",
+      { id: `eq.${subscription.id}`, contracted_grace_usage_days: "is.null" },
+      {
+        method: "PATCH",
+        prefer: "return=minimal",
+        body: { contracted_grace_usage_days: Math.max(0, Number(plan.grace_usage_days ?? 0)) },
+      },
+    );
+    const current = await findSubscriptionByLocalId(subscription.id);
+    subscription = current ?? subscription;
+  }
+  // Snapshot da tolerância de pagamento (dias) do estabelecimento.
+  if (subscription.contracted_payment_grace_days == null) {
+    await rest(
+      "customer_subscriptions",
+      { id: `eq.${subscription.id}`, contracted_payment_grace_days: "is.null" },
+      {
+        method: "PATCH",
+        prefer: "return=minimal",
+        body: {
+          contracted_payment_grace_days: Math.max(0, Number(pro.payment_grace_days ?? 3)),
+        },
+      },
+    );
+    const current = await findSubscriptionByLocalId(subscription.id);
+    subscription = current ?? subscription;
   }
 
   if (subscription.status === "active" || subscription.status === "trialing") {
@@ -1341,10 +1689,19 @@ async function syncPeriod(stripe: Stripe, subscriptionId: string, accountId: str
     current_period_end: unixToIso(end),
     cancel_at: unixToIso(subscription.cancel_at),
     canceled_at: unixToIso(subscription.canceled_at),
-    usage_allowed: subscription.status === "active" || subscription.status === "trialing",
+    usage_allowed:
+      (subscription.status === "active" || subscription.status === "trialing") &&
+      !row.billing_review_required,
   });
 
   if (typeof start === "number" && typeof end === "number" && end > start) {
+    // Pagamento não confirmado (past_due/unpaid/incomplete): NUNCA materializar
+    // o ciclo novo. Os benefícios do ciclo anterior seguem intactos e o novo
+    // período só nasce quando o Stripe confirmar o pagamento (invoice.paid →
+    // status ativo → syncPeriod de novo).
+    if (subscription.status !== "active" && subscription.status !== "trialing") {
+      return;
+    }
     // Fonte do período: snapshot contratado. Nunca a configuração atual de
     // plano_servicos (o estabelecimento pode ter alterado o plano no meio do
     // ciclo). A linha local é a primeira opção; o metadata imutável da
@@ -1356,6 +1713,49 @@ async function syncPeriod(stripe: Stripe, subscriptionId: string, accountId: str
         allowances = fromMetadata;
         await updateRow("customer_subscriptions", row.id, { contracted_allowances: allowances });
         row.contracted_allowances = allowances;
+      }
+    }
+    // Troca de plano agendada: aplica no INÍCIO do novo ciclo, somente se o
+    // preço vivo no Stripe já for o do plano pendente (nunca aplica por engano).
+    // O período corrente não é reescrito: só o que está sendo criado agora.
+    const pendingEffectiveAt = row.pending_plan_effective_at
+      ? new Date(row.pending_plan_effective_at).getTime()
+      : null;
+    if (
+      row.pending_plan_id &&
+      pendingEffectiveAt !== null &&
+      start * 1000 >= pendingEffectiveAt - 60_000
+    ) {
+      const target = await restOne<PlanRow>("planos", {
+        select: "id,name,grace_usage_days,stripe_price_id,is_active",
+        id: `eq.${row.pending_plan_id}`,
+        professional_id: `eq.${row.professional_id}`,
+        is_active: "eq.true",
+      });
+      const livePrice = subscription.items?.data?.[0]?.price?.id ?? null;
+      const next =
+        target?.stripe_price_id === livePrice ? await planAllowancesForContract(target.id) : null;
+      if (target && next) {
+        allowances = next;
+        await updateRow("customer_subscriptions", row.id, {
+          plan_id: target.id,
+          contracted_allowances: next,
+          contracted_grace_usage_days: Math.max(0, Number(target.grace_usage_days ?? 0)),
+          pending_plan_id: null,
+          pending_plan_effective_at: null,
+        });
+        await rest(
+          "subscription_plan_changes",
+          { customer_subscription_id: `eq.${row.id}`, status: "eq.scheduled" },
+          {
+            method: "PATCH",
+            prefer: "return=minimal",
+            body: { status: "applied", applied_at: new Date().toISOString() },
+          },
+        );
+      } else {
+        // Sem IDs em log. A troca fica agendada para a próxima sincronização.
+        console.warn("[stripe] troca de plano pendente não aplicada neste ciclo");
       }
     }
     if (!allowances) {
@@ -1592,6 +1992,43 @@ async function processStripeEvent(stripe: Stripe, event: Stripe.Event): Promise<
         usage_allowed: subscription.status === "active" || subscription.status === "trialing",
       });
       await syncPeriod(stripe, subscriptionId, accountId);
+      return;
+    }
+
+    case "refund.created":
+    case "refund.updated": {
+      if (!accountId) return;
+      await recordRefund(event.data.object as Stripe.Refund, accountId);
+      return;
+    }
+
+    case "charge.refunded": {
+      const charge = event.data.object as Stripe.Charge;
+      if (!accountId) return;
+      for (const refund of charge.refunds?.data ?? []) await recordRefund(refund, accountId);
+      // Só o estorno INTEGRAL muda o estado do pagamento. Estorno parcial fica
+      // registrado em subscription_refunds sem reescrever o histórico.
+      if (charge.refunded) {
+        const intent =
+          typeof charge.payment_intent === "string"
+            ? charge.payment_intent
+            : (charge.payment_intent?.id ?? null);
+        if (intent) {
+          await rest(
+            "payment_transactions",
+            { provider: "eq.stripe", provider_payment_id: `eq.${intent}` },
+            { method: "PATCH", prefer: "return=minimal", body: { status: "refunded" } },
+          );
+        }
+      }
+      return;
+    }
+
+    case "charge.dispute.created":
+    case "charge.dispute.updated":
+    case "charge.dispute.closed": {
+      if (!accountId) return;
+      await recordDispute(event.data.object as Stripe.Dispute, accountId);
       return;
     }
 
