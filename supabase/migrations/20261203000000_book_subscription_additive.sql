@@ -93,7 +93,7 @@ BEGIN
       WHERE sp2.subscription_id = cs.id
         AND sp2.status = 'open'
         AND now() >= sp2.period_start
-        AND now() < sp2.period_end + make_interval(days => pl.grace_usage_days)
+        AND now() < sp2.period_end + make_interval(days => coalesce(sp2.grace_usage_days, 0))
       ORDER BY sp2.period_start DESC
       LIMIT 1
     ) sp ON TRUE
@@ -112,7 +112,8 @@ BEGIN
     JOIN public.servicos s
       ON s.id = q.servico_id::UUID
      AND s.professional_id = cs.professional_id
-     AND s.is_active
+    -- Sem filtro de is_active: o direito já foi vendido no snapshot. Desativar
+    -- o serviço impede novas vendas, não apaga o benefício contratado (§8).
     LEFT JOIN LATERAL (
       SELECT coalesce(sum(su.quantity), 0)::BIGINT AS used
       FROM public.subscription_usage su
@@ -272,7 +273,8 @@ BEGIN
      OR (v_sub.cancel_at IS NOT NULL AND now() >= v_sub.cancel_at)
      OR (v_sub.cancel_at IS NULL AND v_sub.canceled_at IS NOT NULL)
      OR (v_sub.current_period_end IS NOT NULL
-         AND now() >= v_sub.current_period_end + make_interval(days => v_plan.grace_usage_days)) THEN
+         AND now() >= v_sub.current_period_end
+           + make_interval(days => coalesce(v_sub.contracted_grace_usage_days, 0))) THEN
     RAISE EXCEPTION 'subscription_unavailable' USING ERRCODE = '22023';
   END IF;
 

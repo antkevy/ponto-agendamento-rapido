@@ -40,6 +40,7 @@ type PlanRow = {
   name: string;
   price_cents: number;
   periodicity: string | null;
+  grace_usage_days?: number | null;
   stripe_product_id: string | null;
   stripe_price_id: string | null;
   is_active: boolean;
@@ -71,6 +72,8 @@ type SubscriptionRow = {
   current_period_end?: string | null;
   /** Snapshot {servico_id: quantidade} capturado no checkout. */
   contracted_allowances?: AllowanceMap | null;
+  /** Tolerância de uso (dias) congelada na contratação. */
+  contracted_grace_usage_days?: number | null;
 };
 type WebhookRow = { id: string; status: string; created_at: string; attempts: number };
 type PaymentTransactionRow = {
@@ -279,9 +282,12 @@ function allowancesFromMetadata(metadata: Stripe.Metadata | null | undefined): A
  * contrato é imutável (snapshot), mesmo que o estabelecimento edite o plano.
  */
 async function planAllowancesForContract(planId: string): Promise<AllowanceMap | null> {
+  // Apenas serviços ativos entram em NOVAS vendas; direitos já vendidos vivem
+  // no snapshot e não são afetados por desativação (§8).
   const rows = await restList<{ servico_id: string; quantidade: number }>("plano_servicos", {
-    select: "servico_id,quantidade",
+    select: "servico_id,quantidade,servicos!inner(is_active)",
     plan_id: `eq.${planId}`,
+    "servicos.is_active": "eq.true",
   });
   if (rows.length === 0) return null;
   return sanitizeAllowances(
@@ -561,13 +567,10 @@ async function configurePortal(
       features: {
         invoice_history: { enabled: true },
         payment_method_update: { enabled: true },
-        subscription_cancel: { enabled: true, mode: "immediately" },
-        subscription_update: {
-          enabled: products.length > 0,
-          default_allowed_updates: ["price"],
-          products,
-          proration_behavior: "create_prorations",
-        },
+        subscription_cancel: { enabled: true, mode: "at_period_end" },
+        // Troca de preço pelo portal desincronizaria plano/benefícios locais.
+        // A mudança de plano é feita pelo fluxo controlado do Agendaí.
+        subscription_update: { enabled: false },
       },
       metadata: { professional_id: account.professional_id },
     },
@@ -861,7 +864,7 @@ export async function handleStripeCheckout(request: Request): Promise<Response> 
 
   const plan = await restOne<PlanRow>("planos", {
     select:
-      "id,professional_id,name,price_cents,periodicity,stripe_product_id,stripe_price_id,is_active",
+      "id,professional_id,name,price_cents,periodicity,grace_usage_days,stripe_product_id,stripe_price_id,is_active",
     id: `eq.${planId}`,
     is_active: "eq.true",
   });
@@ -946,6 +949,22 @@ export async function handleStripeCheckout(request: Request): Promise<Response> 
     if (!subscription) {
       throw new StripeBillingError(500, "Não foi possível localizar a assinatura local.");
     }
+  }
+
+  // Snapshot da tolerância de uso: congela o valor vigente na contratação.
+  // Períodos futuros herdam este valor e mudanças no plano não os afetam.
+  if (subscription.contracted_grace_usage_days === null) {
+    await rest(
+      "customer_subscriptions",
+      { id: `eq.${subscription.id}`, contracted_grace_usage_days: "is.null" },
+      {
+        method: "PATCH",
+        prefer: "return=minimal",
+        body: { contracted_grace_usage_days: Math.max(0, Number(plan.grace_usage_days ?? 0)) },
+      },
+    );
+    const current = await findSubscriptionByLocalId(subscription.id);
+    subscription = current ?? subscription;
   }
 
   if (subscription.status === "active" || subscription.status === "trialing") {

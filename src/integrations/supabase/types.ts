@@ -893,7 +893,7 @@ export type Database = {
         Returns: boolean
       }
       client_cancel_appointment: {
-        Args: { _code: string; _contact: string; _id: string }
+        Args: { _code: string; _contact: string; _id: string; _professional_id: string }
         Returns: boolean
       }
       client_reschedule_appointment: {
@@ -901,6 +901,7 @@ export type Database = {
           _code: string
           _contact: string
           _id: string
+          _professional_id: string
           _starts_at: string
         }
         Returns: boolean
@@ -1000,7 +1001,7 @@ export type Database = {
       }
       log_login_failed: { Args: { p_contact: string }; Returns: boolean }
       lookup_client_appointments: {
-        Args: { _code: string; _contact: string }
+        Args: { _code: string; _contact: string; _professional_id?: string }
         Returns: {
           client_name: string
           duration_minutes: number
