@@ -24,18 +24,23 @@
 --   * O estabelecimento precisa existir em public.profissionais; um UUID
 --     inventado não retorna nada.
 --
--- Sobre a assinatura legada de 2 argumentos criada em
--- 20260916000000_billing_and_payments.sql: ela existiria em PARALELO à nova
--- (ambiguidade no PostgREST — chamadas {_contact,_code} cairiam na antiga, que
--- faz varredura global sem estabelecimento). Por isso este arquivo substitui o
--- CORPO da versão legada mantendo a mesma assinatura (CREATE OR REPLACE não
--- altera nome/tipo de parâmetros): a legada passa a devolver sempre vazio,
--- preservando o contrato de retorno sem expor assinaturas de outros tenants.
+-- ASSINATURA LEGADA DE 2 ARGUMENTOS (auditoria §6, item crítico): a versão
+-- criada em 20260916000000_billing_and_payments.sql (que fazia varredura
+-- global por contato+código) NÃO pode coexistir com a nova. Dois motivos:
+--   * PostgREST: com as duas assinaturas, uma chamada {_contact,_code}
+--     casa com as DUAS (a nova aceita 2 chaves via DEFAULT NULL) →
+--     PGRST203/HTTP 300 "AmbiguousRpc" para chamadores antigos publicados;
+--   * SQL direto: `lookup_client_subscriptions('a','b')` falharia com
+--     42725 "function is not unique".
+-- Por isso este arquivo REMOVE a assinatura legada (DROP FUNCTION IF EXISTS,
+-- sem tocar em dados) e mantém UMA única função: a de 3 argumentos com
+-- _professional_id DEFAULT NULL. Chamadas antigas de 2 chaves/2 argumentos
+-- resolvem nela e, como o estabelecimento vem NULL, recebem lista vazia —
+-- o mesmo contrato neutro pretendido, sem varredura de tenants.
 --
 -- EXECUTE: REVOKE de PUBLIC/anon/authenticated seguido de GRANT explícito
--- para anon e authenticated nas DUAS assinaturas (a legada já tinha GRANT de
--- 20260916; o corpo novo é inofensivo e manter a permissão evita erro de
--- chamadores antigos já publicados — eles apenas recebem lista vazia).
+-- para anon e authenticated na única assinatura existente (a legada já não
+-- existe após este arquivo; chamadores antigos apenas recebem lista vazia).
 --
 -- Segurança:
 --   * SECURITY DEFINER com search_path = pg_catalog, public, pg_temp
@@ -44,44 +49,24 @@
 --   * plano obrigatoriamente do mesmo estabelecimento
 --   * rate limit global e por contato, depois da normalização
 --   * retorna só colunas da interface; nenhum campo Stripe/snapshot
---   * sem DELETE/DROP/CREATE OR REPLACE de tabela
+--   * sem DROP de tabela/dados; o único DROP é FUNCTION IF EXISTS da
+--     assinatura legada (2 args) desta mesma RPC, exigido pela auditoria §6
 -- =====================================================================
 
 BEGIN;
 
 -- =====================================================================
--- 1. VERSÃO LEGADA (2 ARGUMENTOS) — sem contexto de estabelecimento,
---    agora retorna sempre vazio. Mesma assinatura, mesmo tipo de retorno.
+-- 1. VERSÃO LEGADA (2 ARGUMENTOS) — removida para não ambiguar a nova
 -- =====================================================================
+-- DROP pontual e sem dados: se 20260916000000 nunca rodou (estado atual do
+-- remoto), é um no-op; se rodou em algum ambiente, elimina a varredura
+-- global e a ambiguidade de sobrecarga. Chamadas de 2 argumentos passam a
+-- resolver na função de 3 argumentos (DEFAULT NULL) → lista vazia.
 
-CREATE OR REPLACE FUNCTION public.lookup_client_subscriptions(
-  _contact TEXT,
-  _code TEXT
-)
-RETURNS TABLE(
-  id UUID,
-  professional_id UUID,
-  professional_business_name TEXT,
-  professional_slug TEXT,
-  plan_name TEXT,
-  plan_price_cents INT,
-  plan_periodicity TEXT,
-  status TEXT,
-  current_period_start TIMESTAMPTZ,
-  current_period_end TIMESTAMPTZ,
-  cancel_at TIMESTAMPTZ,
-  client_name TEXT
-)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp
-AS $$
-BEGIN
-  -- Contrato legado sem contexto de estabelecimento não pode varrer tenants.
-  RETURN;
-END;
-$$;
+DROP FUNCTION IF EXISTS public.lookup_client_subscriptions(TEXT, TEXT);
 
 -- =====================================================================
--- 2. VERSÃO NOVA (3 ARGUMENTOS) — estabelecimento obrigatório
+-- 2. FUNÇÃO ÚNICA (3 ARGUMENTOS) — estabelecimento obrigatório
 -- =====================================================================
 
 CREATE FUNCTION public.lookup_client_subscriptions(
@@ -174,13 +159,8 @@ END;
 $$;
 
 -- =====================================================================
--- 3. EXECUTE — explícito nas duas assinaturas
+-- 3. EXECUTE — única assinatura remanescente
 -- =====================================================================
-
-REVOKE ALL ON FUNCTION public.lookup_client_subscriptions(TEXT, TEXT)
-  FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.lookup_client_subscriptions(TEXT, TEXT)
-  TO anon, authenticated;
 
 REVOKE ALL ON FUNCTION public.lookup_client_subscriptions(TEXT, TEXT, UUID)
   FROM PUBLIC, anon, authenticated;

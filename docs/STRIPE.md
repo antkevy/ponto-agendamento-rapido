@@ -24,9 +24,13 @@ supabase/migrations/20261204000000_lookup_client_subscriptions.sql
 Ordem obrigatória (cada uma depende da anterior): validador de allowance →
 tabelas de assinatura → dependências de agendamento/planos → RPCs de
 benefício/agendamento → RPC de consulta do cliente final. Todas são
-**aditivas**: sem `DROP`, sem `DELETE`, sem `TRUNCATE`; a única
-`CREATE OR REPLACE FUNCTION` é o corpo da assinatura legada de 2 argumentos de
-`lookup_client_subscriptions`, que passa a devolver sempre vazio.
+**aditivas**: sem `DROP` de tabela, sem `DELETE`, sem `TRUNCATE` e sem
+`CREATE OR REPLACE`; a única remoção é `DROP FUNCTION IF EXISTS` da assinatura
+legada de 2 argumentos de `lookup_client_subscriptions` (sem dados), feita
+de propósito para não deixar duas sobrecargas — com as duas, o PostgREST
+responderia **PGRST203 (HTTP 300)** em chamadas antigas de `{_contact,_code}`
+e o SQL direto falharia com 42725. Há uma única assinatura: a de 3 argumentos,
+com `_professional_id DEFAULT NULL` (sem estabelecimento → lista vazia).
 
 > **NÃO aplicar `20261126020000_stripe_billing_bootstrap.sql`.** Ela contém
 > operações destrutivas (`DROP`/`DELETE`/`UPDATE` de histórico) e ficou apenas
@@ -36,11 +40,36 @@ benefício/agendamento → RPC de consulta do cliente final. Todas são
 Pré-requisitos: as migrações antigas do repositório (políticas RLS, triggers
 RBAC, `check_contact_rate_limit`, `lookup_client_appointments`, tabelas base
 `planos`/`agendamentos`/`clientes`/`profissionais`) precisam estar aplicadas
-antes. **Atenção**: o banco remoto atual registra apenas 10 migrações no
-`supabase_migrations.schema_migrations` (as Lovable de julho/2026 + duas de
-2026-11-25) — conferir com `git log -- supabase/migrations/` e
+antes. **Não aplicar `20260916000000_billing_and_payments.sql` nem o
+bootstrap `20261126020000`**: as cinco acima cobrem os mesmos objetos de
+forma segura e sem colidir.
+
+**Estado real do remoto `sjxlludhozmojihuqxby` (verificado em leitura única
+via catálogo, sem executar nenhuma migração):**
+
+- PostgreSQL **17.11** (a cadeia usa `pg_input_is_valid`, exige PG ≥ 16 ✅);
+- `schema_migrations`: só 10 versões Lovable (`20260728…202611251…`);
+- `customer_subscriptions`, `subscription_periods`, `subscription_usage`,
+  `plano_servicos`: **ausentes** (logo não há políticas/triggers legados que
+  colidam com `CREATE POLICY`/`CREATE TRIGGER` da cadeia);
+- nenhuma função da cadeia existe (`is_valid_allowance_map`,
+  `normalize_booking_contact`, `enforce_*`, `get_subscription_benefits`,
+  `book_with_subscription`, `lookup_client_subscriptions`) — também não existe
+  a assinatura legada de 2 argumentos;
+- `agendamentos` **sem** as colunas financeiras e `planos.periodicity`
+  inexistente (o `src/integrations/supabase/types.ts` está desatualizado em
+  relação ao remoto — não usá-lo como espelho do banco);
+- dependências exigidas presentes: `check_contact_rate_limit`,
+  `current_user_role`, `is_owner_of_professional`, `update_updated_at_column`,
+  `clientes.access_code`, `profissionais.slug`.
+
+Antes de aplicar em qualquer outro ambiente, rodar (somente leitura) o
+checklist completo em `docs/stripe-pre-migration-diagnostics.sql` — em
+particular: versão PG, colisão de políticas em `plano_servicos`, FK/CHECKs em
+`agendamentos` e triggers `trg_rbac_*` de `plano_servicos`. Também dá para
+conferir no remoto com
 `select version from supabase_migrations.schema_migrations order by version`
-antes de aplicar qualquer coisa.
+e `git log -- supabase/migrations/`.
 
 > Nenhum dado de cartão é salvo no Supabase. O cliente final é uma conta
 > Accounts v2 com `configuration.customer`, escopada ao estabelecimento e
@@ -207,8 +236,12 @@ Não usar `transfer_data[destination]`, `on_behalf_of` ou
 - **`lookup_client_subscriptions` exige contexto de estabelecimento**: sem
   `_professional_id` (ou com UUID inexistente) a RPC devolve lista vazia — não
   existe varredura global por contato+código. A credencial é verificada dentro
-  do tenant, com `professional_id` igual em cliente → assinatura → plano; a
-  versão legada de 2 argumentos (20260916000000) agora também devolve vazia.
+  do tenant, com `professional_id` igual em cliente → assinatura → plano.
+  A assinatura legada de 2 argumentos (20260916000000) é **removida**
+  (`DROP FUNCTION IF EXISTS`, sem dados): com as duas coexistindo, chamadas
+  antigas de `{_contact,_code}` receberiam **PGRST203 (HTTP 300, ambiguidade)**
+  em vez da lista vazia. Com uma única função, chamadas de 2 chaves resolvem
+  nela via `DEFAULT NULL` e devolvem vazio.
   `EXECUTE` somente para `anon`/`authenticated`, `REVOKE` de `PUBLIC`.
   O frontend passa o estabelecimento resolvido do slug da página (`?pro=`);
   sem slug a aba de assinaturas não é exibida.

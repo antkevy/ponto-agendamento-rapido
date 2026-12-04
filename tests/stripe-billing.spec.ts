@@ -289,17 +289,19 @@ test.describe("§2 proteção dos campos financeiros de agendamentos (migração
 test.describe("§3 lookup_client_subscriptions — estabelecimento obrigatório (migração)", () => {
   const sql = readMigration("20261204000000_lookup_client_subscriptions");
 
-  test("versão legada de 2 argumentos devolve sempre vazio", () => {
-    const start = sql.indexOf("CREATE OR REPLACE FUNCTION public.lookup_client_subscriptions(");
-    expect(start).toBeGreaterThan(-1);
-    const end = sql.indexOf("$$;", start);
-    const legacy = sql.slice(start, end);
-    expect(legacy).toContain("_code TEXT");
-    expect(legacy).not.toContain("_professional_id");
-    // O corpo legado não consulta cliente/assinatura alguma.
-    expect(legacy).not.toContain("FROM public.clientes");
-    expect(legacy).not.toContain("customer_subscriptions");
-    expect(legacy).toMatch(/RETURN;\s*END;/);
+  test("assinatura legada de 2 argumentos é removida (sem ambiguidade PGRST203/42725)", () => {
+    expect(sql).toContain(
+      "DROP FUNCTION IF EXISTS public.lookup_client_subscriptions(TEXT, TEXT);",
+    );
+    // Nenhuma versão paralela: uma única função, sem CREATE OR REPLACE.
+    expect(sql.match(/CREATE OR REPLACE FUNCTION/g) ?? []).toEqual([]);
+    expect(sql.match(/CREATE FUNCTION public\.lookup_client_subscriptions/g)?.length).toBe(1);
+    // Chamada antiga de 2 chaves resolve na única função e cai no guard de NULL.
+    expect(sql).toContain("_professional_id UUID DEFAULT NULL");
+    expect(sql).toContain("IF _professional_id IS NULL THEN");
+    // Sem grants/revoke sobre a assinatura legada (não existe mais).
+    expect(sql).not.toMatch(/lookup_client_subscriptions\(TEXT, TEXT\)\s+TO/);
+    expect(sql).not.toMatch(/ON FUNCTION public\.lookup_client_subscriptions\(TEXT, TEXT\)\s+FROM/);
   });
 
   test("versão nova exige estabelecimento e não varre o banco", () => {
@@ -313,16 +315,17 @@ test.describe("§3 lookup_client_subscriptions — estabelecimento obrigatório 
 
   test("EXECUTE revogado de PUBLIC e concedido só a anon/authenticated", () => {
     const revokes = sql.match(/REVOKE ALL ON FUNCTION[\s\S]{0,120}FROM[^;]+;/g) ?? [];
-    expect(revokes.length).toBeGreaterThanOrEqual(2);
+    expect(revokes.length).toBeGreaterThanOrEqual(1);
     for (const revoke of revokes) {
       expect(revoke).toContain("PUBLIC");
       expect(revoke).not.toMatch(/service_role/);
     }
     expect(sql).toMatch(
-      /GRANT EXECUTE ON FUNCTION public\.lookup_client_subscriptions\(TEXT, TEXT\)\s+TO anon, authenticated;/,
-    );
-    expect(sql).toMatch(
       /GRANT EXECUTE ON FUNCTION public\.lookup_client_subscriptions\(TEXT, TEXT, UUID\)\s+TO anon, authenticated;/,
+    );
+    // Nenhuma permissão residual sobre a assinatura legada removida.
+    expect(sql).not.toMatch(
+      /GRANT EXECUTE ON FUNCTION public\.lookup_client_subscriptions\(TEXT, TEXT\)/,
     );
   });
 });
@@ -444,17 +447,19 @@ test.describe("§6 migrações novas — sem operações destrutivas", () => {
     }
   });
 
-  test("CREATE OR REPLACE aparece só na assinatura legada da RPC de lookup", () => {
+  test("nenhuma CREATE OR REPLACE; DROP FUNCTION restrito ao lookup legado", () => {
     for (const name of FIVE_NEW) {
-      const sql = readMigration(name);
-      const matches = sql.match(/CREATE OR REPLACE FUNCTION/g) ?? [];
+      const sql = stripComments(readMigration(name));
+      expect(sql, name).not.toMatch(/CREATE OR REPLACE FUNCTION/);
+      const drops = sql.match(/\bDROP\s+FUNCTION\b/gi) ?? [];
       if (name === "20261204000000_lookup_client_subscriptions") {
-        expect(matches.length).toBe(1);
+        // Único DROP permitido: a assinatura legada (2 args) desta mesma RPC.
+        expect(drops.length).toBe(1);
         expect(sql).toContain(
-          "CREATE OR REPLACE FUNCTION public.lookup_client_subscriptions(\n  _contact TEXT,\n  _code TEXT\n)",
+          "DROP FUNCTION IF EXISTS public.lookup_client_subscriptions(TEXT, TEXT);",
         );
       } else {
-        expect(matches.length, name).toBe(0);
+        expect(drops.length, name).toBe(0);
       }
     }
   });

@@ -38,7 +38,7 @@ produção. Nenhum remoto foi tocado por esta revisão.
 
 ## Extra cenários mínimos sugeridos para staging/SQL
 
-- `lookup_client_subscriptions` **sem** `_professional_id` (agora devolve vazio por design — validar também a assinatura legada de 2 argumentos, que também retorna vazia); `access_code` colisão; normalização; rate limit após normalização; tenant joins.
+- `lookup_client_subscriptions` **sem** `_professional_id` (devolve vazio por design; com a assinatura legada removida, validar que chamadas de 2 chaves caem na única função — sem PGRST203); `access_code` colisão; normalização; rate limit após normalização; tenant joins.
 - `get_subscription_benefits` snapshot invalid; `jsonb_typeof(allowances)='object'`; `jsonb_each_text`; `subscription_periods` ausente; `contracted_allowances` ausente; período/carência; `cancel_at`; `canceled_at`.
 - `book_with_subscription` `_employee_id NULL` não contorna `no_conflito`,`horarios`,`bloqueios`,`disponibilidade_funcionario`,`bloqueios_funcionario`; funcionário ativo obrigatório; `no_conflito`; `appointment_status`; `service_id`; `professional_id`.
 - `set_plan_stripe_ids` `REVOKE/PUBLIC/anon/authenticated`, `GRANT service_role`, `to_regprocedure`, `pg_constraint`, `no_conflito`, `security_core`, `current_user_role`, `require_editor_role`, `require_admin_role`, `check_contact_rate_limit`, `update_updated_at_column`, `hashtext`, `public_contact_attempts`, `user_security`, `agendamentos`, `public_contact_attempts`, `service_role`, `anon`, `authenticated`, `PUBLIC`, `RETURN NEW`.
