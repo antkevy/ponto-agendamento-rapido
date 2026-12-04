@@ -30,15 +30,29 @@ const STATUS_LABEL: Record<string, string> = {
   incomplete_expired: "Expirada",
 };
 
-/** Assinaturas do cliente final, com link para o portal do Stripe. */
-export function ClientSubscriptions({ contact, code }: { contact: string; code: string }) {
+/** Assinaturas do cliente final, com link para o portal do Stripe.
+ *
+ * `professionalId` é o contexto do estabelecimento da página (?pro=slug),
+ * resolvido no servidor: sem ele a RPC não consulta nada (sem varredura global
+ * por contato+código). O portal também valida contato + código + titularidade.
+ */
+export function ClientSubscriptions({
+  contact,
+  code,
+  professionalId,
+}: {
+  contact: string;
+  code: string;
+  professionalId: string;
+}) {
   const { data, isFetching } = useQuery({
-    queryKey: ["client-subscriptions", contact, code],
-    enabled: !!contact && /^\d{6}$/.test(code),
+    queryKey: ["client-subscriptions", contact, code, professionalId],
+    enabled: !!contact && !!professionalId && /^\d{6}$/.test(code),
     queryFn: async () => {
       const { data, error } = await supabase.rpc("lookup_client_subscriptions", {
         _contact: contact,
         _code: code,
+        _professional_id: professionalId,
       });
       if (error) throw error;
       return (data ?? []) as SubscriptionRow[];
@@ -48,7 +62,7 @@ export function ClientSubscriptions({ contact, code }: { contact: string; code: 
 
   const portal = useMutation({
     mutationFn: (subscriptionId: string) =>
-      openCustomerPortal({ subscription_id: subscriptionId, code }),
+      openCustomerPortal({ subscription_id: subscriptionId, code, contact }),
     onSuccess: ({ url }) => {
       window.location.href = url;
     },

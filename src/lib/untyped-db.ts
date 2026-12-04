@@ -6,7 +6,10 @@ import { supabase } from "@/integrations/supabase/client";
  * estão nos tipos gerados porque a migração Stripe não foi aplicada.
  * RLS continua valendo: o cliente usa a sessão do usuário logado.
  */
-type QueryResult<T> = PromiseLike<{ data: T | null; error: { message: string; code?: string } | null }>;
+type QueryResult<T> = PromiseLike<{
+  data: T | null;
+  error: { message: string; code?: string } | null;
+}>;
 type Builder<T> = QueryResult<T> & {
   select: (cols?: string) => Builder<T>;
   eq: (col: string, value: unknown) => Builder<T>;

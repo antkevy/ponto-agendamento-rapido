@@ -26,9 +26,21 @@ type Sub = {
   canceled_at: string | null;
   created_at: string;
 };
-type Period = { id: string; subscription_id: string; period_start: string; period_end: string; allowances: Record<string, number> };
+type Period = {
+  id: string;
+  subscription_id: string;
+  period_start: string;
+  period_end: string;
+  allowances: Record<string, number>;
+};
 type Usage = { subscription_id: string; period_id: string; servico_id: string; quantity: number };
-type Payment = { id: string; subscription_id: string | null; amount_cents: number; status: string; created_at: string };
+type Payment = {
+  id: string;
+  subscription_id: string | null;
+  amount_cents: number;
+  status: string;
+  created_at: string;
+};
 
 const STATUS: Record<string, { label: string; tone: string }> = {
   active: { label: "Ativa", tone: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400" },
@@ -65,7 +77,9 @@ function Page() {
     enabled: !!pro?.id,
     queryFn: async () => {
       const subsRes = await untypedFrom<Sub[]>("customer_subscriptions")
-        .select("id,client_id,plan_id,status,usage_allowed,current_period_start,current_period_end,cancel_at,canceled_at,created_at")
+        .select(
+          "id,client_id,plan_id,status,usage_allowed,current_period_start,current_period_end,cancel_at,canceled_at,created_at",
+        )
         .eq("professional_id", pro!.id)
         .order("created_at", { ascending: false })
         .limit(500);
@@ -85,9 +99,23 @@ function Page() {
           ? supabase.from("planos").select("id,name,price_cents").in("id", planIds)
           : Promise.resolve({ data: [] as { id: string; name: string; price_cents: number }[] }),
         supabase.from("servicos").select("id,name").eq("professional_id", pro!.id),
-        ids.length ? untypedFrom<Period[]>("subscription_periods").select("id,subscription_id,period_start,period_end,allowances").in("subscription_id", ids).order("period_start", { ascending: false }) : Promise.resolve({ data: [] as Period[] }),
-        ids.length ? untypedFrom<Usage[]>("subscription_usage").select("subscription_id,period_id,servico_id,quantity").in("subscription_id", ids) : Promise.resolve({ data: [] as Usage[] }),
-        untypedFrom<Payment[]>("payment_transactions").select("id,subscription_id,amount_cents,status,created_at").eq("professional_id", pro!.id).eq("subscription_type", "customer").order("created_at", { ascending: false }).limit(500),
+        ids.length
+          ? untypedFrom<Period[]>("subscription_periods")
+              .select("id,subscription_id,period_start,period_end,allowances")
+              .in("subscription_id", ids)
+              .order("period_start", { ascending: false })
+          : Promise.resolve({ data: [] as Period[] }),
+        ids.length
+          ? untypedFrom<Usage[]>("subscription_usage")
+              .select("subscription_id,period_id,servico_id,quantity")
+              .in("subscription_id", ids)
+          : Promise.resolve({ data: [] as Usage[] }),
+        untypedFrom<Payment[]>("payment_transactions")
+          .select("id,subscription_id,amount_cents,status,created_at")
+          .eq("professional_id", pro!.id)
+          .eq("subscription_type", "customer")
+          .order("created_at", { ascending: false })
+          .limit(500),
       ]);
       return {
         missing: false as const,
@@ -108,14 +136,22 @@ function Page() {
     return data.subs
       .map((s) => {
         const period = data.periods.find(
-          (p) => p.subscription_id === s.id && new Date(p.period_start).getTime() <= now && new Date(p.period_end).getTime() > now,
+          (p) =>
+            p.subscription_id === s.id &&
+            new Date(p.period_start).getTime() <= now &&
+            new Date(p.period_end).getTime() > now,
         );
         const benefits = period
           ? Object.entries(period.allowances).map(([sid, qty]) => {
               const used = data.usage
                 .filter((u) => u.period_id === period.id && u.servico_id === sid)
                 .reduce((a, u) => a + u.quantity, 0);
-              return { name: data.services.get(sid) ?? "Serviço removido", qty, used, left: Math.max(0, qty - used) };
+              return {
+                name: data.services.get(sid) ?? "Serviço removido",
+                qty,
+                used,
+                left: Math.max(0, qty - used),
+              };
             })
           : [];
         return {
@@ -129,9 +165,15 @@ function Page() {
       .filter((r) => {
         if (filter === "active" && !["active", "trialing"].includes(r.s.status)) return false;
         if (filter === "past_due" && !["past_due", "unpaid"].includes(r.s.status)) return false;
-        if (filter === "canceled" && !["canceled", "incomplete_expired"].includes(r.s.status)) return false;
+        if (filter === "canceled" && !["canceled", "incomplete_expired"].includes(r.s.status))
+          return false;
         const term = q.trim().toLowerCase();
-        return !term || `${r.client?.name ?? ""} ${r.client?.phone ?? ""} ${r.plan?.name ?? ""}`.toLowerCase().includes(term);
+        return (
+          !term ||
+          `${r.client?.name ?? ""} ${r.client?.phone ?? ""} ${r.plan?.name ?? ""}`
+            .toLowerCase()
+            .includes(term)
+        );
       });
   }, [data, filter, q]);
 
@@ -140,7 +182,9 @@ function Page() {
     const active = data.subs.filter((s) => ["active", "trialing"].includes(s.status));
     const mrr = active.reduce((a, s) => a + (data.plans.get(s.plan_id)?.price_cents ?? 0), 0);
     const late = data.subs.filter((s) => ["past_due", "unpaid"].includes(s.status)).length;
-    const received = data.payments.filter((p) => p.status === "confirmed").reduce((a, p) => a + p.amount_cents, 0);
+    const received = data.payments
+      .filter((p) => p.status === "confirmed")
+      .reduce((a, p) => a + p.amount_cents, 0);
     return { active: active.length, mrr, late, received };
   }, [data]);
 
@@ -149,15 +193,24 @@ function Page() {
       <div className="space-y-5">
         <div>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight">Assinantes</h1>
-          <p className="text-sm text-muted-foreground">Clientes com planos, pagamentos, renovações e saldo de serviços.</p>
+          <p className="text-sm text-muted-foreground">
+            Clientes com planos, pagamentos, renovações e saldo de serviços.
+          </p>
         </div>
 
         {isLoading ? (
-          <div className="grid gap-3">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-24 rounded-2xl" />)}</div>
+          <div className="grid gap-3">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="skeleton h-24 rounded-2xl" />
+            ))}
+          </div>
         ) : data?.missing ? (
           <div className="card-elevated p-5 text-sm">
             <p className="font-semibold">Assinaturas ainda não estão ativas</p>
-            <p className="text-muted-foreground mt-1">A estrutura de assinaturas ainda não foi instalada no banco. Assim que for, os assinantes aparecem aqui automaticamente.</p>
+            <p className="text-muted-foreground mt-1">
+              A estrutura de assinaturas ainda não foi instalada no banco. Assim que for, os
+              assinantes aparecem aqui automaticamente.
+            </p>
           </div>
         ) : (
           <>
@@ -172,11 +225,26 @@ function Page() {
             <div className="flex flex-col sm:flex-row gap-3">
               <label className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar cliente, telefone ou plano" className="w-full min-h-[44px] rounded-xl border border-input bg-background pl-9 pr-3 text-sm" />
+                <input
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder="Buscar cliente, telefone ou plano"
+                  className="w-full min-h-[44px] rounded-xl border border-input bg-background pl-9 pr-3 text-sm"
+                />
               </label>
               <div className="flex gap-2 overflow-x-auto">
                 {FILTERS.map((f) => (
-                  <button key={f.id} type="button" onClick={() => setFilter(f.id)} className={cn("min-h-[44px] px-4 rounded-full text-sm font-medium border whitespace-nowrap", filter === f.id ? "bg-primary text-primary-foreground border-primary" : "border-border bg-background")}>
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setFilter(f.id)}
+                    className={cn(
+                      "min-h-[44px] px-4 rounded-full text-sm font-medium border whitespace-nowrap",
+                      filter === f.id
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "border-border bg-background",
+                    )}
+                  >
                     {f.label}
                   </button>
                 ))}
@@ -184,7 +252,9 @@ function Page() {
             </div>
 
             {rows.length === 0 ? (
-              <div className="card-elevated p-6 text-center text-sm text-muted-foreground">Nenhum assinante encontrado.</div>
+              <div className="card-elevated p-6 text-center text-sm text-muted-foreground">
+                Nenhum assinante encontrado.
+              </div>
             ) : (
               <div className="grid gap-3 lg:grid-cols-2">
                 {rows.map(({ s, client, plan, benefits, payments }) => {
@@ -196,22 +266,47 @@ function Page() {
                           <p className="font-bold truncate">{client?.name ?? "Cliente"}</p>
                           <p className="text-xs text-muted-foreground">{client?.phone}</p>
                         </div>
-                        <span className={cn("text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap", st.tone)}>{st.label}</span>
+                        <span
+                          className={cn(
+                            "text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap",
+                            st.tone,
+                          )}
+                        >
+                          {st.label}
+                        </span>
                       </div>
                       <div className="grid grid-cols-2 gap-2 text-xs">
-                        <Info label="Plano" value={`${plan?.name ?? "—"}${plan ? ` · ${formatBRL(plan.price_cents)}` : ""}`} />
-                        <Info label={s.cancel_at ? "Encerra em" : "Próxima renovação"} value={fmtDate(s.cancel_at ?? s.current_period_end)} />
+                        <Info
+                          label="Plano"
+                          value={`${plan?.name ?? "—"}${plan ? ` · ${formatBRL(plan.price_cents)}` : ""}`}
+                        />
+                        <Info
+                          label={s.cancel_at ? "Encerra em" : "Próxima renovação"}
+                          value={fmtDate(s.cancel_at ?? s.current_period_end)}
+                        />
                       </div>
                       <div>
                         <p className="text-xs font-semibold mb-1.5">Serviços do ciclo atual</p>
                         {benefits.length === 0 ? (
-                          <p className="text-xs text-muted-foreground">Sem ciclo aberto no momento.</p>
+                          <p className="text-xs text-muted-foreground">
+                            Sem ciclo aberto no momento.
+                          </p>
                         ) : (
                           <ul className="space-y-1.5">
                             {benefits.map((b) => (
                               <li key={b.name} className="text-xs">
-                                <div className="flex justify-between"><span>{b.name}</span><span className="text-muted-foreground">{b.used}/{b.qty} usados · {b.left} restantes</span></div>
-                                <div className="h-1.5 rounded-full bg-muted mt-1 overflow-hidden"><div className="h-full bg-primary" style={{ width: `${Math.min(100, (b.used / b.qty) * 100)}%` }} /></div>
+                                <div className="flex justify-between">
+                                  <span>{b.name}</span>
+                                  <span className="text-muted-foreground">
+                                    {b.used}/{b.qty} usados · {b.left} restantes
+                                  </span>
+                                </div>
+                                <div className="h-1.5 rounded-full bg-muted mt-1 overflow-hidden">
+                                  <div
+                                    className="h-full bg-primary"
+                                    style={{ width: `${Math.min(100, (b.used / b.qty) * 100)}%` }}
+                                  />
+                                </div>
                               </li>
                             ))}
                           </ul>
@@ -219,10 +314,17 @@ function Page() {
                       </div>
                       {payments.length > 0 && (
                         <details className="text-xs">
-                          <summary className="cursor-pointer font-semibold min-h-[32px] flex items-center">Pagamentos ({payments.length})</summary>
+                          <summary className="cursor-pointer font-semibold min-h-[32px] flex items-center">
+                            Pagamentos ({payments.length})
+                          </summary>
                           <ul className="mt-1 divide-y divide-border">
                             {payments.map((p) => (
-                              <li key={p.id} className="flex justify-between py-1.5"><span>{fmtDate(p.created_at)}</span><span>{formatBRL(p.amount_cents)} · {PAY_STATUS[p.status] ?? p.status}</span></li>
+                              <li key={p.id} className="flex justify-between py-1.5">
+                                <span>{fmtDate(p.created_at)}</span>
+                                <span>
+                                  {formatBRL(p.amount_cents)} · {PAY_STATUS[p.status] ?? p.status}
+                                </span>
+                              </li>
                             ))}
                           </ul>
                         </details>

@@ -239,7 +239,9 @@ async function dispatchStripeRoute(request: Request, pathname: string): Promise<
   } catch (error) {
     const known = error instanceof StripeBillingError;
     const status = known ? error.status : 500;
-    console.error("[stripe]", pathname, error);
+    // Mensagem truncada, sem objeto/stack: erros de REST/SDK não devem
+    // despejar valores (telefone, e-mail) nos logs de aplicação.
+    console.error("[stripe]", pathname, status, (error as Error)?.message?.slice(0, 200) ?? "");
     // Nunca devolve detalhe interno. 5xx recebe mensagem genérica e clara.
     const message =
       status >= 500

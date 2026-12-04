@@ -1016,6 +1016,23 @@ export type Database = {
           status: Database["public"]["Enums"]["appointment_status"]
         }[]
       }
+      lookup_client_subscriptions: {
+        Args: { _code: string; _contact: string; _professional_id?: string }
+        Returns: {
+          cancel_at: string | null
+          client_name: string
+          current_period_end: string | null
+          current_period_start: string | null
+          id: string
+          plan_name: string
+          plan_periodicity: string
+          plan_price_cents: number
+          professional_business_name: string
+          professional_id: string
+          professional_slug: string
+          status: string
+        }[]
+      }
       session_is_compliant: {
         Args: Record<PropertyKey, never>
         Returns: boolean

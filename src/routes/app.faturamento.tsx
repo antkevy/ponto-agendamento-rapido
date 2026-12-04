@@ -554,7 +554,9 @@ function Page() {
           result = fallback as typeof result;
         }
         if (result.error) throw result.error;
-        const page = (result.data ?? []) as ApptRow[];
+        // Tipos gerados ainda não têm as colunas de billing (migração Stripe
+        // não aplicada): o valor real segue ApptRow; só o cast precisa disso.
+        const page = (result.data ?? []) as unknown as ApptRow[];
         appts.push(...page);
         if (page.length < PAGE) break;
       }

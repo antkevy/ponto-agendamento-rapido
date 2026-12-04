@@ -64,6 +64,8 @@ export function startPlanCheckout(body: {
 export function openCustomerPortal(body: {
   subscription_id: string;
   code: string;
+  /** Contato do cliente (telefone ou e-mail), validado junto com o código. */
+  contact: string;
 }): Promise<{ url: string }> {
   return post("/api/stripe/portal", body);
 }
