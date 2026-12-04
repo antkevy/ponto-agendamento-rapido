@@ -1046,7 +1046,7 @@ export type Database = {
         }[]
       }
       lookup_client_subscriptions: {
-        Args: { _code: string; _contact: string }
+        Args: { _code: string; _contact: string; _professional_id?: string }
         Returns: {
           cancel_at: string | null
           client_name: string
