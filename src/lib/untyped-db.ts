@@ -13,6 +13,7 @@ type Builder<T> = QueryResult<T> & {
   in: (col: string, values: unknown[]) => Builder<T>;
   order: (col: string, opts?: { ascending?: boolean }) => Builder<T>;
   limit: (n: number) => Builder<T>;
+  range: (from: number, to: number) => Builder<T>;
   insert: (rows: unknown) => Builder<T>;
   update: (row: unknown) => Builder<T>;
   delete: () => Builder<T>;
@@ -20,6 +21,16 @@ type Builder<T> = QueryResult<T> & {
 
 export function untypedFrom<T = unknown>(table: string): Builder<T> {
   return (supabase as unknown as { from: (t: string) => Builder<T> }).from(table);
+}
+
+/** Bridge only for prepared RPCs absent from the integration-managed types. */
+export function preparedRpc<T>(
+  name: "save_customer_plan" | "client_subscription_dashboard" | "owner_subscription_dashboard",
+  args: Record<string, unknown>,
+): QueryResult<T> {
+  return (supabase as unknown as {
+    rpc: (name: string, args: Record<string, unknown>) => QueryResult<T>;
+  }).rpc(name, args);
 }
 
 /** true quando o erro indica tabela/coluna inexistente (migração não aplicada). */
@@ -30,6 +41,7 @@ export function isMissingSchemaError(error: { message?: string; code?: string } 
     error.code === "42703" ||
     error.code === "PGRST205" ||
     error.code === "PGRST204" ||
+    error.code === "PGRST202" ||
     /does not exist|could not find/i.test(error.message ?? "")
   );
 }

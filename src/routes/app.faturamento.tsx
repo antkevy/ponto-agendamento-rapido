@@ -554,7 +554,7 @@ function Page() {
           result = fallback as typeof result;
         }
         if (result.error) throw result.error;
-        const page = (result.data ?? []) as ApptRow[];
+        const page = (result.data ?? []) as unknown as ApptRow[];
         appts.push(...page);
         if (page.length < PAGE) break;
       }

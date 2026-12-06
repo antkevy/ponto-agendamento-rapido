@@ -4,6 +4,7 @@ import { useMemo, useRef, useState, useEffect } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
+import { isMissingSchemaError, untypedFrom } from "@/lib/untyped-db";
 import { cn } from "@/lib/utils";
 import { useBookingTheme } from "@/hooks/use-booking-theme";
 import {
@@ -349,11 +350,13 @@ function BookingPage() {
     queryKey: ["public-plano-servicos", pro.id, activePlanIds.join(",")],
     enabled: activePlanIds.length > 0,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from(db.planoServicos)
+      const { data, error } = await untypedFrom<{ servico_id: string; plan_id: string; quantidade: number }[]>("plano_servicos")
         .select("servico_id,plan_id,quantidade")
-        .in("plan_id", activePlanIds);
-      if (error) throw error;
+        .in("plan_id", activePlanIds).order("plan_id").limit(1000);
+      if (error) {
+        if (isMissingSchemaError(error)) return [];
+        throw error;
+      }
       return (data ?? []) as { servico_id: string; plan_id: string; quantidade: number }[];
     },
   });

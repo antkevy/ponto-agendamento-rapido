@@ -10,6 +10,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
 import { formatBRL, WEEKDAYS_PT } from "@/lib/booking";
 import { publishStripePlans } from "@/lib/stripe-api";
+import { Button } from "@/components/ui/button";
+import { isMissingSchemaError, preparedRpc, untypedFrom } from "@/lib/untyped-db";
+import { planDraftSchema, type PlanBenefitDraft } from "@/lib/subscription-model";
 import { optimizedImageUrl, storagePathFromUrl } from "@/lib/image";
 import { cn } from "@/lib/utils";
 import { ViewToggle } from "@/components/view-toggle";
@@ -48,6 +51,8 @@ type Service = {
   is_active: boolean;
 };
 type Plano = {
+  periodicity?: "monthly" | "annually";
+  services?: PlanBenefitDraft;
   id: string;
   name: string;
   description: string | null;
@@ -282,7 +287,7 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
   const [editing, setEditing] = useState<Partial<Plano> | null>(null);
   const [view, setView] = useState<ViewMode>("list");
 
-  const { data: planos } = useQuery({
+  const { data: planos, error: plansError } = useQuery({
     queryKey: ["planos", pro.id],
     enabled: !!pro.id,
     queryFn: async () => {
@@ -290,11 +295,38 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
         .from(db.planos)
         .select("*")
         .eq("professional_id", pro.id)
-        .order("created_at");
+        .order("created_at").limit(500);
       if (error) throw error;
       return data as Plano[];
     },
   });
+
+  const planIds = (planos ?? []).map((plan) => plan.id);
+  const { data: inclusion, isPending: checkingSchema, error: schemaError } = useQuery({
+    queryKey: ["plan-inclusions", pro.id, planIds.join(",")],
+    queryFn: async () => {
+      const result = await untypedFrom<{ plan_id: string; servico_id: string; quantidade: number }[]>("plano_servicos")
+        .select("plan_id,servico_id,quantidade").in("plan_id", planIds).order("plan_id").limit(1000);
+      if (result.error) {
+        if (isMissingSchemaError(result.error)) return { ready: false, rows: [] };
+        throw new Error("Não foi possível consultar os benefícios dos planos.");
+      }
+      return { ready: true, rows: result.data ?? [] };
+    },
+    retry: false,
+  });
+  const { data: planServices = [] } = useQuery({
+    queryKey: ["plan-services", pro.id],
+    queryFn: async () => {
+      const { data, error } = await supabase.from(db.servicos).select("id,name,is_active").eq("professional_id", pro.id).order("name").limit(1000);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const planReadOnly = readOnly || !inclusion?.ready || checkingSchema;
+  function editPlan(plan: Plano) {
+    setEditing({ ...plan, services: (inclusion?.rows ?? []).filter((item) => item.plan_id === plan.id).map(({ servico_id, quantidade }) => ({ servico_id, quantidade })) });
+  }
 
   const save = useMutation({
     mutationFn: async ({ image, ...p }: Partial<Plano> & { image?: File }) => {
@@ -316,35 +348,26 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
         if (signErr) throw signErr;
         image_url = signed.signedUrl;
       }
-      if (p.id) {
-        const { error } = await supabase
-          .from(db.planos)
-          .update({
-            name: p.name!,
-            price_cents: p.price_cents ?? 0,
-            description: p.description ?? null,
-            image_url,
-            is_active: p.is_active ?? true,
-          })
-          .eq("id", p.id)
-          .eq("professional_id", pro.id);
-        if (error) throw error;
-      } else {
-        const { error } = await supabase.from(db.planos).insert({
-          id: planoId,
-          professional_id: pro.id,
-          name: p.name!,
-          price_cents: p.price_cents ?? 0,
-          description: p.description ?? null,
-          image_url,
-        });
-        if (error) throw error;
-      }
+      const draft = planDraftSchema.parse({
+        name: p.name, description: p.description ?? null,
+        price_cents: p.price_cents, periodicity: p.periodicity ?? "monthly",
+        is_active: p.is_active ?? true, services: p.services,
+      });
+      const { error } = await preparedRpc<string>("save_customer_plan", {
+        _plan_id: planoId, _professional_id: pro.id, _name: draft.name,
+        _price_cents: draft.price_cents, _periodicity: draft.periodicity,
+        _description: draft.description, _is_active: draft.is_active,
+        _image_url: image_url, _services: draft.services,
+      });
+      if (error) throw new Error(isMissingSchemaError(error)
+        ? "A configuração de assinaturas ainda não foi instalada."
+        : "Não foi possível salvar o plano e seus benefícios.");
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["planos"] });
+      qc.invalidateQueries({ queryKey: ["plan-inclusions"] });
       setEditing(null);
-      toast.success("Plano salvo!");
+      toast.success("Plano salvo. Publique os planos para disponibilizar a assinatura no Stripe.");
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -389,6 +412,8 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
   return (
     <>
       {readOnly && <ReadOnlyNotice />}
+      {(plansError || schemaError) && <p role="alert" className="text-sm text-destructive">Não foi possível carregar os planos. Tente novamente.</p>}
+      {inclusion && !inclusion.ready && <p role="status" className="text-sm text-muted-foreground">A configuração de assinaturas está pendente. A criação e edição de benefícios estarão disponíveis após a instalação.</p>}
       <div className="card-elevated p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <p className="font-semibold">Assinaturas com Stripe</p>
@@ -399,7 +424,7 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
         </div>
         <button
           type="button"
-          disabled={readOnly || publish.isPending}
+          disabled={planReadOnly || publish.isPending}
           onClick={() => publish.mutate()}
           className="btn-pill-outline inline-flex items-center gap-2 min-h-[44px] disabled:opacity-60"
         >
@@ -413,14 +438,14 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
         onCreate={() => setEditing({})}
         view={view}
         onViewChange={setView}
-        readOnly={readOnly}
+        readOnly={planReadOnly}
       />
       {(planos ?? []).length === 0 ? (
         <CatalogEmpty
           message="Crie o primeiro plano para oferecer assinaturas ou pacotes."
           actionLabel="Criar plano"
           onAction={() => setEditing({})}
-          readOnly={readOnly}
+          readOnly={planReadOnly}
         />
       ) : view === "list" ? (
         <div className="grid gap-3">
@@ -428,8 +453,8 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
             <CatalogRow
               key={p.id}
               item={p}
-              readOnly={readOnly}
-              onEdit={() => setEditing(p)}
+              readOnly={planReadOnly}
+              onEdit={() => editPlan(p)}
               onDelete={() => {
                 if (confirm("Excluir este plano?")) remove.mutate(p.id);
               }}
@@ -442,8 +467,8 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
             <CatalogCard
               key={p.id}
               item={p}
-              readOnly={readOnly}
-              onEdit={() => setEditing(p)}
+              readOnly={planReadOnly}
+              onEdit={() => editPlan(p)}
               onDelete={() => {
                 if (confirm("Excluir este plano?")) remove.mutate(p.id);
               }}
@@ -454,7 +479,7 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
 
       {editing && (
         <Modal onClose={() => setEditing(null)}>
-          <PlanoForm initial={editing} onSubmit={(v) => save.mutate(v)} saving={save.isPending} />
+          <PlanoForm services={planServices} initial={editing} onSubmit={(v) => save.mutate(v)} saving={save.isPending} />
         </Modal>
       )}
     </>
@@ -1545,10 +1570,12 @@ function ServiceForm({
 
 function PlanoForm({
   initial,
+  services,
   onSubmit,
   saving,
 }: {
   initial: Partial<Plano>;
+  services: { id: string; name: string; is_active: boolean }[];
   onSubmit: (p: Partial<Plano> & { image?: File }) => void;
   saving: boolean;
 }) {
@@ -1556,6 +1583,9 @@ function PlanoForm({
   const [priceReais, setPriceReais] = useState(
     ((initial.price_cents ?? 0) / 100).toString().replace(".", ","),
   );
+  const [periodicity, setPeriodicity] = useState<"monthly" | "annually">(initial.periodicity ?? "monthly");
+  const [isActive, setIsActive] = useState(initial.is_active ?? true);
+  const [included, setIncluded] = useState<PlanBenefitDraft>(initial.services ?? []);
   const [description, setDescription] = useState(initial.description ?? "");
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [preview, setPreview] = useState(initial.image_url ?? "");
@@ -1583,12 +1613,19 @@ function PlanoForm({
           toast.error("Informe um preço válido (ex.: 49,90).");
           return;
         }
+        if (!planDraftSchema.safeParse({ name, description, price_cents: cents, periodicity, is_active: isActive, services: included }).success) {
+          toast.error("Informe nome, preço positivo e ao menos um serviço com quantidade inteira.");
+          return;
+        }
         onSubmit({
           id: initial.id,
           name,
           price_cents: cents,
           description: description || null,
-          image_url: initial.image_url,
+          image_url: preview || null,
+          periodicity,
+          is_active: isActive,
+          services: included,
           image: imageFile ?? undefined,
         });
       }}
@@ -1661,9 +1698,30 @@ function PlanoForm({
           className={inputCls}
         />
       </label>
-      <button disabled={saving} className="btn-brand w-full disabled:opacity-60">
+      <label className="block">
+        <span className="text-sm font-medium">Periodicidade</span>
+        <select value={periodicity} onChange={(e) => setPeriodicity(e.target.value === "annually" ? "annually" : "monthly")} className={inputCls}>
+          <option value="monthly">Mensal</option><option value="annually">Anual</option>
+        </select>
+      </label>
+      <label className="flex items-center gap-3 min-h-11 text-sm"><input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="h-4 w-4 accent-primary" />Plano ativo</label>
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-semibold mb-2">Serviços incluídos por ciclo</legend>
+        {services.length === 0 && <p className="text-xs text-muted-foreground">Cadastre serviços antes de criar um plano.</p>}
+        {services.filter((service) => service.is_active || included.some((item) => item.servico_id === service.id)).map((service) => {
+          const item = included.find((benefit) => benefit.servico_id === service.id);
+          return <div key={service.id} className="flex items-center gap-3 py-2 border-b border-border">
+            <label className="flex flex-1 items-center gap-2 min-h-11 min-w-0 text-sm">
+              <input type="checkbox" checked={!!item} onChange={(e) => setIncluded(e.target.checked ? [...included, { servico_id: service.id, quantidade: 1 }] : included.filter((benefit) => benefit.servico_id !== service.id))} className="h-4 w-4 shrink-0 accent-primary" />
+              <span className="break-words">{service.name}{!service.is_active && " (inativo)"}</span>
+            </label>
+            {item && <input type="number" min={1} max={10000} step={1} aria-label={`Quantidade de ${service.name}`} value={item.quantidade} onChange={(e) => setIncluded(included.map((benefit) => benefit.servico_id === service.id ? { ...benefit, quantidade: Number(e.target.value) } : benefit))} className="w-20 min-h-11 rounded-md border border-input bg-background px-2 text-sm" />}
+          </div>;
+        })}
+      </fieldset>
+      <Button disabled={saving} className="btn-brand w-full min-h-11 disabled:opacity-60">
         {saving ? "Salvando..." : "Salvar"}
-      </button>
+      </Button>
     </form>
   );
 }
