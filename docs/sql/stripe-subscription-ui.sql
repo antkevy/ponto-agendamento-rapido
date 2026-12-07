@@ -16,7 +16,7 @@ DECLARE
 BEGIN
   IF auth.uid() IS NULL OR NOT EXISTS (
     SELECT 1 FROM public.profissionais WHERE id = _professional_id AND user_id = auth.uid()
-  ) OR public.current_user_role() NOT IN ('admin', 'editor') THEN
+  ) OR coalesce(public.current_user_role(), 'user') NOT IN ('admin', 'editor') THEN
     RAISE EXCEPTION 'Sem permissão para editar planos.' USING ERRCODE = '42501';
   END IF;
   IF _plan_id IS NULL OR _name IS NULL OR length(btrim(_name)) NOT BETWEEN 2 AND 120

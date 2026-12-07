@@ -5,6 +5,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useTheme } from "@/hooks/use-theme";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { BrandLogo } from "@/components/brand-logo";
+import { Button } from "@/components/ui/button";
 import {
   Calendar,
   LayoutDashboard,
@@ -16,7 +17,10 @@ import {
   Sun,
   X,
   BarChart3,
-  Wallet, Repeat } from "lucide-react";
+  Wallet,
+  Repeat,
+  MoreHorizontal,
+} from "lucide-react";
 import { useState } from "react";
 
 const links: Array<{ to: string; label: string; icon: typeof Calendar; exact?: boolean }> = [
@@ -145,22 +149,35 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
         aria-label="Navegação principal"
         className="lg:hidden fixed inset-x-0 bottom-0 z-40 bg-background border-t border-border pb-[env(safe-area-inset-bottom)] [transform:translateZ(0)]"
       >
-        <div className="grid grid-cols-6">
-          {links.map((l) => (
-            <Link
-              key={l.to}
-              to={l.to as string}
-              onClick={() => setOpen(false)}
-              activeOptions={{ exact: l.exact }}
-              activeProps={{ "data-active": "true" } as never}
-              className="group flex flex-col items-center justify-center gap-1 min-h-[56px] py-1.5 text-[10px] font-medium text-muted-foreground data-[active=true]:text-foreground"
-            >
-              <span className="grid place-items-center h-7 w-12 rounded-full transition-colors group-data-[active=true]:bg-accent/15">
-                <l.icon className="h-[22px] w-[22px]" strokeWidth={2} />
-              </span>
-              {l.label}
-            </Link>
-          ))}
+        <div className="grid grid-cols-5">
+          {links
+            .filter((l) =>
+              ["/app", "/app/agendamentos", "/app/servicos", "/app/assinantes"].includes(l.to),
+            )
+            .map((l) => (
+              <Link
+                key={l.to}
+                to={l.to as string}
+                onClick={() => setOpen(false)}
+                activeOptions={{ exact: l.exact }}
+                activeProps={{ "data-active": "true" } as never}
+                className="group flex flex-col items-center justify-center gap-1 min-h-[56px] py-1.5 text-[10px] font-medium text-muted-foreground data-[active=true]:text-foreground"
+              >
+                <span className="grid place-items-center h-7 w-12 rounded-full transition-colors group-data-[active=true]:bg-accent/15">
+                  <l.icon className="h-[22px] w-[22px]" strokeWidth={2} />
+                </span>
+                {l.label}
+              </Link>
+            ))}
+          <Button
+            variant="ghost"
+            aria-label="Abrir demais páginas"
+            onClick={() => setOpen(true)}
+            className="flex flex-col gap-1 min-h-14 h-auto py-1.5 text-[10px] text-muted-foreground rounded-none"
+          >
+            <MoreHorizontal className="h-[22px] w-[22px]" />
+            Mais
+          </Button>
         </div>
       </nav>
     </div>

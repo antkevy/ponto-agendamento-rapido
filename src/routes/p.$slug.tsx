@@ -296,7 +296,9 @@ function BookingPage() {
   // Retorno do Checkout hospedado / portal do Stripe. O parâmetro da URL é
   // apenas um sinal de retorno: o estado real é consultado no Stripe.
   type ReturnNotice =
-    { kind: "success"; sessionId: string } | { kind: "cancelled" } | { kind: "portal" };
+    | { kind: "success"; sessionId: string }
+    | { kind: "cancelled" }
+    | { kind: "portal" };
   const [returnNotice, setReturnNotice] = useState<ReturnNotice | null>(null);
 
   useEffect(() => {
@@ -350,9 +352,13 @@ function BookingPage() {
     queryKey: ["public-plano-servicos", pro.id, activePlanIds.join(",")],
     enabled: activePlanIds.length > 0,
     queryFn: async () => {
-      const { data, error } = await untypedFrom<{ servico_id: string; plan_id: string; quantidade: number }[]>("plano_servicos")
+      const { data, error } = await untypedFrom<
+        { servico_id: string; plan_id: string; quantidade: number }[]
+      >("plano_servicos")
         .select("servico_id,plan_id,quantidade")
-        .in("plan_id", activePlanIds).order("plan_id").limit(1000);
+        .in("plan_id", activePlanIds)
+        .order("plan_id")
+        .limit(1000);
       if (error) {
         if (isMissingSchemaError(error)) return [];
         throw error;

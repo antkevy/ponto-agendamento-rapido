@@ -1,3 +1,4 @@
+import { privatePageMetadata } from "@/lib/page-metadata";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -20,7 +21,11 @@ import { optimizedImageUrl } from "@/lib/image";
 import { CardTable, DataTableHead, DataTableRow, DataTableCell } from "@/components/ui/data-table";
 
 export const Route = createFileRoute("/app/relatorio")({
-  head: () => ({ meta: [{ title: "Relatório — Agendaí" }] }),
+  head: () =>
+    privatePageMetadata(
+      "Relatório — Agendaí",
+      "Consulte os indicadores de atendimentos, clientes e equipe do seu estabelecimento no Agendaí.",
+    ),
   component: Page,
 });
 

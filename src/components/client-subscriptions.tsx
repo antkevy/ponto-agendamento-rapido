@@ -14,7 +14,8 @@ export function ClientSubscriptions({ contact, code }: { contact: string; code: 
     enabled: !!contact && /^\d{6}$/.test(code),
     queryFn: async () => {
       const result = await preparedRpc<SubscriptionView[]>("client_subscription_dashboard", {
-        _contact: contact, _code: code,
+        _contact: contact,
+        _code: code,
       });
       if (result.error) {
         if (isMissingSchemaError(result.error)) return { missing: true, items: [] };
@@ -25,25 +26,57 @@ export function ClientSubscriptions({ contact, code }: { contact: string; code: 
     retry: false,
   });
   const portal = useMutation({
-    mutationFn: (subscriptionId: string) => openCustomerPortal({ subscription_id: subscriptionId, code }),
-    onSuccess: ({ url }) => { window.location.href = url; },
+    mutationFn: (subscriptionId: string) =>
+      openCustomerPortal({ subscription_id: subscriptionId, code }),
+    onSuccess: ({ url }) => {
+      window.location.href = url;
+    },
     onError: (error: Error) => toast.error(error.message),
   });
   if (!contact || !/^\d{6}$/.test(code)) return null;
   if (query.data && !query.data.missing && query.data.items.length === 0) return null;
   return (
     <section className="mt-8 space-y-4">
-      <h2 className="text-xl font-bold text-foreground inline-flex items-center gap-2"><CreditCard className="h-5 w-5" />Minhas assinaturas</h2>
-      {query.isPending ? <div className="skeleton h-20" />
-        : query.isError ? <div role="alert" className="space-y-2"><p className="text-sm text-muted-foreground">{query.error.message}</p><Button variant="outline" className="min-h-11" onClick={() => query.refetch()}>Tentar novamente</Button></div>
-        : query.data?.missing ? <p role="status" className="text-sm text-muted-foreground">A consulta de assinaturas ainda não está disponível.</p>
-        : <div className="grid gap-4 sm:grid-cols-2">{(query.data?.items ?? []).map((sub) => (
-          <SubscriptionCard key={sub.id} subscription={sub} customer action={
-            <Button type="button" variant="outline" className="w-full min-h-11" onClick={() => portal.mutate(sub.id)} disabled={portal.isPending}>
-              {portal.isPending ? <Loader2 className="animate-spin" /> : <ExternalLink />}Gerenciar assinatura
-            </Button>
-          } />
-        ))}</div>}
+      <h2 className="text-xl font-bold text-foreground inline-flex items-center gap-2">
+        <CreditCard className="h-5 w-5" />
+        Minhas assinaturas
+      </h2>
+      {query.isPending ? (
+        <div className="skeleton h-20" />
+      ) : query.isError ? (
+        <div role="alert" className="space-y-2">
+          <p className="text-sm text-muted-foreground">{query.error.message}</p>
+          <Button variant="outline" className="min-h-11" onClick={() => query.refetch()}>
+            Tentar novamente
+          </Button>
+        </div>
+      ) : query.data?.missing ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          A consulta de assinaturas ainda não está disponível.
+        </p>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {(query.data?.items ?? []).map((sub) => (
+            <SubscriptionCard
+              key={sub.id}
+              subscription={sub}
+              customer
+              action={
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full min-h-11"
+                  onClick={() => portal.mutate(sub.id)}
+                  disabled={portal.isPending}
+                >
+                  {portal.isPending ? <Loader2 className="animate-spin" /> : <ExternalLink />}
+                  Gerenciar assinatura
+                </Button>
+              }
+            />
+          ))}
+        </div>
+      )}
     </section>
   );
 }

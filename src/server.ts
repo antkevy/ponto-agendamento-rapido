@@ -225,8 +225,10 @@ async function dispatchStripeRoute(request: Request, pathname: string): Promise<
         return await handleStripePortalSession(request);
       case "/api/stripe/checkout-status":
         return await handleStripeCheckoutStatus(request);
+      case "/api/public/stripe/webhook":
       case "/api/stripe/webhook":
         return await handleStripeWebhook(request);
+      case "/api/public/stripe/platform-webhook":
       case "/api/stripe/platform-webhook":
         return await handleStripePlatformWebhook(request);
       case "/api/subscriptions/benefits":
@@ -269,6 +271,8 @@ export default {
       // o limitador por IP do Worker (Stripe dispara de vários IPs). Há um
       // endpoint por escopo: contas conectadas e conta da plataforma.
       if (
+        url.pathname === "/api/public/stripe/webhook" ||
+        url.pathname === "/api/public/stripe/platform-webhook" ||
         url.pathname === "/api/stripe/webhook" ||
         url.pathname === "/api/stripe/platform-webhook"
       ) {

@@ -1,3 +1,4 @@
+import { privatePageMetadata } from "@/lib/page-metadata";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useMemo, useState } from "react";
@@ -50,7 +51,11 @@ const PeriodCalendar = lazy(() =>
 );
 
 export const Route = createFileRoute("/app/faturamento")({
-  head: () => ({ meta: [{ title: "Faturamento — Agendaí" }] }),
+  head: () =>
+    privatePageMetadata(
+      "Faturamento — Agendaí",
+      "Acompanhe receitas avulsas, receitas recorrentes e comissões do seu estabelecimento no Agendaí.",
+    ),
   component: Page,
 });
 

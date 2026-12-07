@@ -6,13 +6,19 @@ export const planDraftSchema = z.object({
   price_cents: z.number().int().positive().max(999999999),
   periodicity: z.enum(["monthly", "annually"]),
   is_active: z.boolean(),
-  services: z.array(z.object({
-    servico_id: z.string().uuid(),
-    quantidade: z.number().int().min(1).max(10000),
-  })).min(1).max(100).refine(
-    (items) => new Set(items.map((item) => item.servico_id)).size === items.length,
-    "Selecione cada serviço apenas uma vez.",
-  ),
+  services: z
+    .array(
+      z.object({
+        servico_id: z.string().uuid(),
+        quantidade: z.number().int().min(1).max(10000),
+      }),
+    )
+    .min(1)
+    .max(100)
+    .refine(
+      (items) => new Set(items.map((item) => item.servico_id)).size === items.length,
+      "Selecione cada serviço apenas uma vez.",
+    ),
 });
 export type PlanBenefitDraft = z.infer<typeof planDraftSchema>["services"];
 export type SubscriptionView = {
@@ -30,7 +36,13 @@ export type SubscriptionView = {
     id: string;
     period_start: string;
     period_end: string;
-    benefits: { service_id: string; name: string; quantity: number; used: number; remaining: number }[];
+    benefits: {
+      service_id: string;
+      name: string;
+      quantity: number;
+      used: number;
+      remaining: number;
+    }[];
   }[];
   payments: { id: string; amount_cents: number; status: string; created_at: string }[];
 };

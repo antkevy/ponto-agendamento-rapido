@@ -64,3 +64,9 @@ npm run format && npm run lint && npm run typecheck && npm run build
 
 - Cloudflare: ativar WAF, Bot Fight Mode, "Rate limiting" distribuído (o limiter do Worker é por isolate), SSL Full, backups automáticos; rodar migração SQL `security_core.sql` no Supabase (Dashboard → SQL Editor).
 - Supabase: confirmar RLS e policy da `public.profissionais` para o insert do onboarding.
+
+## Subscription architecture
+
+- Preserve existing Stripe Connect Accounts v2 direct-charge handlers and fixed `application_fee_amount`; never mix customer plans with platform SaaS billing.
+- Prepared subscription SQL lives in `docs/sql/` until remote migrations are explicitly authorized; use the narrow `untyped-db` bridge without editing generated integration types.
+- Plan and allowance edits use the invoker-RLS `save_customer_plan` transaction; subscriber dashboards use bounded RPC projections and shared snapshot-cycle cards to avoid incomplete client-side totals.

@@ -52,7 +52,7 @@ sua conta" no mesmo endpoint. Criar **dois** endpoints em Stripe → Developers
 ### 3.1 Contas conectadas (pagamentos)
 
 ```
-https://agendai-br.lovable.app/api/stripe/webhook
+https://agendai-br.lovable.app/api/public/stripe/webhook
 ```
 
 Escopo: **Contas conectadas**. Eventos:
@@ -68,7 +68,7 @@ eventos que não trazem `event.account` são ignorados.
 ### 3.2 Conta da plataforma (Accounts v2 / portal)
 
 ```
-https://agendai-br.lovable.app/api/stripe/platform-webhook
+https://agendai-br.lovable.app/api/public/stripe/platform-webhook
 ```
 
 Escopo: **Sua conta**. Eventos:
@@ -255,3 +255,7 @@ cap em `amount_due`, lido em `invoice.paid` do snapshot salvo em `invoice.create
 cobertos por plano têm `service_snapshot_price_cents=0`, `billing_source='subscription'`,
 `covered_amount_cents` informativo; nunca somam receita avulsa nem comissão da equipe; nada
 altera registros históricos.
+
+## Complemento de telas (preparado, não aplicado)
+
+Após o bootstrap existente, aplicar `docs/sql/stripe-subscription-ui.sql` somente quando autorizado. O complemento fornece gravação atômica de plano + benefícios, leitura paginada de assinantes e consulta de ciclos/pagamentos pelo cliente. Os endpoints antigos de webhook continuam como aliases; novos cadastros externos devem usar `/api/public/stripe/*`. Veja `docs/STRIPE_ENTREGA.md` para o estado verificado e as pendências.

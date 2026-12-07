@@ -6,7 +6,10 @@ import { supabase } from "@/integrations/supabase/client";
  * estão nos tipos gerados porque a migração Stripe não foi aplicada.
  * RLS continua valendo: o cliente usa a sessão do usuário logado.
  */
-type QueryResult<T> = PromiseLike<{ data: T | null; error: { message: string; code?: string } | null }>;
+type QueryResult<T> = PromiseLike<{
+  data: T | null;
+  error: { message: string; code?: string } | null;
+}>;
 type Builder<T> = QueryResult<T> & {
   select: (cols?: string) => Builder<T>;
   eq: (col: string, value: unknown) => Builder<T>;
@@ -28,9 +31,11 @@ export function preparedRpc<T>(
   name: "save_customer_plan" | "client_subscription_dashboard" | "owner_subscription_dashboard",
   args: Record<string, unknown>,
 ): QueryResult<T> {
-  return (supabase as unknown as {
-    rpc: (name: string, args: Record<string, unknown>) => QueryResult<T>;
-  }).rpc(name, args);
+  return (
+    supabase as unknown as {
+      rpc: (name: string, args: Record<string, unknown>) => QueryResult<T>;
+    }
+  ).rpc(name, args);
 }
 
 /** true quando o erro indica tabela/coluna inexistente (migração não aplicada). */
