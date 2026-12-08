@@ -13,6 +13,7 @@
 import Stripe from "stripe";
 import { supabaseAdmin } from "../integrations/supabase/client.server";
 import { normalizeBRNumber } from "./phone";
+import { canRevealNewClientAccessCode } from "./subscription-model";
 
 const STRIPE_API_KEY = "STRIPE_SECRET_KEY";
 // Webhooks com escopos diferentes usam secrets diferentes (um por endpoint).
@@ -765,28 +766,31 @@ export async function handleStripeCheckout(request: Request): Promise<Response> 
     professional_id: `eq.${pro.id}`,
     phone: `eq.${phone}`,
   });
+  let createdClient = false;
   if (!client) {
-    const id = crypto.randomUUID();
-    const accessCode = sixDigitCode();
-    await insertRow(
-      "clientes",
-      {
-        id,
-        professional_id: pro.id,
-        name,
-        phone,
-        email: email || null,
-        access_code: accessCode,
-      },
-      "return=minimal,resolution=ignore-duplicates",
-    );
-    // Outra requisição pode ter criado o mesmo telefone no intervalo: relê.
-    client = await restOne<ClientRow>("clientes", {
-      select: "id,access_code,name,phone",
-      professional_id: `eq.${pro.id}`,
-      phone: `eq.${phone}`,
+    const insertedClient = await insertIfAbsent<ClientRow>("clientes", {
+      id: crypto.randomUUID(),
+      professional_id: pro.id,
+      name,
+      phone,
+      email: email || null,
+      access_code: sixDigitCode(),
     });
-    if (!client) client = { id, access_code: accessCode, name, phone };
+    if (insertedClient) {
+      client = insertedClient;
+      createdClient = true;
+    } else {
+      // Outra requisição criou o mesmo telefone: ela é a única que pode marcar
+      // a entrega do código como "cliente novo".
+      client = await restOne<ClientRow>("clientes", {
+        select: "id,access_code,name,phone",
+        professional_id: `eq.${pro.id}`,
+        phone: `eq.${phone}`,
+      });
+    }
+    if (!client) {
+      throw new StripeBillingError(500, "Não foi possível preparar o cadastro do cliente.");
+    }
   }
 
   const subscriptionTuple = {
@@ -867,6 +871,7 @@ export async function handleStripeCheckout(request: Request): Promise<Response> 
   }
 
   let customerAccountId = subscription.stripe_customer_account_id;
+  let deliverAccessCodeAfterPayment = createdClient;
   if (!customerAccountId) {
     const [givenName, ...family] = name.split(/\s+/);
     // Duas requisições simultâneas para a mesma assinatura devem retornar a
@@ -886,6 +891,7 @@ export async function handleStripeCheckout(request: Request): Promise<Response> 
           client_id: client.id,
           plan_id: plan.id,
           subscription_id: subscription.id,
+          access_code_delivery: createdClient ? "new_client" : "existing_client",
         },
       },
       {
@@ -915,6 +921,13 @@ export async function handleStripeCheckout(request: Request): Promise<Response> 
       }
       customerAccountId = current.stripe_customer_account_id;
     }
+  } else if (!deliverAccessCodeAfterPayment) {
+    // A indicação fica na Account v2: uma nova tentativa após uma sessão
+    // expirada continua entregando o código apenas ao cliente criado na primeira.
+    const customerAccount = await stripe.v2.core.accounts.retrieve(customerAccountId, undefined, {
+      stripeAccount: account.stripe_account_id,
+    });
+    deliverAccessCodeAfterPayment = customerAccount.metadata?.access_code_delivery === "new_client";
   }
 
   const fee = account.saas_application_fee_amount ?? 0;
@@ -936,7 +949,11 @@ export async function handleStripeCheckout(request: Request): Promise<Response> 
           ...(contracted ? { contracted_allowances: JSON.stringify(contracted) } : {}),
         },
       },
-      metadata: { subscription_id: subscription.id, professional_id: pro.id },
+      metadata: {
+        subscription_id: subscription.id,
+        professional_id: pro.id,
+        access_code_delivery: deliverAccessCodeAfterPayment ? "new_client" : "existing_client",
+      },
       success_url: `${siteUrl(request)}/p/${pro.slug}?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${siteUrl(request)}/p/${pro.slug}?checkout=cancel`,
     },
@@ -1516,11 +1533,30 @@ export async function handleStripeCheckoutStatus(request: Request): Promise<Resp
     currentPeriodEnd = unixToIso(periodFromSubscription(current).end);
   }
 
+  let accessCode: string | null = null;
+  if (
+    canRevealNewClientAccessCode({
+      newClient: session.metadata?.access_code_delivery === "new_client",
+      paymentStatus: session.payment_status,
+      usageAllowed,
+    })
+  ) {
+    const client = await restOne<ClientRow>("clientes", {
+      select: "id,access_code,name,phone",
+      id: `eq.${subscription.client_id}`,
+      professional_id: `eq.${pro.id}`,
+    });
+    if (client?.access_code && /^\d{6}$/.test(client.access_code)) {
+      accessCode = client.access_code;
+    }
+  }
+
   return jsonResponse({
     status,
     paymentStatus: session.payment_status,
     usageAllowed,
     currentPeriodEnd,
+    accessCode,
   });
 }
 

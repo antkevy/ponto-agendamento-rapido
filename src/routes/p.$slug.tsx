@@ -582,10 +582,15 @@ function BookingPage() {
                   </span>
                 </>
               ) : checkoutReturn.data?.usageAllowed ? (
-                <>
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>Assinatura ativa! Seu plano já pode ser usado nos agendamentos.</span>
-                </>
+                <div className="w-full space-y-3">
+                  <p className="flex items-start gap-2">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>Assinatura ativa! Seu plano já pode ser usado nos agendamentos.</span>
+                  </p>
+                  {checkoutReturn.data.accessCode && (
+                    <CheckoutAccessCode code={checkoutReturn.data.accessCode} slug={pro.slug} />
+                  )}
+                </div>
               ) : (
                 <>
                   <Info className="mt-0.5 h-4 w-4 shrink-0" />
@@ -2213,6 +2218,47 @@ function FormStep({
         </form>
       </div>
     </section>
+  );
+}
+
+function CheckoutAccessCode({ code, slug }: { code: string; slug: string }) {
+  const [copied, setCopied] = useState(false);
+
+  return (
+    <div className="rounded-xl border border-border bg-background/70 p-4 text-left text-foreground">
+      <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+        <ShieldCheck className="h-4 w-4 ui-icon-color" /> Seu código de acesso
+      </p>
+      <p className="mt-2 text-3xl font-black tracking-[0.35em] ui-accent-text">{code}</p>
+      <p className="mt-2 text-xs text-muted-foreground">
+        Guarde este código. Ele e seu WhatsApp serão necessários para consultar benefícios e
+        agendamentos.
+      </p>
+      <div className="mt-3 flex flex-col sm:flex-row gap-2">
+        <button
+          type="button"
+          onClick={async () => {
+            const ok = await copyText(code);
+            if (ok) {
+              setCopied(true);
+              toast.success("Código copiado!");
+            } else {
+              toast.error("Não foi possível copiar. Anote o código manualmente.");
+            }
+          }}
+          className="btn-pill-outline inline-flex items-center justify-center gap-2"
+        >
+          {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+          {copied ? "Código copiado" : "Copiar código"}
+        </button>
+        <a
+          href={`/meus-agendamentos?pro=${encodeURIComponent(slug)}`}
+          className="btn-pill-outline inline-flex items-center justify-center"
+        >
+          Ver minha assinatura
+        </a>
+      </div>
+    </div>
   );
 }
 

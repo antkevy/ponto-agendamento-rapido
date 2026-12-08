@@ -1,7 +1,11 @@
 import { test, expect } from "@playwright/test";
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
-import { planDraftSchema, remainingAllowance } from "../src/lib/subscription-model";
+import {
+  canRevealNewClientAccessCode,
+  planDraftSchema,
+  remainingAllowance,
+} from "../src/lib/subscription-model";
 
 const owner = "10000000-0000-4000-8000-000000000001";
 const otherOwner = "10000000-0000-4000-8000-000000000002";
@@ -134,6 +138,34 @@ test("o saldo apresentado nunca fica negativo", () => {
   expect(remainingAllowance(2, 3)).toBe(0);
   expect(remainingAllowance(2, 1)).toBe(1);
 });
+test("cliente novo recebe o código somente com pagamento confirmado e plano ativo", () => {
+  expect(
+    canRevealNewClientAccessCode({ newClient: true, paymentStatus: "paid", usageAllowed: true }),
+  ).toBe(true);
+  expect(
+    canRevealNewClientAccessCode({
+      newClient: true,
+      paymentStatus: "no_payment_required",
+      usageAllowed: true,
+    }),
+  ).toBe(true);
+});
+
+test("pagamento pendente ou plano inativo não revela o código", () => {
+  expect(
+    canRevealNewClientAccessCode({ newClient: true, paymentStatus: "unpaid", usageAllowed: true }),
+  ).toBe(false);
+  expect(
+    canRevealNewClientAccessCode({ newClient: true, paymentStatus: "paid", usageAllowed: false }),
+  ).toBe(false);
+});
+
+test("cliente existente nunca recebe o código apenas por concluir outro checkout", () => {
+  expect(
+    canRevealNewClientAccessCode({ newClient: false, paymentStatus: "paid", usageAllowed: true }),
+  ).toBe(false);
+});
+
 test("o plano não aceita quantidades zero ou serviços repetidos", () => {
   const draft = {
     name: "Plano",

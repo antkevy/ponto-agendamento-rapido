@@ -68,3 +68,19 @@ export const subscriptionStatus: Record<string, { label: string; tone: string }>
 export function remainingAllowance(quantity: number, used: number): number {
   return Math.max(0, quantity - used);
 }
+
+/**
+ * O código de um cliente novo só pode ser revelado após uma compra confirmada.
+ * Clientes existentes nunca recebem o código apenas por informarem um telefone.
+ */
+export function canRevealNewClientAccessCode(input: {
+  newClient: boolean;
+  paymentStatus: string;
+  usageAllowed: boolean;
+}): boolean {
+  return (
+    input.newClient &&
+    input.usageAllowed &&
+    (input.paymentStatus === "paid" || input.paymentStatus === "no_payment_required")
+  );
+}

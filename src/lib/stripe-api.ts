@@ -73,6 +73,8 @@ export type CheckoutStatus = {
   paymentStatus: string;
   usageAllowed: boolean;
   currentPeriodEnd: string | null;
+  /** Só é retornado para um cliente novo, após pagamento confirmado. */
+  accessCode: string | null;
 };
 
 /**
