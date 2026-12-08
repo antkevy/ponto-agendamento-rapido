@@ -17,11 +17,14 @@ export type Database = {
       agendamentos: {
         Row: {
           access_code: string | null
+          billing_source: string
           client_email: string | null
           client_id: string | null
           client_name: string
           client_phone: string
+          covered_amount_cents: number
           created_at: string
+          customer_subscription_id: string | null
           employee_id: string | null
           ends_at: string
           id: string
@@ -29,6 +32,7 @@ export type Database = {
           notes: string | null
           professional_id: string
           service_id: string
+          service_list_price_cents: number | null
           service_snapshot_name: string
           service_snapshot_price_cents: number
           starts_at: string
@@ -38,11 +42,14 @@ export type Database = {
         ComputedFields: never
         Insert: {
           access_code?: string | null
+          billing_source?: string
           client_email?: string | null
           client_id?: string | null
           client_name: string
           client_phone: string
+          covered_amount_cents?: number
           created_at?: string
+          customer_subscription_id?: string | null
           employee_id?: string | null
           ends_at: string
           id?: string
@@ -50,6 +57,7 @@ export type Database = {
           notes?: string | null
           professional_id: string
           service_id: string
+          service_list_price_cents?: number | null
           service_snapshot_name: string
           service_snapshot_price_cents?: number
           starts_at: string
@@ -58,11 +66,14 @@ export type Database = {
         }
         Update: {
           access_code?: string | null
+          billing_source?: string
           client_email?: string | null
           client_id?: string | null
           client_name?: string
           client_phone?: string
+          covered_amount_cents?: number
           created_at?: string
+          customer_subscription_id?: string | null
           employee_id?: string | null
           ends_at?: string
           id?: string
@@ -70,6 +81,7 @@ export type Database = {
           notes?: string | null
           professional_id?: string
           service_id?: string
+          service_list_price_cents?: number | null
           service_snapshot_name?: string
           service_snapshot_price_cents?: number
           starts_at?: string
@@ -82,6 +94,13 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agendamentos_customer_subscription_id_fkey"
+            columns: ["customer_subscription_id"]
+            isOneToOne: false
+            referencedRelation: "customer_subscriptions"
             referencedColumns: ["id"]
           },
           {
@@ -207,6 +226,7 @@ export type Database = {
           created_at: string
           email: string | null
           id: string
+          legacy_stripe_customer_id: string | null
           name: string
           notes: string | null
           phone: string
@@ -219,6 +239,7 @@ export type Database = {
           created_at?: string
           email?: string | null
           id?: string
+          legacy_stripe_customer_id?: string | null
           name: string
           notes?: string | null
           phone: string
@@ -230,6 +251,7 @@ export type Database = {
           created_at?: string
           email?: string | null
           id?: string
+          legacy_stripe_customer_id?: string | null
           name?: string
           notes?: string | null
           phone?: string
@@ -239,6 +261,92 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "clientes_professional_id_fkey"
+            columns: ["professional_id"]
+            isOneToOne: false
+            referencedRelation: "profissionais"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      customer_subscriptions: {
+        Row: {
+          cancel_at: string | null
+          canceled_at: string | null
+          checkout_nonce: string | null
+          client_id: string
+          contracted_allowances: Json | null
+          created_at: string
+          current_period_end: string | null
+          current_period_start: string | null
+          id: string
+          legacy_stripe_customer_id: string | null
+          plan_id: string
+          professional_id: string
+          status: string
+          stripe_checkout_session_id: string | null
+          stripe_customer_account_id: string | null
+          stripe_subscription_id: string | null
+          updated_at: string
+          usage_allowed: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          cancel_at?: string | null
+          canceled_at?: string | null
+          checkout_nonce?: string | null
+          client_id: string
+          contracted_allowances?: Json | null
+          created_at?: string
+          current_period_end?: string | null
+          current_period_start?: string | null
+          id?: string
+          legacy_stripe_customer_id?: string | null
+          plan_id: string
+          professional_id: string
+          status?: string
+          stripe_checkout_session_id?: string | null
+          stripe_customer_account_id?: string | null
+          stripe_subscription_id?: string | null
+          updated_at?: string
+          usage_allowed?: boolean
+        }
+        Update: {
+          cancel_at?: string | null
+          canceled_at?: string | null
+          checkout_nonce?: string | null
+          client_id?: string
+          contracted_allowances?: Json | null
+          created_at?: string
+          current_period_end?: string | null
+          current_period_start?: string | null
+          id?: string
+          legacy_stripe_customer_id?: string | null
+          plan_id?: string
+          professional_id?: string
+          status?: string
+          stripe_checkout_session_id?: string | null
+          stripe_customer_account_id?: string | null
+          stripe_subscription_id?: string | null
+          updated_at?: string
+          usage_allowed?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_subscriptions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_subscriptions_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "planos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_subscriptions_professional_id_fkey"
             columns: ["professional_id"]
             isOneToOne: false
             referencedRelation: "profissionais"
@@ -492,39 +600,151 @@ export type Database = {
           },
         ]
       }
+      payment_transactions: {
+        Row: {
+          amount_cents: number
+          application_fee_amount: number
+          created_at: string
+          currency: string
+          id: string
+          kind: string
+          metadata: NonNullable<Json>
+          professional_id: string | null
+          provider: string
+          provider_payment_id: string | null
+          status: string
+          subscription_id: string | null
+          subscription_type: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents?: number
+          application_fee_amount?: number
+          created_at?: string
+          currency?: string
+          id?: string
+          kind?: string
+          metadata?: NonNullable<Json>
+          professional_id?: string | null
+          provider: string
+          provider_payment_id?: string | null
+          status?: string
+          subscription_id?: string | null
+          subscription_type: string
+        }
+        Update: {
+          amount_cents?: number
+          application_fee_amount?: number
+          created_at?: string
+          currency?: string
+          id?: string
+          kind?: string
+          metadata?: NonNullable<Json>
+          professional_id?: string | null
+          provider?: string
+          provider_payment_id?: string | null
+          status?: string
+          subscription_id?: string | null
+          subscription_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_transactions_professional_id_fkey"
+            columns: ["professional_id"]
+            isOneToOne: false
+            referencedRelation: "profissionais"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      plano_servicos: {
+        Row: {
+          created_at: string
+          id: string
+          plan_id: string
+          quantidade: number
+          servico_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          plan_id: string
+          quantidade?: number
+          servico_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          plan_id?: string
+          quantidade?: number
+          servico_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plano_servicos_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "planos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "plano_servicos_servico_id_fkey"
+            columns: ["servico_id"]
+            isOneToOne: false
+            referencedRelation: "servicos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       planos: {
         Row: {
           created_at: string
           description: string | null
+          grace_usage_days: number
           id: string
           image_url: string | null
           is_active: boolean
           name: string
+          periodicity: string
           price_cents: number
           professional_id: string
+          requires_account: boolean
+          stripe_price_id: string | null
+          stripe_product_id: string | null
           updated_at: string
         }
         ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
+          grace_usage_days?: number
           id?: string
           image_url?: string | null
           is_active?: boolean
           name: string
+          periodicity?: string
           price_cents?: number
           professional_id: string
+          requires_account?: boolean
+          stripe_price_id?: string | null
+          stripe_product_id?: string | null
           updated_at?: string
         }
         Update: {
           created_at?: string
           description?: string | null
+          grace_usage_days?: number
           id?: string
           image_url?: string | null
           is_active?: boolean
           name?: string
+          periodicity?: string
           price_cents?: number
           professional_id?: string
+          requires_account?: boolean
+          stripe_price_id?: string | null
+          stripe_product_id?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -743,6 +963,167 @@ export type Database = {
         }
         Relationships: []
       }
+      saas_payments: {
+        Row: {
+          amount_cents: number
+          asaas_payment_id: string
+          billing_type: string | null
+          created_at: string
+          due_date: string | null
+          id: string
+          invoice_url: string | null
+          metadata: NonNullable<Json>
+          paid_at: string | null
+          status: string
+          subscription_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents?: number
+          asaas_payment_id: string
+          billing_type?: string | null
+          created_at?: string
+          due_date?: string | null
+          id?: string
+          invoice_url?: string | null
+          metadata?: NonNullable<Json>
+          paid_at?: string | null
+          status?: string
+          subscription_id: string
+        }
+        Update: {
+          amount_cents?: number
+          asaas_payment_id?: string
+          billing_type?: string | null
+          created_at?: string
+          due_date?: string | null
+          id?: string
+          invoice_url?: string | null
+          metadata?: NonNullable<Json>
+          paid_at?: string | null
+          status?: string
+          subscription_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "saas_payments_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "saas_subscriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      saas_plans: {
+        Row: {
+          annual_price_cents: number
+          created_at: string
+          description: string | null
+          features: NonNullable<Json>
+          id: string
+          is_active: boolean
+          monthly_price_cents: number
+          name: string
+          slug: string
+          trial_days: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          annual_price_cents?: number
+          created_at?: string
+          description?: string | null
+          features?: NonNullable<Json>
+          id?: string
+          is_active?: boolean
+          monthly_price_cents?: number
+          name: string
+          slug: string
+          trial_days?: number
+          updated_at?: string
+        }
+        Update: {
+          annual_price_cents?: number
+          created_at?: string
+          description?: string | null
+          features?: NonNullable<Json>
+          id?: string
+          is_active?: boolean
+          monthly_price_cents?: number
+          name?: string
+          slug?: string
+          trial_days?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      saas_subscriptions: {
+        Row: {
+          asaas_customer_id: string | null
+          asaas_subscription_id: string | null
+          cancel_at: string | null
+          canceled_at: string | null
+          created_at: string
+          current_period_end: string | null
+          current_period_start: string | null
+          failure_count: number
+          id: string
+          professional_id: string
+          saas_plan_id: string
+          status: string
+          trial_ends_at: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          asaas_customer_id?: string | null
+          asaas_subscription_id?: string | null
+          cancel_at?: string | null
+          canceled_at?: string | null
+          created_at?: string
+          current_period_end?: string | null
+          current_period_start?: string | null
+          failure_count?: number
+          id?: string
+          professional_id: string
+          saas_plan_id: string
+          status?: string
+          trial_ends_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          asaas_customer_id?: string | null
+          asaas_subscription_id?: string | null
+          cancel_at?: string | null
+          canceled_at?: string | null
+          created_at?: string
+          current_period_end?: string | null
+          current_period_start?: string | null
+          failure_count?: number
+          id?: string
+          professional_id?: string
+          saas_plan_id?: string
+          status?: string
+          trial_ends_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "saas_subscriptions_professional_id_fkey"
+            columns: ["professional_id"]
+            isOneToOne: false
+            referencedRelation: "profissionais"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "saas_subscriptions_saas_plan_id_fkey"
+            columns: ["saas_plan_id"]
+            isOneToOne: false
+            referencedRelation: "saas_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       servicos: {
         Row: {
           category: string | null
@@ -828,6 +1209,175 @@ export type Database = {
           },
         ]
       }
+      stripe_accounts: {
+        Row: {
+          account_status: string
+          charges_enabled: boolean
+          connected_at: string | null
+          created_at: string
+          details_submitted: boolean
+          id: string
+          last_error: Json | null
+          metadata: NonNullable<Json>
+          payouts_enabled: boolean
+          portal_configuration_id: string | null
+          professional_id: string
+          requirements: NonNullable<Json>
+          saas_application_fee_amount: number
+          stripe_account_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_status?: string
+          charges_enabled?: boolean
+          connected_at?: string | null
+          created_at?: string
+          details_submitted?: boolean
+          id?: string
+          last_error?: Json | null
+          metadata?: NonNullable<Json>
+          payouts_enabled?: boolean
+          portal_configuration_id?: string | null
+          professional_id: string
+          requirements?: NonNullable<Json>
+          saas_application_fee_amount?: number
+          stripe_account_id: string
+          updated_at?: string
+        }
+        Update: {
+          account_status?: string
+          charges_enabled?: boolean
+          connected_at?: string | null
+          created_at?: string
+          details_submitted?: boolean
+          id?: string
+          last_error?: Json | null
+          metadata?: NonNullable<Json>
+          payouts_enabled?: boolean
+          portal_configuration_id?: string | null
+          professional_id?: string
+          requirements?: NonNullable<Json>
+          saas_application_fee_amount?: number
+          stripe_account_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stripe_accounts_professional_id_fkey"
+            columns: ["professional_id"]
+            isOneToOne: true
+            referencedRelation: "profissionais"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      subscription_periods: {
+        Row: {
+          allowances: NonNullable<Json>
+          created_at: string
+          id: string
+          period_end: string
+          period_start: string
+          status: string
+          subscription_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          allowances: NonNullable<Json>
+          created_at?: string
+          id?: string
+          period_end: string
+          period_start: string
+          status?: string
+          subscription_id: string
+        }
+        Update: {
+          allowances?: NonNullable<Json>
+          created_at?: string
+          id?: string
+          period_end?: string
+          period_start?: string
+          status?: string
+          subscription_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscription_periods_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "customer_subscriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      subscription_usage: {
+        Row: {
+          appointment_id: string
+          id: string
+          period_id: string
+          quantity: number
+          servico_id: string
+          subscription_id: string
+          used_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          appointment_id: string
+          id?: string
+          period_id: string
+          quantity?: number
+          servico_id: string
+          subscription_id: string
+          used_at?: string
+        }
+        Update: {
+          appointment_id?: string
+          id?: string
+          period_id?: string
+          quantity?: number
+          servico_id?: string
+          subscription_id?: string
+          used_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscription_usage_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "agendamentos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subscription_usage_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "booking_revenue_split"
+            referencedColumns: ["appointment_id"]
+          },
+          {
+            foreignKeyName: "subscription_usage_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "subscription_periods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subscription_usage_servico_id_fkey"
+            columns: ["servico_id"]
+            isOneToOne: false
+            referencedRelation: "servicos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subscription_usage_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "customer_subscriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       team_members: {
         Row: {
           created_at: string
@@ -883,11 +1433,176 @@ export type Database = {
         }
         Relationships: []
       }
+      webhook_events: {
+        Row: {
+          attempts: number
+          created_at: string
+          event_id: string
+          id: number
+          last_error: string | null
+          payload: NonNullable<Json>
+          processed_at: string | null
+          provider: string
+          status: string
+          type: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          created_at?: string
+          event_id: string
+          id?: never
+          last_error?: string | null
+          payload?: NonNullable<Json>
+          processed_at?: string | null
+          provider: string
+          status?: string
+          type: string
+        }
+        Update: {
+          attempts?: number
+          created_at?: string
+          event_id?: string
+          id?: never
+          last_error?: string | null
+          payload?: NonNullable<Json>
+          processed_at?: string | null
+          provider?: string
+          status?: string
+          type?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
-      [_ in never]: never
+      booking_revenue_split: {
+        Row: {
+          appointment_id: string | null
+          billing_source: string | null
+          charged_amount_cents: number | null
+          commercial_price_cents: number | null
+          covered_amount_cents: number | null
+          customer_subscription_id: string | null
+          professional_id: string | null
+          revenue_category: string | null
+          service_snapshot_name: string | null
+          starts_at: string | null
+          status: Database["public"]["Enums"]["appointment_status"] | null
+        }
+        ComputedFields: never
+        Insert: {
+          appointment_id?: string | null
+          billing_source?: string | null
+          charged_amount_cents?: number | null
+          commercial_price_cents?: never
+          covered_amount_cents?: number | null
+          customer_subscription_id?: string | null
+          professional_id?: string | null
+          revenue_category?: never
+          service_snapshot_name?: string | null
+          starts_at?: string | null
+          status?: Database["public"]["Enums"]["appointment_status"] | null
+        }
+        Update: {
+          appointment_id?: string | null
+          billing_source?: string | null
+          charged_amount_cents?: number | null
+          commercial_price_cents?: never
+          covered_amount_cents?: number | null
+          customer_subscription_id?: string | null
+          professional_id?: string | null
+          revenue_category?: never
+          service_snapshot_name?: string | null
+          starts_at?: string | null
+          status?: Database["public"]["Enums"]["appointment_status"] | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agendamentos_customer_subscription_id_fkey"
+            columns: ["customer_subscription_id"]
+            isOneToOne: false
+            referencedRelation: "customer_subscriptions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "appointments_professional_id_fkey"
+            columns: ["professional_id"]
+            isOneToOne: false
+            referencedRelation: "profissionais"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_revenue_split: {
+        Row: {
+          amount_cents: number | null
+          application_fee_amount: number | null
+          created_at: string | null
+          kind: string | null
+          payment_transaction_id: string | null
+          professional_id: string | null
+          provider: string | null
+          revenue_class: string | null
+          status: string | null
+          subscription_type: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents?: number | null
+          application_fee_amount?: number | null
+          created_at?: string | null
+          kind?: string | null
+          payment_transaction_id?: string | null
+          professional_id?: string | null
+          provider?: string | null
+          revenue_class?: never
+          status?: string | null
+          subscription_type?: string | null
+        }
+        Update: {
+          amount_cents?: number | null
+          application_fee_amount?: number | null
+          created_at?: string | null
+          kind?: string | null
+          payment_transaction_id?: string | null
+          professional_id?: string | null
+          provider?: string | null
+          revenue_class?: never
+          status?: string | null
+          subscription_type?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_transactions_professional_id_fkey"
+            columns: ["professional_id"]
+            isOneToOne: false
+            referencedRelation: "profissionais"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
+      book_with_subscription: {
+        Args: {
+          _client_email: string
+          _client_name: string
+          _client_phone: string
+          _code: string
+          _contact: string
+          _employee_id: string
+          _ends_at: string
+          _notes: string
+          _professional_id: string
+          _service_id: string
+          _starts_at: string
+          _subscription_id: string
+        }
+        Returns: {
+          access_code: string
+          id: string
+        }[]
+      }
       check_contact_rate_limit: {
         Args: { _contact: string; _max: number; _op: string; _window: string }
         Returns: boolean
@@ -978,12 +1693,28 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      get_subscription_benefits: {
+        Args: { _code: string; _contact: string; _professional_id: string }
+        Returns: {
+          current_period_end: string
+          plan_id: string
+          plan_name: string
+          quantity: number
+          remaining: number
+          service_id: string
+          service_name: string
+          status: string
+          subscription_id: string
+          used: number
+        }[]
+      }
       has_role: { Args: { p_role: string }; Returns: boolean }
       is_owner_of_employee: { Args: { _employee_id: string }; Returns: boolean }
       is_owner_of_professional: {
         Args: { _professional_id: string }
         Returns: boolean
       }
+      is_valid_allowance_map: { Args: { _value: Json }; Returns: boolean }
       list_team_members: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -1016,11 +1747,44 @@ export type Database = {
           status: Database["public"]["Enums"]["appointment_status"]
         }[]
       }
+      lookup_client_subscriptions: {
+        Args: { _code: string; _contact: string; _professional_id?: string }
+        Returns: {
+          cancel_at: string
+          client_name: string
+          current_period_end: string
+          current_period_start: string
+          id: string
+          plan_name: string
+          plan_periodicity: string
+          plan_price_cents: number
+          professional_business_name: string
+          professional_id: string
+          professional_slug: string
+          status: string
+        }[]
+      }
+      normalize_booking_contact: { Args: { _value: string }; Returns: string }
       session_is_compliant: {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
       set_mfa_enabled: { Args: { p_enabled: boolean }; Returns: boolean }
+      set_plan_stripe_ids: {
+        Args: {
+          _periodicity?: string
+          _plan_id: string
+          _professional_id: string
+          _stripe_price_id: string
+          _stripe_product_id: string
+        }
+        Returns: {
+          id: string
+          periodicity: string
+          stripe_price_id: string
+          stripe_product_id: string
+        }[]
+      }
       set_user_role: {
         Args: { p_role: string; p_user_id: string }
         Returns: boolean
