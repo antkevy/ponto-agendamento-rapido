@@ -1,23 +1,35 @@
 # Matriz de testes — Stripe Billing / agendamentos
 
-**O que foi executado de fato (local, nesta revisão).** Existe uma suíte
-automatizada (Playwright, mocks only, sem Supabase real, sem Stripe real,
-sem cobranças): `tests/stripe-billing.spec.ts` — **28 verificações passando**
-(`npx playwright test tests/stripe-billing.spec.ts`). Ela cobre: unitário de
-`intervalFor`/`normalizePortalContact`, comportamento do endpoint de portal
-(com mock de `fetch`: erros genéricos 403 idênticos, 400 de formato, 429 no
-rate limit) e asserções estáticas sobre as migrações/código (§2 proteção
-financeira INSERT+UPDATE, §3 binding de estabelecimento e grants, §7 travas e
-RPCs de benefício, §8 assinatura→claim→idempotência, §6 ausência de operações
-destrutivas). Também rodam `npx playwright test` (E2E local com rotas
-mockadas) e `npm run lint` / `npm run typecheck` / `npm run build`.
+## Níveis de teste e o que foi executado de fato
 
-**Ainda NÃO executado:** nenhum cenário abaixo foi rodado contra Supabase
-remoto ou Stripe Sandbox — as migrações **não foram aplicadas** em banco
-algum, nenhum webhook real foi entregue e nenhum checkout/portal real foi
-criado. Esta matriz continua sendo plano de homologação; aplicar as migrações
-em staging + SQL read-only + testes em Stripe Sandbox é obrigatório antes de
-produção. Nenhum remoto foi tocado por esta revisão.
+| Nível                                              | Executado nesta revisão? | Como                                                               |
+| -------------------------------------------------- | ------------------------ | ------------------------------------------------------------------ |
+| Teste automatizado com mocks (Playwright)          | **SIM**                  | `npx playwright test` — 31 verificações (28 da suíte Stripe + E2E) |
+| Teste real com PostgreSQL local (descartável)      | **SIM**                  | `node tests/db/run.mjs` com `TEST_DATABASE_URL` local (PG 17)      |
+| Teste com Supabase local (PostgREST/Auth)          | NÃO                      | exige `supabase start`; não configurado neste ambiente             |
+| Teste com Stripe Sandbox (checkout/portal/webhook) | NÃO                      | sem chaves `STRIPE_*` neste ambiente                               |
+| Teste em produção                                  | NÃO (e proibido)         | nenhum remoto foi tocado                                           |
+
+**PostgreSQL local (real, não regex):** a cadeia inteira de migrações do
+repositório (sem o bootstrap destrutivo `20261126020000`) foi aplicada em um
+cluster PostgreSQL 17 descartável. As asserções comportamentais de
+`tests/db/assertions.sql` verificam:
+
+- isolamento de `lookup_client_appointments` entre dois estabelecimentos com
+  **mesmo telefone e mesmo código** (cada um só vê o seu; sem contexto → 0);
+- campos financeiros de `agendamentos` bloqueados para `authenticated` mesmo
+  com o GUC `agendai.subscription_booking` falsificado, e UPDATE não
+  financeiro permitido;
+- ledger: cancelamento cedo libera, tardio consome, estabelecimento libera,
+  no-show e conclusão consomem, reexecução idempotente;
+- `grace_usage_days` herdado do snapshot, reserva expirada bloqueada (com
+  tolerância respeitada) e reagendamento fora da janela recusado.
+
+**Ainda NÃO executado:** nenhum cenário da tabela abaixo foi rodado contra
+Supabase remoto, Supabase local ou Stripe Sandbox. Aplicar as migrações em
+staging + rodar SQL read-only + tests em Stripe Sandbox continua obrigatório
+antes de produção. `tests/db` cobre SQL de banco, mas não PostgREST, webhooks
+reais nem o Worker.
 
 ## 12 cenários obrigatórios
 

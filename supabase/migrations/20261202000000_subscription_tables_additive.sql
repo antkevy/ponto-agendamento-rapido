@@ -66,12 +66,6 @@ CREATE TABLE IF NOT EXISTS public.customer_subscriptions (
 
 COMMENT ON TABLE public.customer_subscriptions IS
   'Assinatura do cliente final em um plano do estabelecimento — espelho do Stripe (direct charges).';
-COMMENT ON COLUMN public.customer_subscriptions.stripe_customer_account_id IS
-  'Account v2 (configuration.customer) escopada ao estabelecimento. Nunca usar customer global.';
-COMMENT ON COLUMN public.customer_subscriptions.contracted_allowances IS
-  'Snapshot {servico_uuid: quantidade} capturado no checkout. Base do período contratado.';
-COMMENT ON COLUMN public.customer_subscriptions.legacy_stripe_customer_id IS
-  'Legado (customer global da migração antiga). Preservado para auditoria; não usar em código novo.';
 
 CREATE TABLE IF NOT EXISTS public.subscription_periods (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -134,6 +128,95 @@ COMMENT ON TABLE public.plano_servicos IS
   'Serviços incluídos em cada ciclo de um plano do estabelecimento (configuração).';
 
 -- =====================================================================
+-- 1b. COMPATIBILIDADE COM O SCHEMA LEGADO
+-- =====================================================================
+-- 20260916000000_billing_and_payments já criou estas quatro tabelas (e o
+-- bootstrap 20261126020000 as reaproveita). CREATE TABLE IF NOT EXISTS vira
+-- no-op nesse caso e NUNCA adiciona colunas novas: por isso todo acréscimo é
+-- feito também por ALTER TABLE ... ADD COLUMN IF NOT EXISTS. Verificado em
+-- PostgreSQL 17 local aplicando a cadeia inteira do repositório.
+
+ALTER TABLE public.customer_subscriptions
+  ADD COLUMN IF NOT EXISTS stripe_customer_account_id TEXT,
+  ADD COLUMN IF NOT EXISTS stripe_checkout_session_id TEXT,
+  ADD COLUMN IF NOT EXISTS checkout_nonce TEXT,
+  ADD COLUMN IF NOT EXISTS contracted_allowances JSONB
+    CONSTRAINT chk_customer_subscriptions_contracted_allowances
+    CHECK (contracted_allowances IS NULL OR public.is_valid_allowance_map(contracted_allowances)),
+  ADD COLUMN IF NOT EXISTS legacy_stripe_customer_id TEXT;
+
+COMMENT ON COLUMN public.customer_subscriptions.stripe_customer_account_id IS
+  'Account v2 (configuration.customer) escopada ao estabelecimento. Nunca usar customer global.';
+COMMENT ON COLUMN public.customer_subscriptions.contracted_allowances IS
+  'Snapshot {servico_uuid: quantidade} capturado no checkout. Base do período contratado.';
+COMMENT ON COLUMN public.customer_subscriptions.legacy_stripe_customer_id IS
+  'Legado (customer global da migração antiga). Preservado para auditoria; não usar em código novo.';
+
+-- CHECK de validade do snapshot em tabela pré-existente (a legada não tinha).
+-- NOT VALID: não falha por linhas antigas; vale para toda escrita nova.
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.subscription_periods'::regclass
+      AND contype = 'c'
+      AND pg_get_constraintdef(oid) LIKE '%is_valid_allowance_map%'
+  ) THEN
+    ALTER TABLE public.subscription_periods
+      ADD CONSTRAINT chk_subscription_periods_allowances
+      CHECK (public.is_valid_allowance_map(allowances)) NOT VALID;
+  END IF;
+END $$;
+
+-- Constraints nomeadas novas: criar só quando não houver equivalente
+-- (a legada usa outros nomes para os mesmos UNIQUE).
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint c
+    WHERE c.conrelid = 'public.customer_subscriptions'::regclass AND c.contype = 'u'
+      AND (SELECT array_agg(a.attname ORDER BY a.attname) FROM pg_attribute a
+           WHERE a.attrelid = c.conrelid AND a.attnum = ANY(c.conkey))
+          = '{client_id,plan_id,professional_id}'::name[]
+  ) THEN
+    ALTER TABLE public.customer_subscriptions
+      ADD CONSTRAINT uq_customer_subscriptions_tuple
+      UNIQUE (professional_id, client_id, plan_id);
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint c
+    WHERE c.conrelid = 'public.subscription_periods'::regclass AND c.contype = 'u'
+      AND (SELECT array_agg(a.attname ORDER BY a.attname) FROM pg_attribute a
+           WHERE a.attrelid = c.conrelid AND a.attnum = ANY(c.conkey))
+          = '{period_start,subscription_id}'::name[]
+  ) THEN
+    ALTER TABLE public.subscription_periods
+      ADD CONSTRAINT uq_subscription_periods_start UNIQUE (subscription_id, period_start);
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint c
+    WHERE c.conrelid = 'public.subscription_usage'::regclass AND c.contype = 'u'
+      AND (SELECT array_agg(a.attname ORDER BY a.attname) FROM pg_attribute a
+           WHERE a.attrelid = c.conrelid AND a.attnum = ANY(c.conkey))
+          = '{appointment_id,period_id,servico_id,subscription_id}'::name[]
+  ) THEN
+    ALTER TABLE public.subscription_usage
+      ADD CONSTRAINT uq_subscription_usage_tuple
+      UNIQUE (subscription_id, period_id, servico_id, appointment_id);
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint c
+    WHERE c.conrelid = 'public.plano_servicos'::regclass AND c.contype = 'u'
+      AND (SELECT array_agg(a.attname ORDER BY a.attname) FROM pg_attribute a
+           WHERE a.attrelid = c.conrelid AND a.attnum = ANY(c.conkey))
+          = '{plan_id,servico_id}'::name[]
+  ) THEN
+    ALTER TABLE public.plano_servicos
+      ADD CONSTRAINT uq_plano_servicos_plan_servico UNIQUE (plan_id, servico_id);
+  END IF;
+END $$;
+
+-- =====================================================================
 -- 2. ÍNDICES (sem duplicar o índice da constraint UNIQUE)
 -- =====================================================================
 
@@ -179,10 +262,15 @@ ALTER TABLE public.plano_servicos ENABLE ROW LEVEL SECURITY;
 -- Reutiliza public.is_owner_of_professional(UUID) — SECURITY DEFINER com
 -- EXECUTE para authenticated — em vez de subquery direta em profissionais.
 
+-- Em bancos com o schema legado estas políticas já existem com o mesmo nome
+-- (20260916000000/20261125000000): duplicate_object é ignorado.
+DO $$ BEGIN
 CREATE POLICY "owner read customer_subscriptions" ON public.customer_subscriptions
   FOR SELECT TO authenticated
   USING (public.is_owner_of_professional(customer_subscriptions.professional_id));
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
+DO $$ BEGIN
 CREATE POLICY "owner read subscription_periods" ON public.subscription_periods
   FOR SELECT TO authenticated
   USING (
@@ -193,7 +281,9 @@ CREATE POLICY "owner read subscription_periods" ON public.subscription_periods
         AND public.is_owner_of_professional(cs.professional_id)
     )
   );
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
+DO $$ BEGIN
 CREATE POLICY "owner read subscription_usage" ON public.subscription_usage
   FOR SELECT TO authenticated
   USING (
@@ -204,10 +294,12 @@ CREATE POLICY "owner read subscription_usage" ON public.subscription_usage
         AND public.is_owner_of_professional(cs.professional_id)
     )
   );
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 -- Página pública /p/:slug: só linhas de planos ativos de estabelecimentos
 -- publicados (slug preenchido), com serviço do MESMO profissional e ativo.
 -- Sem USING(true). Sem FOR ALL.
+DO $$ BEGIN
 CREATE POLICY "public read plano_servicos" ON public.plano_servicos
   FOR SELECT TO anon, authenticated
   USING (
@@ -225,9 +317,11 @@ CREATE POLICY "public read plano_servicos" ON public.plano_servicos
         AND s.is_active
     )
   );
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 -- Isolamento entre estabelecimentos: o serviço vinculado tem que pertencer ao
 -- mesmo profissional do plano, senão um dono poderia "reservar" serviço alheio.
+DO $$ BEGIN
 CREATE POLICY "owner insert plano_servicos" ON public.plano_servicos
   FOR INSERT TO authenticated
   WITH CHECK (
@@ -241,7 +335,9 @@ CREATE POLICY "owner insert plano_servicos" ON public.plano_servicos
         AND public.is_owner_of_professional(pl.professional_id)
     )
   );
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
+DO $$ BEGIN
 CREATE POLICY "owner update plano_servicos" ON public.plano_servicos
   FOR UPDATE TO authenticated
   USING (
@@ -266,6 +362,7 @@ CREATE POLICY "owner update plano_servicos" ON public.plano_servicos
         AND public.is_owner_of_professional(pl.professional_id)
     )
   );
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 -- =====================================================================
 -- 5. GRANTS MÍNIMOS (por tabela; nada global)
@@ -325,9 +422,20 @@ GRANT SELECT, INSERT, UPDATE ON TABLE public.plano_servicos TO service_role;
 -- 6. TRIGGER updated_at (nome próprio; não substitui trigger existente)
 -- =====================================================================
 
-CREATE TRIGGER trg_customer_subscriptions_updated_at
-  BEFORE UPDATE ON public.customer_subscriptions
-  FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+-- A legada já tem trg_customer_subscriptions_atualizado (mesma função): não
+-- duplicar o trigger de updated_at.
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_trigger t
+    JOIN pg_proc p ON p.oid = t.tgfoid
+    WHERE t.tgrelid = 'public.customer_subscriptions'::regclass
+      AND NOT t.tgisinternal AND p.proname = 'update_updated_at_column'
+  ) THEN
+    CREATE TRIGGER trg_customer_subscriptions_updated_at
+      BEFORE UPDATE ON public.customer_subscriptions
+      FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+  END IF;
+END $$;
 
 -- =====================================================================
 -- 7. SNAPSHOT CONTRATADO IMUTÁVEL
@@ -354,8 +462,17 @@ $$;
 REVOKE ALL ON FUNCTION public.enforce_customer_subscription_snapshot_immutable()
   FROM PUBLIC, anon, authenticated;
 
-CREATE TRIGGER trg_customer_subscriptions_snapshot_immutable
-  BEFORE UPDATE ON public.customer_subscriptions
-  FOR EACH ROW EXECUTE FUNCTION public.enforce_customer_subscription_snapshot_immutable();
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_trigger
+    WHERE tgrelid = 'public.customer_subscriptions'::regclass
+      AND tgname = 'trg_customer_subscriptions_snapshot_immutable'
+      AND NOT tgisinternal
+  ) THEN
+    CREATE TRIGGER trg_customer_subscriptions_snapshot_immutable
+      BEFORE UPDATE ON public.customer_subscriptions
+      FOR EACH ROW EXECUTE FUNCTION public.enforce_customer_subscription_snapshot_immutable();
+  END IF;
+END $$;
 
 COMMIT;

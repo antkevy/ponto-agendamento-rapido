@@ -123,12 +123,15 @@ function Page() {
   const brand = useBookingTheme(rootRef, proTheme?.theme_colors ?? null, !!proSlug);
 
   const { data, isFetching, isError } = useQuery({
-    queryKey: ["client-appts", submitted, submittedCode],
-    enabled: !!submitted,
+    queryKey: ["client-appts", submitted, submittedCode, proTheme?.id],
+    // Sem estabelecimento resolvido (?pro=slug) não há consulta: a RPC exige
+    // contexto e nunca varre contatos entre estabelecimentos.
+    enabled: !!submitted && !!proTheme?.id,
     queryFn: async () => {
       const { data, error } = await supabase.rpc("lookup_client_appointments", {
         _contact: submitted!,
         _code: submittedCode,
+        _professional_id: proTheme!.id,
       });
       if (error) throw error;
       return data as Row[];
@@ -141,6 +144,7 @@ function Page() {
         _id: id,
         _contact: submitted!,
         _code: submittedCode,
+        _professional_id: proTheme!.id,
       });
       if (error) throw error;
       if (!data) throw new Error("Não foi possível cancelar.");
@@ -159,6 +163,7 @@ function Page() {
         _contact: submitted!,
         _starts_at: startsAt,
         _code: submittedCode,
+        _professional_id: proTheme!.id,
       });
       if (error) throw error;
       if (!data) throw new Error("Não foi possível reagendar.");
@@ -274,6 +279,12 @@ function Page() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            if (!proTheme?.id) {
+              toast.error(
+                "Acesse esta página pelo link do estabelecimento para consultar seus agendamentos.",
+              );
+              return;
+            }
             const digitsCode = onlyDigits(code);
             if (digitsCode.length !== 6) {
               toast.error("Informe o código de confirmação de 6 dígitos do seu agendamento.");

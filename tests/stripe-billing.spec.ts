@@ -434,6 +434,85 @@ test.describe("§7/§8 correções da auditoria (código)", () => {
   });
 });
 
+test.describe("§11 estornos e disputas (código)", () => {
+  const code = readSrc(join("src", "lib", "stripe-billing.server.ts"));
+
+  test("eventos de estorno/disputa estão na allowlist do endpoint conectado", () => {
+    for (const type of [
+      "refund.created",
+      "refund.updated",
+      "charge.refunded",
+      "charge.dispute.created",
+      "charge.dispute.updated",
+      "charge.dispute.closed",
+    ]) {
+      expect(code).toContain(`"${type}"`);
+    }
+  });
+
+  test("estorno é idempotente pelo id do Stripe e só conclui com estado confirmado", () => {
+    expect(code).toContain("stripe_refund_id: refund.id");
+    expect(code).toContain("resolution=ignore-duplicates");
+    expect(code).toContain("{ stripe_refund_id: `eq.${refund.id}` }");
+    // status vem do mapa do Stripe, não de "requested"
+    expect(code).toContain('const status = REFUND_STATUS[refund.status ?? ""] ?? "pending";');
+  });
+
+  test("estorno integral atualiza o pagamento; parcial não reescreve histórico", () => {
+    expect(code).toContain("if (charge.refunded) {");
+    expect(code).toContain('body: { status: "refunded" }');
+  });
+
+  test("nunca apaga utilizações/histórico ao tratar estorno ou disputa", () => {
+    const refundBlock = code.slice(
+      code.indexOf("async function recordRefund"),
+      code.indexOf("async function recordDispute"),
+    );
+    const disputeBlock = code.slice(
+      code.indexOf("async function recordDispute"),
+      code.indexOf("async function claimEvent"),
+    );
+    for (const block of [refundBlock, disputeBlock]) {
+      expect(block).not.toMatch(/subscription_usage/);
+      expect(block).not.toMatch(/method:\s*"DELETE"/);
+      expect(block).not.toMatch(/DELETE FROM/i);
+    }
+  });
+
+  test("disputa aberta sinaliza revisão e segura novas utilizações", () => {
+    expect(code).toContain("billing_review_required: true");
+    expect(code).toContain("usage_allowed: false");
+  });
+});
+
+test.describe("§10 troca de plano controlada (código)", () => {
+  const code = readSrc(join("src", "lib", "stripe-billing.server.ts"));
+
+  test("portal não permite mais trocar o preço", () => {
+    expect(code).toContain("subscription_update: { enabled: false }");
+    expect(code).not.toContain('default_allowed_updates: ["price"]');
+  });
+
+  test("Stripe é atualizado ANTES do banco local, sem cobrança imediata", () => {
+    const fn = code.slice(code.indexOf("export async function handleStripePlanChange"));
+    const stripeIdx = fn.indexOf("stripe.subscriptions.update(");
+    const localIdx = fn.indexOf('updateRow("customer_subscriptions"');
+    expect(stripeIdx).toBeGreaterThan(-1);
+    expect(localIdx).toBeGreaterThan(stripeIdx);
+    expect(fn).toContain('proration_behavior: "none"');
+    expect(fn).toContain("pending_plan_id");
+  });
+
+  test("troca pendente só aplica no novo ciclo e com o preço vivo conferido", () => {
+    const sync = code.slice(code.indexOf("async function syncPeriod"));
+    const checkIdx = sync.indexOf("target?.stripe_price_id === livePrice");
+    const insertIdx = sync.indexOf('"subscription_periods"');
+    expect(checkIdx).toBeGreaterThan(-1);
+    expect(checkIdx).toBeLessThan(insertIdx);
+    expect(sync).toContain("pending_plan_effective_at");
+  });
+});
+
 test.describe("§6 migrações novas — sem operações destrutivas", () => {
   /** Remove comentários de linha para não confundir "sem DROP" em texto. */
   const stripComments = (sql: string) => sql.replace(/--[^\n]*/g, "");

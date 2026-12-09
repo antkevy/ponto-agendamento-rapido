@@ -13,6 +13,7 @@ import {
   handleStripeConnectStatus,
   handleStripeFeeUpdate,
   handleStripePortalSession,
+  handleStripePlanChange,
   handleStripePlatformWebhook,
   handleStripePublishPlans,
   handleStripeWebhook,
@@ -223,6 +224,8 @@ async function dispatchStripeRoute(request: Request, pathname: string): Promise<
         return await handleStripeCheckout(request);
       case "/api/stripe/portal":
         return await handleStripePortalSession(request);
+      case "/api/stripe/plan-change":
+        return await handleStripePlanChange(request);
       case "/api/stripe/checkout-status":
         return await handleStripeCheckoutStatus(request);
       case "/api/stripe/webhook":
