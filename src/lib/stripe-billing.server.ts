@@ -542,6 +542,17 @@ async function configurePortal(
 export async function handleStripePublishPlans(request: Request): Promise<Response> {
   if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
   const pro = await authenticatedProfessional(request);
+  // Publicar planos altera public.planos: exige o mesmo perfil admin/editor dos triggers RBAC.
+  const security = await restOne<{ role: string }>("user_security", {
+    select: "role",
+    user_id: `eq.${pro.user_id}`,
+  });
+  if (!security || !["admin", "editor"].includes(security.role)) {
+    throw new StripeBillingError(
+      403,
+      "Permissão negada: esta ação exige perfil de editor ou administrador.",
+    );
+  }
   const account = requireAccountForPro(await getAccountForPro(pro.id));
   const stripe = await getStripe();
   const body = await readJson(request).catch((): Record<string, unknown> => ({}));
@@ -781,7 +792,7 @@ export async function handleStripeCheckout(request: Request): Promise<Response> 
     if (!/^\d{6}$/.test(code) || !client.access_code || code !== client.access_code) {
       throw new StripeBillingError(
         403,
-        "Este WhatsApp já tem cadastro. Informe seu código de acesso de 6 dígitos para assinar.",
+        "Não foi possível iniciar a assinatura com esses dados. Se você já é cliente, informe seu código de acesso de 6 dígitos.",
       );
     }
   } else {
