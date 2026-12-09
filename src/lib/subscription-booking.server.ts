@@ -245,6 +245,25 @@ export async function handleSubscriptionBenefits(request: Request): Promise<Resp
   });
 }
 
+/** Painel de assinaturas do cliente: contato + código validados no banco. */
+export async function handleClientSubscriptions(request: Request): Promise<Response> {
+  const url = new URL(request.url);
+  requirePost(request, url);
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!body) throw new StripeBillingError(400, "Requisição inválida.");
+  const contact = requireContact(body.contact);
+  const code = requireAccessCode(body.code);
+  const items = await callRpcList<unknown>("client_subscription_dashboard", {
+    _contact: contact,
+    _code: code,
+  }).catch(() => {
+    throw new StripeBillingError(500, "Não foi possível consultar suas assinaturas.");
+  });
+  // A RPC retorna um array JSON único; PostgREST pode entregá-lo já como lista.
+  const list = items.length === 1 && Array.isArray(items[0]) ? (items[0] as unknown[]) : items;
+  return jsonResponse({ items: list });
+}
+
 /** Grava agendamento e consumo da utilização na mesma transação. */
 export async function handleSubscriptionBooking(request: Request): Promise<Response> {
   const url = new URL(request.url);

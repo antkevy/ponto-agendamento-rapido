@@ -244,7 +244,8 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION public.lookup_client_subscriptions(TEXT, TEXT, UUID) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.lookup_client_subscriptions(TEXT, TEXT, UUID) TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.lookup_client_subscriptions(TEXT, TEXT, UUID) FROM anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.lookup_client_subscriptions(TEXT, TEXT, UUID) TO service_role;
 
 
 -- Reuses contact/code verification and global + contact rate limit of the existing lookup.
@@ -260,5 +261,6 @@ BEGIN
 END;
 $$;
 REVOKE ALL ON FUNCTION public.client_subscription_dashboard(text, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.client_subscription_dashboard(text, text) TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.client_subscription_dashboard(text, text) FROM anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.client_subscription_dashboard(text, text) TO service_role;
 COMMIT;

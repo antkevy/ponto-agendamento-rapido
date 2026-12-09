@@ -3,7 +3,6 @@ import { CreditCard, ExternalLink, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { SubscriptionCard } from "@/components/subscription-card";
-import { isMissingSchemaError, preparedRpc } from "@/lib/untyped-db";
 import type { SubscriptionView } from "@/lib/subscription-model";
 import { openCustomerPortal } from "@/lib/stripe-api";
 
@@ -13,15 +12,19 @@ export function ClientSubscriptions({ contact, code }: { contact: string; code: 
     queryKey: ["client-subscriptions", contact, code],
     enabled: !!contact && /^\d{6}$/.test(code),
     queryFn: async () => {
-      const result = await preparedRpc<SubscriptionView[]>("client_subscription_dashboard", {
-        _contact: contact,
-        _code: code,
+      const response = await fetch("/api/subscriptions/mine", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ contact, code }),
       });
-      if (result.error) {
-        if (isMissingSchemaError(result.error)) return { missing: true, items: [] };
-        throw new Error("Não foi possível consultar suas assinaturas.");
+      const payload = (await response.json().catch(() => ({}))) as {
+        items?: SubscriptionView[];
+        error?: string;
+      };
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Não foi possível consultar suas assinaturas.");
       }
-      return { missing: false, items: result.data ?? [] };
+      return { missing: false, items: payload.items ?? [] };
     },
     retry: false,
   });

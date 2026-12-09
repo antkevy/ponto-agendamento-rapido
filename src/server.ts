@@ -20,6 +20,7 @@ import {
   StripeBillingError,
 } from "./lib/stripe-billing.server";
 import {
+  handleClientSubscriptions,
   handleSubscriptionBenefits,
   handleSubscriptionBooking,
 } from "./lib/subscription-booking.server";
@@ -235,6 +236,8 @@ async function dispatchStripeRoute(request: Request, pathname: string): Promise<
         return await handleSubscriptionBenefits(request);
       case "/api/subscriptions/book":
         return await handleSubscriptionBooking(request);
+      case "/api/subscriptions/mine":
+        return await handleClientSubscriptions(request);
       default:
         return jsonResponse({ error: "not_found" }, 404);
     }
