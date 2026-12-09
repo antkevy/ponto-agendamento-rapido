@@ -32,7 +32,24 @@ export default tseslint.config(
           ],
         },
       ],
-      "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
+      "react-refresh/only-export-components": [
+        "warn",
+        {
+          allowConstantExport: true,
+          // Arquivos que exportam componente + hook/constante de propósito
+          // (padrão shadcn: variantes de estilo e hooks acoplados ao contexto).
+          allowExportNames: [
+            "badgeVariants",
+            "buttonVariants",
+            "toggleVariants",
+            "useFormField",
+            "useSidebar",
+            "navigationMenuTriggerStyle",
+            "calStartOfWeek",
+            "layEvents",
+          ],
+        },
+      ],
       "@typescript-eslint/no-unused-vars": "off",
     },
   },
