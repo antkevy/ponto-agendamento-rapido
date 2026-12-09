@@ -281,6 +281,13 @@ function BookingPage() {
   const [selectedServices, setSelectedServices] = useState<Service[]>([]);
   const [selectedProducts, setSelectedProducts] = useState<Produto[]>([]);
   const [selectedPlan, setSelectedPlan] = useState<Plano | null>(null);
+  // Plano sendo assinado agora (checkout direto, sem precisar agendar um serviço).
+  const [subscribePlan, setSubscribePlan] = useState<Plano | null>(null);
+  // Identificação do assinante na etapa de serviços (usar benefício do plano).
+  const [benefitsOpen, setBenefitsOpen] = useState(false);
+  const [benefitPhone, setBenefitPhone] = useState("");
+  const [benefitCode, setBenefitCode] = useState("");
+  const [selectedBenefitKey, setSelectedBenefitKey] = useState<string | null>(null);
   const [serviceView, setServiceView] = useState<ViewMode>("grid");
   const [detailService, setDetailService] = useState<Service | null>(null);
   const [employee, setEmployee] = useState<Employee | null>(null);
@@ -296,9 +303,7 @@ function BookingPage() {
   // Retorno do Checkout hospedado / portal do Stripe. O parâmetro da URL é
   // apenas um sinal de retorno: o estado real é consultado no Stripe.
   type ReturnNotice =
-    | { kind: "success"; sessionId: string }
-    | { kind: "cancelled" }
-    | { kind: "portal" };
+    { kind: "success"; sessionId: string } | { kind: "cancelled" } | { kind: "portal" };
   const [returnNotice, setReturnNotice] = useState<ReturnNotice | null>(null);
 
   useEffect(() => {
@@ -385,6 +390,42 @@ function BookingPage() {
     },
   });
 
+  // Benefício de assinatura: o cliente se identifica na etapa de serviços e a
+  // confirmação consome o benefício escolhido. Nada é exibido antes de o
+  // servidor validar WhatsApp + código.
+  const benefitsQuery = useQuery({
+    queryKey: ["subscription-benefits", pro.slug, benefitPhone, benefitCode],
+    enabled: isValidPhoneBR(benefitPhone) && /^\d{6}$/.test(benefitCode),
+    queryFn: () =>
+      getSubscriptionBenefits({ slug: pro.slug, contact: benefitPhone, code: benefitCode }),
+    retry: 1,
+  });
+  const benefits = useMemo<SubscriptionBenefit[]>(
+    () => benefitsQuery.data?.benefits ?? [],
+    [benefitsQuery.data?.benefits],
+  );
+  const selectedBenefit =
+    benefits.find((item) => subscriptionBenefitKey(item) === selectedBenefitKey) ?? null;
+
+  useEffect(() => {
+    if (
+      selectedBenefitKey &&
+      !benefits.some((item) => subscriptionBenefitKey(item) === selectedBenefitKey)
+    ) {
+      setSelectedBenefitKey(null);
+    }
+  }, [benefits, selectedBenefitKey]);
+
+  // Ao escolher o benefício, o serviço dele vira a única seleção do agendamento.
+  useEffect(() => {
+    if (!selectedBenefit) return;
+    const service = services?.find((s) => s.id === selectedBenefit.serviceId);
+    if (!service) return;
+    setSelectedServices([service]);
+    setSelectedProducts([]);
+    setSelectedPlan(null);
+  }, [selectedBenefit, services]);
+
   const { data: produtos, isLoading: loadingProdutos } = useQuery({
     queryKey: ["public-produtos", pro.id],
     queryFn: async () => {
@@ -441,19 +482,27 @@ function BookingPage() {
   const hasAnyEmployees = (employeesData?.employees.length ?? 0) > 0;
 
   function toggleService(s: Service) {
+    // Mudar a seleção invalida o benefício escolhido (não dá para combinar).
+    setSelectedBenefitKey(null);
     setSelectedServices((prev) =>
       prev.some((x) => x.id === s.id) ? prev.filter((x) => x.id !== s.id) : [...prev, s],
     );
   }
 
   function toggleProduct(p: Produto) {
+    setSelectedBenefitKey(null);
     setSelectedProducts((prev) =>
       prev.some((x) => x.id === p.id) ? prev.filter((x) => x.id !== p.id) : [...prev, p],
     );
   }
 
   function togglePlan(p: Plano) {
-    setSelectedPlan((prev) => (prev?.id === p.id ? null : p));
+    setSelectedBenefitKey(null);
+    const next = selectedPlan?.id === p.id ? null : p;
+    setSelectedPlan(next);
+    // "Assinar plano" abre o checkout de assinatura na hora. Fechar o modal
+    // mantém o plano selecionado, então o agendamento com plano segue igual.
+    setSubscribePlan(next);
   }
 
   function proceedFromServices() {
@@ -768,6 +817,116 @@ function BookingPage() {
 
         {step === "service" && (
           <section className="animate-ui-slide-up space-y-4">
+            {/* Assinante: identifica antes de escolher o serviço. */}
+            <div className="ui-card p-4">
+              <button
+                type="button"
+                onClick={() => setBenefitsOpen((open) => !open)}
+                aria-expanded={benefitsOpen}
+                className="w-full min-h-[44px] flex items-center justify-between gap-2 text-left"
+              >
+                <span className="text-sm font-semibold inline-flex items-center gap-2">
+                  <Gift className="h-4 w-4 ui-icon-color" /> Já é assinante? Usar benefício do plano
+                </span>
+                <ChevronRight
+                  className={cn(
+                    "h-4 w-4 shrink-0 transition-transform",
+                    benefitsOpen && "rotate-90",
+                  )}
+                />
+              </button>
+              {benefitsOpen && (
+                <div className="mt-3 space-y-3">
+                  <label className="block">
+                    <span className="block text-sm font-semibold text-foreground mb-2">
+                      WhatsApp da assinatura
+                    </span>
+                    <span className="ui-field">
+                      <MessageCircle className="ui-field-icon" />
+                      <PhoneInput
+                        value={benefitPhone}
+                        onChange={setBenefitPhone}
+                        className="ui-field-input pl-11"
+                      />
+                    </span>
+                  </label>
+                  <UIInput
+                    label="Código de acesso (6 dígitos)"
+                    icon={Lock}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    value={benefitCode}
+                    onChange={(e) => setBenefitCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    placeholder="000000"
+                  />
+                  {!isValidPhoneBR(benefitPhone) || benefitCode.length !== 6 ? (
+                    <p className="text-xs text-muted-foreground">
+                      Informe o WhatsApp e o código de acesso da sua assinatura.
+                    </p>
+                  ) : benefitsQuery.isFetching ? (
+                    <div className="skeleton h-16" />
+                  ) : benefitsQuery.isError ? (
+                    <p className="text-xs text-destructive">
+                      Não foi possível confirmar seus benefícios agora. Tente novamente.
+                    </p>
+                  ) : benefits.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">
+                      Nenhum benefício disponível. Você pode agendar normalmente.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      <p className="text-xs font-semibold text-muted-foreground">
+                        Benefícios confirmados pelo servidor
+                      </p>
+                      {benefits.map((benefit) => {
+                        const key = subscriptionBenefitKey(benefit);
+                        const active = key === selectedBenefitKey;
+                        const exhausted = benefit.remaining <= 0;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            disabled={exhausted}
+                            onClick={() =>
+                              setSelectedBenefitKey((current) => (current === key ? null : key))
+                            }
+                            className={`w-full min-h-[44px] text-left rounded-xl border p-3 transition-colors disabled:opacity-50 ${
+                              active
+                                ? "border-accent bg-accent/10"
+                                : "border-border hover:border-accent"
+                            }`}
+                          >
+                            <span className="flex items-center justify-between gap-2">
+                              <span className="text-sm font-semibold truncate">
+                                {benefit.serviceName}
+                              </span>
+                              <span className="text-xs font-bold ui-accent-text shrink-0">
+                                {exhausted
+                                  ? "Esgotado"
+                                  : `${benefit.remaining}/${benefit.quantity}`}
+                              </span>
+                            </span>
+                            <span className="block text-xs text-muted-foreground mt-1">
+                              {benefit.planName} · já usadas {benefit.used}
+                              {benefit.currentPeriodEnd &&
+                                ` · até ${new Date(benefit.currentPeriodEnd).toLocaleDateString("pt-BR")}`}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {selectedBenefit && (
+                    <UINotice icon={Check} title="Benefício selecionado">
+                      Você usará 1 utilização do plano <strong>{selectedBenefit.planName}</strong>{" "}
+                      para <strong>{selectedBenefit.serviceName}</strong>, sem cobrar o serviço
+                      novamente.
+                    </UINotice>
+                  )}
+                </div>
+              )}
+            </div>
             <div className="ui-card p-5 sm:p-6">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -955,7 +1114,7 @@ function BookingPage() {
                 )}
 
                 <div className="ui-card p-4 sm:p-5 space-y-3 sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20">
-                  {selectedServices.length === 0 ? (
+                  {selectedServices.length === 0 && !selectedPlan ? (
                     <div
                       className="rounded-2xl border border-dashed p-4 text-center"
                       style={{ borderColor: "color-mix(in oklab, var(--border) 90%, transparent)" }}
@@ -968,12 +1127,16 @@ function BookingPage() {
                   ) : (
                     <div className="flex items-center justify-between gap-3 text-sm flex-wrap">
                       <span className="text-muted-foreground">
-                        <strong className="text-foreground">{selectedServices.length}</strong>{" "}
-                        serviço(s) · {selectedServices.reduce((a, s) => a + s.duration_minutes, 0)}{" "}
-                        min
+                        {selectedServices.length > 0 && (
+                          <>
+                            <strong className="text-foreground">{selectedServices.length}</strong>{" "}
+                            serviço(s) ·{" "}
+                            {selectedServices.reduce((a, s) => a + s.duration_minutes, 0)} min
+                          </>
+                        )}
                         {selectedProducts.length > 0 && (
                           <>
-                            {" · "}
+                            {selectedServices.length > 0 && " · "}
                             <strong className="text-foreground">
                               {selectedProducts.length}
                             </strong>{" "}
@@ -982,8 +1145,8 @@ function BookingPage() {
                         )}
                         {selectedPlan && (
                           <>
-                            {" · "}
-                            <strong className="text-foreground">1</strong> plano
+                            {(selectedServices.length > 0 || selectedProducts.length > 0) && " · "}
+                            <strong className="text-foreground">{selectedPlan.name}</strong>
                           </>
                         )}
                       </span>
@@ -996,21 +1159,32 @@ function BookingPage() {
                       </span>
                     </div>
                   )}
-                  <UIButton
-                    size="lg"
-                    fullWidth
-                    icon={CalendarCheck2}
-                    disabled={selectedServices.length === 0}
-                    onClick={proceedFromServices}
-                  >
-                    Continuar <ArrowRight className="h-5 w-5" />
-                  </UIButton>
+                  {selectedServices.length === 0 && selectedPlan ? (
+                    <UIButton
+                      size="lg"
+                      fullWidth
+                      icon={CreditCard}
+                      onClick={() => setSubscribePlan(selectedPlan)}
+                    >
+                      Assinar plano <ArrowRight className="h-5 w-5" />
+                    </UIButton>
+                  ) : (
+                    <UIButton
+                      size="lg"
+                      fullWidth
+                      icon={CalendarCheck2}
+                      disabled={selectedServices.length === 0}
+                      onClick={proceedFromServices}
+                    >
+                      Continuar <ArrowRight className="h-5 w-5" />
+                    </UIButton>
+                  )}
                 </div>
 
                 <UINotice icon={Gift} title="Planos e benefícios">
                   Serviços incluídos em um plano podem ser agendados sem pagar novamente. Para ver
-                  seus benefícios e utilizações restantes, informe seu WhatsApp e o código de acesso
-                  na etapa de confirmação. O agendamento avulso continua disponível para todos.
+                  seus benefícios e utilizações restantes, use o bloco "Já é assinante?" no topo
+                  desta página. O agendamento avulso continua disponível para todos.
                 </UINotice>
 
                 {/* Planos mensais */}
@@ -1051,7 +1225,7 @@ function BookingPage() {
                             image={p.image_url}
                             chip="Plano mensal"
                             selected={selected}
-                            actionLabel={selected ? "Plano assinado" : "Assinar plano"}
+                            actionLabel={selected ? "Plano selecionado" : "Assinar plano"}
                             onToggle={() => togglePlan(p)}
                             icon={Sparkles}
                             className="ui-stagger"
@@ -1188,6 +1362,9 @@ function BookingPage() {
             employee={employee}
             when={when}
             brand={brand}
+            benefit={selectedBenefit}
+            benefitPhone={benefitPhone}
+            benefitCode={benefitCode}
             onDone={(id, code, usedBenefit) => {
               setConfirmedId(id);
               setConfirmedCode(code);
@@ -1273,6 +1450,14 @@ function BookingPage() {
               </button>
             </div>
           </Modal>
+        )}
+
+        {subscribePlan && (
+          <PlanCheckoutModal
+            plan={subscribePlan}
+            professionalName={pro.business_name}
+            onClose={() => setSubscribePlan(null)}
+          />
         )}
       </main>
 
@@ -1382,6 +1567,98 @@ function SelectableItemCard({
         )}
       </div>
     </div>
+  );
+}
+
+/** Checkout direto da assinatura de um plano, sem exigir agendamento. */
+function PlanCheckoutModal({
+  plan,
+  professionalName,
+  onClose,
+}: {
+  plan: Plano;
+  professionalName: string;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+
+  const checkout = useMutation({
+    mutationFn: async () => {
+      if (!name.trim()) throw new Error("Informe seu nome.");
+      if (!isValidPhoneBR(phone))
+        throw new Error("Informe um WhatsApp válido no formato (XX) XXXXX-XXXX.");
+      if (email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()))
+        throw new Error("Informe um e-mail válido ou deixe em branco.");
+      const result = await startPlanCheckout({
+        plan_id: plan.id,
+        name: name.trim(),
+        phone,
+        email: email.trim() || undefined,
+      });
+      window.location.href = result.url;
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  return (
+    <Modal onClose={onClose} hideFooter ariaLabel={`Assinar ${plan.name}`}>
+      <div className="space-y-4">
+        <div>
+          <h2 className="text-2xl font-black tracking-tight text-foreground">
+            Assinar {plan.name}
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {professionalName} · {formatBRL(plan.price_cents)} por ciclo. O pagamento é feito no
+            Stripe; seus dados de cartão não passam por este site.
+          </p>
+        </div>
+        <UIInput
+          label="Nome completo"
+          icon={User}
+          required
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          autoComplete="name"
+          placeholder="Seu nome completo"
+        />
+        <label className="block">
+          <span className="block text-sm font-semibold text-foreground mb-2">WhatsApp</span>
+          <span className="ui-field">
+            <MessageCircle className="ui-field-icon" />
+            <PhoneInput value={phone} onChange={setPhone} className="ui-field-input pl-11" />
+          </span>
+        </label>
+        <UIInput
+          label="E-mail (opcional)"
+          icon={Mail}
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="seu@email.com"
+        />
+        <UIButton
+          type="button"
+          size="lg"
+          fullWidth
+          icon={CreditCard}
+          disabled={checkout.isPending || !name.trim() || !isValidPhoneBR(phone)}
+          onClick={() => checkout.mutate()}
+        >
+          {checkout.isPending ? "Abrindo pagamento..." : "Assinar plano com Stripe"}
+        </UIButton>
+        <button
+          type="button"
+          onClick={onClose}
+          className="w-full text-sm text-muted-foreground hover:text-foreground transition-colors py-1"
+        >
+          Agora não
+        </button>
+      </div>
+    </Modal>
   );
 }
 
@@ -1760,6 +2037,9 @@ function FormStep({
   when,
   onDone,
   brand,
+  benefit,
+  benefitPhone,
+  benefitCode,
 }: {
   pro: {
     id: string;
@@ -1775,15 +2055,15 @@ function FormStep({
   when: Date;
   onDone: (id: string, accessCode: string, usedBenefitName: string | null) => void;
   brand: string;
+  /** Benefício validado na etapa de serviços (o servidor confirma de novo ao agendar). */
+  benefit: SubscriptionBenefit | null;
+  benefitPhone: string;
+  benefitCode: string;
 }) {
   const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState(benefitPhone);
   const [email, setEmail] = useState("");
   const [notes, setNotes] = useState("");
-  // Código de acesso do cliente: sem ele o servidor não revela benefícios.
-  const [accessCodeInput, setAccessCodeInput] = useState("");
-  // A chave inclui a assinatura: um mesmo serviço pode estar em mais de um plano.
-  const [selectedBenefitKey, setSelectedBenefitKey] = useState<string | null>(null);
   // A site key é pública. Pode vir do build (VITE_) ou, em ambientes onde o
   // .env não é editável (Lovable), de um secret lido via /api/site-config.
   const [remoteSiteKey, setRemoteSiteKey] = useState<string | undefined>();
@@ -1812,30 +2092,7 @@ function FormStep({
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaKey, setCaptchaKey] = useState(0);
 
-  // Nenhum benefício é exibido até o servidor validar contato + código.
-  const benefitsQuery = useQuery({
-    queryKey: ["subscription-benefits", pro.slug, phone, accessCodeInput],
-    enabled: isValidPhoneBR(phone) && /^\d{6}$/.test(accessCodeInput),
-    queryFn: () =>
-      getSubscriptionBenefits({ slug: pro.slug, contact: phone, code: accessCodeInput }),
-    retry: 1,
-  });
-  const benefits = useMemo<SubscriptionBenefit[]>(
-    () => benefitsQuery.data?.benefits ?? [],
-    [benefitsQuery.data?.benefits],
-  );
-  const selectedBenefit =
-    benefits.find((item) => subscriptionBenefitKey(item) === selectedBenefitKey) ?? null;
-  const benefitServiceId = selectedBenefit?.serviceId ?? null;
-
-  useEffect(() => {
-    if (
-      selectedBenefitKey &&
-      !benefits.some((item) => subscriptionBenefitKey(item) === selectedBenefitKey)
-    ) {
-      setSelectedBenefitKey(null);
-    }
-  }, [benefits, selectedBenefitKey]);
+  const benefitServiceId = benefit?.serviceId ?? null;
 
   const combinedPrice = useMemo(
     () =>
@@ -1862,8 +2119,8 @@ function FormStep({
 
       // Caminho com assinatura: o servidor valida posse, tenant, período e limite,
       // e grava agendamento + consumo em uma única transação no banco.
-      if (selectedBenefit) {
-        if (selectedServices.length !== 1 || selectedServices[0].id !== selectedBenefit.serviceId)
+      if (benefit) {
+        if (selectedServices.length !== 1 || selectedServices[0].id !== benefit.serviceId)
           throw new Error("Selecione apenas o serviço escolhido para usar o benefício.");
         if (selectedProducts.length > 0 || selectedPlan)
           throw new Error(
@@ -1879,10 +2136,10 @@ function FormStep({
         }
         return await bookWithSubscription({
           slug: pro.slug,
-          contact: phone,
-          code: accessCodeInput,
-          subscription_id: selectedBenefit.subscriptionId,
-          service_id: selectedBenefit.serviceId,
+          contact: benefitPhone,
+          code: benefitCode,
+          subscription_id: benefit.subscriptionId,
+          service_id: benefit.serviceId,
           employee_id: employee?.id ?? null,
           starts_at: when.toISOString(),
           ends_at: ends.toISOString(),
@@ -1959,7 +2216,7 @@ function FormStep({
       if (error) throw error;
       return { id: appointmentId, accessCode };
     },
-    onSuccess: ({ id, accessCode }) => onDone(id, accessCode, selectedBenefit?.planName ?? null),
+    onSuccess: ({ id, accessCode }) => onDone(id, accessCode, benefit?.planName ?? null),
     onError: (e: Error) => {
       const msg =
         e.message.includes("no_overlap_confirmed") ||
@@ -1988,7 +2245,9 @@ function FormStep({
         name: name.trim(),
         phone,
         email: email.trim() || undefined,
-        code: accessCodeInput || undefined,
+        // Código informado na etapa de serviços (identificação do assinante):
+        // evita duplicar cliente quando o WhatsApp já existe no estabelecimento.
+        code: benefitCode || undefined,
       });
       window.location.href = result.url;
     },
@@ -2018,7 +2277,7 @@ function FormStep({
             products={selectedProducts}
             plan={selectedPlan}
             benefitServiceId={benefitServiceId}
-            benefitLabel={selectedBenefit?.planName ?? null}
+            benefitLabel={benefit?.planName ?? null}
             employee={employee}
             when={when}
             businessName={pro.business_name}
@@ -2080,84 +2339,6 @@ function FormStep({
               </UINotice>
             </div>
           </UICard>
-
-          <div className="card-elevated p-4 space-y-3">
-            <p className="text-sm font-semibold inline-flex items-center gap-2">
-              <Gift className="h-4 w-4 ui-icon-color" /> Usar benefício do plano
-            </p>
-            <UIInput
-              label="Código de acesso (6 dígitos)"
-              icon={Lock}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
-              value={accessCodeInput}
-              onChange={(e) => setAccessCodeInput(e.target.value.replace(/\D/g, "").slice(0, 6))}
-              placeholder="000000"
-            />
-            {!isValidPhoneBR(phone) || accessCodeInput.length !== 6 ? (
-              <p className="text-xs text-muted-foreground">
-                Informe seu WhatsApp e o código de acesso para consultar benefícios disponíveis.
-              </p>
-            ) : benefitsQuery.isFetching ? (
-              <div className="skeleton h-16" />
-            ) : benefitsQuery.isError ? (
-              <p className="text-xs text-destructive">
-                Não foi possível confirmar seus benefícios agora. Tente novamente.
-              </p>
-            ) : benefits.length === 0 ? (
-              <p className="text-xs text-muted-foreground">
-                Nenhum benefício disponível para este estabelecimento. Você pode agendar
-                normalmente.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                <p className="text-xs font-semibold text-muted-foreground">
-                  Benefícios confirmados pelo servidor
-                </p>
-                {benefits.map((benefit) => {
-                  const key = subscriptionBenefitKey(benefit);
-                  const active = key === selectedBenefitKey;
-                  const exhausted = benefit.remaining <= 0;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      disabled={exhausted}
-                      onClick={() =>
-                        setSelectedBenefitKey((current) => (current === key ? null : key))
-                      }
-                      className={`w-full min-h-[44px] text-left rounded-xl border p-3 transition-colors disabled:opacity-50 ${
-                        active ? "border-accent bg-accent/10" : "border-border hover:border-accent"
-                      }`}
-                    >
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-semibold truncate">
-                          {benefit.serviceName}
-                        </span>
-                        <span className="text-xs font-bold ui-accent-text shrink-0">
-                          {exhausted ? "Esgotado" : `${benefit.remaining}/${benefit.quantity}`}
-                        </span>
-                      </span>
-                      <span className="block text-xs text-muted-foreground mt-1">
-                        {benefit.planName} · já usadas {benefit.used}
-                        {benefit.currentPeriodEnd &&
-                          ` · até ${new Date(benefit.currentPeriodEnd).toLocaleDateString("pt-BR")}`}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-            {selectedBenefit && (
-              <UINotice icon={Check} title="Benefício selecionado">
-                Este agendamento usará 1 utilização do plano{" "}
-                <strong>{selectedBenefit.planName}</strong> para{" "}
-                <strong>{selectedBenefit.serviceName}</strong>, sem cobrar o serviço novamente.
-                Mantenha apenas este serviço selecionado no agendamento.
-              </UINotice>
-            )}
-          </div>
 
           {captchaUnavailable && (
             <p role="alert" className="text-sm text-destructive text-center">
