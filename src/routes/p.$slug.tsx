@@ -1988,6 +1988,7 @@ function FormStep({
         name: name.trim(),
         phone,
         email: email.trim() || undefined,
+        code: accessCodeInput || undefined,
       });
       window.location.href = result.url;
     },

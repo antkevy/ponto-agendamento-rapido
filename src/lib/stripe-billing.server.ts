@@ -471,6 +471,14 @@ export async function handleStripeConnectStatus(request: Request): Promise<Respo
 export async function handleStripeFeeUpdate(request: Request): Promise<Response> {
   if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
   const pro = await authenticatedProfessional(request);
+  // A comissão afeta cobranças reais: exige perfil administrador.
+  const security = await restOne<{ role: string }>("user_security", {
+    select: "role",
+    user_id: `eq.${pro.user_id}`,
+  });
+  if (security?.role !== "admin") {
+    throw new StripeBillingError(403, "Somente administradores podem alterar a comissão.");
+  }
   const account = await getAccountForPro(pro.id);
   if (!account) throw new StripeBillingError(404, "Conta Connect não encontrada.");
   const body = await readJson(request);
@@ -767,7 +775,16 @@ export async function handleStripeCheckout(request: Request): Promise<Response> 
     phone: `eq.${phone}`,
   });
   let createdClient = false;
-  if (!client) {
+  if (client) {
+    // Cliente existente: só quem tem o código de acesso pode assinar em nome dele.
+    const code = typeof body.code === "string" ? body.code.replace(/\D/g, "") : "";
+    if (!/^\d{6}$/.test(code) || !client.access_code || code !== client.access_code) {
+      throw new StripeBillingError(
+        403,
+        "Este WhatsApp já tem cadastro. Informe seu código de acesso de 6 dígitos para assinar.",
+      );
+    }
+  } else {
     const insertedClient = await insertIfAbsent<ClientRow>("clientes", {
       id: crypto.randomUUID(),
       professional_id: pro.id,

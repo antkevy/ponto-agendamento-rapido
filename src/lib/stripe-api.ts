@@ -57,6 +57,8 @@ export function startPlanCheckout(body: {
   name: string;
   phone: string;
   email?: string;
+  /** Obrigatório quando o WhatsApp já pertence a um cliente do estabelecimento. */
+  code?: string;
 }): Promise<{ url: string; sessionId: string }> {
   return post("/api/stripe/checkout", body);
 }

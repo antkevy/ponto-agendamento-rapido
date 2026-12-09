@@ -180,8 +180,13 @@ async function handleTurnstileVerify(request: Request, ctx: unknown): Promise<Re
  */
 async function handlePasswordCheck(request: Request): Promise<Response> {
   const url = new URL(request.url);
+  // Só serve a própria página do app: exige origem ou referência do mesmo site.
   const origin = request.headers.get("origin");
-  if (origin && origin !== url.origin) return jsonResponse({ suffixes: [] }, 403);
+  const referer = request.headers.get("referer");
+  const sameSite =
+    origin === url.origin ||
+    (!origin && !!referer && URL.canParse(referer) && new URL(referer).origin === url.origin);
+  if (!sameSite) return jsonResponse({ suffixes: [] }, 403);
   if (request.method !== "GET") return jsonResponse({ suffixes: [] }, 405);
 
   const prefix = (url.searchParams.get("prefix") ?? "").toUpperCase();
