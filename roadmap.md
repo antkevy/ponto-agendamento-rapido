@@ -6,6 +6,7 @@
 - [x] Corrigir compatibilidade com banco anterior às migrações.
 - [x] Preparar endpoints públicos de webhook reutilizando os verificadores existentes.
 - [x] Testar regras locais e documentar entrega e bloqueios.
-- [ ] Aplicar e validar o bootstrap Stripe e o complemento SQL no banco conectado (autorizado pelo usuário nesta etapa).
-- [ ] Entrega segura do código de acesso após primeira compra: regra implementada; falta validar o retorno do Checkout na tela.
+- [x] Aplicar e validar o bootstrap Stripe e o complemento SQL no banco conectado.
+- [x] Chave secreta Stripe salva.
+- [ ] Entrega segura do código de acesso após primeira compra: regra implementada e testada; falta validar com um pagamento de teste real.
 - [ ] Configurar os dois webhooks Stripe e validar onboarding, Checkout, consumo, cancelamento e renovação no ambiente de teste.
