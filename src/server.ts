@@ -24,6 +24,7 @@ import {
   handleSubscriptionBenefits,
   handleSubscriptionBooking,
 } from "./lib/subscription-booking.server";
+import { handleTeamInvite, TeamError } from "./lib/team.server";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -214,6 +215,31 @@ async function handlePasswordCheck(request: Request): Promise<Response> {
   }
 }
 
+/** Rotas internas da equipe (convite para a agenda compartilhada). */
+async function dispatchTeamRoute(request: Request, pathname: string): Promise<Response> {
+  try {
+    switch (pathname) {
+      case "/api/team/invite":
+        return await handleTeamInvite(request);
+      default:
+        return jsonResponse({ error: "not_found" }, 404);
+    }
+  } catch (error) {
+    const known = error instanceof TeamError;
+    const status = known ? error.status : 500;
+    console.error("[team]", pathname, error);
+    return jsonResponse(
+      {
+        error:
+          known && status < 500
+            ? error.message
+            : "Serviço temporariamente indisponível. Tente novamente em instantes.",
+      },
+      status,
+    );
+  }
+}
+
 async function dispatchStripeRoute(request: Request, pathname: string): Promise<Response> {
   try {
     switch (pathname) {
@@ -335,6 +361,10 @@ export default {
         url.pathname.startsWith("/api/subscriptions/")
       ) {
         return withSecurityHeaders(await dispatchStripeRoute(request, url.pathname));
+      }
+
+      if (url.pathname.startsWith("/api/team/")) {
+        return withSecurityHeaders(await dispatchTeamRoute(request, url.pathname));
       }
 
       if (url.pathname === "/api/turnstile-verify") {
