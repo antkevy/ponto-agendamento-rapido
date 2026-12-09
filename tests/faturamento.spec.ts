@@ -139,8 +139,11 @@ async function mockSupabase(page: Page) {
 test("abre /app/faturamento", async ({ page }) => {
   await mockSupabase(page);
   await page.goto("/app/faturamento");
-  await expect(page.getByText("Fechamento do período")).toBeVisible();
-  await expect(page.getByRole("tablist", { name: "Período do faturamento" })).toBeVisible();
+  // Cold start do Vite na primeira página da suíte pode passar de 5s.
+  await expect(page.getByText("Fechamento do período")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("tablist", { name: "Período do faturamento" })).toBeVisible({
+    timeout: 20_000,
+  });
 });
 
 test("filtro Mensal mostra período e entradas", async ({ page }) => {
