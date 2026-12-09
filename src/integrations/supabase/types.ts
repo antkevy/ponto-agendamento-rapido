@@ -1620,6 +1620,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      client_subscription_dashboard: {
+        Args: { _code: string; _contact: string }
+        Returns: Json
+      }
       current_user_role: { Args: Record<PropertyKey, never>; Returns: string }
       generate_access_code: {
         Args: Record<PropertyKey, never>
@@ -1765,6 +1769,29 @@ export type Database = {
         }[]
       }
       normalize_booking_contact: { Args: { _value: string }; Returns: string }
+      owner_subscription_dashboard: {
+        Args: {
+          _filter?: string
+          _page?: number
+          _professional_id: string
+          _search?: string
+        }
+        Returns: Json
+      }
+      save_customer_plan: {
+        Args: {
+          _description: string
+          _image_url: string
+          _is_active: boolean
+          _name: string
+          _periodicity: string
+          _plan_id: string
+          _price_cents: number
+          _professional_id: string
+          _services: Json
+        }
+        Returns: string
+      }
       session_is_compliant: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -1789,6 +1816,7 @@ export type Database = {
         Args: { p_role: string; p_user_id: string }
         Returns: boolean
       }
+      subscription_display: { Args: { _id: string }; Returns: Json }
       touch_password_change: {
         Args: Record<PropertyKey, never>
         Returns: boolean
