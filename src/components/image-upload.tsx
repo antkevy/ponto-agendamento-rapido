@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Upload, Link as LinkIcon, X, ImageIcon, RotateCw } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { IMAGE_ACCEPT, imageFileProblem } from "@/lib/image-file";
 
 const TEN_YEARS = 60 * 60 * 24 * 365 * 10;
 
@@ -40,8 +41,8 @@ export function ImageUpload({
   }
 
   async function handleFile(file: File) {
-    if (!file.type.startsWith("image/")) return toast.error("Envie um arquivo de imagem.");
-    if (file.size > 3 * 1024 * 1024) return toast.error("Imagem muito grande (máx 3 MB).");
+    const problem = imageFileProblem(file);
+    if (problem) return toast.error(problem);
     setUploading(true);
     setFailedFile(null);
     try {
@@ -130,7 +131,7 @@ export function ImageUpload({
               <input
                 ref={fileRef}
                 type="file"
-                accept="image/*"
+                accept={IMAGE_ACCEPT}
                 onChange={(e) => e.target.files?.[0] && void handleFile(e.target.files[0])}
                 className="hidden"
               />

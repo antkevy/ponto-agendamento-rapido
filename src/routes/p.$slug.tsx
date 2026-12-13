@@ -305,7 +305,9 @@ function BookingPage() {
   // Retorno do Checkout hospedado / portal do Stripe. O parâmetro da URL é
   // apenas um sinal de retorno: o estado real é consultado no Stripe.
   type ReturnNotice =
-    { kind: "success"; sessionId: string } | { kind: "cancelled" } | { kind: "portal" };
+    | { kind: "success"; sessionId: string }
+    | { kind: "cancelled"; planId?: string }
+    | { kind: "portal" };
   const [returnNotice, setReturnNotice] = useState<ReturnNotice | null>(null);
 
   useEffect(() => {
@@ -315,7 +317,7 @@ function BookingPage() {
       const sessionId = params.get("session_id") ?? "";
       if (sessionId) setReturnNotice({ kind: "success", sessionId });
     } else if (checkoutStatus === "cancel" || checkoutStatus === "cancelled") {
-      setReturnNotice({ kind: "cancelled" });
+      setReturnNotice({ kind: "cancelled", planId: params.get("plan") ?? undefined });
     } else if (params.get("portal") === "return") {
       setReturnNotice({ kind: "portal" });
     }
@@ -353,6 +355,12 @@ function BookingPage() {
       return (data ?? []) as Plano[];
     },
   });
+
+  // Plano do checkout cancelado: permite tentar de novo sem redigitar os dados.
+  const retryPlan =
+    returnNotice?.kind === "cancelled" && returnNotice.planId
+      ? ((planos ?? []).find((p) => p.id === returnNotice.planId) ?? null)
+      : null;
 
   const activePlanIds = useMemo(() => (planos ?? []).map((p) => p.id), [planos]);
   const { data: planoServicos } = useQuery({
@@ -654,7 +662,16 @@ function BookingPage() {
             ) : returnNotice.kind === "cancelled" ? (
               <>
                 <Info className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>Checkout cancelado. Nenhuma cobrança foi realizada.</span>
+                <span className="flex-1">Checkout cancelado. Nenhuma cobrança foi realizada.</span>
+                {retryPlan && (
+                  <button
+                    type="button"
+                    onClick={() => setSubscribePlan(retryPlan)}
+                    className="font-semibold underline hover:text-foreground"
+                  >
+                    Tentar novamente
+                  </button>
+                )}
               </>
             ) : (
               <>

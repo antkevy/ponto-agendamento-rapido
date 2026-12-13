@@ -983,7 +983,8 @@ export async function handleStripeCheckout(request: Request): Promise<Response> 
         access_code_delivery: deliverAccessCodeAfterPayment ? "new_client" : "existing_client",
       },
       success_url: `${siteUrl(request)}/p/${pro.slug}?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${siteUrl(request)}/p/${pro.slug}?checkout=cancel`,
+      // plan no retorno permite reabrir o checkout do mesmo plano sem redigitar tudo.
+      cancel_url: `${siteUrl(request)}/p/${pro.slug}?checkout=cancel&plan=${plan.id}`,
     },
     {
       stripeAccount: account.stripe_account_id,

@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { isMissingSchemaError, preparedRpc, untypedFrom } from "@/lib/untyped-db";
 import { planDraftSchema, type PlanBenefitDraft } from "@/lib/subscription-model";
 import { optimizedImageUrl, storagePathFromUrl } from "@/lib/image";
+import { imageFileProblem } from "@/lib/image-file";
 import { cn } from "@/lib/utils";
 import { ViewToggle } from "@/components/view-toggle";
 import { CATALOG_VIEWS, type ViewMode } from "@/lib/view-modes";
@@ -158,6 +159,8 @@ function ServicosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
       let image_url = s.image_url ?? null;
       const serviceId = s.id ?? crypto.randomUUID();
       if (image) {
+        const problem = imageFileProblem(image);
+        if (problem) throw new Error(problem);
         const ext = image.name.split(".").pop();
         const path = `${pro.user_id}/services/${serviceId}.${ext}`;
         const { error: uploadError } = await supabase.storage
@@ -367,6 +370,8 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
       let image_url = p.image_url ?? null;
       const planoId = p.id ?? crypto.randomUUID();
       if (image) {
+        const problem = imageFileProblem(image);
+        if (problem) throw new Error(problem);
         const ext = image.name.split(".").pop();
         const path = `${pro.user_id}/planos/${planoId}.${ext}`;
         const { error: uploadError } = await supabase.storage
@@ -569,6 +574,8 @@ function ProdutosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
       let image_url = p.image_url ?? null;
       const produtoId = p.id ?? crypto.randomUUID();
       if (image) {
+        const problem = imageFileProblem(image);
+        if (problem) throw new Error(problem);
         const ext = image.name.split(".").pop();
         const path = `${pro.user_id}/produtos/${produtoId}.${ext}`;
         const { error: uploadError } = await supabase.storage
