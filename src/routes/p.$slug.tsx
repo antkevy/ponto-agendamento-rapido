@@ -2064,6 +2064,10 @@ function FormStep({
   const [phone, setPhone] = useState(benefitPhone);
   const [email, setEmail] = useState("");
   const [notes, setNotes] = useState("");
+  // Uma tentativa de agendamento mantém id e código entre retries: se a resposta
+  // se perder (timeout/queda de rede), o INSERT repete a mesma PK e o conflito
+  // prova que o agendamento já foi gravado, em vez de criar um duplicado.
+  const bookingAttempt = useRef<{ id: string; accessCode: string } | null>(null);
   // A site key é pública. Pode vir do build (VITE_) ou, em ambientes onde o
   // .env não é editável (Lovable), de um secret lido via /api/site-config.
   const [remoteSiteKey, setRemoteSiteKey] = useState<string | undefined>();
@@ -2167,12 +2171,18 @@ function FormStep({
         const result = (await response.json()) as { ok?: boolean };
         if (!result.ok) throw new Error("Verificação de segurança expirada. Tente novamente.");
       }
-      const appointmentId = crypto.randomUUID();
-      // Código de confirmação: prova de posse para consultar/cancelar depois
-      const accessCode = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(
-        6,
-        "0",
-      );
+      // Gera uma única vez por tentativa e reaproveita em retries.
+      const isRetry = bookingAttempt.current !== null;
+      const attempt = (bookingAttempt.current ??= {
+        id: crypto.randomUUID(),
+        // Código de confirmação: prova de posse para consultar/cancelar depois
+        accessCode: String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(
+          6,
+          "0",
+        ),
+      });
+      const appointmentId = attempt.id;
+      const accessCode = attempt.accessCode;
       const { error } = await supabase.from(db.agendamentos).insert({
         id: appointmentId,
         professional_id: pro.id,
@@ -2213,7 +2223,25 @@ function FormStep({
         ],
         access_code: accessCode,
       });
-      if (error) throw error;
+      if (error) {
+        // 23505 na PK = uma tentativa anterior já gravou este agendamento
+        // (resposta perdida). O código de acesso é o mesmo, então é sucesso.
+        if (error.code === "23505" && error.message.includes("agendamentos_pkey")) {
+          return { id: appointmentId, accessCode };
+        }
+        // Retry pode colidir com a exclusão de horário da própria linha já
+        // gravada: não afirmamos que o horário é de outra pessoa.
+        if (
+          isRetry &&
+          (error.message.includes("no_conflito_agendamentos") ||
+            error.message.includes("exclusion"))
+        ) {
+          throw new Error(
+            `Não foi possível confirmar o agendamento. Consulte "Meus agendamentos" com o código ${accessCode}.`,
+          );
+        }
+        throw error;
+      }
       return { id: appointmentId, accessCode };
     },
     onSuccess: ({ id, accessCode }) => onDone(id, accessCode, benefit?.planName ?? null),
