@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Upload, Link as LinkIcon, X, ImageIcon } from "lucide-react";
+import { Upload, Link as LinkIcon, X, ImageIcon, RotateCw } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -20,7 +20,12 @@ export function ImageUpload({
 }) {
   const [mode, setMode] = useState<"file" | "url">("file");
   const [uploading, setUploading] = useState(false);
+  // Guarda o arquivo que falhou para oferecer nova tentativa segura.
+  const [failedFile, setFailedFile] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Objeto enviado nesta sessão: permite limpar órfãos ao remover a imagem ou
+  // ao tentar de novo depois de uma falha.
+  const uploadedPathRef = useRef<string | null>(null);
 
   const preview = value?.trim() || "";
   const previewCls =
@@ -28,11 +33,20 @@ export function ImageUpload({
       ? "h-20 w-20 rounded-full object-cover border border-border"
       : "h-20 w-20 rounded-xl object-cover border border-border";
 
+  async function removeUploaded() {
+    const path = uploadedPathRef.current;
+    uploadedPathRef.current = null;
+    if (path) await supabase.storage.from("brand-assets").remove([path]);
+  }
+
   async function handleFile(file: File) {
     if (!file.type.startsWith("image/")) return toast.error("Envie um arquivo de imagem.");
     if (file.size > 3 * 1024 * 1024) return toast.error("Imagem muito grande (máx 3 MB).");
     setUploading(true);
+    setFailedFile(null);
     try {
+      // Tentativa nova: descarta o objeto da tentativa anterior.
+      await removeUploaded();
       const { data: sess } = await supabase.auth.getSession();
       const uid = sess.session?.user.id;
       if (!uid) throw new Error("Faça login novamente.");
@@ -44,6 +58,7 @@ export function ImageUpload({
         contentType: file.type,
       });
       if (upErr) throw upErr;
+      uploadedPathRef.current = path;
       const { data: signed, error: signErr } = await supabase.storage
         .from("brand-assets")
         .createSignedUrl(path, TEN_YEARS);
@@ -51,11 +66,18 @@ export function ImageUpload({
       onChange(signed.signedUrl);
       toast.success("Imagem enviada!");
     } catch (e) {
+      setFailedFile(file);
       toast.error((e as Error).message);
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = "";
     }
+  }
+
+  async function handleRemove() {
+    await removeUploaded();
+    setFailedFile(null);
+    onChange("");
   }
 
   return (
@@ -67,7 +89,7 @@ export function ImageUpload({
             <img src={preview} alt="" className={previewCls} />
             <button
               type="button"
-              onClick={() => onChange("")}
+              onClick={() => void handleRemove()}
               aria-label="Remover imagem"
               className="absolute -top-3 -right-3 h-11 w-11 rounded-full bg-destructive text-white grid place-items-center shadow"
             >
@@ -109,17 +131,33 @@ export function ImageUpload({
                 ref={fileRef}
                 type="file"
                 accept="image/*"
-                onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])}
+                onChange={(e) => e.target.files?.[0] && void handleFile(e.target.files[0])}
                 className="hidden"
               />
               <button
                 type="button"
-                onClick={() => fileRef.current?.click()}
+                onClick={() => {
+                  if (failedFile) void handleFile(failedFile);
+                  else fileRef.current?.click();
+                }}
                 disabled={uploading}
-                className="btn-outline-brand !py-2 text-sm w-full disabled:opacity-60"
+                className="btn-outline-brand !py-2 text-sm w-full disabled:opacity-60 inline-flex items-center justify-center gap-2"
               >
-                {uploading ? "Enviando..." : "Selecionar imagem"}
+                {uploading ? (
+                  "Enviando..."
+                ) : failedFile ? (
+                  <>
+                    <RotateCw className="h-3.5 w-3.5" /> Tentar novamente
+                  </>
+                ) : (
+                  "Selecionar imagem"
+                )}
               </button>
+              {failedFile && !uploading && (
+                <p role="alert" className="text-xs text-destructive mt-1 break-all">
+                  Falhou ao enviar {failedFile.name}. Tente novamente.
+                </p>
+              )}
               <p className="text-xs text-muted-foreground mt-1">
                 PNG, JPG ou WEBP — até 3 MB. Recomendado: 600×600.
               </p>

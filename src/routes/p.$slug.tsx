@@ -35,6 +35,8 @@ import { Modal } from "@/components/modal";
 import { Turnstile } from "@/components/turnstile";
 import { publicRuntimeEnv } from "@/lib/runtime-env";
 import { copyText } from "@/lib/clipboard";
+import { clearDraft } from "@/lib/draft";
+import { useDraft } from "@/hooks/use-draft";
 import { isValidPhoneBR } from "@/lib/phone";
 import {
   bookWithSubscription,
@@ -2060,10 +2062,20 @@ function FormStep({
   benefitPhone: string;
   benefitCode: string;
 }) {
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState(benefitPhone);
-  const [email, setEmail] = useState("");
-  const [notes, setNotes] = useState("");
+  // Rascunho local só com dados de contato (nunca segredos). Não se aplica ao
+  // fluxo de benefício, onde o WhatsApp já foi validado na etapa anterior.
+  const draftKey = `booking-form:${pro.slug}`;
+  const bookingDraft = useDraft(
+    draftKey,
+    { name: "", phone: benefitPhone, email: "", notes: "" },
+    { enabled: !benefit },
+  );
+  const contact = bookingDraft.value;
+  const { name, phone, email, notes } = contact;
+  function setContactField<K extends keyof typeof contact>(key: K, value: (typeof contact)[K]) {
+    bookingDraft.setValue((current) => ({ ...current, [key]: value }));
+  }
+  const [fieldErrors, setFieldErrors] = useState<{ name?: string; phone?: string }>({});
   // Uma tentativa de agendamento mantém id e código entre retries: se a resposta
   // se perder (timeout/queda de rede), o INSERT repete a mesma PK e o conflito
   // prova que o agendamento já foi gravado, em vez de criar um duplicado.
@@ -2116,9 +2128,15 @@ function FormStep({
 
   const create = useMutation({
     mutationFn: async () => {
-      if (!name.trim()) throw new Error("Informe seu nome.");
+      const errors: { name?: string; phone?: string } = {};
+      if (!name.trim()) errors.name = "Informe seu nome.";
       if (!isValidPhoneBR(phone))
-        throw new Error("Informe um WhatsApp válido no formato (XX) XXXXX-XXXX.");
+        errors.phone = "Informe um WhatsApp válido no formato (XX) XXXXX-XXXX.";
+      if (errors.name || errors.phone) {
+        setFieldErrors(errors);
+        throw new Error(errors.name ?? errors.phone!);
+      }
+      setFieldErrors({});
       const ends = new Date(when.getTime() + combinedDuration * 60 * 1000);
 
       // Caminho com assinatura: o servidor valida posse, tenant, período e limite,
@@ -2244,7 +2262,10 @@ function FormStep({
       }
       return { id: appointmentId, accessCode };
     },
-    onSuccess: ({ id, accessCode }) => onDone(id, accessCode, benefit?.planName ?? null),
+    onSuccess: ({ id, accessCode }) => {
+      clearDraft(draftKey);
+      onDone(id, accessCode, benefit?.planName ?? null);
+    },
     onError: (e: Error) => {
       const msg =
         e.message.includes("no_overlap_confirmed") ||
@@ -2324,13 +2345,29 @@ function FormStep({
         >
           <UICard className="p-5 sm:p-6 ui-stagger">
             <UICardHeader icon={User} title="Seus dados" />
+            {bookingDraft.restored && (
+              <p className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
+                <span>Rascunho dos seus dados foi recuperado.</span>
+                <button
+                  type="button"
+                  onClick={bookingDraft.discard}
+                  className="font-semibold underline hover:text-foreground"
+                >
+                  Descartar
+                </button>
+              </p>
+            )}
             <div className="space-y-4">
               <UIInput
                 label="Nome completo"
                 icon={User}
                 required
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                error={fieldErrors.name}
+                onChange={(e) => {
+                  setContactField("name", e.target.value);
+                  setFieldErrors((prev) => ({ ...prev, name: undefined }));
+                }}
                 autoComplete="name"
                 placeholder="Seu nome completo"
               />
@@ -2338,8 +2375,21 @@ function FormStep({
                 <span className="block text-sm font-semibold text-foreground mb-2">WhatsApp</span>
                 <span className="ui-field">
                   <MessageCircle className="ui-field-icon" />
-                  <PhoneInput value={phone} onChange={setPhone} className="ui-field-input pl-11" />
+                  <PhoneInput
+                    value={phone}
+                    onChange={(value) => {
+                      setContactField("phone", value);
+                      setFieldErrors((prev) => ({ ...prev, phone: undefined }));
+                    }}
+                    className="ui-field-input pl-11"
+                    aria-invalid={fieldErrors.phone ? true : undefined}
+                  />
                 </span>
+                {fieldErrors.phone && (
+                  <span role="alert" className="mt-1 block text-xs font-medium text-destructive">
+                    {fieldErrors.phone}
+                  </span>
+                )}
               </label>
               <UIInput
                 label="E-mail (opcional)"
@@ -2348,7 +2398,7 @@ function FormStep({
                 inputMode="email"
                 autoComplete="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => setContactField("email", e.target.value)}
                 placeholder="seu@email.com"
               />
               <UITextarea
@@ -2356,7 +2406,7 @@ function FormStep({
                 icon={Pencil}
                 rows={3}
                 value={notes}
-                onChange={(e) => setNotes(e.target.value)}
+                onChange={(e) => setContactField("notes", e.target.value)}
                 placeholder="Alguma preferência ou observação?"
               />
             </div>

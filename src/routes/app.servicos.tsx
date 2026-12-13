@@ -54,6 +54,7 @@ type Service = {
   description: string | null;
   image_url: string | null;
   is_active: boolean;
+  updated_at?: string | null;
 };
 type Plano = {
   periodicity?: "monthly" | "annually";
@@ -72,6 +73,7 @@ type Produto = {
   price_cents: number;
   image_url: string | null;
   is_active: boolean;
+  updated_at?: string | null;
 };
 type Block = { id: string; starts_at: string; ends_at: string; reason: string | null };
 type HorarioRow = { id: string; weekday: number; start_time: string; end_time: string };
@@ -172,7 +174,9 @@ function ServicosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
         image_url = signed.signedUrl;
       }
       if (s.id) {
-        const { error } = await supabase
+        // Concorrência otimista: não sobrescreve em silêncio uma edição feita
+        // em outra aba/sessão.
+        let query = supabase
           .from(db.servicos)
           .update({
             name: s.name!,
@@ -184,7 +188,12 @@ function ServicosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
           })
           .eq("id", s.id)
           .eq("professional_id", pro.id);
+        if (s.updated_at) query = query.eq("updated_at", s.updated_at);
+        const { data: updated, error } = await query.select("id");
         if (error) throw error;
+        if (!updated || updated.length === 0) {
+          throw new Error("Este serviço foi alterado em outra sessão. Recarregue antes de salvar.");
+        }
       } else {
         const { error } = await supabase.from(db.servicos).insert({
           id: serviceId,
@@ -576,7 +585,8 @@ function ProdutosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
         image_url = signed.signedUrl;
       }
       if (p.id) {
-        const { error } = await supabase
+        // Concorrência otimista (mesmo motivo do serviço).
+        let query = supabase
           .from(db.produtos)
           .update({
             name: p.name!,
@@ -587,7 +597,12 @@ function ProdutosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
           })
           .eq("id", p.id)
           .eq("professional_id", pro.id);
+        if (p.updated_at) query = query.eq("updated_at", p.updated_at);
+        const { data: updated, error } = await query.select("id");
         if (error) throw error;
+        if (!updated || updated.length === 0) {
+          throw new Error("Este produto foi alterado em outra sessão. Recarregue antes de salvar.");
+        }
       } else {
         const { error } = await supabase.from(db.produtos).insert({
           id: produtoId,
