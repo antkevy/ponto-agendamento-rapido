@@ -1,7 +1,7 @@
 import { privatePageMetadata } from "@/lib/page-metadata";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { OnboardingCard } from "@/components/onboarding-card";
@@ -16,6 +16,7 @@ import { isMissingSchemaError, preparedRpc, untypedFrom } from "@/lib/untyped-db
 import { planDraftSchema, type PlanBenefitDraft } from "@/lib/subscription-model";
 import { optimizedImageUrl, storagePathFromUrl } from "@/lib/image";
 import { imageFileProblem } from "@/lib/image-file";
+import { clearDraft, loadDraft, saveDraft } from "@/lib/draft";
 import { cn } from "@/lib/utils";
 import { ViewToggle } from "@/components/view-toggle";
 import { CATALOG_VIEWS, type ViewMode } from "@/lib/view-modes";
@@ -1651,19 +1652,41 @@ function PlanoForm({
   onSubmit: (p: Partial<Plano> & { image?: File }) => void;
   saving: boolean;
 }) {
-  const [name, setName] = useState(initial.name ?? "");
-  const [priceReais, setPriceReais] = useState(
-    ((initial.price_cents ?? 0) / 100).toString().replace(".", ","),
+  // Rascunho local só dos campos de texto (nunca serviços/segredos): recupera
+  // o que foi digitado se a aba cair no meio da edição.
+  const draftKey = `plan-form:${initial.id ?? "new"}`;
+  const draft = useMemo(
+    () => loadDraft<{ name: string; priceReais: string; description: string }>(draftKey),
+    [draftKey],
   );
+  const initialPrice = ((initial.price_cents ?? 0) / 100).toString().replace(".", ",");
+  const [name, setName] = useState(draft?.data.name ?? initial.name ?? "");
+  const [priceReais, setPriceReais] = useState(draft?.data.priceReais ?? initialPrice);
+  const [draftRestored, setDraftRestored] = useState(!!draft);
   const [periodicity, setPeriodicity] = useState<"monthly" | "annually">(
     initial.periodicity ?? "monthly",
   );
   const [isActive, setIsActive] = useState(initial.is_active ?? true);
   const [included, setIncluded] = useState<PlanBenefitDraft>(initial.services ?? []);
-  const [description, setDescription] = useState(initial.description ?? "");
+  const [description, setDescription] = useState(
+    draft?.data.description ?? initial.description ?? "",
+  );
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [preview, setPreview] = useState(initial.image_url ?? "");
   const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => saveDraft(draftKey, { name, priceReais, description }), 400);
+    return () => clearTimeout(timer);
+  }, [draftKey, name, priceReais, description]);
+
+  function discardDraft() {
+    clearDraft(draftKey);
+    setName(initial.name ?? "");
+    setPriceReais(initialPrice);
+    setDescription(initial.description ?? "");
+    setDraftRestored(false);
+  }
 
   function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -1717,6 +1740,19 @@ function PlanoForm({
       <h2 className="text-2xl font-black tracking-tight text-foreground">
         {initial.id ? "Editar" : "Novo"} plano
       </h2>
+
+      {draftRestored && (
+        <p className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
+          <span>Rascunho do plano recuperado.</span>
+          <button
+            type="button"
+            onClick={discardDraft}
+            className="font-semibold underline hover:text-foreground"
+          >
+            Descartar
+          </button>
+        </p>
+      )}
 
       <div>
         <span className="text-sm font-medium">Imagem (opcional)</span>

@@ -2127,12 +2127,14 @@ function FormStep({
 
   const benefitServiceId = benefit?.serviceId ?? null;
 
+  // Valor do AGENDAMENTO: serviços + produtos. O plano é cobrado à parte no
+  // Stripe (assinatura), então não entra aqui para não contar a mesma receita
+  // duas vezes no faturamento.
   const combinedPrice = useMemo(
     () =>
       selectedServices.reduce((a, s) => a + (s.id === benefitServiceId ? 0 : s.price_cents), 0) +
-      selectedProducts.reduce((a, p) => a + p.price_cents, 0) +
-      (selectedPlan?.price_cents ?? 0),
-    [selectedServices, selectedProducts, selectedPlan, benefitServiceId],
+      selectedProducts.reduce((a, p) => a + p.price_cents, 0),
+    [selectedServices, selectedProducts, benefitServiceId],
   );
   const combinedDuration = useMemo(
     () => selectedServices.reduce((a, s) => a + s.duration_minutes, 0),
@@ -2245,16 +2247,6 @@ function FormStep({
             nome: p.name,
             preco_cents: p.price_cents,
           })),
-          ...(selectedPlan
-            ? [
-                {
-                  tipo: "plano",
-                  id: selectedPlan.id,
-                  nome: selectedPlan.name,
-                  preco_cents: selectedPlan.price_cents,
-                },
-              ]
-            : []),
         ],
         access_code: accessCode,
       });
