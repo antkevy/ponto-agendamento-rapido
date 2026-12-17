@@ -12,21 +12,15 @@
 
 import Stripe from "stripe";
 import { supabaseAdmin } from "../integrations/supabase/client.server";
-import { clientIp, rateLimit } from "./rate-limit";
 import { normalizeBRNumber } from "./phone";
+import { canRevealNewClientAccessCode } from "./subscription-model";
 
 const STRIPE_API_KEY = "STRIPE_SECRET_KEY";
 // Webhooks com escopos diferentes usam secrets diferentes (um por endpoint).
 const CONNECT_WEBHOOK_SECRET = "STRIPE_WEBHOOK_SECRET";
 const PLATFORM_WEBHOOK_SECRET = "STRIPE_PLATFORM_WEBHOOK_SECRET";
 
-type ProfessionalRow = {
-  id: string;
-  slug: string;
-  business_name: string;
-  user_id: string;
-  payment_grace_days?: number | null;
-};
+type ProfessionalRow = { id: string; slug: string; business_name: string; user_id: string };
 type StripeAccountRow = {
   id: string;
   professional_id: string;
@@ -46,21 +40,13 @@ type PlanRow = {
   name: string;
   price_cents: number;
   periodicity: string | null;
-  grace_usage_days?: number | null;
   stripe_product_id: string | null;
   stripe_price_id: string | null;
   is_active: boolean;
 };
-type ClientRow = {
-  id: string;
-  professional_id?: string;
-  access_code: string | null;
-  name: string;
-  phone: string;
-  email?: string | null;
-};
+type ClientRow = { id: string; access_code: string | null; name: string; phone: string };
 const SUBSCRIPTION_SELECT =
-  "id,professional_id,client_id,plan_id,stripe_customer_account_id,stripe_subscription_id,stripe_checkout_session_id,checkout_nonce,status,usage_allowed,current_period_end,contracted_allowances,contracted_grace_usage_days,contracted_payment_grace_days,billing_review_required,pending_plan_id,pending_plan_effective_at";
+  "id,professional_id,client_id,plan_id,stripe_customer_account_id,stripe_subscription_id,stripe_checkout_session_id,checkout_nonce,status,usage_allowed,current_period_end,contracted_allowances";
 
 type AllowanceMap = Record<string, number>;
 
@@ -78,15 +64,6 @@ type SubscriptionRow = {
   current_period_end?: string | null;
   /** Snapshot {servico_id: quantidade} capturado no checkout. */
   contracted_allowances?: AllowanceMap | null;
-  /** Tolerância de uso (dias) congelada na contratação. */
-  contracted_grace_usage_days?: number | null;
-  /** Tolerância de pagamento (dias) congelada na contratação. */
-  contracted_payment_grace_days?: number | null;
-  /** Disputa aberta: segura novas utilizações até análise administrativa. */
-  billing_review_required?: boolean;
-  /** Troca de plano agendada (aplicada no início do próximo ciclo). */
-  pending_plan_id?: string | null;
-  pending_plan_effective_at?: string | null;
 };
 type WebhookRow = { id: string; status: string; created_at: string; attempts: number };
 type PaymentTransactionRow = {
@@ -108,13 +85,6 @@ const CONNECT_EVENT_TYPES = new Set([
   "customer.subscription.deleted",
   "payment_method.attached",
   "payment_method.detached",
-  // Estornos e disputas: alimentam o controle financeiro (§11).
-  "refund.created",
-  "refund.updated",
-  "charge.refunded",
-  "charge.dispute.created",
-  "charge.dispute.updated",
-  "charge.dispute.closed",
 ]);
 const PLATFORM_EVENT_TYPES = new Set([
   "v2.core.account.updated",
@@ -196,9 +166,8 @@ async function rest<T>(
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
   });
   if (!response.ok) {
-    // Detalhe do PostgREST não entra na mensagem: mensagens de violação podem
-    // conter valores (telefone, e-mail) e esta exceção vai para os logs.
-    throw new Error(`Supabase REST ${table} falhou (${response.status})`);
+    const detail = await response.text().catch(() => "");
+    throw new Error(`Supabase REST ${table} falhou (${response.status}): ${detail.slice(0, 300)}`);
   }
   const text = await response.text();
   return text ? (JSON.parse(text) as T) : null;
@@ -254,149 +223,6 @@ async function rpcOne<T>(name: string, body: Record<string, unknown>): Promise<T
   return (result as T) ?? null;
 }
 
-// ---------------------------------------------------------------------------
-// Estornos e disputas (§11): o estado vem SEMPRE do Stripe, nunca da intenção.
-// ---------------------------------------------------------------------------
-
-function isoFromUnix(value: number | null | undefined): string | null {
-  return typeof value === "number" ? new Date(value * 1000).toISOString() : null;
-}
-
-/** Estabelecimento dono da conta conectada que enviou o evento. */
-async function professionalIdForAccount(accountId: string): Promise<string | null> {
-  const account = await restOne<{ professional_id: string }>("stripe_accounts", {
-    select: "professional_id",
-    stripe_account_id: `eq.${accountId}`,
-  });
-  return account?.professional_id ?? null;
-}
-
-type PaymentLink = {
-  id: string;
-  professional_id: string | null;
-  subscription_type: string;
-  subscription_id: string | null;
-};
-
-async function paymentLinkForIntent(paymentIntentId: string | null): Promise<PaymentLink | null> {
-  if (!paymentIntentId) return null;
-  return restOne<PaymentLink>("payment_transactions", {
-    select: "id,professional_id,subscription_type,subscription_id",
-    provider: "eq.stripe",
-    provider_payment_id: `eq.${paymentIntentId}`,
-  });
-}
-
-const REFUND_STATUS: Record<string, string> = {
-  succeeded: "succeeded",
-  pending: "pending",
-  failed: "failed",
-  canceled: "canceled",
-};
-
-async function recordRefund(refund: Stripe.Refund, accountId: string): Promise<void> {
-  const professionalId = await professionalIdForAccount(accountId);
-  if (!professionalId) return;
-  const paymentIntentId =
-    typeof refund.payment_intent === "string"
-      ? refund.payment_intent
-      : (refund.payment_intent?.id ?? null);
-  const chargeId = typeof refund.charge === "string" ? refund.charge : (refund.charge?.id ?? null);
-  const link = await paymentLinkForIntent(paymentIntentId);
-  const status = REFUND_STATUS[refund.status ?? ""] ?? "pending";
-
-  await insertRow(
-    "subscription_refunds",
-    {
-      professional_id: professionalId,
-      customer_subscription_id:
-        link?.subscription_type === "customer" ? (link.subscription_id ?? null) : null,
-      payment_transaction_id: link?.id ?? null,
-      original_payment_intent: paymentIntentId,
-      original_charge_id: chargeId,
-      stripe_refund_id: refund.id,
-      stripe_account_id: accountId,
-      amount_cents: refund.amount,
-      currency: (refund.currency ?? "brl").toLowerCase(),
-      reason: refund.reason ?? null,
-      status: "requested",
-      requested_at: isoFromUnix(refund.created) ?? new Date().toISOString(),
-      metadata: {},
-    },
-    "return=minimal,resolution=ignore-duplicates",
-  );
-  // Só o estado confirmado pelo Stripe é gravado; "requested" fica para
-  // estornos iniciados pelo Agendaí ainda sem confirmação.
-  await rest(
-    "subscription_refunds",
-    { stripe_refund_id: `eq.${refund.id}` },
-    {
-      method: "PATCH",
-      prefer: "return=minimal",
-      body: {
-        status,
-        ...(status === "succeeded" ? { confirmed_at: new Date().toISOString() } : {}),
-      },
-    },
-  );
-}
-
-async function recordDispute(dispute: Stripe.Dispute, accountId: string): Promise<void> {
-  const professionalId = await professionalIdForAccount(accountId);
-  if (!professionalId) return;
-  const chargeId =
-    typeof dispute.charge === "string" ? dispute.charge : (dispute.charge?.id ?? null);
-  const paymentIntentId =
-    typeof dispute.payment_intent === "string"
-      ? dispute.payment_intent
-      : (dispute.payment_intent?.id ?? null);
-  const link = await paymentLinkForIntent(paymentIntentId);
-  const closed =
-    dispute.status === "won" || dispute.status === "lost" || dispute.status === "warning_closed";
-
-  await insertRow(
-    "billing_disputes",
-    {
-      professional_id: professionalId,
-      customer_subscription_id:
-        link?.subscription_type === "customer" ? (link.subscription_id ?? null) : null,
-      payment_transaction_id: link?.id ?? null,
-      stripe_dispute_id: dispute.id,
-      stripe_charge_id: chargeId,
-      stripe_account_id: accountId,
-      amount_cents: dispute.amount,
-      currency: (dispute.currency ?? "brl").toLowerCase(),
-      reason: dispute.reason ?? null,
-      status: dispute.status,
-      evidence_due_by: isoFromUnix(dispute.evidence_details?.due_by),
-      opened_at: isoFromUnix(dispute.created),
-      metadata: {},
-    },
-    "return=minimal,resolution=ignore-duplicates",
-  );
-  await rest(
-    "billing_disputes",
-    { stripe_dispute_id: `eq.${dispute.id}` },
-    {
-      method: "PATCH",
-      prefer: "return=minimal",
-      body: {
-        status: dispute.status,
-        ...(closed ? { closed_at: new Date().toISOString(), outcome: dispute.status } : {}),
-      },
-    },
-  );
-
-  // Disputa aberta: sinaliza a assinatura para análise administrativa e
-  // segura novas utilizações até decisão (não cancela agendamentos).
-  if (!closed && link?.subscription_type === "customer" && link.subscription_id) {
-    await updateRow("customer_subscriptions", link.subscription_id, {
-      billing_review_required: true,
-      usage_allowed: false,
-    });
-  }
-}
-
 const UUID_KEY_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PG_INT_MAX = 2_147_483_647;
 
@@ -445,12 +271,9 @@ function allowancesFromMetadata(metadata: Stripe.Metadata | null | undefined): A
  * contrato é imutável (snapshot), mesmo que o estabelecimento edite o plano.
  */
 async function planAllowancesForContract(planId: string): Promise<AllowanceMap | null> {
-  // Apenas serviços ativos entram em NOVAS vendas; direitos já vendidos vivem
-  // no snapshot e não são afetados por desativação (§8).
   const rows = await restList<{ servico_id: string; quantidade: number }>("plano_servicos", {
-    select: "servico_id,quantidade,servicos!inner(is_active)",
+    select: "servico_id,quantidade",
     plan_id: `eq.${planId}`,
-    "servicos.is_active": "eq.true",
   });
   if (rows.length === 0) return null;
   return sanitizeAllowances(
@@ -548,51 +371,40 @@ export async function handleStripeConnectStart(request: Request): Promise<Respon
   if (!account) {
     const body = await readJson(request).catch((): Record<string, unknown> => ({}));
     const entityType = body.entity_type === "company" ? "company" : "individual";
-    const created = await stripe.v2.core.accounts.create(
-      {
-        contact_email: typeof body.contact_email === "string" ? body.contact_email : undefined,
-        display_name: pro.business_name,
-        // Modelo escolhido: Stripe é merchant of record e responde por taxas
-        // e perdas. "express" exigiria fees/losses = application, transferindo
-        // essa responsabilidade para a plataforma — por isso usamos "full".
-        dashboard: "full",
-        identity: { country: "BR", entity_type: entityType },
-        configuration: {
-          merchant: {
-            capabilities: {
-              card_payments: { requested: true },
-              boleto_payments: { requested: true },
-              pix_payments: { requested: true },
-            },
+    const created = await stripe.v2.core.accounts.create({
+      contact_email: typeof body.contact_email === "string" ? body.contact_email : undefined,
+      display_name: pro.business_name,
+      // Modelo escolhido: Stripe é merchant of record e responde por taxas
+      // e perdas. "express" exigiria fees/losses = application, transferindo
+      // essa responsabilidade para a plataforma — por isso usamos "full".
+      dashboard: "full",
+      identity: { country: "BR", entity_type: entityType },
+      configuration: {
+        merchant: {
+          capabilities: {
+            card_payments: { requested: true },
+            boleto_payments: { requested: true },
+            pix_payments: { requested: true },
           },
         },
-        // Obrigatório ao adicionar "configuration.merchant" (Accounts v2) e
-        // imutável depois: Stripe cobra as taxas e absorve saldo negativo.
-        defaults: {
-          currency: "brl",
-          responsibilities: {
-            fees_collector: "stripe",
-            losses_collector: "stripe",
-          },
+      },
+      // Obrigatório ao adicionar "configuration.merchant" (Accounts v2) e
+      // imutável depois: Stripe cobra as taxas e absorve saldo negativo.
+      defaults: {
+        currency: "brl",
+        responsibilities: {
+          fees_collector: "stripe",
+          losses_collector: "stripe",
         },
-        metadata: { professional_id: pro.id },
       },
-      {
-        // Requisições concorrentes devem reutilizar a mesma conta Connect.
-        idempotencyKey: `agendai-connect-${pro.id}`,
-      },
-    );
-    await insertRow(
-      "stripe_accounts",
-      {
-        professional_id: pro.id,
-        stripe_account_id: created.id,
-        account_status: "onboarding",
-        metadata: {},
-      },
-      "return=minimal,resolution=ignore-duplicates",
-    );
-    // Quem venceu a corrida grava; os demais simplesmente relêem a linha.
+      metadata: { professional_id: pro.id },
+    });
+    await insertRow("stripe_accounts", {
+      professional_id: pro.id,
+      stripe_account_id: created.id,
+      account_status: "onboarding",
+      metadata: {},
+    });
     account = await getAccountForPro(pro.id);
   }
 
@@ -659,6 +471,14 @@ export async function handleStripeConnectStatus(request: Request): Promise<Respo
 export async function handleStripeFeeUpdate(request: Request): Promise<Response> {
   if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
   const pro = await authenticatedProfessional(request);
+  // A comissão afeta cobranças reais: exige perfil administrador.
+  const security = await restOne<{ role: string }>("user_security", {
+    select: "role",
+    user_id: `eq.${pro.user_id}`,
+  });
+  if (security?.role !== "admin") {
+    throw new StripeBillingError(403, "Somente administradores podem alterar a comissão.");
+  }
   const account = await getAccountForPro(pro.id);
   if (!account) throw new StripeBillingError(404, "Conta Connect não encontrada.");
   const body = await readJson(request);
@@ -674,36 +494,8 @@ export async function handleStripeFeeUpdate(request: Request): Promise<Response>
 // Produto/Price e Customer Portal
 // ---------------------------------------------------------------------------
 
-/**
- * Intervalo recorrente do Stripe para a periodicidade do plano.
- *
- * `custom` (e qualquer valor desconhecido) NUNCA vira "month" silencioso:
- * retorna null e o chamador é obrigado a bloquear a publicação com mensagem
- * clara. Mensal/anual continuam funcionando exatamente como antes.
- */
-type PlanInterval = "month" | "year";
-
-const PLAN_INTERVAL_BY_PERIODICITY: Record<string, PlanInterval> = {
-  monthly: "month",
-  month: "month",
-  annually: "year",
-  annual: "year",
-  yearly: "year",
-  year: "year",
-};
-
-export function intervalFor(periodicity: string | null): PlanInterval | null {
-  const normalized = (periodicity ?? "monthly").trim().toLowerCase();
-  return PLAN_INTERVAL_BY_PERIODICITY[normalized] ?? null;
-}
-
-/** Mensagem única para periodicidade sem equivalente em intervalo do Stripe. */
-function unsupportedPeriodicityError(names: string[]): StripeBillingError {
-  return new StripeBillingError(
-    400,
-    `Não foi possível publicar: periodicidade não suportada para ${names.join(", ")}. ` +
-      "Use mensal ou anual antes de publicar no Stripe.",
-  );
+function intervalFor(periodicity: string | null): "month" | "year" {
+  return periodicity === "annually" || periodicity === "yearly" ? "year" : "month";
 }
 
 async function configurePortal(
@@ -730,10 +522,13 @@ async function configurePortal(
       features: {
         invoice_history: { enabled: true },
         payment_method_update: { enabled: true },
-        subscription_cancel: { enabled: true, mode: "at_period_end" },
-        // Troca de preço pelo portal desincronizaria plano/benefícios locais.
-        // A mudança de plano é feita pelo fluxo controlado do Agendaí.
-        subscription_update: { enabled: false },
+        subscription_cancel: { enabled: true, mode: "immediately" },
+        subscription_update: {
+          enabled: products.length > 0,
+          default_allowed_updates: ["price"],
+          products,
+          proration_behavior: "create_prorations",
+        },
       },
       metadata: { professional_id: account.professional_id },
     },
@@ -747,6 +542,17 @@ async function configurePortal(
 export async function handleStripePublishPlans(request: Request): Promise<Response> {
   if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
   const pro = await authenticatedProfessional(request);
+  // Publicar planos altera public.planos: exige o mesmo perfil admin/editor dos triggers RBAC.
+  const security = await restOne<{ role: string }>("user_security", {
+    select: "role",
+    user_id: `eq.${pro.user_id}`,
+  });
+  if (!security || !["admin", "editor"].includes(security.role)) {
+    throw new StripeBillingError(
+      403,
+      "Permissão negada: esta ação exige perfil de editor ou administrador.",
+    );
+  }
   const account = requireAccountForPro(await getAccountForPro(pro.id));
   const stripe = await getStripe();
   const body = await readJson(request).catch((): Record<string, unknown> => ({}));
@@ -761,25 +567,12 @@ export async function handleStripePublishPlans(request: Request): Promise<Respon
     params.id = `in.(${body.plan_ids.filter((id): id is string => typeof id === "string").join(",")})`;
   }
   const plans = await restList<PlanRow>("planos", params);
-
-  // Valida ANTES de criar qualquer objeto no Stripe: periodicidade sem
-  // equivalente (ex.: "custom") não pode virar preço mensal por engano.
-  // Publicação bloqueada com mensagem apontando o plano responsável.
-  const unrepresentable = plans.filter(
-    (plan) =>
-      Number.isInteger(plan.price_cents) && plan.price_cents > 0 && !intervalFor(plan.periodicity),
-  );
-  if (unrepresentable.length > 0) {
-    throw unsupportedPeriodicityError(unrepresentable.map((plan) => plan.name));
-  }
-
   let created = 0;
 
   for (const plan of plans) {
     if (!Number.isInteger(plan.price_cents) || plan.price_cents <= 0) continue;
     const periodicity = plan.periodicity ?? "monthly";
     const interval = intervalFor(periodicity);
-    if (!interval) continue; // já bloqueado acima; defesa contra corrida de edição.
 
     let productId = plan.stripe_product_id;
     if (!productId) {
@@ -816,11 +609,7 @@ export async function handleStripePublishPlans(request: Request): Promise<Respon
           recurring: { interval },
           metadata: { professional_id: pro.id, plan_id: plan.id },
         },
-        {
-          stripeAccount: account.stripe_account_id,
-          // Duas publicações simultâneas não podem criar dois prices do plano.
-          idempotencyKey: `agendai-price-${plan.id}-${plan.price_cents}-${interval}`,
-        },
+        { stripeAccount: account.stripe_account_id },
       );
       priceId = price.id;
       created += 1;
@@ -846,82 +635,31 @@ export async function handleStripePublishPlans(request: Request): Promise<Respon
   return jsonResponse({ ok: true, pricesCreated: created, portalConfigurationId: configurationId });
 }
 
-/** Erro único e genérico para toda falha de credencial no portal. */
-function portalCredentialError(): StripeBillingError {
-  return new StripeBillingError(
-    403,
-    "Não foi possível verificar seus dados. Confira o contato, o código de acesso e tente novamente.",
-  );
-}
-
-/**
- * Normaliza contato como public.normalize_booking_contact (somente dígitos,
- * remove DDI 55 de 12-13 dígitos; e-mail em minúsculas).
- */
-export function normalizePortalContact(value: string): string {
-  const trimmed = value.trim().toLowerCase();
-  if (trimmed.includes("@")) return trimmed;
-  const digits = trimmed.replace(/\D+/g, "");
-  if (digits.length >= 12 && digits.length <= 13 && digits.startsWith("55")) {
-    return digits.slice(2);
-  }
-  return digits;
-}
-
 export async function handleStripePortalSession(request: Request): Promise<Response> {
   if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
   assertSameOrigin(request);
   const body = await readJson(request);
   const subscriptionId = body.subscription_id;
   const code = typeof body.code === "string" ? body.code.replace(/\D/g, "") : "";
-  const contact = typeof body.contact === "string" ? body.contact : "";
   if (typeof subscriptionId !== "string" || !/^[0-9a-f-]{36}$/i.test(subscriptionId)) {
-    throw new StripeBillingError(400, "Código de acesso inválido.");
+    throw new StripeBillingError(400, "Assinatura inválida.");
   }
   if (!/^[0-9]{6}$/.test(code)) throw new StripeBillingError(400, "Código de acesso inválido.");
-  const contactNorm = normalizePortalContact(contact);
-  if (!contactNorm || (!contactNorm.includes("@") && !/^[0-9]{10,11}$/.test(contactNorm))) {
-    throw new StripeBillingError(400, "Código de acesso inválido.");
-  }
 
-  // Rate limit das tentativas de código: por IP e por assinatura (a chave por
-  // assinatura impede varredura do código de 6 dígitos trocando de IP).
-  const byIp = rateLimit(`stripe-portal:ip:${clientIp(request)}`, {
-    limit: 10,
-    windowMs: 15 * 60_000,
-  });
-  const bySubscription = rateLimit(`stripe-portal:sub:${subscriptionId}`, {
-    limit: 10,
-    windowMs: 15 * 60_000,
-  });
-  if (!byIp.ok || !bySubscription.ok) {
-    throw new StripeBillingError(429, "Muitas tentativas. Aguarde alguns minutos e tente de novo.");
-  }
-
-  // Toda falha até validar credencial + titularidade devolve o MESMO erro
-  // genérico: nada sobre a existência da assinatura vaza para quem erra.
   const subscription = await restOne<SubscriptionRow>("customer_subscriptions", {
     select: SUBSCRIPTION_SELECT,
     id: `eq.${subscriptionId}`,
   });
-  if (!subscription?.stripe_customer_account_id) throw portalCredentialError();
-
+  if (!subscription?.stripe_customer_account_id) {
+    throw new StripeBillingError(404, "Assinatura Stripe não encontrada.");
+  }
   const client = await restOne<ClientRow>("clientes", {
-    select: "id,professional_id,access_code,name,phone,email",
+    select: "id,access_code,name,phone",
     id: `eq.${subscription.client_id}`,
-    // Titularidade: o cliente precisa pertencer ao MESMO estabelecimento da
-    // assinatura e ter o código informado.
-    professional_id: `eq.${subscription.professional_id}`,
     access_code: `eq.${code}`,
   });
-  if (!client) throw portalCredentialError();
+  if (!client) throw new StripeBillingError(403, "Código de acesso incorreto.");
 
-  // Contato do cliente (telefone ou e-mail) precisa ser o informado agora.
-  const phoneNorm = normalizePortalContact(client.phone ?? "");
-  const emailNorm = normalizePortalContact(client.email ?? "");
-  if (contactNorm !== phoneNorm && contactNorm !== emailNorm) throw portalCredentialError();
-
-  // Credenciais ok: daqui em diante erros específicos são seguros.
   const account = requireAccountForPro(await getAccountForPro(subscription.professional_id));
   const pro = await restOne<ProfessionalRow>("profissionais", {
     select: "id,slug,business_name,user_id",
@@ -942,156 +680,6 @@ export async function handleStripePortalSession(request: Request): Promise<Respo
   );
 
   return jsonResponse({ url: session.url });
-}
-
-// ---------------------------------------------------------------------------
-// Troca de plano controlada (§10): agenda para a próxima renovação
-// ---------------------------------------------------------------------------
-
-export async function handleStripePlanChange(request: Request): Promise<Response> {
-  if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
-  assertSameOrigin(request);
-  const body = await readJson(request);
-  const subscriptionId = body.subscription_id;
-  const planId = body.plan_id;
-  const code = typeof body.code === "string" ? body.code.replace(/\D/g, "") : "";
-  const contact = typeof body.contact === "string" ? body.contact : "";
-  if (typeof subscriptionId !== "string" || !/^[0-9a-f-]{36}$/i.test(subscriptionId)) {
-    throw new StripeBillingError(400, "Código de acesso inválido.");
-  }
-  if (typeof planId !== "string" || !/^[0-9a-f-]{36}$/i.test(planId)) {
-    throw new StripeBillingError(400, "Plano inválido.");
-  }
-  if (!/^[0-9]{6}$/.test(code)) throw new StripeBillingError(400, "Código de acesso inválido.");
-  const contactNorm = normalizePortalContact(contact);
-  if (!contactNorm || (!contactNorm.includes("@") && !/^[0-9]{10,11}$/.test(contactNorm))) {
-    throw new StripeBillingError(400, "Código de acesso inválido.");
-  }
-
-  const byIp = rateLimit(`stripe-plan-change:ip:${clientIp(request)}`, {
-    limit: 10,
-    windowMs: 15 * 60_000,
-  });
-  const bySubscription = rateLimit(`stripe-plan-change:sub:${subscriptionId}`, {
-    limit: 10,
-    windowMs: 15 * 60_000,
-  });
-  if (!byIp.ok || !bySubscription.ok) {
-    throw new StripeBillingError(429, "Muitas tentativas. Aguarde alguns minutos e tente de novo.");
-  }
-
-  // Mesma regra do portal: erro genérico até validar credencial + titularidade.
-  const subscription = await restOne<SubscriptionRow>("customer_subscriptions", {
-    select: SUBSCRIPTION_SELECT,
-    id: `eq.${subscriptionId}`,
-  });
-  if (!subscription?.stripe_customer_account_id || !subscription.stripe_subscription_id) {
-    throw portalCredentialError();
-  }
-  const client = await restOne<ClientRow>("clientes", {
-    select: "id,professional_id,access_code,name,phone,email",
-    id: `eq.${subscription.client_id}`,
-    professional_id: `eq.${subscription.professional_id}`,
-    access_code: `eq.${code}`,
-  });
-  if (!client) throw portalCredentialError();
-  const phoneNorm = normalizePortalContact(client.phone ?? "");
-  const emailNorm = normalizePortalContact(client.email ?? "");
-  if (contactNorm !== phoneNorm && contactNorm !== emailNorm) throw portalCredentialError();
-
-  // Credenciais ok: erros específicos passam a ser seguros.
-  const plan = await restOne<PlanRow>("planos", {
-    select:
-      "id,professional_id,name,price_cents,periodicity,grace_usage_days,stripe_product_id,stripe_price_id,is_active",
-    id: `eq.${planId}`,
-    professional_id: `eq.${subscription.professional_id}`,
-    is_active: "eq.true",
-  });
-  if (!plan?.stripe_price_id) {
-    throw new StripeBillingError(404, "Este plano não está disponível para assinatura.");
-  }
-  const interval = intervalFor(plan.periodicity);
-  if (!interval) throw unsupportedPeriodicityError([plan.name]);
-  if (plan.id === subscription.plan_id) {
-    throw new StripeBillingError(400, "Você já está neste plano.");
-  }
-  if (subscription.pending_plan_id) {
-    if (subscription.pending_plan_id === plan.id) {
-      return jsonResponse({
-        scheduled: true,
-        already: true,
-        effective_at: subscription.pending_plan_effective_at,
-      });
-    }
-    throw new StripeBillingError(
-      409,
-      "Já existe uma troca de plano agendada. Aguarde a renovação para trocar novamente.",
-    );
-  }
-
-  const account = requireAccountForPro(await getAccountForPro(subscription.professional_id));
-  const stripe = await getStripe();
-  const current = await stripe.subscriptions.retrieve(
-    subscription.stripe_subscription_id,
-    undefined,
-    { stripeAccount: account.stripe_account_id },
-  );
-  const item = current.items.data[0];
-  if (!item?.price?.id) throw new StripeBillingError(409, "Assinatura sem item no Stripe.");
-
-  // O preço vivo precisa ser o do plano atual: se divergir, há sincronização
-  // pendente e trocar agora deixaria o banco inconsistente.
-  const currentPlan = await restOne<PlanRow>("planos", {
-    select: "id,price_cents,stripe_price_id",
-    id: `eq.${subscription.plan_id}`,
-    professional_id: `eq.${subscription.professional_id}`,
-  });
-  if (!currentPlan?.stripe_price_id || currentPlan.stripe_price_id !== item.price.id) {
-    throw new StripeBillingError(
-      409,
-      "Sua assinatura está sendo sincronizada. Tente novamente em alguns minutos.",
-    );
-  }
-
-  const periodEnd = item.current_period_end;
-  if (typeof periodEnd !== "number") {
-    throw new StripeBillingError(409, "Não foi possível determinar o fim do período atual.");
-  }
-  const effectiveAt = new Date(periodEnd * 1000).toISOString();
-
-  // Stripe PRIMEIRO: sem cobrança imediata (proration none); o preço novo vale
-  // na próxima fatura. Só registramos localmente depois desta confirmação.
-  await stripe.subscriptions.update(
-    subscription.stripe_subscription_id,
-    {
-      items: [{ id: item.id, price: plan.stripe_price_id }],
-      proration_behavior: "none",
-    },
-    { stripeAccount: account.stripe_account_id },
-  );
-
-  await updateRow("customer_subscriptions", subscription.id, {
-    pending_plan_id: plan.id,
-    pending_plan_effective_at: effectiveAt,
-  });
-  await insertRow("subscription_plan_changes", {
-    professional_id: subscription.professional_id,
-    customer_subscription_id: subscription.id,
-    from_plan_id: subscription.plan_id,
-    to_plan_id: plan.id,
-    status: "scheduled",
-    direction:
-      plan.price_cents > (currentPlan?.price_cents ?? plan.price_cents)
-        ? "upgrade"
-        : plan.price_cents < (currentPlan?.price_cents ?? plan.price_cents)
-          ? "downgrade"
-          : "change",
-    stripe_subscription_id: subscription.stripe_subscription_id,
-    effective_at: effectiveAt,
-    metadata: {},
-  });
-
-  return jsonResponse({ scheduled: true, plan_name: plan.name, effective_at: effectiveAt });
 }
 
 // ---------------------------------------------------------------------------
@@ -1177,22 +765,17 @@ export async function handleStripeCheckout(request: Request): Promise<Response> 
 
   const plan = await restOne<PlanRow>("planos", {
     select:
-      "id,professional_id,name,price_cents,periodicity,grace_usage_days,stripe_product_id,stripe_price_id,is_active",
+      "id,professional_id,name,price_cents,periodicity,stripe_product_id,stripe_price_id,is_active",
     id: `eq.${planId}`,
     is_active: "eq.true",
   });
   if (!plan?.stripe_price_id) {
     throw new StripeBillingError(404, "Este plano ainda não está disponível para assinatura.");
   }
-  // Plano com periodicidade sem equivalente no Stripe não pode ser vendido
-  // (a publicação já bloqueia; aqui é a defesa se o registro mudar depois).
-  if (!intervalFor(plan.periodicity)) {
-    throw unsupportedPeriodicityError([plan.name]);
-  }
 
   const account = requireAccountForPro(await getAccountForPro(plan.professional_id));
   const pro = await restOne<ProfessionalRow>("profissionais", {
-    select: "id,slug,business_name,user_id,payment_grace_days",
+    select: "id,slug,business_name,user_id",
     id: `eq.${plan.professional_id}`,
   });
   if (!pro) throw new StripeBillingError(404, "Estabelecimento não encontrado.");
@@ -1202,31 +785,39 @@ export async function handleStripeCheckout(request: Request): Promise<Response> 
     professional_id: `eq.${pro.id}`,
     phone: `eq.${phone}`,
   });
-  if (!client) {
-    const id = crypto.randomUUID();
-    const accessCode = sixDigitCode();
-    await insertRow(
-      "clientes",
-      {
-        id,
-        professional_id: pro.id,
-        name,
-        phone,
-        email: email || null,
-        access_code: accessCode,
-      },
-      "return=minimal,resolution=ignore-duplicates",
-    );
-    // Outra requisição pode ter criado o mesmo telefone no intervalo: relê.
-    client = await restOne<ClientRow>("clientes", {
-      select: "id,access_code,name,phone",
-      professional_id: `eq.${pro.id}`,
-      phone: `eq.${phone}`,
+  let createdClient = false;
+  if (client) {
+    // Cliente existente: só quem tem o código de acesso pode assinar em nome dele.
+    const code = typeof body.code === "string" ? body.code.replace(/\D/g, "") : "";
+    if (!/^\d{6}$/.test(code) || !client.access_code || code !== client.access_code) {
+      throw new StripeBillingError(
+        403,
+        "Não foi possível iniciar a assinatura com esses dados. Se você já é cliente, informe seu código de acesso de 6 dígitos.",
+      );
+    }
+  } else {
+    const insertedClient = await insertIfAbsent<ClientRow>("clientes", {
+      id: crypto.randomUUID(),
+      professional_id: pro.id,
+      name,
+      phone,
+      email: email || null,
+      access_code: sixDigitCode(),
     });
-    // Relê vazia significa corrida não resolvida: seguir com o UUID local
-    // criaria assinatura apontando para cliente inexistente (FK quebrada).
+    if (insertedClient) {
+      client = insertedClient;
+      createdClient = true;
+    } else {
+      // Outra requisição criou o mesmo telefone: ela é a única que pode marcar
+      // a entrega do código como "cliente novo".
+      client = await restOne<ClientRow>("clientes", {
+        select: "id,access_code,name,phone",
+        professional_id: `eq.${pro.id}`,
+        phone: `eq.${phone}`,
+      });
+    }
     if (!client) {
-      throw new StripeBillingError(500, "Não foi possível preparar o checkout da assinatura.");
+      throw new StripeBillingError(500, "Não foi possível preparar o cadastro do cliente.");
     }
   }
 
@@ -1262,38 +853,6 @@ export async function handleStripeCheckout(request: Request): Promise<Response> 
     if (!subscription) {
       throw new StripeBillingError(500, "Não foi possível localizar a assinatura local.");
     }
-  }
-
-  // Snapshot da tolerância de uso: congela o valor vigente na contratação.
-  // Períodos futuros herdam este valor e mudanças no plano não os afetam.
-  if (subscription.contracted_grace_usage_days == null) {
-    await rest(
-      "customer_subscriptions",
-      { id: `eq.${subscription.id}`, contracted_grace_usage_days: "is.null" },
-      {
-        method: "PATCH",
-        prefer: "return=minimal",
-        body: { contracted_grace_usage_days: Math.max(0, Number(plan.grace_usage_days ?? 0)) },
-      },
-    );
-    const current = await findSubscriptionByLocalId(subscription.id);
-    subscription = current ?? subscription;
-  }
-  // Snapshot da tolerância de pagamento (dias) do estabelecimento.
-  if (subscription.contracted_payment_grace_days == null) {
-    await rest(
-      "customer_subscriptions",
-      { id: `eq.${subscription.id}`, contracted_payment_grace_days: "is.null" },
-      {
-        method: "PATCH",
-        prefer: "return=minimal",
-        body: {
-          contracted_payment_grace_days: Math.max(0, Number(pro.payment_grace_days ?? 3)),
-        },
-      },
-    );
-    const current = await findSubscriptionByLocalId(subscription.id);
-    subscription = current ?? subscription;
   }
 
   if (subscription.status === "active" || subscription.status === "trialing") {
@@ -1338,16 +897,9 @@ export async function handleStripeCheckout(request: Request): Promise<Response> 
       subscription = current ?? subscription;
     }
   }
-  // Sem snapshot não há benefício contratado: o consumo falharia seguro para
-  // sempre. Vender assim seria cobrar sem direito a nada — bloqueia a venda.
-  if (!contracted) {
-    throw new StripeBillingError(
-      400,
-      "Este plano ainda não tem serviços configurados para assinatura.",
-    );
-  }
 
   let customerAccountId = subscription.stripe_customer_account_id;
+  let deliverAccessCodeAfterPayment = createdClient;
   if (!customerAccountId) {
     const [givenName, ...family] = name.split(/\s+/);
     // Duas requisições simultâneas para a mesma assinatura devem retornar a
@@ -1367,6 +919,7 @@ export async function handleStripeCheckout(request: Request): Promise<Response> 
           client_id: client.id,
           plan_id: plan.id,
           subscription_id: subscription.id,
+          access_code_delivery: createdClient ? "new_client" : "existing_client",
         },
       },
       {
@@ -1396,6 +949,13 @@ export async function handleStripeCheckout(request: Request): Promise<Response> 
       }
       customerAccountId = current.stripe_customer_account_id;
     }
+  } else if (!deliverAccessCodeAfterPayment) {
+    // A indicação fica na Account v2: uma nova tentativa após uma sessão
+    // expirada continua entregando o código apenas ao cliente criado na primeira.
+    const customerAccount = await stripe.v2.core.accounts.retrieve(customerAccountId, undefined, {
+      stripeAccount: account.stripe_account_id,
+    });
+    deliverAccessCodeAfterPayment = customerAccount.metadata?.access_code_delivery === "new_client";
   }
 
   const fee = account.saas_application_fee_amount ?? 0;
@@ -1403,7 +963,8 @@ export async function handleStripeCheckout(request: Request): Promise<Response> 
   const session = await stripe.checkout.sessions.create(
     {
       mode: "subscription",
-      ui_mode: "hosted",
+      // A API atual renomeou o modo hospedado: "hosted" foi descontinuado.
+      ui_mode: "hosted_page",
       customer_account: customerAccountId,
       client_reference_id: subscription.id,
       line_items: [{ price: plan.stripe_price_id, quantity: 1 }],
@@ -1417,9 +978,14 @@ export async function handleStripeCheckout(request: Request): Promise<Response> 
           ...(contracted ? { contracted_allowances: JSON.stringify(contracted) } : {}),
         },
       },
-      metadata: { subscription_id: subscription.id, professional_id: pro.id },
+      metadata: {
+        subscription_id: subscription.id,
+        professional_id: pro.id,
+        access_code_delivery: deliverAccessCodeAfterPayment ? "new_client" : "existing_client",
+      },
       success_url: `${siteUrl(request)}/p/${pro.slug}?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${siteUrl(request)}/p/${pro.slug}?checkout=cancel`,
+      // plan no retorno permite reabrir o checkout do mesmo plano sem redigitar tudo.
+      cancel_url: `${siteUrl(request)}/p/${pro.slug}?checkout=cancel&plan=${plan.id}`,
     },
     {
       stripeAccount: account.stripe_account_id,
@@ -1474,14 +1040,13 @@ async function claimEvent(
       return "busy";
     }
 
-    // 2) Reprocessamento: transição condicional CAS — exatamente o status lido.
-    //    Somente quem altera a linha é dono da execução; assim duas entregas
-    //    concorrentes que leram o mesmo status não reivindicam ao mesmo tempo.
+    // 2) Reprocessamento: transição condicional. Somente quem altera o status
+    //    (failed/received/processing antigo) é dono da execução.
     const claimed = await rest<unknown[]>(
       "webhook_events",
       {
         id: `eq.${existing.id}`,
-        status: `eq.${existing.status}`,
+        status: "in.(failed,processing,received,reprocessed)",
         ...(existing.status === "processing" ? { created_at: `lt.${staleBefore}` } : {}),
       },
       {
@@ -1689,19 +1254,10 @@ async function syncPeriod(stripe: Stripe, subscriptionId: string, accountId: str
     current_period_end: unixToIso(end),
     cancel_at: unixToIso(subscription.cancel_at),
     canceled_at: unixToIso(subscription.canceled_at),
-    usage_allowed:
-      (subscription.status === "active" || subscription.status === "trialing") &&
-      !row.billing_review_required,
+    usage_allowed: subscription.status === "active" || subscription.status === "trialing",
   });
 
   if (typeof start === "number" && typeof end === "number" && end > start) {
-    // Pagamento não confirmado (past_due/unpaid/incomplete): NUNCA materializar
-    // o ciclo novo. Os benefícios do ciclo anterior seguem intactos e o novo
-    // período só nasce quando o Stripe confirmar o pagamento (invoice.paid →
-    // status ativo → syncPeriod de novo).
-    if (subscription.status !== "active" && subscription.status !== "trialing") {
-      return;
-    }
     // Fonte do período: snapshot contratado. Nunca a configuração atual de
     // plano_servicos (o estabelecimento pode ter alterado o plano no meio do
     // ciclo). A linha local é a primeira opção; o metadata imutável da
@@ -1715,52 +1271,9 @@ async function syncPeriod(stripe: Stripe, subscriptionId: string, accountId: str
         row.contracted_allowances = allowances;
       }
     }
-    // Troca de plano agendada: aplica no INÍCIO do novo ciclo, somente se o
-    // preço vivo no Stripe já for o do plano pendente (nunca aplica por engano).
-    // O período corrente não é reescrito: só o que está sendo criado agora.
-    const pendingEffectiveAt = row.pending_plan_effective_at
-      ? new Date(row.pending_plan_effective_at).getTime()
-      : null;
-    if (
-      row.pending_plan_id &&
-      pendingEffectiveAt !== null &&
-      start * 1000 >= pendingEffectiveAt - 60_000
-    ) {
-      const target = await restOne<PlanRow>("planos", {
-        select: "id,name,grace_usage_days,stripe_price_id,is_active",
-        id: `eq.${row.pending_plan_id}`,
-        professional_id: `eq.${row.professional_id}`,
-        is_active: "eq.true",
-      });
-      const livePrice = subscription.items?.data?.[0]?.price?.id ?? null;
-      const next =
-        target?.stripe_price_id === livePrice ? await planAllowancesForContract(target.id) : null;
-      if (target && next) {
-        allowances = next;
-        await updateRow("customer_subscriptions", row.id, {
-          plan_id: target.id,
-          contracted_allowances: next,
-          contracted_grace_usage_days: Math.max(0, Number(target.grace_usage_days ?? 0)),
-          pending_plan_id: null,
-          pending_plan_effective_at: null,
-        });
-        await rest(
-          "subscription_plan_changes",
-          { customer_subscription_id: `eq.${row.id}`, status: "eq.scheduled" },
-          {
-            method: "PATCH",
-            prefer: "return=minimal",
-            body: { status: "applied", applied_at: new Date().toISOString() },
-          },
-        );
-      } else {
-        // Sem IDs em log. A troca fica agendada para a próxima sincronização.
-        console.warn("[stripe] troca de plano pendente não aplicada neste ciclo");
-      }
-    }
     if (!allowances) {
       // Falha segura: não cria ciclo com benefícios diferentes do contratado.
-      console.warn("[stripe] syncPeriod sem snapshot de benefícios (sem ciclo criado)");
+      console.warn("[stripe] syncPeriod sem snapshot de benefícios para", row.id);
       return;
     }
     await rest(
@@ -1815,13 +1328,6 @@ async function processStripeEvent(stripe: Stripe, event: Stripe.Event): Promise<
         trusted.stripe_customer_account_id &&
         trusted.stripe_customer_account_id !== customerAccountId
       ) {
-        logTenantMismatch(event.type);
-        return;
-      }
-      // Nunca sobrescrever um vínculo existente com outro ID: duas Checkout
-      // Sessions pagas para a mesma linha local fariam o espelho apontar para
-      // a última, deixando a assinatura "perdida" cobrando sem vínculo local.
-      if (trusted.stripe_subscription_id && trusted.stripe_subscription_id !== subscriptionId) {
         logTenantMismatch(event.type);
         return;
       }
@@ -1962,11 +1468,10 @@ async function processStripeEvent(stripe: Stripe, event: Stripe.Event): Promise<
         event.type,
       );
       if (!row) return;
-      // O payload do evento pode chegar atrasado ou duplicado (ex.: falha de
-      // uma fatura antiga depois de uma renovação paga). Escrever "past_due"
-      // fixo reverteria um estado ativo; o estado correto é sempre o vivo do
-      // Stripe, buscado por syncPeriod (mesmo caminho de invoice.paid).
-      if (subscriptionId) await syncPeriod(stripe, subscriptionId, accountId);
+      await updateRow("customer_subscriptions", row.id, {
+        status: "past_due",
+        usage_allowed: false,
+      });
       return;
     }
 
@@ -1995,43 +1500,6 @@ async function processStripeEvent(stripe: Stripe, event: Stripe.Event): Promise<
       return;
     }
 
-    case "refund.created":
-    case "refund.updated": {
-      if (!accountId) return;
-      await recordRefund(event.data.object as Stripe.Refund, accountId);
-      return;
-    }
-
-    case "charge.refunded": {
-      const charge = event.data.object as Stripe.Charge;
-      if (!accountId) return;
-      for (const refund of charge.refunds?.data ?? []) await recordRefund(refund, accountId);
-      // Só o estorno INTEGRAL muda o estado do pagamento. Estorno parcial fica
-      // registrado em subscription_refunds sem reescrever o histórico.
-      if (charge.refunded) {
-        const intent =
-          typeof charge.payment_intent === "string"
-            ? charge.payment_intent
-            : (charge.payment_intent?.id ?? null);
-        if (intent) {
-          await rest(
-            "payment_transactions",
-            { provider: "eq.stripe", provider_payment_id: `eq.${intent}` },
-            { method: "PATCH", prefer: "return=minimal", body: { status: "refunded" } },
-          );
-        }
-      }
-      return;
-    }
-
-    case "charge.dispute.created":
-    case "charge.dispute.updated":
-    case "charge.dispute.closed": {
-      if (!accountId) return;
-      await recordDispute(event.data.object as Stripe.Dispute, accountId);
-      return;
-    }
-
     case "payment_method.attached":
     case "payment_method.detached":
       // Auditoria sem PII: só o tipo do evento. O estado real fica no Stripe.
@@ -2045,6 +1513,97 @@ async function processStripeEvent(stripe: Stripe, event: Stripe.Event): Promise<
 // ---------------------------------------------------------------------------
 // Retorno do Checkout: o estado real vem do Stripe, nunca da URL
 // ---------------------------------------------------------------------------
+
+/**
+ * Espelha no banco o estado real de uma assinatura do Stripe.
+ *
+ * Conservador: só grava quando o Stripe diz ativa/trial; nunca rebaixa um
+ * estado (past_due/canceled) que o webhook possa ter gravado. Garante também
+ * o período aberto do ciclo atual, sem o qual o benefício do plano não pode
+ * ser consumido.
+ */
+async function syncSubscriptionFromStripe(
+  stripe: Stripe,
+  stripeAccountId: string,
+  subscription: SubscriptionRow,
+): Promise<{ status: string; usageAllowed: boolean; currentPeriodEnd: string | null } | null> {
+  if (!subscription.stripe_subscription_id) return null;
+  const current = await stripe.subscriptions.retrieve(
+    subscription.stripe_subscription_id,
+    undefined,
+    { stripeAccount: stripeAccountId },
+  );
+  const { start, end } = periodFromSubscription(current);
+  const status = mapSubscriptionStatus(current.status);
+  const usageAllowed = current.status === "active" || current.status === "trialing";
+  const currentPeriodEnd = unixToIso(end);
+  if (!usageAllowed) return { status, usageAllowed, currentPeriodEnd };
+
+  await updateRow("customer_subscriptions", subscription.id, {
+    stripe_subscription_id: subscription.stripe_subscription_id,
+    status,
+    current_period_start: unixToIso(start),
+    current_period_end: currentPeriodEnd,
+    usage_allowed: true,
+  });
+  // O webhook abre o período do ciclo; sem ele o benefício não teria onde ser
+  // consumido. Idempotente pela unique (subscription_id, period_start).
+  const openPeriod = await restOne<{ id: string }>("subscription_periods", {
+    select: "id",
+    subscription_id: `eq.${subscription.id}`,
+    status: "eq.open",
+  });
+  if (!openPeriod && subscription.contracted_allowances) {
+    await rest(
+      "subscription_periods",
+      {},
+      {
+        method: "POST",
+        body: {
+          subscription_id: subscription.id,
+          period_start: unixToIso(start),
+          period_end: unixToIso(end),
+          status: "open",
+          allowances: subscription.contracted_allowances,
+        },
+        prefer: "return=minimal,resolution=ignore-duplicates",
+      },
+    );
+  }
+  return { status, usageAllowed, currentPeriodEnd };
+}
+
+/**
+ * Reconcilia sob demanda as assinaturas do estabelecimento com o Stripe.
+ * Chamada nos endpoints que o assinante usa, para compensar webhooks não
+ * entregues (renovação/cancelamento). Nunca lança: falhar aqui não pode
+ * impedir o agendamento ou a consulta de benefícios.
+ */
+export async function reconcileProfessionalSubscriptions(professionalId: string): Promise<void> {
+  try {
+    const account = await getAccountForPro(professionalId);
+    if (!account?.charges_enabled) return;
+    const rows = await restList<SubscriptionRow>("customer_subscriptions", {
+      select: SUBSCRIPTION_SELECT,
+      professional_id: `eq.${professionalId}`,
+      status: "in.(incomplete,active,trialing,past_due)",
+      stripe_subscription_id: "not.is.null",
+      order: "created_at.desc",
+      limit: "20",
+    });
+    if (rows.length === 0) return;
+    const stripe = await getStripe();
+    for (const row of rows) {
+      try {
+        await syncSubscriptionFromStripe(stripe, account.stripe_account_id, row);
+      } catch {
+        console.warn("[stripe] reconcile_subscription_skipped");
+      }
+    }
+  } catch {
+    console.warn("[stripe] reconcile_subscriptions_skipped");
+  }
+}
 
 export async function handleStripeCheckoutStatus(request: Request): Promise<Response> {
   if (request.method !== "GET") return jsonResponse({ error: "method_not_allowed" }, 405);
@@ -2087,12 +1646,36 @@ export async function handleStripeCheckoutStatus(request: Request): Promise<Resp
   let usageAllowed = Boolean(subscription.usage_allowed);
   let currentPeriodEnd: string | null = subscription.current_period_end ?? null;
   if (stripeSubscriptionId) {
-    const current = await stripe.subscriptions.retrieve(stripeSubscriptionId, undefined, {
-      stripeAccount: account.stripe_account_id,
+    // Reconcilia o espelho local com o estado real (ativa/atrasada) e garante
+    // o período do ciclo, mesmo se o webhook não chegou.
+    const synced = await syncSubscriptionFromStripe(
+      stripe,
+      account.stripe_account_id,
+      subscription,
+    );
+    if (synced) {
+      status = synced.status;
+      usageAllowed = synced.usageAllowed;
+      currentPeriodEnd = synced.currentPeriodEnd;
+    }
+  }
+
+  let accessCode: string | null = null;
+  if (
+    canRevealNewClientAccessCode({
+      newClient: session.metadata?.access_code_delivery === "new_client",
+      paymentStatus: session.payment_status,
+      usageAllowed,
+    })
+  ) {
+    const client = await restOne<ClientRow>("clientes", {
+      select: "id,access_code,name,phone",
+      id: `eq.${subscription.client_id}`,
+      professional_id: `eq.${pro.id}`,
     });
-    status = mapSubscriptionStatus(current.status);
-    usageAllowed = current.status === "active" || current.status === "trialing";
-    currentPeriodEnd = unixToIso(periodFromSubscription(current).end);
+    if (client?.access_code && /^\d{6}$/.test(client.access_code)) {
+      accessCode = client.access_code;
+    }
   }
 
   return jsonResponse({
@@ -2100,6 +1683,7 @@ export async function handleStripeCheckoutStatus(request: Request): Promise<Resp
     paymentStatus: session.payment_status,
     usageAllowed,
     currentPeriodEnd,
+    accessCode,
   });
 }
 
@@ -2137,12 +1721,8 @@ async function handleWebhook(request: Request, scope: WebhookScope): Promise<Res
   let payload: Record<string, unknown> = {};
 
   if (looksLikeV2) {
-    // Eventos v2 pertencem ao endpoint da plataforma. Responder 200 antes de
-    // verificar a assinatura esconderia erro de configuração (secret errado);
-    // 400 força o endpoint correto e não altera estado algum.
-    if (scope !== "platform") {
-      throw new StripeBillingError(400, "Evento v2 em endpoint incorreto.");
-    }
+    // Eventos thin da plataforma (Accounts v2): nunca processam pagamentos.
+    if (scope !== "platform") return jsonResponse({ received: true, ignored: true });
     const notification = await stripe.parseEventNotificationAsync(
       raw,
       signature,
@@ -2181,11 +1761,9 @@ async function handleWebhook(request: Request, scope: WebhookScope): Promise<Res
 
   const claimed = await claimEvent(eventId, type, payload);
   if (claimed === "duplicate") return jsonResponse({ received: true, duplicate: true });
-  // "busy" responde 500 de propósito: 200 encerraria as reentregas do Stripe e,
-  // se o processo morrer no meio, o evento ficaria em "processing" para sempre
-  // (não há sweeper). Com 500 o Stripe reentrega; quando o processador real
-  // terminar, a retry vê "processed" → duplicate → 200.
-  if (claimed === "busy") return jsonResponse({ error: "webhook_busy" }, 500);
+  // 200 para "em processamento": outra entrega já está cuidando do evento e
+  // um 500 aqui geraria retries desnecessários.
+  if (claimed === "busy") return jsonResponse({ received: true, busy: true });
 
   try {
     if (scope === "connected" && snapshot) await processStripeEvent(stripe, snapshot);
@@ -2195,8 +1773,7 @@ async function handleWebhook(request: Request, scope: WebhookScope): Promise<Res
   } catch (error) {
     const message = error instanceof Error ? error.message : "erro desconhecido";
     await finishEvent(eventId, "failed", message);
-    // Sem objeto de erro completo: SDKs podem ecoar parâmetros da requisição.
-    console.error("[stripe webhook]", scope, type, message.slice(0, 200));
+    console.error("[stripe webhook]", scope, type, error);
     return jsonResponse({ error: "webhook_processing_failed" }, 500);
   }
 }

@@ -10,74 +10,18 @@ O Asaas continua sendo usado apenas para a assinatura SaaS da plataforma
 
 ## 1. Banco
 
-Aplicar **uma vez**, em ordem, no Supabase → SQL Editor (somente arquivos;
-nada foi executado remotamente por esta revisão):
+Aplicar **uma vez** no Supabase → SQL Editor:
 
 ```
-supabase/migrations/20261201000000_allowance_map_validator.sql
-supabase/migrations/20261202000000_subscription_tables_additive.sql
-supabase/migrations/20261202500000_booking_billing_dependencies.sql
-supabase/migrations/20261203000000_book_subscription_additive.sql
-supabase/migrations/20261204000000_lookup_client_subscriptions.sql
-supabase/migrations/20261205000000_appointment_financial_privileges.sql
-supabase/migrations/20261206000000_lookup_client_appointments_tenant.sql
-supabase/migrations/20261207000000_subscription_entitlements_lifecycle.sql
-supabase/migrations/20261208000000_client_appointment_rpcs_tenant.sql
-supabase/migrations/20261209000000_refunds_and_disputes.sql
-supabase/migrations/20261210000000_plan_change_pending.sql
-supabase/migrations/20261211000000_lookup_client_benefits.sql
-supabase/migrations/20261212000000_policy_acceptance.sql
+supabase/migrations/20261126020000_stripe_billing_bootstrap.sql
 ```
 
-Ordem obrigatória (cada uma depende da anterior): validador de allowance →
-tabelas de assinatura → dependências de agendamento/planos → RPCs de
-benefício/agendamento → RPC de consulta do cliente final. Todas são
-**aditivas**: sem `DROP` de tabela, sem `DELETE`, sem `TRUNCATE` e sem
-`CREATE OR REPLACE`; a única remoção é `DROP FUNCTION IF EXISTS` da assinatura
-legada de 2 argumentos de `lookup_client_subscriptions` (sem dados), feita
-de propósito para não deixar duas sobrecargas — com as duas, o PostgREST
-responderia **PGRST203 (HTTP 300)** em chamadas antigas de `{_contact,_code}`
-e o SQL direto falharia com 42725. Há uma única assinatura: a de 3 argumentos,
-com `_professional_id DEFAULT NULL` (sem estabelecimento → lista vazia).
-
-> **NÃO aplicar `20261126020000_stripe_billing_bootstrap.sql`.** Ela contém
-> operações destrutivas (`DROP`/`DELETE`/`UPDATE` de histórico) e ficou apenas
-> como referência do modelo. As cinco migrações acima cobrem os mesmos objetos
-> de forma segura.
-
-Pré-requisitos: as migrações antigas do repositório (políticas RLS, triggers
-RBAC, `check_contact_rate_limit`, `lookup_client_appointments`, tabelas base
-`planos`/`agendamentos`/`clientes`/`profissionais`) precisam estar aplicadas
-antes. **Não aplicar `20260916000000_billing_and_payments.sql` nem o
-bootstrap `20261126020000`**: as cinco acima cobrem os mesmos objetos de
-forma segura e sem colidir.
-
-**Estado real do remoto `sjxlludhozmojihuqxby` (verificado em leitura única
-via catálogo, sem executar nenhuma migração):**
-
-- PostgreSQL **17.11** (a cadeia usa `pg_input_is_valid`, exige PG ≥ 16 ✅);
-- `schema_migrations`: só 10 versões Lovable (`20260728…202611251…`);
-- `customer_subscriptions`, `subscription_periods`, `subscription_usage`,
-  `plano_servicos`: **ausentes** (logo não há políticas/triggers legados que
-  colidam com `CREATE POLICY`/`CREATE TRIGGER` da cadeia);
-- nenhuma função da cadeia existe (`is_valid_allowance_map`,
-  `normalize_booking_contact`, `enforce_*`, `get_subscription_benefits`,
-  `book_with_subscription`, `lookup_client_subscriptions`) — também não existe
-  a assinatura legada de 2 argumentos;
-- `agendamentos` **sem** as colunas financeiras e `planos.periodicity`
-  inexistente (o `src/integrations/supabase/types.ts` está desatualizado em
-  relação ao remoto — não usá-lo como espelho do banco);
-- dependências exigidas presentes: `check_contact_rate_limit`,
-  `current_user_role`, `is_owner_of_professional`, `update_updated_at_column`,
-  `clientes.access_code`, `profissionais.slug`.
-
-Antes de aplicar em qualquer outro ambiente, rodar (somente leitura) o
-checklist completo em `docs/stripe-pre-migration-diagnostics.sql` — em
-particular: versão PG, colisão de políticas em `plano_servicos`, FK/CHECKs em
-`agendamentos` e triggers `trg_rbac_*` de `plano_servicos`. Também dá para
-conferir no remoto com
-`select version from supabase_migrations.schema_migrations order by version`
-e `git log -- supabase/migrations/`.
+A migração é idempotente, reaproveita os nomes das tabelas antigas, adiciona as
+colunas de integração em `planos` e **não** reexecuta as 39 migrações
+anteriores. Triggers existentes (`trg_agendamentos_atualizado`,
+`trg_appointment_access_code`, `trg_auto_link_client`,
+`trg_prevent_booking_abuse`, `trg_rate_limit_public_booking`,
+`trg_client_access_code`) permanecem intactos.
 
 > Nenhum dado de cartão é salvo no Supabase. O cliente final é uma conta
 > Accounts v2 com `configuration.customer`, escopada ao estabelecimento e
@@ -108,7 +52,7 @@ sua conta" no mesmo endpoint. Criar **dois** endpoints em Stripe → Developers
 ### 3.1 Contas conectadas (pagamentos)
 
 ```
-https://agendai-br.lovable.app/api/stripe/webhook
+https://agendai-br.lovable.app/api/public/stripe/webhook
 ```
 
 Escopo: **Contas conectadas**. Eventos:
@@ -124,7 +68,7 @@ eventos que não trazem `event.account` são ignorados.
 ### 3.2 Conta da plataforma (Accounts v2 / portal)
 
 ```
-https://agendai-br.lovable.app/api/stripe/platform-webhook
+https://agendai-br.lovable.app/api/public/stripe/platform-webhook
 ```
 
 Escopo: **Sua conta**. Eventos:
@@ -143,11 +87,9 @@ A assinatura é verificada com `constructEventAsync` (v1) ou
 `parseEventNotificationAsync` (v2 thin events), sempre com o secret do respectivo
 endpoint. Ambos estão fora do rate limiter global por IP (o Stripe dispara de
 vários IPs). O claim de idempotência usa `INSERT ... ON CONFLICT DO NOTHING
-RETURNING`, então somente uma entrega processa cada `event_id`. Evento ainda em
-processamento por outra entrega responde **`500`** (não 200): com 200 o Stripe
-encerraria as reentregas e, se o processo tivesse morrido, o evento ficaria preso
-em `processing` para sempre. Falhas também respondem `500` para reenvio seguro;
-duplicados processados respondem `200`.
+RETURNING`, então somente uma entrega processa cada `event_id`; eventos em
+processamento recebem `200` (sem retry desnecessário) e falhas recebem `500`
+(reenvio seguro).
 
 ## 4. Conta Connect
 
@@ -192,19 +134,19 @@ Não usar `transfer_data[destination]`, `on_behalf_of` ou
 
 ## Endpoints (somente Worker)
 
-| Rota                                | Autenticação                           | Finalidade                                |
-| ----------------------------------- | -------------------------------------- | ----------------------------------------- |
-| `POST /api/stripe/connect/start`    | JWT do estabelecimento                 | cria conta Connect e link de onboarding   |
-| `GET /api/stripe/connect/status`    | JWT                                    | status da conta e comissão                |
-| `POST /api/stripe/connect/fee`      | JWT                                    | define comissão fixa em centavos          |
-| `POST /api/stripe/plans/publish`    | JWT                                    | cria/atualiza Product/Price e portal      |
-| `POST /api/stripe/checkout`         | origem + dados do cliente              | Checkout de assinatura                    |
-| `GET /api/stripe/checkout-status`   | session_id + slug                      | estado real da assinatura após o retorno  |
-| `POST /api/stripe/portal`           | origem + contato + código (rate limit) | sessão do Customer Portal                 |
-| `POST /api/stripe/webhook`          | assinatura Stripe                      | eventos de contas conectadas (pagamentos) |
-| `POST /api/stripe/platform-webhook` | assinatura Stripe                      | eventos da plataforma / Accounts v2       |
-| `POST /api/subscriptions/benefits`  | origem + slug/contato/código           | benefícios confirmados pelo banco         |
-| `POST /api/subscriptions/book`      | origem + Turnstile + código            | agendamento + consumo atômicos            |
+| Rota                                | Autenticação                 | Finalidade                                |
+| ----------------------------------- | ---------------------------- | ----------------------------------------- |
+| `POST /api/stripe/connect/start`    | JWT do estabelecimento       | cria conta Connect e link de onboarding   |
+| `GET /api/stripe/connect/status`    | JWT                          | status da conta e comissão                |
+| `POST /api/stripe/connect/fee`      | JWT                          | define comissão fixa em centavos          |
+| `POST /api/stripe/plans/publish`    | JWT                          | cria/atualiza Product/Price e portal      |
+| `POST /api/stripe/checkout`         | origem + dados do cliente    | Checkout de assinatura                    |
+| `GET /api/stripe/checkout-status`   | session_id + slug            | estado real da assinatura após o retorno  |
+| `POST /api/stripe/portal`           | origem + código de acesso    | sessão do Customer Portal                 |
+| `POST /api/stripe/webhook`          | assinatura Stripe            | eventos de contas conectadas (pagamentos) |
+| `POST /api/stripe/platform-webhook` | assinatura Stripe            | eventos da plataforma / Accounts v2       |
+| `POST /api/subscriptions/benefits`  | origem + slug/contato/código | benefícios confirmados pelo banco         |
+| `POST /api/subscriptions/book`      | origem + Turnstile + código  | agendamento + consumo atômicos            |
 
 ## Benefícios no agendamento
 
@@ -232,54 +174,6 @@ Não usar `transfer_data[destination]`, `on_behalf_of` ou
   a `anon`/`authenticated`.
 
 ## Observações
-
-### Segurança adicionada nesta revisão (auditoria §2–§5)
-
-- **Campos financeiros de `agendamentos` protegidos no INSERT e no UPDATE**
-  (`trg_enforce_appointment_financial_fields`, `BEFORE INSERT OR UPDATE`).
-  `billing_source`, `covered_amount_cents`, `service_list_price_cents` e
-  `customer_subscription_id` só mudam pelo caminho confiável
-  (`agendai.subscription_booking`, marcado por `book_with_subscription`);
-  fora dele o UPDATE é rejeitado com `42501`. Exceção única: `customer_subscription_id`
-  pode ir para `NULL` (FK `ON DELETE SET NULL`), sem tocar nos demais campos.
-  Reagendar/cancelar/editar agendamento sem mexer em finanças continua normal.
-- **`lookup_client_subscriptions` exige contexto de estabelecimento**: sem
-  `_professional_id` (ou com UUID inexistente) a RPC devolve lista vazia — não
-  existe varredura global por contato+código. A credencial é verificada dentro
-  do tenant, com `professional_id` igual em cliente → assinatura → plano.
-  A assinatura legada de 2 argumentos (20260916000000) é **removida**
-  (`DROP FUNCTION IF EXISTS`, sem dados): com as duas coexistindo, chamadas
-  antigas de `{_contact,_code}` receberiam **PGRST203 (HTTP 300, ambiguidade)**
-  em vez da lista vazia. Com uma única função, chamadas de 2 chaves resolvem
-  nela via `DEFAULT NULL` e devolvem vazio.
-  `EXECUTE` somente para `anon`/`authenticated`, `REVOKE` de `PUBLIC`.
-  O frontend passa o estabelecimento resolvido do slug da página (`?pro=`);
-  sem slug a aba de assinaturas não é exibida.
-- **Customer Portal endurecido** (`POST /api/stripe/portal`): valida formato de
-  assinatura/código/contato, confere assinatura + cliente do MESMO
-  estabelecimento + `access_code` + contato (telefone ou e-mail normalizado)
-  antes de criar a sessão; rate limit por IP **e por assinatura**
-  (10 tentativas / 15 min); toda falha de credencial responde o MESMO erro
-  genérico 403 (não revela se a assinatura existe).
-- **`periodicity: 'custom'` nunca vira preço mensal**: `intervalFor` só
-  aceita mensal/anual; a publicação de planos é **bloqueada com 400 e a lista
-  de planos problemáticos** antes de criar Product/Price no Stripe, e o
-  checkout também recusa plano com periodicidade não suportada. Preços e
-  frequência de planos mensais/anuais não mudaram.
-
-### Como rodar os testes
-
-```bash
-npm run lint && npm run typecheck && npm run build
-npx playwright test                       # E2E local (mock de rotas, sem Supabase/Stripe reais)
-npx playwright test tests/stripe-billing.spec.ts  # §2–§8: unit + estático, mocks only
-```
-
-`tests/stripe-billing.spec.ts` não toca banco nem Stripe: mocka o `fetch` do
-Worker e valida portal (erros genéricos, rate limit), `intervalFor`,
-proteção financeira/binding de tenant nas migrações, travas dos benefícios e
-ordem assinatura→claim nos webhooks. Ver `docs/STRIPE_TEST_MATRIX.md` para o
-que foi e o que **não** foi executado.
 
 - `@stripe/connect-js` está instalado, mas o onboarding atual é o hospedado pelo
   Stripe (menor superfície de risco); embedded onboarding pode ser avaliado
@@ -362,167 +256,6 @@ cobertos por plano têm `service_snapshot_price_cents=0`, `billing_source='subsc
 `covered_amount_cents` informativo; nunca somam receita avulsa nem comissão da equipe; nada
 altera registros históricos.
 
-## Segunda revisão (2026-12-04): benefícios, cancelamentos e tolerância
+## Complemento de telas (preparado, não aplicado)
 
-Esta seção consolida a implementação da segunda revisão de segurança. Nada
-foi aplicado em banco remoto; tudo foi validado em PostgreSQL 17 descartável.
-
-### Modelo de benefícios (ledger, não saldo)
-
-`subscription_usage` é o registro de utilização. Cada linha nasce
-`reserved` (reserva atômica feita por `book_with_subscription` na mesma
-transação do agendamento, sob advisory locks por assinatura e agenda) e passa
-a:
-
-| Estado     | Quando                                                |
-| ---------- | ----------------------------------------------------- |
-| `consumed` | atendimento concluído, no-show ou cancelamento tardio |
-| `released` | cancelamento com antecedência ou pelo estabelecimento |
-
-- As transições são `UPDATE ... WHERE status = 'reserved'`: idempotentes por
-  construção (uma segunda tentativa não altera nada).
-- O banco é a fonte da verdade; o frontend nunca calcula saldo.
-- Reserva duplicada é impossível: `UNIQUE (subscription_id, period_id,
-servico_id, appointment_id)` + locks + checagem de allowance na mesma
-  transação.
-- O histórico nunca é apagado: linhas `released`/`consumed` permanecem.
-
-### Cancelamento e reagendamento
-
-- **Cliente, com antecedência** (`>= professionals.cancellation_window_hours`,
-  default 24): cancela e **libera** o crédito (`client_early_cancel`).
-- **Cliente, tardio**: cancela e **consome** (`client_late_cancel`) por padrão;
-  o estabelecimento pode configurar `late_cancel_policy = 'release'`.
-- **No-show**: `agendamento_status` ganhou o valor `no_show`; consome por
-  padrão (`no_show_policy` configurável).
-- **Estabelecimento**: sempre **libera** (`establishment_cancel`).
-- **Reagendamento**: não consome outro crédito; revalida o período (não pode
-  sair da janela `period_end + grace_usage_days` do snapshot).
-- As RPCs `client_cancel_appointment` e `client_reschedule_appointment`
-  agora exigem `_professional_id` (o agendamento precisa pertencer a ele),
-  normalizam o contato e foram testadas com dois estabelecimentos usando o
-  mesmo telefone e o mesmo código.
-
-### Tolerância (grace_usage_days)
-
-- `customer_subscriptions.contracted_grace_usage_days` é congelado na
-  contratação; `subscription_periods.grace_usage_days` é copiado do snapshot
-  no insert do período. Mudanças posteriores no plano não afetam ciclos
-  antigos.
-- Reserva em período expirado (`now() > period_end + grace`) é recusada com
-  `subscription_period_expired`; dentro da tolerância é permitida.
-- Default recomendado: 0 dias; o estabelecimento configura.
-
-### Assinatura, portal e planos
-
-- O Customer Portal permite consultar pagamentos, atualizar forma de pagamento
-  e **cancelar ao final do período** (`subscription_cancel.mode =
-at_period_end`): a renovação é desmarcada, mas os benefícios já pagos seguem
-  até o fim do período.
-- A **troca de preço pelo portal está desabilitada** (`subscription_update`):
-  alterar preço sem sincronizar plano/benefícios locais deixava o banco
-  divergente. A mudança de plano fica para um fluxo controlado do Agendaí
-  (upgrade com diferença calculada / downgrade na próxima renovação) — ainda
-  **não implementado**.
-- Cancelamento imediato, estorno e disputa exigem tratamento administrativo
-  com registro de motivo/resultado (ver pendências).
-
-### Segurança entre estabelecimentos
-
-- `lookup_client_appointments`, `lookup_client_subscriptions`,
-  `client_cancel_appointment` e `client_reschedule_appointment` exigem
-  contexto de estabelecimento; sem ele retornam vazio/falso.
-- A credencial (contato + código) é verificada dentro do tenant, com igualdade
-  de `professional_id` em todas as junções.
-- Campos financeiros de `agendamentos` têm **duas** camadas: revogação de
-  privilégio de coluna para `anon`/`authenticated` e trigger que só aceita o
-  marcador transacional quando o executor tem privilégios de dono da tabela
-  (`pg_has_role`). Falsificar o GUC como `authenticated` não autoriza nada.
-
-### Migrações (ordem)
-
-1. `20261201000000_allowance_map_validator.sql`
-2. `20261202000000_subscription_tables_additive.sql`
-3. `20261202500000_booking_billing_dependencies.sql`
-4. `20261203000000_book_subscription_additive.sql`
-5. `20261204000000_lookup_client_subscriptions.sql`
-6. `20261205000000_appointment_financial_privileges.sql`
-7. `20261206000000_lookup_client_appointments_tenant.sql`
-8. `20261207000000_subscription_entitlements_lifecycle.sql`
-9. `20261208000000_client_appointment_rpcs_tenant.sql`
-10. `20261209000000_refunds_and_disputes.sql`
-11. `20261210000000_plan_change_pending.sql`
-12. `20261211000000_lookup_client_benefits.sql`
-13. `20261212000000_policy_acceptance.sql`
-
-As migrações 2 e 3 também foram ajustadas para conviver com o schema legado
-(as tabelas de `20260916000000` já existem): colunas via `ALTER TABLE ...
-ADD COLUMN IF NOT EXISTS`, políticas e triggers idempotentes, e leitura de
-`grace_usage_days` a partir do snapshot. A cadeia inteira foi aplicada em
-PostgreSQL 17 local sem erros.
-
-### Testes
-
-- `npx playwright test` — suíte de mocks (sem banco/Stripe reais).
-- `node tests/db/run.mjs` com `TEST_DATABASE_URL` local — testes SQL reais:
-  isolamento entre tenants, falsificação do marcador financeiro, ciclo do
-  ledger (reserva/consumo/liberação/idempotência), snapshot de tolerância,
-  expiração e revalidação de reagendamento. Ver `tests/db/README.md`.
-- **Não executado** neste ambiente: webhooks reais, checkout/portal reais,
-  concorrência entre duas conexões, Stripe Sandbox. Ver
-  `docs/STRIPE_TEST_MATRIX.md`.
-
-### Estornos e disputas (§11)
-
-- `subscription_refunds` registra cada estorno: estabelecimento, assinatura,
-  pagamento original (`original_payment_intent`/`original_charge_id`), valor,
-  moeda, motivo, id do Stripe, datas de solicitação/confirmação e estado
-  (`requested → pending/succeeded/failed/canceled`). Idempotente pelo
-  `stripe_refund_id` único.
-- `billing_disputes` registra chargebacks (valor, pagamento, estado, prazo de
-  evidência, resultado, conta conectada). Disputa aberta marca a assinatura com
-  `billing_review_required` e segura novas utilizações até decisão
-  administrativa; **nenhum agendamento ou histórico financeiro é apagado**.
-- O estado vem sempre dos eventos confirmados do Stripe
-  (`refund.created/updated`, `charge.refunded`, `charge.dispute.*`). Um estorno
-  parcial é registrado sem reescrever o pagamento; o integral marca
-  `payment_transactions.status = 'refunded'`.
-- O ledger de benefícios nunca é alterado por estorno: consumo já realizado
-  permanece no histórico.
-
-### Troca de plano (§10)
-
-- O Customer Portal não altera preço (`subscription_update` desabilitado);
-  cancelamento é ao final do período.
-- `POST /api/stripe/plan-change` (contato + código): valida o plano destino no
-  mesmo estabelecimento, atualiza o **Stripe primeiro** (`proration_behavior:
-none`) e só então grava `pending_plan_id`/`pending_plan_effective_at` +
-  `subscription_plan_changes`.
-- No início do novo ciclo, `syncPeriod` aplica o snapshot do plano pendente
-  **somente se o preço vivo no Stripe conferir**; caso contrário, mantém o
-  contrato atual e tenta na próxima sincronização. O período corrente nunca é
-  reescrito.
-
-### Tela do cliente e configurações (§13/§14)
-
-- `lookup_client_benefits` (tenant-bound, contato+código, rate limit) devolve
-  por serviço do ciclo: quantidade, usado, reservado e disponível. A tela
-  "Minhas assinaturas" mostra esses números e avisos de esgotado, pagamento
-  pendente e assinatura encerrada.
-- Aba **Regras** em `/app/configuracoes`: prazo de cancelamento, política de
-  cancelamento tardio, política de no-show, tolerância de pagamento (dias) e
-  tolerância de utilização por plano. Mudanças não afetam contratos existentes
-  (snapshots).
-- A política de cancelamento é exibida no fluxo de agendamento público antes da
-  confirmação (ver `p.$slug`); o aceite fica registrado pelo próprio agendamento
-  (data/hora e código de acesso).
-
-### Pendências desta frente
-
-- Upgrade com cobrança proporcional imediata (hoje a troca é sempre agendada
-  para a próxima renovação; `proration_behavior = none`).
-- Tela administrativa de disputas/estornos (as tabelas e o webhook existem;
-  falta a UI do estabelecimento).
-- Histórico detalhado de utilização na tela do cliente (mostra o resumo do
-  ciclo; o ledger completo ainda não é exposto).
-- Homologação em Supabase local e Stripe Sandbox (não executada aqui).
+Após o bootstrap existente, aplicar `docs/sql/stripe-subscription-ui.sql` somente quando autorizado. O complemento fornece gravação atômica de plano + benefícios, leitura paginada de assinantes e consulta de ciclos/pagamentos pelo cliente. Os endpoints antigos de webhook continuam como aliases; novos cadastros externos devem usar `/api/public/stripe/*`. Veja `docs/STRIPE_ENTREGA.md` para o estado verificado e as pendências.

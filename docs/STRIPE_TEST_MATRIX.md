@@ -1,35 +1,6 @@
 # Matriz de testes — Stripe Billing / agendamentos
 
-## Níveis de teste e o que foi executado de fato
-
-| Nível                                              | Executado nesta revisão? | Como                                                               |
-| -------------------------------------------------- | ------------------------ | ------------------------------------------------------------------ |
-| Teste automatizado com mocks (Playwright)          | **SIM**                  | `npx playwright test` — 31 verificações (28 da suíte Stripe + E2E) |
-| Teste real com PostgreSQL local (descartável)      | **SIM**                  | `node tests/db/run.mjs` com `TEST_DATABASE_URL` local (PG 17)      |
-| Teste com Supabase local (PostgREST/Auth)          | NÃO                      | exige `supabase start`; não configurado neste ambiente             |
-| Teste com Stripe Sandbox (checkout/portal/webhook) | NÃO                      | sem chaves `STRIPE_*` neste ambiente                               |
-| Teste em produção                                  | NÃO (e proibido)         | nenhum remoto foi tocado                                           |
-
-**PostgreSQL local (real, não regex):** a cadeia inteira de migrações do
-repositório (sem o bootstrap destrutivo `20261126020000`) foi aplicada em um
-cluster PostgreSQL 17 descartável. As asserções comportamentais de
-`tests/db/assertions.sql` verificam:
-
-- isolamento de `lookup_client_appointments` entre dois estabelecimentos com
-  **mesmo telefone e mesmo código** (cada um só vê o seu; sem contexto → 0);
-- campos financeiros de `agendamentos` bloqueados para `authenticated` mesmo
-  com o GUC `agendai.subscription_booking` falsificado, e UPDATE não
-  financeiro permitido;
-- ledger: cancelamento cedo libera, tardio consome, estabelecimento libera,
-  no-show e conclusão consomem, reexecução idempotente;
-- `grace_usage_days` herdado do snapshot, reserva expirada bloqueada (com
-  tolerância respeitada) e reagendamento fora da janela recusado.
-
-**Ainda NÃO executado:** nenhum cenário da tabela abaixo foi rodado contra
-Supabase remoto, Supabase local ou Stripe Sandbox. Aplicar as migrações em
-staging + rodar SQL read-only + tests em Stripe Sandbox continua obrigatório
-antes de produção. `tests/db` cobre SQL de banco, mas não PostgREST, webhooks
-reais nem o Worker.
+**Não executado.** O repositório não possui test runner automatizado instalado. Esta matriz é um plano local; **não é afirmação de teste real contra Supabase/Stripe**. Aplicar migration em staging + rodar SQL read-only + testes controlados em Stripe Sandbox é obrigatório antes de homologação. Nenhum remoto foi tocado.
 
 ## 12 cenários obrigatórios
 
@@ -50,7 +21,7 @@ reais nem o Worker.
 
 ## Extra cenários mínimos sugeridos para staging/SQL
 
-- `lookup_client_subscriptions` **sem** `_professional_id` (devolve vazio por design; com a assinatura legada removida, validar que chamadas de 2 chaves caem na única função — sem PGRST203); `access_code` colisão; normalização; rate limit após normalização; tenant joins.
+- `lookup_client_subscriptions` sem `_professional_id`; `access_code` colisão; normalização; rate limit após normalização; tenant joins.
 - `get_subscription_benefits` snapshot invalid; `jsonb_typeof(allowances)='object'`; `jsonb_each_text`; `subscription_periods` ausente; `contracted_allowances` ausente; período/carência; `cancel_at`; `canceled_at`.
 - `book_with_subscription` `_employee_id NULL` não contorna `no_conflito`,`horarios`,`bloqueios`,`disponibilidade_funcionario`,`bloqueios_funcionario`; funcionário ativo obrigatório; `no_conflito`; `appointment_status`; `service_id`; `professional_id`.
 - `set_plan_stripe_ids` `REVOKE/PUBLIC/anon/authenticated`, `GRANT service_role`, `to_regprocedure`, `pg_constraint`, `no_conflito`, `security_core`, `current_user_role`, `require_editor_role`, `require_admin_role`, `check_contact_rate_limit`, `update_updated_at_column`, `hashtext`, `public_contact_attempts`, `user_security`, `agendamentos`, `public_contact_attempts`, `service_role`, `anon`, `authenticated`, `PUBLIC`, `RETURN NEW`.

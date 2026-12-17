@@ -4,7 +4,7 @@ import type {
   InputHTMLAttributes,
   TextareaHTMLAttributes,
 } from "react";
-import { forwardRef, useState } from "react";
+import { forwardRef, useId, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -142,12 +142,17 @@ type FieldProps = InputHTMLAttributes<HTMLInputElement> & {
   label?: string;
   icon?: LucideIcon;
   trailing?: ReactNode;
+  /** Mensagem de erro junto ao campo (aria-invalid + aria-describedby). */
+  error?: string | null;
 };
 
 export const UIInput = forwardRef<HTMLInputElement, FieldProps>(function UIInput(
-  { label, icon: Icon, trailing, className, ...rest },
+  { label, icon: Icon, trailing, className, error, id, ...rest },
   ref,
 ) {
+  const autoId = useId();
+  const fieldId = id ?? autoId;
+  const errorId = `${fieldId}-error`;
   return (
     <label className="block">
       {label && <UILabel>{label}</UILabel>}
@@ -155,11 +160,19 @@ export const UIInput = forwardRef<HTMLInputElement, FieldProps>(function UIInput
         {Icon && <Icon className="ui-field-icon" />}
         <input
           ref={ref}
+          id={fieldId}
           {...rest}
+          aria-invalid={error ? true : rest["aria-invalid"]}
+          aria-describedby={error ? errorId : rest["aria-describedby"]}
           className={cn("ui-field-input", Icon && "pl-11", trailing && "pr-12", className)}
         />
         {trailing && <span className="ui-field-trailing">{trailing}</span>}
       </span>
+      {error && (
+        <span id={errorId} role="alert" className="mt-1 block text-xs font-medium text-destructive">
+          {error}
+        </span>
+      )}
     </label>
   );
 });
