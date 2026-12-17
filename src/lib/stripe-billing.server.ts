@@ -191,8 +191,9 @@ async function insertRow(
   table: string,
   body: Record<string, unknown>,
   prefer = "return=minimal",
+  params: Record<string, string> = {},
 ): Promise<void> {
-  await rest(table, {}, { method: "POST", body, prefer });
+  await rest(table, params, { method: "POST", body, prefer });
 }
 
 /**
@@ -200,10 +201,14 @@ async function insertRow(
  * Retorna a linha apenas para quem venceu a inserção; em conflito, retorna null.
  * É essa operação atômica que garante uma única execução por event_id.
  */
-async function insertIfAbsent<T>(table: string, body: Record<string, unknown>): Promise<T | null> {
+async function insertIfAbsent<T>(
+  table: string,
+  body: Record<string, unknown>,
+  onConflict: string,
+): Promise<T | null> {
   const rows = await rest<unknown[]>(
     table,
-    {},
+    { on_conflict: onConflict },
     {
       method: "POST",
       body,
@@ -796,14 +801,18 @@ export async function handleStripeCheckout(request: Request): Promise<Response> 
       );
     }
   } else {
-    const insertedClient = await insertIfAbsent<ClientRow>("clientes", {
-      id: crypto.randomUUID(),
-      professional_id: pro.id,
-      name,
-      phone,
-      email: email || null,
-      access_code: sixDigitCode(),
-    });
+    const insertedClient = await insertIfAbsent<ClientRow>(
+      "clientes",
+      {
+        id: crypto.randomUUID(),
+        professional_id: pro.id,
+        name,
+        phone,
+        email: email || null,
+        access_code: sixDigitCode(),
+      },
+      "professional_id,phone",
+    );
     if (insertedClient) {
       client = insertedClient;
       createdClient = true;
@@ -842,6 +851,7 @@ export async function handleStripeCheckout(request: Request): Promise<Response> 
         status: "incomplete",
       },
       "return=minimal,resolution=ignore-duplicates",
+      { on_conflict: "professional_id,client_id,plan_id" },
     );
     // Outra requisição pode ter criado a mesma tupla no intervalo: reler sempre
     // pelo tuple único e usar o ID que realmente existe no banco. Continuar com
@@ -1014,15 +1024,19 @@ async function claimEvent(
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
     // 1) INSERT ... ON CONFLICT DO NOTHING RETURNING: apenas um vencedor.
-    const inserted = await insertIfAbsent<WebhookRow>("webhook_events", {
-      provider: "stripe",
-      event_id: id,
-      type,
-      payload,
-      status: "processing",
-      attempts: 1,
-      created_at: now,
-    });
+    const inserted = await insertIfAbsent<WebhookRow>(
+      "webhook_events",
+      {
+        provider: "stripe",
+        event_id: id,
+        type,
+        payload,
+        status: "processing",
+        attempts: 1,
+        created_at: now,
+      },
+      "provider,event_id",
+    );
     if (inserted) return "claimed";
 
     const existing = await restOne<WebhookRow>("webhook_events", {
@@ -1371,23 +1385,27 @@ async function processStripeEvent(stripe: Stripe, event: Stripe.Event): Promise<
 
       let transaction = await findInvoiceTransaction(invoice.id);
       if (!transaction) {
-        transaction = await insertIfAbsent<PaymentTransactionRow>("payment_transactions", {
-          provider: "stripe",
-          provider_payment_id: invoice.id,
-          professional_id: row.professional_id,
-          subscription_type: "customer",
-          subscription_id: row.id,
-          amount_cents: amountDue,
-          application_fee_amount: appliedFee,
-          currency: "BRL",
-          status: "pending",
-          kind: "subscription",
-          metadata: {
-            invoice_id: invoice.id,
-            fee_applied: false,
-            ...(configuredFee > appliedFee ? { fee_capped: true } : {}),
+        transaction = await insertIfAbsent<PaymentTransactionRow>(
+          "payment_transactions",
+          {
+            provider: "stripe",
+            provider_payment_id: invoice.id,
+            professional_id: row.professional_id,
+            subscription_type: "customer",
+            subscription_id: row.id,
+            amount_cents: amountDue,
+            application_fee_amount: appliedFee,
+            currency: "BRL",
+            status: "pending",
+            kind: "subscription",
+            metadata: {
+              invoice_id: invoice.id,
+              fee_applied: false,
+              ...(configuredFee > appliedFee ? { fee_capped: true } : {}),
+            },
           },
-        });
+          "provider,provider_payment_id",
+        );
         if (!transaction) transaction = await findInvoiceTransaction(invoice.id);
       }
       if (!transaction || transaction.status === "confirmed") return;
