@@ -43,6 +43,7 @@ import {
   bookWithSubscription,
   getCheckoutStatus,
   getSubscriptionBenefits,
+  openCustomerPortal,
   startPlanCheckout,
   type SubscriptionBenefit,
 } from "@/lib/stripe-api";
@@ -433,6 +434,16 @@ function BookingPage() {
   useEffect(() => {
     if (benefits.length > 0) saveBenefitAccess({ phone: benefitPhone, code: benefitCode });
   }, [benefits.length, benefitPhone, benefitCode]);
+
+  // Autoatendimento do assinante: portal do Stripe (cancelar, trocar cartão...).
+  const benefitPortal = useMutation({
+    mutationFn: (subscriptionId: string) =>
+      openCustomerPortal({ subscription_id: subscriptionId, code: benefitCode }),
+    onSuccess: ({ url }) => {
+      window.location.href = url;
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
 
   function forgetBenefitAccess() {
     clearBenefitAccess();
@@ -958,6 +969,21 @@ function BookingPage() {
                       para <strong>{selectedBenefit.serviceName}</strong>, sem cobrar o serviço
                       novamente.
                     </UINotice>
+                  )}
+                  {[...new Map(benefits.map((b) => [b.subscriptionId, b.planName])).entries()].map(
+                    ([subscriptionId, planName]) => (
+                      <UIButton
+                        key={subscriptionId}
+                        size="lg"
+                        fullWidth
+                        variant="outline"
+                        icon={CreditCard}
+                        disabled={benefitPortal.isPending}
+                        onClick={() => benefitPortal.mutate(subscriptionId)}
+                      >
+                        {benefitPortal.isPending ? "Abrindo..." : `Gerenciar ${planName}`}
+                      </UIButton>
+                    ),
                   )}
                   {benefits.length > 0 && (
                     <button
