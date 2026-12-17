@@ -23,6 +23,8 @@ import { Route as AppFaturamentoRouteImport } from './routes/app.faturamento'
 import { Route as AppRelatorioRouteImport } from './routes/app.relatorio'
 import { Route as AppServicosRouteImport } from './routes/app.servicos'
 import { Route as PSlugRouteImport } from './routes/p.$slug'
+import { Route as ApiPublicStripePlatformWebhookRouteImport } from './routes/api/public/stripe/platform-webhook'
+import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe/webhook'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -94,6 +96,17 @@ const PSlugRoute = PSlugRouteImport.update({
   path: '/p/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicStripePlatformWebhookRoute =
+  ApiPublicStripePlatformWebhookRouteImport.update({
+    id: '/api/public/stripe/platform-webhook',
+    path: '/api/public/stripe/platform-webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicStripeWebhookRoute = ApiPublicStripeWebhookRouteImport.update({
+  id: '/api/public/stripe/webhook',
+  path: '/api/public/stripe/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -110,6 +123,8 @@ export interface FileRoutesByFullPath {
   '/app/servicos': typeof AppServicosRoute
   '/p/$slug': typeof PSlugRoute
   '/app/': typeof AppIndexRoute
+  '/api/public/stripe/platform-webhook': typeof ApiPublicStripePlatformWebhookRoute
+  '/api/public/stripe/webhook': typeof ApiPublicStripeWebhookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -126,6 +141,8 @@ export interface FileRoutesByTo {
   '/app/servicos': typeof AppServicosRoute
   '/p/$slug': typeof PSlugRoute
   '/app': typeof AppIndexRoute
+  '/api/public/stripe/platform-webhook': typeof ApiPublicStripePlatformWebhookRoute
+  '/api/public/stripe/webhook': typeof ApiPublicStripeWebhookRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -143,6 +160,8 @@ export interface FileRoutesById {
   '/app/servicos': typeof AppServicosRoute
   '/p/$slug': typeof PSlugRoute
   '/app/': typeof AppIndexRoute
+  '/api/public/stripe/platform-webhook': typeof ApiPublicStripePlatformWebhookRoute
+  '/api/public/stripe/webhook': typeof ApiPublicStripeWebhookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -161,6 +180,8 @@ export interface FileRouteTypes {
     | '/app/servicos'
     | '/p/$slug'
     | '/app/'
+    | '/api/public/stripe/platform-webhook'
+    | '/api/public/stripe/webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -177,6 +198,8 @@ export interface FileRouteTypes {
     | '/app/servicos'
     | '/p/$slug'
     | '/app'
+    | '/api/public/stripe/platform-webhook'
+    | '/api/public/stripe/webhook'
   id:
     | '__root__'
     | '/'
@@ -193,6 +216,8 @@ export interface FileRouteTypes {
     | '/app/servicos'
     | '/p/$slug'
     | '/app/'
+    | '/api/public/stripe/platform-webhook'
+    | '/api/public/stripe/webhook'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -210,6 +235,8 @@ export interface RootRouteChildren {
   AppServicosRoute: typeof AppServicosRoute
   PSlugRoute: typeof PSlugRoute
   AppIndexRoute: typeof AppIndexRoute
+  ApiPublicStripePlatformWebhookRoute: typeof ApiPublicStripePlatformWebhookRoute
+  ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -312,6 +339,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/stripe/platform-webhook': {
+      id: '/api/public/stripe/platform-webhook'
+      path: '/api/public/stripe/platform-webhook'
+      fullPath: '/api/public/stripe/platform-webhook'
+      preLoaderRoute: typeof ApiPublicStripePlatformWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/stripe/webhook': {
+      id: '/api/public/stripe/webhook'
+      path: '/api/public/stripe/webhook'
+      fullPath: '/api/public/stripe/webhook'
+      preLoaderRoute: typeof ApiPublicStripeWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -330,6 +371,8 @@ const rootRouteChildren: RootRouteChildren = {
   AppServicosRoute: AppServicosRoute,
   PSlugRoute: PSlugRoute,
   AppIndexRoute: AppIndexRoute,
+  ApiPublicStripePlatformWebhookRoute: ApiPublicStripePlatformWebhookRoute,
+  ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

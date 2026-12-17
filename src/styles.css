@@ -976,3 +976,20 @@
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
+
+.subscription-progress {
+  appearance: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--muted);
+}
+.subscription-progress::-webkit-progress-bar {
+  background: var(--muted);
+}
+.subscription-progress::-webkit-progress-value {
+  background: var(--primary);
+}
+.subscription-progress::-moz-progress-bar {
+  background: var(--primary);
+}

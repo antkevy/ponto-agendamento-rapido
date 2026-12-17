@@ -1,3 +1,4 @@
+import { privatePageMetadata } from "@/lib/page-metadata";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -19,7 +20,11 @@ import { StripeConnectSettings } from "@/components/stripe-connect-settings";
 import type { ProfessionalTheme } from "@/lib/appearance";
 
 export const Route = createFileRoute("/app/configuracoes")({
-  head: () => ({ meta: [{ title: "Configurações — Agendaí" }] }),
+  head: () =>
+    privatePageMetadata(
+      "Configurações — Agendaí",
+      "Gerencie a identidade visual, segurança e conexão Stripe do seu estabelecimento no Agendaí.",
+    ),
   component: Page,
 });
 

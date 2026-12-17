@@ -7,7 +7,7 @@
  * valida e consome o benefício em uma única transação.
  */
 
-import { StripeBillingError } from "./stripe-billing.server";
+import { reconcileProfessionalSubscriptions, StripeBillingError } from "./stripe-billing.server";
 import { verifyTurnstile } from "./turnstile";
 
 type ProfessionalRow = { id: string; slug: string; business_name: string };
@@ -223,6 +223,9 @@ export async function handleSubscriptionBenefits(request: Request): Promise<Resp
   const contact = requireContact(body.contact);
   const code = requireAccessCode(body.code);
   const pro = await professionalBySlug(slug);
+  // Atualiza o espelho local com o Stripe antes de consultar benefícios
+  // (compensa webhook de renovação não entregue). Nunca bloqueia a consulta.
+  await reconcileProfessionalSubscriptions(pro.id);
 
   const benefits = await callRpcList<BenefitRow>("get_subscription_benefits", {
     _professional_id: pro.id,
@@ -245,6 +248,25 @@ export async function handleSubscriptionBenefits(request: Request): Promise<Resp
   });
 }
 
+/** Painel de assinaturas do cliente: contato + código validados no banco. */
+export async function handleClientSubscriptions(request: Request): Promise<Response> {
+  const url = new URL(request.url);
+  requirePost(request, url);
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!body) throw new StripeBillingError(400, "Requisição inválida.");
+  const contact = requireContact(body.contact);
+  const code = requireAccessCode(body.code);
+  const items = await callRpcList<unknown>("client_subscription_dashboard", {
+    _contact: contact,
+    _code: code,
+  }).catch(() => {
+    throw new StripeBillingError(500, "Não foi possível consultar suas assinaturas.");
+  });
+  // A RPC retorna um array JSON único; PostgREST pode entregá-lo já como lista.
+  const list = items.length === 1 && Array.isArray(items[0]) ? (items[0] as unknown[]) : items;
+  return jsonResponse({ items: list });
+}
+
 /** Grava agendamento e consumo da utilização na mesma transação. */
 export async function handleSubscriptionBooking(request: Request): Promise<Response> {
   const url = new URL(request.url);
@@ -256,6 +278,9 @@ export async function handleSubscriptionBooking(request: Request): Promise<Respo
   const contact = requireContact(body.contact);
   const code = requireAccessCode(body.code);
   const pro = await professionalBySlug(slug);
+  // Mesma reconciliação da consulta de benefícios: o consumo exige período e
+  // status atualizados no banco.
+  await reconcileProfessionalSubscriptions(pro.id);
 
   const captchaToken = typeof body.captchaToken === "string" ? body.captchaToken : "";
   const captchaRequired = import.meta.env.PROD || env("NODE_ENV") === "production";

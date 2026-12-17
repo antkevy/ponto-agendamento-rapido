@@ -1,114 +1,84 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { CreditCard, ExternalLink, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { SubscriptionCard } from "@/components/subscription-card";
+import type { SubscriptionView } from "@/lib/subscription-model";
 import { openCustomerPortal } from "@/lib/stripe-api";
-import { formatBRL } from "@/lib/booking";
 
-type SubscriptionRow = {
-  id: string;
-  professional_id: string;
-  professional_business_name: string;
-  professional_slug: string;
-  plan_name: string;
-  plan_price_cents: number;
-  plan_periodicity: string;
-  status: string;
-  current_period_start: string | null;
-  current_period_end: string | null;
-  cancel_at: string | null;
-  client_name: string;
-};
-
-const STATUS_LABEL: Record<string, string> = {
-  incomplete: "Aguardando pagamento",
-  trialing: "Período de teste",
-  active: "Ativa",
-  past_due: "Pagamento pendente",
-  canceled: "Cancelada",
-  unpaid: "Não paga",
-  incomplete_expired: "Expirada",
-};
-
-/** Assinaturas do cliente final, com link para o portal do Stripe.
- *
- * `professionalId` é o contexto do estabelecimento da página (?pro=slug),
- * resolvido no servidor: sem ele a RPC não consulta nada (sem varredura global
- * por contato+código). O portal também valida contato + código + titularidade.
- */
-export function ClientSubscriptions({
-  contact,
-  code,
-  professionalId,
-}: {
-  contact: string;
-  code: string;
-  professionalId: string;
-}) {
-  const { data, isFetching } = useQuery({
-    queryKey: ["client-subscriptions", contact, code, professionalId],
-    enabled: !!contact && !!professionalId && /^\d{6}$/.test(code),
+/** Contact + access code validated by the existing rate-limited lookup in SQL. */
+export function ClientSubscriptions({ contact, code }: { contact: string; code: string }) {
+  const query = useQuery({
+    queryKey: ["client-subscriptions", contact, code],
+    enabled: !!contact && /^\d{6}$/.test(code),
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("lookup_client_subscriptions", {
-        _contact: contact,
-        _code: code,
-        _professional_id: professionalId,
+      const response = await fetch("/api/subscriptions/mine", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ contact, code }),
       });
-      if (error) throw error;
-      return (data ?? []) as SubscriptionRow[];
+      const payload = (await response.json().catch(() => ({}))) as {
+        items?: SubscriptionView[];
+        error?: string;
+      };
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Não foi possível consultar suas assinaturas.");
+      }
+      return { missing: false, items: payload.items ?? [] };
     },
-    retry: 1,
+    retry: false,
   });
-
   const portal = useMutation({
     mutationFn: (subscriptionId: string) =>
-      openCustomerPortal({ subscription_id: subscriptionId, code, contact }),
+      openCustomerPortal({ subscription_id: subscriptionId, code }),
     onSuccess: ({ url }) => {
       window.location.href = url;
     },
     onError: (error: Error) => toast.error(error.message),
   });
-
-  if (!isFetching && (!data || data.length === 0)) return null;
-
+  if (!contact || !/^\d{6}$/.test(code)) return null;
+  if (query.data && !query.data.missing && query.data.items.length === 0) return null;
   return (
-    <section className="mt-8 space-y-3">
-      <h2 className="text-xl font-bold tracking-tight text-foreground inline-flex items-center gap-2">
-        <CreditCard className="h-5 w-5" /> Minhas assinaturas
+    <section className="mt-8 space-y-4">
+      <h2 className="text-xl font-bold text-foreground inline-flex items-center gap-2">
+        <CreditCard className="h-5 w-5" />
+        Minhas assinaturas
       </h2>
-      {isFetching ? (
+      {query.isPending ? (
         <div className="skeleton h-20" />
+      ) : query.isError ? (
+        <div role="alert" className="space-y-2">
+          <p className="text-sm text-muted-foreground">{query.error.message}</p>
+          <Button variant="outline" className="min-h-11" onClick={() => query.refetch()}>
+            Tentar novamente
+          </Button>
+        </div>
+      ) : query.data?.missing ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          A consulta de assinaturas ainda não está disponível.
+        </p>
       ) : (
-        data!.map((sub) => (
-          <div
-            key={sub.id}
-            className="card-elevated p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
-          >
-            <div className="min-w-0">
-              <p className="font-semibold truncate">
-                {sub.plan_name} · {sub.professional_business_name}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {formatBRL(sub.plan_price_cents)} · {STATUS_LABEL[sub.status] ?? sub.status}
-                {sub.current_period_end &&
-                  ` · renova em ${new Date(sub.current_period_end).toLocaleDateString("pt-BR")}`}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => portal.mutate(sub.id)}
-              disabled={portal.isPending}
-              className="btn-pill-outline inline-flex items-center justify-center gap-2 min-h-[44px] disabled:opacity-60"
-            >
-              {portal.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <ExternalLink className="h-4 w-4" />
-              )}
-              Gerenciar assinatura
-            </button>
-          </div>
-        ))
+        <div className="grid gap-4 sm:grid-cols-2">
+          {(query.data?.items ?? []).map((sub) => (
+            <SubscriptionCard
+              key={sub.id}
+              subscription={sub}
+              customer
+              action={
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full min-h-11"
+                  onClick={() => portal.mutate(sub.id)}
+                  disabled={portal.isPending}
+                >
+                  {portal.isPending ? <Loader2 className="animate-spin" /> : <ExternalLink />}
+                  Gerenciar assinatura
+                </Button>
+              }
+            />
+          ))}
+        </div>
       )}
     </section>
   );

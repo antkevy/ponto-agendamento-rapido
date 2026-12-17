@@ -1,3 +1,4 @@
+import { privatePageMetadata } from "@/lib/page-metadata";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useMemo, useState } from "react";
@@ -50,7 +51,11 @@ const PeriodCalendar = lazy(() =>
 );
 
 export const Route = createFileRoute("/app/faturamento")({
-  head: () => ({ meta: [{ title: "Faturamento — Agendaí" }] }),
+  head: () =>
+    privatePageMetadata(
+      "Faturamento — Agendaí",
+      "Acompanhe receitas avulsas, receitas recorrentes e comissões do seu estabelecimento no Agendaí.",
+    ),
   component: Page,
 });
 
@@ -554,8 +559,6 @@ function Page() {
           result = fallback as typeof result;
         }
         if (result.error) throw result.error;
-        // Tipos gerados ainda não têm as colunas de billing (migração Stripe
-        // não aplicada): o valor real segue ApptRow; só o cast precisa disso.
         const page = (result.data ?? []) as unknown as ApptRow[];
         appts.push(...page);
         if (page.length < PAGE) break;

@@ -1,3 +1,4 @@
+import { privatePageMetadata } from "@/lib/page-metadata";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -28,7 +29,11 @@ import { StatCard } from "@/components/ui/stat-card";
 const COLORS = ["#0284C7", "#16A34A", "#DC2626", "#F59E0B", "#8B5CF6", "#EC4899", "#14B8A6"];
 
 export const Route = createFileRoute("/app/")({
-  head: () => ({ meta: [{ title: "Painel — Agendaí" }] }),
+  head: () =>
+    privatePageMetadata(
+      "Painel — Agendaí",
+      "Acompanhe a agenda, os atendimentos e os indicadores do seu estabelecimento no Agendaí.",
+    ),
   component: Dashboard,
 });
 

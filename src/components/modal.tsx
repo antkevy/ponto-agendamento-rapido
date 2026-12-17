@@ -84,7 +84,9 @@ export function Modal({
         aria-label={ariaLabel}
         tabIndex={-1}
         className={cn(
-          "bg-background w-full sm:rounded-2xl p-5 sm:p-6 h-[100dvh] sm:h-auto sm:my-8 overflow-y-auto focus:outline-none",
+          // Mobile: tela cheia com scroll interno. Desktop: limita à viewport
+          // (menos as margens) para o grid centralizado nunca cortar o topo.
+          "bg-background w-full sm:rounded-2xl p-5 sm:p-6 h-[100dvh] sm:h-auto sm:max-h-[calc(100dvh-4rem)] sm:my-8 overflow-y-auto focus:outline-none",
           size === "md" && "sm:max-w-md",
           size === "lg" && "sm:max-w-xl",
           size === "xl" && "sm:max-w-3xl lg:max-w-4xl lg:h-[min(88vh,760px)] lg:overflow-hidden",

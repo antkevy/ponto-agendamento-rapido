@@ -1,11 +1,15 @@
 /**
- * Converte uma signed URL do Supabase Storage em uma URL de render otimizada
- * (/storage/v1/render/image/public/...), com resize, qualidade e conversão
- * automática para webp (via cache de CDN). Requer que o bucket seja público
- * (migração 20260806100000_make_brand_assets_public.sql).
+ * Normaliza URLs de imagem do Supabase Storage para exibição.
  *
- * Retorna a URL original quando não é uma signed URL do Supabase, para que
- * URLs já públicas ou externas continuem funcionando sem alteração.
+ * O bucket brand-assets é público (migração 20260806100000), então usamos
+ * /storage/v1/object/public/... diretamente. A transformação de imagem
+ * (/storage/v1/render/image/...) é um recurso pago do Supabase e pode não
+ * estar habilitada no projeto (403 FeatureNotEnabled): quando isso acontece
+ * o <img> recebe um JSON de erro no lugar da imagem. Por isso não usamos mais
+ * a transformação; `width`/`quality` ficam na assinatura para não alterar
+ * todos os chamadores e permitir reativá-la no futuro.
+ *
+ * URLs de buckets privados (ou não reconhecidas) são devolvidas intactas.
  */
 export function optimizedImageUrl(
   url: string | null | undefined,
@@ -13,12 +17,16 @@ export function optimizedImageUrl(
   quality = 75,
 ): string | null {
   if (!url) return null;
+  // Sem transformação de imagem: parâmetros mantidos por compatibilidade.
+  void width;
+  void quality;
   const withoutQuery = url.split("?")[0];
   const marker = "/storage/v1/object/sign/";
   const idx = withoutQuery.indexOf(marker);
   if (idx === -1) return url;
-  const renderBase = withoutQuery.replace(marker, "/storage/v1/render/image/public/");
-  return `${renderBase}?width=${width}&quality=${quality}`;
+  // Só o brand-assets é público; buckets privados continuam com a signed URL.
+  if (!withoutQuery.slice(idx + marker.length).startsWith("brand-assets/")) return url;
+  return withoutQuery.replace(marker, "/storage/v1/object/public/");
 }
 
 /** Extrai o caminho do arquivo no bucket a partir de uma URL (assinada ou pública). */

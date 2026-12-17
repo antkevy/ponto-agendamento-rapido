@@ -103,12 +103,11 @@ function Page() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from(db.profissionais)
-        .select("id, business_name, logo_url, description, brand_color, theme_colors")
+        .select("business_name, logo_url, description, brand_color, theme_colors")
         .eq("slug", proSlug!)
         .maybeSingle();
       if (error) throw error;
       return data as {
-        id: string;
         business_name: string | null;
         logo_url: string | null;
         description: string | null;
@@ -358,13 +357,7 @@ function Page() {
           />
         )}
 
-        {submitted && proTheme?.id && (
-          <ClientSubscriptions
-            contact={submitted}
-            code={submittedCode}
-            professionalId={proTheme.id}
-          />
-        )}
+        {submitted && <ClientSubscriptions contact={submitted} code={submittedCode} />}
       </main>
 
       {rescheduling && (

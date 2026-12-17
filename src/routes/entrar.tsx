@@ -69,6 +69,25 @@ function SignIn() {
     return () => subscription.subscription.unsubscribe();
   }, []);
 
+  // Retoma a etapa do MFA se a aba foi recarregada/descartada no meio do login:
+  // a sessão aal1 continua válida, só falta o código (reenviado pelo autofill).
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (!active || aal?.nextLevel !== "aal2" || aal.currentLevel === "aal2") return;
+      const { data: list } = await supabase.auth.mfa.listFactors();
+      const factor = list?.all.find((f) => f.factor_type === "totp" && f.status === "verified");
+      if (active && factor) {
+        setMfaFactorId(factor.id);
+        setMode("mfa");
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   function finishReset() {
     sessionStorage.removeItem("agendai_recovering");
     setMode("signin");

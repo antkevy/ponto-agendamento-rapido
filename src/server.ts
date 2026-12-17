@@ -20,9 +20,11 @@ import {
   StripeBillingError,
 } from "./lib/stripe-billing.server";
 import {
+  handleClientSubscriptions,
   handleSubscriptionBenefits,
   handleSubscriptionBooking,
 } from "./lib/subscription-booking.server";
+import { handleTeamInvite, TeamError } from "./lib/team.server";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -179,8 +181,13 @@ async function handleTurnstileVerify(request: Request, ctx: unknown): Promise<Re
  */
 async function handlePasswordCheck(request: Request): Promise<Response> {
   const url = new URL(request.url);
+  // Só serve a própria página do app: exige origem ou referência do mesmo site.
   const origin = request.headers.get("origin");
-  if (origin && origin !== url.origin) return jsonResponse({ suffixes: [] }, 403);
+  const referer = request.headers.get("referer");
+  const sameSite =
+    origin === url.origin ||
+    (!origin && !!referer && URL.canParse(referer) && new URL(referer).origin === url.origin);
+  if (!sameSite) return jsonResponse({ suffixes: [] }, 403);
   if (request.method !== "GET") return jsonResponse({ suffixes: [] }, 405);
 
   const prefix = (url.searchParams.get("prefix") ?? "").toUpperCase();
@@ -208,6 +215,31 @@ async function handlePasswordCheck(request: Request): Promise<Response> {
   }
 }
 
+/** Rotas internas da equipe (convite para a agenda compartilhada). */
+async function dispatchTeamRoute(request: Request, pathname: string): Promise<Response> {
+  try {
+    switch (pathname) {
+      case "/api/team/invite":
+        return await handleTeamInvite(request);
+      default:
+        return jsonResponse({ error: "not_found" }, 404);
+    }
+  } catch (error) {
+    const known = error instanceof TeamError;
+    const status = known ? error.status : 500;
+    console.error("[team]", pathname, error);
+    return jsonResponse(
+      {
+        error:
+          known && status < 500
+            ? error.message
+            : "Serviço temporariamente indisponível. Tente novamente em instantes.",
+      },
+      status,
+    );
+  }
+}
+
 async function dispatchStripeRoute(request: Request, pathname: string): Promise<Response> {
   try {
     switch (pathname) {
@@ -225,23 +257,25 @@ async function dispatchStripeRoute(request: Request, pathname: string): Promise<
         return await handleStripePortalSession(request);
       case "/api/stripe/checkout-status":
         return await handleStripeCheckoutStatus(request);
+      case "/api/public/stripe/webhook":
       case "/api/stripe/webhook":
         return await handleStripeWebhook(request);
+      case "/api/public/stripe/platform-webhook":
       case "/api/stripe/platform-webhook":
         return await handleStripePlatformWebhook(request);
       case "/api/subscriptions/benefits":
         return await handleSubscriptionBenefits(request);
       case "/api/subscriptions/book":
         return await handleSubscriptionBooking(request);
+      case "/api/subscriptions/mine":
+        return await handleClientSubscriptions(request);
       default:
         return jsonResponse({ error: "not_found" }, 404);
     }
   } catch (error) {
     const known = error instanceof StripeBillingError;
     const status = known ? error.status : 500;
-    // Mensagem truncada, sem objeto/stack: erros de REST/SDK não devem
-    // despejar valores (telefone, e-mail) nos logs de aplicação.
-    console.error("[stripe]", pathname, status, (error as Error)?.message?.slice(0, 200) ?? "");
+    console.error("[stripe]", pathname, error);
     // Nunca devolve detalhe interno. 5xx recebe mensagem genérica e clara.
     const message =
       status >= 500
@@ -271,6 +305,8 @@ export default {
       // o limitador por IP do Worker (Stripe dispara de vários IPs). Há um
       // endpoint por escopo: contas conectadas e conta da plataforma.
       if (
+        url.pathname === "/api/public/stripe/webhook" ||
+        url.pathname === "/api/public/stripe/platform-webhook" ||
         url.pathname === "/api/stripe/webhook" ||
         url.pathname === "/api/stripe/platform-webhook"
       ) {
@@ -325,6 +361,10 @@ export default {
         url.pathname.startsWith("/api/subscriptions/")
       ) {
         return withSecurityHeaders(await dispatchStripeRoute(request, url.pathname));
+      }
+
+      if (url.pathname.startsWith("/api/team/")) {
+        return withSecurityHeaders(await dispatchTeamRoute(request, url.pathname));
       }
 
       if (url.pathname === "/api/turnstile-verify") {

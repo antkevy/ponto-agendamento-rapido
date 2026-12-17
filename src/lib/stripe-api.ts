@@ -57,6 +57,8 @@ export function startPlanCheckout(body: {
   name: string;
   phone: string;
   email?: string;
+  /** Obrigatório quando o WhatsApp já pertence a um cliente do estabelecimento. */
+  code?: string;
 }): Promise<{ url: string; sessionId: string }> {
   return post("/api/stripe/checkout", body);
 }
@@ -64,8 +66,6 @@ export function startPlanCheckout(body: {
 export function openCustomerPortal(body: {
   subscription_id: string;
   code: string;
-  /** Contato do cliente (telefone ou e-mail), validado junto com o código. */
-  contact: string;
 }): Promise<{ url: string }> {
   return post("/api/stripe/portal", body);
 }
@@ -75,6 +75,8 @@ export type CheckoutStatus = {
   paymentStatus: string;
   usageAllowed: boolean;
   currentPeriodEnd: string | null;
+  /** Só é retornado para um cliente novo, após pagamento confirmado. */
+  accessCode: string | null;
 };
 
 /**
