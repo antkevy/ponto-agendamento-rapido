@@ -746,6 +746,40 @@ async function claimCheckoutNonce(
   return { subscription: current, nonce: current.checkout_nonce };
 }
 
+/**
+ * Cancela (ao fim do período pago) a assinatura de um cliente do estabelecimento.
+ * O dono pode fazer isso pelo painel quando o cliente desiste do plano.
+ */
+export async function handleStripeSubscriptionCancel(request: Request): Promise<Response> {
+  if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
+  assertSameOrigin(request);
+  const pro = await authenticatedProfessional(request);
+  const account = requireAccountForPro(await getAccountForPro(pro.id));
+  const body = await readJson(request);
+  const subscriptionId = body.subscription_id;
+  if (typeof subscriptionId !== "string" || !/^[0-9a-f-]{36}$/i.test(subscriptionId)) {
+    throw new StripeBillingError(400, "Assinatura inválida.");
+  }
+  const row = await restOne<SubscriptionRow>("customer_subscriptions", {
+    select: SUBSCRIPTION_SELECT,
+    id: `eq.${subscriptionId}`,
+    professional_id: `eq.${pro.id}`,
+  });
+  if (!row?.stripe_subscription_id) {
+    throw new StripeBillingError(404, "Assinatura não encontrada.");
+  }
+  const stripe = await getStripe();
+  // Não cancela na hora: o cliente mantém o acesso até o fim do período pago.
+  const current = await stripe.subscriptions.update(
+    row.stripe_subscription_id,
+    { cancel_at_period_end: true },
+    { stripeAccount: account.stripe_account_id },
+  );
+  const cancelAt = unixToIso(current.cancel_at ?? periodFromSubscription(current).end);
+  await updateRow("customer_subscriptions", row.id, { cancel_at: cancelAt });
+  return jsonResponse({ ok: true, cancelAt });
+}
+
 export async function handleStripeCheckout(request: Request): Promise<Response> {
   if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
   assertSameOrigin(request);

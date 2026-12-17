@@ -15,6 +15,7 @@ import {
   handleStripePortalSession,
   handleStripePlatformWebhook,
   handleStripePublishPlans,
+  handleStripeSubscriptionCancel,
   handleStripeWebhook,
   stripeConfigStatus,
   StripeBillingError,
@@ -251,6 +252,8 @@ async function dispatchStripeRoute(request: Request, pathname: string): Promise<
         return await handleStripeFeeUpdate(request);
       case "/api/stripe/plans/publish":
         return await handleStripePublishPlans(request);
+      case "/api/stripe/subscriptions/cancel":
+        return await handleStripeSubscriptionCancel(request);
       case "/api/stripe/checkout":
         return await handleStripeCheckout(request);
       case "/api/stripe/portal":

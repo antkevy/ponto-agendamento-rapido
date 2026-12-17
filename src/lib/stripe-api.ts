@@ -70,6 +70,13 @@ export function openCustomerPortal(body: {
   return post("/api/stripe/portal", body);
 }
 
+/** Cancela a assinatura do cliente ao fim do período pago (ação do estabelecimento). */
+export function cancelPlanSubscription(body: {
+  subscription_id: string;
+}): Promise<{ ok: true; cancelAt: string | null }> {
+  return post("/api/stripe/subscriptions/cancel", body);
+}
+
 export type CheckoutStatus = {
   status: string;
   paymentStatus: string;

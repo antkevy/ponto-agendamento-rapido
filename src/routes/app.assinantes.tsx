@@ -1,13 +1,25 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, CreditCard, Search, Users, CalendarClock } from "lucide-react";
+import {
+  Ban,
+  ChevronLeft,
+  ChevronRight,
+  CreditCard,
+  MessageCircle,
+  Search,
+  Users,
+  CalendarClock,
+} from "lucide-react";
+import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { SubscriptionCard } from "@/components/subscription-card";
+import { supabase } from "@/integrations/supabase/client";
 import { useMyProfessional } from "@/hooks/use-my-professional";
 import { isMissingSchemaError, preparedRpc } from "@/lib/untyped-db";
-import type { SubscriptionDashboard } from "@/lib/subscription-model";
+import type { SubscriptionDashboard, SubscriptionView } from "@/lib/subscription-model";
+import { cancelPlanSubscription } from "@/lib/stripe-api";
 import { formatBRL } from "@/lib/booking";
 
 export const Route = createFileRoute("/app/assinantes")({
@@ -64,6 +76,34 @@ function Page() {
     retry: false,
   });
   const dashboard = query.data && !query.data.missing ? query.data.dashboard : null;
+  const qc = useQueryClient();
+
+  // Códigos de acesso para o balcão reenviar ao cliente (o dono pode ler).
+  const phones = (dashboard?.items ?? []).map((s) => s.client_phone).filter(Boolean);
+  const accessCodes = useQuery({
+    queryKey: ["client-access-codes", pro?.id, phones.join(",")],
+    enabled: !!pro?.id && phones.length > 0,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("clientes")
+        .select("phone,access_code")
+        .eq("professional_id", pro!.id)
+        .in("phone", phones);
+      if (error) throw error;
+      return new Map((data ?? []).map((row) => [row.phone, row.access_code]));
+    },
+  });
+
+  const cancel = useMutation({
+    mutationFn: (subscriptionId: string) =>
+      cancelPlanSubscription({ subscription_id: subscriptionId }),
+    onSuccess: () => {
+      toast.success("Cancelamento agendado para o fim do período.");
+      qc.invalidateQueries({ queryKey: ["owner-subscription-dashboard"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
   return (
     <AppShell title="Assinantes">
       <div className="space-y-5">
@@ -152,7 +192,26 @@ function Page() {
               ) : (
                 <div className="grid gap-4 lg:grid-cols-2">
                   {dashboard.items.map((sub) => (
-                    <SubscriptionCard key={sub.id} subscription={sub} />
+                    <SubscriptionCard
+                      key={sub.id}
+                      subscription={sub}
+                      action={
+                        <SubscriptionActions
+                          subscription={sub}
+                          accessCode={accessCodes.data?.get(sub.client_phone) ?? null}
+                          cancelPending={cancel.isPending}
+                          onCancel={() => {
+                            if (
+                              confirm(
+                                `Cancelar o plano de ${sub.client_name}? O acesso continua até o fim do período pago.`,
+                              )
+                            ) {
+                              cancel.mutate(sub.id);
+                            }
+                          }}
+                        />
+                      }
+                    />
                   ))}
                 </div>
               )}
@@ -184,6 +243,55 @@ function Page() {
     </AppShell>
   );
 }
+/** Ações de balcão: reenviar o código e cancelar o plano do cliente. */
+function SubscriptionActions({
+  subscription,
+  accessCode,
+  cancelPending,
+  onCancel,
+}: {
+  subscription: SubscriptionView;
+  accessCode: string | null;
+  cancelPending: boolean;
+  onCancel: () => void;
+}) {
+  const digits = subscription.client_phone.replace(/\D/g, "");
+  const waPhone = digits.startsWith("55") ? digits : `55${digits}`;
+  const message = `Olá ${subscription.client_name}! Seu código de acesso do Agendaí é ${
+    accessCode ?? "(sem código)"
+  }. Use ele com seu WhatsApp para ver seus benefícios e agendamentos.`;
+  const alreadyScheduled = !!subscription.cancel_at || subscription.status === "canceled";
+
+  return (
+    <div className="border-t border-border pt-3 space-y-2">
+      <p className="text-xs">
+        Código de acesso do cliente:{" "}
+        <strong className="font-mono tracking-widest">{accessCode ?? "não cadastrado"}</strong>
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button asChild variant="outline" className="min-h-11">
+          <a
+            href={`https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <MessageCircle className="h-4 w-4" /> Enviar código no WhatsApp
+          </a>
+        </Button>
+        <Button
+          variant="outline"
+          className="min-h-11 text-destructive"
+          disabled={alreadyScheduled || cancelPending}
+          onClick={onCancel}
+        >
+          <Ban className="h-4 w-4" />
+          {subscription.cancel_at ? "Cancelamento agendado" : "Cancelar plano"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function Stat({ icon: Icon, label, value }: { icon: typeof Users; label: string; value: string }) {
   return (
     <div className="border border-border rounded-lg bg-card p-3 sm:p-4 min-w-0">

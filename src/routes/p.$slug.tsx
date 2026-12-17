@@ -36,6 +36,7 @@ import { Turnstile } from "@/components/turnstile";
 import { publicRuntimeEnv } from "@/lib/runtime-env";
 import { copyText } from "@/lib/clipboard";
 import { clearDraft } from "@/lib/draft";
+import { clearBenefitAccess, loadBenefitAccess, saveBenefitAccess } from "@/lib/benefit-access";
 import { useDraft } from "@/hooks/use-draft";
 import { isValidPhoneBR } from "@/lib/phone";
 import {
@@ -286,9 +287,11 @@ function BookingPage() {
   // Plano sendo assinado agora (checkout direto, sem precisar agendar um serviço).
   const [subscribePlan, setSubscribePlan] = useState<Plano | null>(null);
   // Identificação do assinante na etapa de serviços (usar benefício do plano).
-  const [benefitsOpen, setBenefitsOpen] = useState(false);
-  const [benefitPhone, setBenefitPhone] = useState("");
-  const [benefitCode, setBenefitCode] = useState("");
+  // O último acesso usado no aparelho vem preenchido: ninguém lembra o código.
+  const savedAccess = useMemo(() => loadBenefitAccess(), []);
+  const [benefitsOpen, setBenefitsOpen] = useState(!!savedAccess);
+  const [benefitPhone, setBenefitPhone] = useState(savedAccess?.phone ?? "");
+  const [benefitCode, setBenefitCode] = useState(savedAccess?.code ?? "");
   const [selectedBenefitKey, setSelectedBenefitKey] = useState<string | null>(null);
   const [serviceView, setServiceView] = useState<ViewMode>("grid");
   const [detailService, setDetailService] = useState<Service | null>(null);
@@ -425,6 +428,19 @@ function BookingPage() {
       setSelectedBenefitKey(null);
     }
   }, [benefits, selectedBenefitKey]);
+
+  // Só guarda o acesso quando o servidor confirmou benefícios (código válido).
+  useEffect(() => {
+    if (benefits.length > 0) saveBenefitAccess({ phone: benefitPhone, code: benefitCode });
+  }, [benefits.length, benefitPhone, benefitCode]);
+
+  function forgetBenefitAccess() {
+    clearBenefitAccess();
+    setBenefitPhone("");
+    setBenefitCode("");
+    setSelectedBenefitKey(null);
+    setBenefitsOpen(false);
+  }
 
   // Ao escolher o benefício, o serviço dele vira a única seleção do agendamento.
   useEffect(() => {
@@ -942,6 +958,15 @@ function BookingPage() {
                       para <strong>{selectedBenefit.serviceName}</strong>, sem cobrar o serviço
                       novamente.
                     </UINotice>
+                  )}
+                  {benefits.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={forgetBenefitAccess}
+                      className="text-xs underline text-muted-foreground hover:text-foreground"
+                    >
+                      Esquecer este acesso neste aparelho
+                    </button>
                   )}
                 </div>
               )}
