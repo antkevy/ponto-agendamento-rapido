@@ -1561,6 +1561,22 @@ export async function handleStripeCheckoutStatus(request: Request): Promise<Resp
     status = mapSubscriptionStatus(current.status);
     usageAllowed = current.status === "active" || current.status === "trialing";
     currentPeriodEnd = unixToIso(periodFromSubscription(current).end);
+    // Reconciliação no retorno do Checkout: se o webhook não chegou (atraso,
+    // entrega pendente), o espelho local não pode ficar preso em incomplete.
+    // Só promove incomplete -> ativo; nunca rebaixa estado vindo do webhook.
+    if (
+      subscription.status === "incomplete" &&
+      (current.status === "active" || current.status === "trialing")
+    ) {
+      const { start, end } = periodFromSubscription(current);
+      await updateRow("customer_subscriptions", subscription.id, {
+        stripe_subscription_id: stripeSubscriptionId,
+        status: mapSubscriptionStatus(current.status),
+        current_period_start: unixToIso(start),
+        current_period_end: unixToIso(end),
+        usage_allowed: true,
+      });
+    }
   }
 
   let accessCode: string | null = null;
