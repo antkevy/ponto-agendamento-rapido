@@ -1576,6 +1576,31 @@ export async function handleStripeCheckoutStatus(request: Request): Promise<Resp
         current_period_end: unixToIso(end),
         usage_allowed: true,
       });
+      // O webhook também abre o período do ciclo; se ele não chegou, o
+      // benefício do plano não teria onde ser consumido. Idempotente pela
+      // unique (subscription_id, period_start) e só quando não há período aberto.
+      const openPeriod = await restOne<{ id: string }>("subscription_periods", {
+        select: "id",
+        subscription_id: `eq.${subscription.id}`,
+        status: "eq.open",
+      });
+      if (!openPeriod && subscription.contracted_allowances) {
+        await rest(
+          "subscription_periods",
+          {},
+          {
+            method: "POST",
+            body: {
+              subscription_id: subscription.id,
+              period_start: unixToIso(start),
+              period_end: unixToIso(end),
+              status: "open",
+              allowances: subscription.contracted_allowances,
+            },
+            prefer: "return=minimal,resolution=ignore-duplicates",
+          },
+        );
+      }
     }
   }
 
