@@ -1278,7 +1278,7 @@ async function syncPeriod(stripe: Stripe, subscriptionId: string, accountId: str
     }
     await rest(
       "subscription_periods",
-      {},
+      { on_conflict: "subscription_id,period_start" },
       {
         method: "POST",
         prefer: "return=minimal,resolution=ignore-duplicates",
@@ -1556,7 +1556,7 @@ async function syncSubscriptionFromStripe(
   if (!openPeriod && subscription.contracted_allowances) {
     await rest(
       "subscription_periods",
-      {},
+      { on_conflict: "subscription_id,period_start" },
       {
         method: "POST",
         body: {
