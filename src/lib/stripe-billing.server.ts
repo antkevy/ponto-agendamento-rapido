@@ -963,7 +963,8 @@ export async function handleStripeCheckout(request: Request): Promise<Response> 
   const session = await stripe.checkout.sessions.create(
     {
       mode: "subscription",
-      ui_mode: "hosted",
+      // A API atual renomeou o modo hospedado: "hosted" foi descontinuado.
+      ui_mode: "hosted_page",
       customer_account: customerAccountId,
       client_reference_id: subscription.id,
       line_items: [{ price: plan.stripe_price_id, quantity: 1 }],
