@@ -7,7 +7,7 @@
  * valida e consome o benefício em uma única transação.
  */
 
-import { StripeBillingError } from "./stripe-billing.server";
+import { reconcileProfessionalSubscriptions, StripeBillingError } from "./stripe-billing.server";
 import { verifyTurnstile } from "./turnstile";
 
 type ProfessionalRow = { id: string; slug: string; business_name: string };
@@ -223,6 +223,9 @@ export async function handleSubscriptionBenefits(request: Request): Promise<Resp
   const contact = requireContact(body.contact);
   const code = requireAccessCode(body.code);
   const pro = await professionalBySlug(slug);
+  // Atualiza o espelho local com o Stripe antes de consultar benefícios
+  // (compensa webhook de renovação não entregue). Nunca bloqueia a consulta.
+  await reconcileProfessionalSubscriptions(pro.id);
 
   const benefits = await callRpcList<BenefitRow>("get_subscription_benefits", {
     _professional_id: pro.id,
@@ -275,6 +278,9 @@ export async function handleSubscriptionBooking(request: Request): Promise<Respo
   const contact = requireContact(body.contact);
   const code = requireAccessCode(body.code);
   const pro = await professionalBySlug(slug);
+  // Mesma reconciliação da consulta de benefícios: o consumo exige período e
+  // status atualizados no banco.
+  await reconcileProfessionalSubscriptions(pro.id);
 
   const captchaToken = typeof body.captchaToken === "string" ? body.captchaToken : "";
   const captchaRequired = import.meta.env.PROD || env("NODE_ENV") === "production";

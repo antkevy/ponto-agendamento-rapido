@@ -1514,6 +1514,97 @@ async function processStripeEvent(stripe: Stripe, event: Stripe.Event): Promise<
 // Retorno do Checkout: o estado real vem do Stripe, nunca da URL
 // ---------------------------------------------------------------------------
 
+/**
+ * Espelha no banco o estado real de uma assinatura do Stripe.
+ *
+ * Conservador: só grava quando o Stripe diz ativa/trial; nunca rebaixa um
+ * estado (past_due/canceled) que o webhook possa ter gravado. Garante também
+ * o período aberto do ciclo atual, sem o qual o benefício do plano não pode
+ * ser consumido.
+ */
+async function syncSubscriptionFromStripe(
+  stripe: Stripe,
+  stripeAccountId: string,
+  subscription: SubscriptionRow,
+): Promise<{ status: string; usageAllowed: boolean; currentPeriodEnd: string | null } | null> {
+  if (!subscription.stripe_subscription_id) return null;
+  const current = await stripe.subscriptions.retrieve(
+    subscription.stripe_subscription_id,
+    undefined,
+    { stripeAccount: stripeAccountId },
+  );
+  const { start, end } = periodFromSubscription(current);
+  const status = mapSubscriptionStatus(current.status);
+  const usageAllowed = current.status === "active" || current.status === "trialing";
+  const currentPeriodEnd = unixToIso(end);
+  if (!usageAllowed) return { status, usageAllowed, currentPeriodEnd };
+
+  await updateRow("customer_subscriptions", subscription.id, {
+    stripe_subscription_id: subscription.stripe_subscription_id,
+    status,
+    current_period_start: unixToIso(start),
+    current_period_end: currentPeriodEnd,
+    usage_allowed: true,
+  });
+  // O webhook abre o período do ciclo; sem ele o benefício não teria onde ser
+  // consumido. Idempotente pela unique (subscription_id, period_start).
+  const openPeriod = await restOne<{ id: string }>("subscription_periods", {
+    select: "id",
+    subscription_id: `eq.${subscription.id}`,
+    status: "eq.open",
+  });
+  if (!openPeriod && subscription.contracted_allowances) {
+    await rest(
+      "subscription_periods",
+      {},
+      {
+        method: "POST",
+        body: {
+          subscription_id: subscription.id,
+          period_start: unixToIso(start),
+          period_end: unixToIso(end),
+          status: "open",
+          allowances: subscription.contracted_allowances,
+        },
+        prefer: "return=minimal,resolution=ignore-duplicates",
+      },
+    );
+  }
+  return { status, usageAllowed, currentPeriodEnd };
+}
+
+/**
+ * Reconcilia sob demanda as assinaturas do estabelecimento com o Stripe.
+ * Chamada nos endpoints que o assinante usa, para compensar webhooks não
+ * entregues (renovação/cancelamento). Nunca lança: falhar aqui não pode
+ * impedir o agendamento ou a consulta de benefícios.
+ */
+export async function reconcileProfessionalSubscriptions(professionalId: string): Promise<void> {
+  try {
+    const account = await getAccountForPro(professionalId);
+    if (!account?.charges_enabled) return;
+    const rows = await restList<SubscriptionRow>("customer_subscriptions", {
+      select: SUBSCRIPTION_SELECT,
+      professional_id: `eq.${professionalId}`,
+      status: "in.(incomplete,active,trialing,past_due)",
+      stripe_subscription_id: "not.is.null",
+      order: "created_at.desc",
+      limit: "20",
+    });
+    if (rows.length === 0) return;
+    const stripe = await getStripe();
+    for (const row of rows) {
+      try {
+        await syncSubscriptionFromStripe(stripe, account.stripe_account_id, row);
+      } catch {
+        console.warn("[stripe] reconcile_subscription_skipped");
+      }
+    }
+  } catch {
+    console.warn("[stripe] reconcile_subscriptions_skipped");
+  }
+}
+
 export async function handleStripeCheckoutStatus(request: Request): Promise<Response> {
   if (request.method !== "GET") return jsonResponse({ error: "method_not_allowed" }, 405);
   const url = new URL(request.url);
@@ -1555,52 +1646,17 @@ export async function handleStripeCheckoutStatus(request: Request): Promise<Resp
   let usageAllowed = Boolean(subscription.usage_allowed);
   let currentPeriodEnd: string | null = subscription.current_period_end ?? null;
   if (stripeSubscriptionId) {
-    const current = await stripe.subscriptions.retrieve(stripeSubscriptionId, undefined, {
-      stripeAccount: account.stripe_account_id,
-    });
-    status = mapSubscriptionStatus(current.status);
-    usageAllowed = current.status === "active" || current.status === "trialing";
-    currentPeriodEnd = unixToIso(periodFromSubscription(current).end);
-    // Reconciliação no retorno do Checkout: se o webhook não chegou (atraso,
-    // entrega pendente), o espelho local não pode ficar preso em incomplete.
-    // Só promove incomplete -> ativo; nunca rebaixa estado vindo do webhook.
-    if (
-      subscription.status === "incomplete" &&
-      (current.status === "active" || current.status === "trialing")
-    ) {
-      const { start, end } = periodFromSubscription(current);
-      await updateRow("customer_subscriptions", subscription.id, {
-        stripe_subscription_id: stripeSubscriptionId,
-        status: mapSubscriptionStatus(current.status),
-        current_period_start: unixToIso(start),
-        current_period_end: unixToIso(end),
-        usage_allowed: true,
-      });
-      // O webhook também abre o período do ciclo; se ele não chegou, o
-      // benefício do plano não teria onde ser consumido. Idempotente pela
-      // unique (subscription_id, period_start) e só quando não há período aberto.
-      const openPeriod = await restOne<{ id: string }>("subscription_periods", {
-        select: "id",
-        subscription_id: `eq.${subscription.id}`,
-        status: "eq.open",
-      });
-      if (!openPeriod && subscription.contracted_allowances) {
-        await rest(
-          "subscription_periods",
-          {},
-          {
-            method: "POST",
-            body: {
-              subscription_id: subscription.id,
-              period_start: unixToIso(start),
-              period_end: unixToIso(end),
-              status: "open",
-              allowances: subscription.contracted_allowances,
-            },
-            prefer: "return=minimal,resolution=ignore-duplicates",
-          },
-        );
-      }
+    // Reconcilia o espelho local com o estado real (ativa/atrasada) e garante
+    // o período do ciclo, mesmo se o webhook não chegou.
+    const synced = await syncSubscriptionFromStripe(
+      stripe,
+      account.stripe_account_id,
+      subscription,
+    );
+    if (synced) {
+      status = synced.status;
+      usageAllowed = synced.usageAllowed;
+      currentPeriodEnd = synced.currentPeriodEnd;
     }
   }
 
