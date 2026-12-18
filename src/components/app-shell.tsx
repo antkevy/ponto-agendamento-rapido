@@ -83,7 +83,7 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
     <button
       onClick={toggle}
       aria-label="Alternar tema"
-      className="p-2 min-h-[44px] min-w-[44px] grid place-items-center rounded-md hover:bg-muted text-foreground"
+      className="p-2 min-h-[44px] min-w-[44px] grid place-items-center rounded-md hover:bg-sidebar-accent hover:text-sidebar-accent-foreground text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
     >
       {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
     </button>
@@ -123,15 +123,15 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
         <aside
           id="sidebar-mobile"
           inert={isMobile && !open}
-          className={`dark fixed lg:sticky top-14 lg:top-0 inset-x-0 lg:inset-auto bottom-0 lg:bottom-auto z-30 lg:h-screen w-3/5 max-w-72 lg:w-64 overflow-y-auto border-r border-white/10 bg-sidebar text-sidebar-foreground shadow-2xl transition-transform duration-300 ease-in-out lg:translate-x-0 lg:pointer-events-auto ${open ? "translate-x-0" : "-translate-x-full pointer-events-none"}`}
+          className={`fixed lg:sticky top-14 lg:top-0 inset-x-0 lg:inset-auto bottom-0 lg:bottom-auto z-30 lg:h-screen w-3/5 max-w-72 lg:w-64 overflow-y-auto border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-2xl transition-transform duration-300 ease-in-out lg:translate-x-0 lg:pointer-events-auto ${open ? "translate-x-0" : "-translate-x-full pointer-events-none"}`}
         >
-          <div className="hidden lg:flex items-center justify-between h-20 px-6 border-b border-white/10">
+          <div className="hidden lg:flex items-center justify-between h-20 px-6 border-b border-sidebar-border">
             <BrandLogo to="/app" />
             {ThemeButton}
           </div>
 
           <nav className="p-3 space-y-1">
-            <p className="px-3 pb-1 pt-2 text-[10px] font-black uppercase tracking-[0.2em] text-sidebar-foreground/40">
+            <p className="px-3 pb-1 pt-2 text-[10px] font-black uppercase tracking-[0.2em] text-sidebar-foreground/60">
               Menu do painel
             </p>
             {links.map((l) => (
@@ -142,7 +142,7 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
                 onClick={() => setOpen(false)}
                 activeOptions={{ exact: l.exact }}
                 activeProps={{ "data-active": "true" } as never}
-                className="group flex items-center gap-3 px-3 py-2.5 rounded-xl border border-transparent text-sm font-semibold text-sidebar-foreground/70 hover:bg-white/5 hover:text-sidebar-foreground transition-all min-h-[44px] data-[active=true]:border-primary/20 data-[active=true]:bg-primary/15 data-[active=true]:text-primary"
+                className="group flex items-center gap-3 px-3 py-2.5 rounded-xl border border-transparent text-sm font-semibold text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring transition-all min-h-[44px] data-[active=true]:border-sidebar-primary/20 data-[active=true]:bg-sidebar-primary/15 data-[active=true]:text-sidebar-primary"
               >
                 <l.icon className="h-4 w-4 shrink-0" />
                 {l.label}
@@ -150,7 +150,7 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
             ))}
             <button
               onClick={handleSignOut}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-sidebar-foreground/60 hover:bg-white/5 hover:text-sidebar-foreground transition-all min-h-[44px]"
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring transition-all min-h-[44px]"
             >
               <LogOut className="h-4 w-4 shrink-0" />
               Sair
@@ -173,7 +173,7 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
       {/* Bottom tab bar (mobile) */}
       <nav
         aria-label="Navegação principal"
-        className="dark lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#08090b] pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_32px_rgba(0,0,0,0.5)] [transform:translateZ(0)]"
+        className="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-sidebar-border bg-sidebar text-sidebar-foreground pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_32px_rgba(0,0,0,0.12)] dark:shadow-[0_-8px_32px_rgba(0,0,0,0.5)] [transform:translateZ(0)]"
       >
         <div className="grid grid-cols-5">
           {links
@@ -188,9 +188,9 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
                 onClick={() => setOpen(false)}
                 activeOptions={{ exact: l.exact }}
                 activeProps={{ "data-active": "true" } as never}
-                className="group flex flex-col items-center justify-center gap-1 min-h-[56px] py-1.5 text-[10px] font-medium text-sidebar-foreground/60 data-[active=true]:text-primary"
+                className="group flex flex-col items-center justify-center gap-1 min-h-[56px] py-1.5 text-[10px] font-medium text-sidebar-foreground/60 data-[active=true]:text-sidebar-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring"
               >
-                <span className="grid place-items-center h-7 w-12 rounded-full transition-colors group-data-[active=true]:bg-primary/15">
+                <span className="grid place-items-center h-7 w-12 rounded-full transition-colors group-data-[active=true]:bg-sidebar-primary/15">
                   <l.icon className="h-[22px] w-[22px]" strokeWidth={2} />
                 </span>
                 {l.label}
@@ -200,7 +200,7 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
             variant="ghost"
             aria-label="Abrir demais páginas"
             onClick={() => setOpen(true)}
-            className="flex flex-col gap-1 min-h-14 h-auto py-1.5 text-[10px] text-sidebar-foreground/60 hover:bg-white/5 hover:text-sidebar-foreground rounded-none"
+            className="flex flex-col gap-1 min-h-14 h-auto py-1.5 text-[10px] text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring rounded-none"
           >
             <MoreHorizontal className="h-[22px] w-[22px]" />
             Mais
