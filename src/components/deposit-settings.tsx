@@ -109,7 +109,7 @@ export function DepositSettings() {
   );
 
   return (
-    <div className="card-elevated space-y-4 p-5">
+    <div id="config-sinal" className="card-elevated space-y-4 p-5 scroll-mt-24">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="inline-flex items-center gap-2 font-bold">

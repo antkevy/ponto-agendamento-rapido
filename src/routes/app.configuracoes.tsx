@@ -18,6 +18,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { SecuritySettings } from "@/components/security-settings";
 import { StripeConnectSettings } from "@/components/stripe-connect-settings";
 import { DepositSettings } from "@/components/deposit-settings";
+import { DepositHelp } from "@/components/deposit-help";
 import type { ProfessionalTheme } from "@/lib/appearance";
 
 export const Route = createFileRoute("/app/configuracoes")({
@@ -270,6 +271,7 @@ function Page() {
 
             <TabsContent value="pagamentos" className="space-y-6">
               <StripeConnectSettings />
+              <DepositHelp />
               <DepositSettings />
             </TabsContent>
 
