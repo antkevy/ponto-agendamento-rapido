@@ -2061,13 +2061,8 @@ function WhenStep({
       day.getDate(),
       pro.timezone,
     );
-    const ranges = [
-      ...(proBlocks ?? []),
-      ...(employee ? (empBlocks ?? []) : []),
-    ];
-    return ranges.some(
-      (b) => new Date(b.starts_at) <= start && new Date(b.ends_at) >= end,
-    );
+    const ranges = [...(proBlocks ?? []), ...(employee ? (empBlocks ?? []) : [])];
+    return ranges.some((b) => new Date(b.starts_at) <= start && new Date(b.ends_at) >= end);
   };
 
   const combinedBlocks = useMemo<Block[]>(() => {

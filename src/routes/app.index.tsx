@@ -387,10 +387,7 @@ function Dashboard() {
                       <div>
                         <p className="text-xs text-muted-foreground">Atendimentos</p>
                         <p className="text-xl font-black">{stats.monthCount}</p>
-                        <ComparisonBadge
-                          current={stats.monthCount}
-                          previous={stats.prevCount}
-                        />
+                        <ComparisonBadge current={stats.monthCount} previous={stats.prevCount} />
                       </div>
                     </div>
                   </div>

@@ -181,7 +181,7 @@ export function OnboardingWizard() {
                   ) : (
                     <Icon className="h-3.5 w-3.5 shrink-0" />
                   )}
-                  <span className="truncate">{s.short}</span>
+                  <span>{s.short}</span>
                 </button>
               </li>
             );
@@ -760,7 +760,7 @@ function ServicesStep({
               <li key={s.id} className="flex items-center justify-between gap-2 text-sm">
                 <span className="inline-flex min-w-0 items-center gap-1.5">
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--success)]" />
-                  <span className="truncate font-medium">{s.name}</span>
+                  <span className="font-medium">{s.name}</span>
                 </span>
                 <span className="shrink-0 text-muted-foreground">
                   {formatBRL(s.price_cents)} · {s.duration_minutes} min
@@ -937,7 +937,7 @@ function ProductsStep({
               <li key={p.id} className="flex items-center justify-between gap-2 text-sm">
                 <span className="inline-flex min-w-0 items-center gap-1.5">
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--success)]" />
-                  <span className="truncate font-medium">{p.name}</span>
+                  <span className="font-medium">{p.name}</span>
                 </span>
                 <span className="shrink-0 text-muted-foreground">{formatBRL(p.price_cents)}</span>
               </li>
@@ -1428,9 +1428,7 @@ function ReviewStep({
               </div>
               <ul className="mt-1.5 space-y-0.5 pl-6 text-sm text-muted-foreground">
                 {item.lines.map((line, i) => (
-                  <li key={i} className="truncate">
-                    {line}
-                  </li>
+                  <li key={i}>{line}</li>
                 ))}
               </ul>
             </div>
