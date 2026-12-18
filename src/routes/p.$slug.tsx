@@ -1971,6 +1971,7 @@ function WhenStep({
   const { data: proBlocks } = useQuery({
     queryKey: ["public-blocks", pro.id, monthStart.toISOString()],
     staleTime: 0,
+    refetchOnMount: "always",
     queryFn: async () => {
       const { data, error } = await supabase
         .from(db.bloqueios)
@@ -1986,6 +1987,7 @@ function WhenStep({
   const { data: empBlocks } = useQuery({
     queryKey: ["public-emp-blocks", employee?.id, monthStart.toISOString()],
     staleTime: 0,
+    refetchOnMount: "always",
     enabled: !!employee,
     queryFn: async () => {
       const { data, error } = await supabase
@@ -2002,6 +2004,8 @@ function WhenStep({
   const { data: busy, isLoading: loadingBusy } = useQuery({
     queryKey: ["public-busy", pro.id, employee?.id ?? "none", selectedDay?.toISOString()],
     enabled: !!selectedDay,
+    staleTime: 0,
+    refetchOnMount: "always",
     queryFn: async () => {
       const { start: from, end: to } = zonedDayBounds(
         selectedDay!.getFullYear(),
@@ -2045,6 +2049,25 @@ function WhenStep({
   const dayHasAvailability = (day: Date) => {
     if (!avail) return false;
     return avail.some((r) => r.weekday === weekdayInTimeZone(day, pro.timezone));
+  };
+
+  // Dia coberto por bloqueio (estabelecimento ou funcionário) não é
+  // selecionável: sem isso o cliente clicava e só então via zero horários,
+  // ou pior, horários livres se a consulta de bloqueios viesse vazia.
+  const dayFullyBlocked = (day: Date) => {
+    const { start, end } = zonedDayBounds(
+      day.getFullYear(),
+      day.getMonth() + 1,
+      day.getDate(),
+      pro.timezone,
+    );
+    const ranges = [
+      ...(proBlocks ?? []),
+      ...(employee ? (empBlocks ?? []) : []),
+    ];
+    return ranges.some(
+      (b) => new Date(b.starts_at) <= start && new Date(b.ends_at) >= end,
+    );
   };
 
   const combinedBlocks = useMemo<Block[]>(() => {
@@ -2136,7 +2159,7 @@ function WhenStep({
                 const pad = (n: number) => String(n).padStart(2, "0");
                 const key = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
                 const past = key < todayKey;
-                const canSelect = !past && dayHasAvailability(d);
+                const canSelect = !past && dayHasAvailability(d) && !dayFullyBlocked(d);
                 const selected =
                   selectedDay &&
                   key ===
