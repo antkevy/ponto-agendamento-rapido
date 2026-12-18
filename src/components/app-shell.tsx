@@ -162,7 +162,7 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
         >
           <div className="hidden lg:flex items-center justify-between h-20 px-6 border-b border-sidebar-border">
             <BrandLogo to="/app" />
-            {ThemeButton}
+            {ThemeSwitch}
           </div>
 
           <nav className="p-3 space-y-1">
