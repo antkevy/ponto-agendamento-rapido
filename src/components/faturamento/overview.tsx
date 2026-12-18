@@ -158,7 +158,7 @@ export function RevenueMedalsPill({
       to="/app/faturamento"
       aria-label={label}
       className={cn(
-        "block w-full min-w-0 rounded-3xl bg-primary px-5 py-4 text-left text-primary-foreground shadow-[var(--shadow-card)] transition-transform duration-150 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:w-80",
+        "block w-full min-w-0 rounded-3xl bg-medal px-5 py-4 text-left text-medal-foreground shadow-[var(--shadow-card)] transition-transform duration-150 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:w-80",
         className,
       )}
     >
@@ -181,14 +181,14 @@ export function RevenueMedalsPill({
         </div>
         <span
           aria-hidden
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary-foreground/15"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-medal-foreground/15"
         >
           <Medal className="h-5 w-5" />
         </span>
       </div>
       <div className="mt-3 flex items-center gap-2.5">
         <div
-          className="h-2 flex-1 overflow-hidden rounded-full bg-primary-foreground/25"
+          className="h-2 flex-1 overflow-hidden rounded-full bg-medal-foreground/25"
           role="progressbar"
           aria-valuenow={Math.round(progress)}
           aria-valuemin={0}
@@ -196,11 +196,11 @@ export function RevenueMedalsPill({
           aria-label="Progresso para a próxima medalha"
         >
           <div
-            className="h-full rounded-full bg-primary-foreground transition-[width] duration-500"
+            className="h-full rounded-full bg-medal-foreground transition-[width] duration-500"
             style={{ width: `${progress}%` }}
           />
         </div>
-        <span className="shrink-0 rounded-full bg-primary-foreground/15 px-2 py-0.5 text-[11px] font-bold tabular-nums">
+        <span className="shrink-0 rounded-full bg-medal-foreground/15 px-2 py-0.5 text-[11px] font-bold tabular-nums">
           {Math.round(progress)}%
         </span>
       </div>
@@ -270,13 +270,13 @@ export function RevenueMedalTopbarPill({
       aria-label={label}
       title={label}
       className={cn(
-        "flex h-11 w-full min-w-0 max-w-52 shrink items-center justify-center gap-2 rounded-full bg-primary px-2.5 text-primary-foreground shadow-[var(--shadow-card)] transition-opacity duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "flex h-11 w-full min-w-0 max-w-52 shrink items-center justify-center gap-2 rounded-full bg-medal px-2.5 text-medal-foreground shadow-[var(--shadow-card)] transition-opacity duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         className,
       )}
     >
       <span
         aria-hidden
-        className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary-foreground/15"
+        className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-medal-foreground/15"
         style={{ color: tier.color }}
       >
         <Medal className="h-4 w-4" />

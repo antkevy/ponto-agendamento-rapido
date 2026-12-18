@@ -44,6 +44,8 @@
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
   --color-surface: var(--surface);
+  --color-medal: var(--medal);
+  --color-medal-foreground: var(--medal-foreground);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
@@ -77,7 +79,7 @@
 
   --secondary: oklch(0.97 0.01 240); /* soft surface */
   --secondary-foreground: oklch(0.19 0.04 258);
-  --surface: oklch(0.985 0.005 240); /* subtle background */
+  --surface: oklch(1 0 0); /* branco, como antes */
 
   --muted: oklch(0.968 0.008 240);
   --muted-foreground: oklch(0.55 0.03 250); /* #64748B */
@@ -107,7 +109,7 @@
   --input-bg: var(--card);
   --hover-color: var(--muted);
 
-  --sidebar: oklch(0.985 0.005 240);
+  --sidebar: oklch(1 0 0);
   --sidebar-foreground: oklch(0.19 0.04 258);
   --sidebar-primary: oklch(0.36 0.09 240);
   --sidebar-primary-foreground: oklch(1 0 0);
@@ -118,6 +120,9 @@
 
   /* Superfícies e movimento (upgrade visual fase 1):
      uma sombra de card, uma de overlay, duas durações no sistema todo. */
+  /* Medalha/meta: azul-petróleo profundo, legível nos dois temas */
+  --medal: oklch(0.32 0.07 228);
+  --medal-foreground: oklch(1 0 0);
   --shadow-card: 0 1px 2px oklch(0.19 0.04 258 / 0.05);
   --shadow-overlay: 0 16px 40px -16px oklch(0.19 0.04 258 / 0.25);
   --duration-hover: 150ms;
@@ -179,6 +184,8 @@
   --sidebar-border: oklch(0.3 0.02 258);
   --sidebar-ring: oklch(0.68 0.15 240);
 
+  --medal: oklch(0.31 0.055 228);
+  --medal-foreground: oklch(0.96 0.01 240);
   --shadow-card: 0 1px 2px oklch(0 0 0 / 0.3);
   --shadow-overlay: 0 16px 40px -16px oklch(0 0 0 / 0.6);
   --duration-hover: 150ms;

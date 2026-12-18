@@ -178,7 +178,7 @@ export function AppShell({
   );
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-surface">
+    <div className="min-h-screen overflow-x-clip bg-background">
       {/* Mobile top bar: logo, meta/medalha compacta no espaço central e
           tema/menu à direita. No desktop a meta é o card de destaque do
           Painel, então a pill só existe aqui (lg:hidden no header). */}
@@ -300,7 +300,7 @@ export function AppShell({
             preload="intent"
             activeOptions={{ exact: l.exact }}
             activeProps={{ "data-active": "true" } as never}
-            className="flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[11px] font-medium text-muted-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[active=true]:bg-primary data-[active=true]:font-semibold data-[active=true]:text-primary-foreground"
+            className="flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[11px] font-medium text-muted-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[active=true]:bg-medal data-[active=true]:font-semibold data-[active=true]:text-medal-foreground"
           >
             <l.icon className="h-5 w-5 shrink-0" strokeWidth={2} />
             <span className="max-w-full truncate">{l.label}</span>
