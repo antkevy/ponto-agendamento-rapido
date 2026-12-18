@@ -66,12 +66,14 @@ CREATE TABLE IF NOT EXISTS public.stripe_accounts (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 COMMENT ON TABLE public.stripe_accounts IS 'Conta Connect Accounts v2 do estabelecimento (configuração merchant). Direct charges: o estabelecimento é merchant of record.';
-COMMENT ON COLUMN public.stripe_accounts.saas_application_fee_amount IS 'Comissão fixa da plataforma, em centavos, aplicada em cada fatura de assinatura via invoice.created.';
-COMMENT ON COLUMN public.stripe_accounts.portal_configuration_id IS 'ID da configuração do Customer Portal na conta conectada (escopo Accounts v2).';
+-- A tabela pode já existir de migração anterior sem estas colunas
+-- (CREATE TABLE IF NOT EXISTS acima vira no-op): adicionar antes de comentar.
 ALTER TABLE public.stripe_accounts
   ADD COLUMN IF NOT EXISTS saas_application_fee_amount INT NOT NULL DEFAULT 0 CHECK (saas_application_fee_amount >= 0),
   ADD COLUMN IF NOT EXISTS portal_configuration_id TEXT,
   ADD COLUMN IF NOT EXISTS metadata JSONB NOT NULL DEFAULT '{}'::jsonb;
+COMMENT ON COLUMN public.stripe_accounts.saas_application_fee_amount IS 'Comissão fixa da plataforma, em centavos, aplicada em cada fatura de assinatura via invoice.created.';
+COMMENT ON COLUMN public.stripe_accounts.portal_configuration_id IS 'ID da configuração do Customer Portal na conta conectada (escopo Accounts v2).';
 
 ALTER TABLE public.planos
   ADD COLUMN IF NOT EXISTS periodicity TEXT NOT NULL DEFAULT 'monthly' CHECK (periodicity IN ('monthly', 'annually', 'custom')),
@@ -112,12 +114,13 @@ CREATE TABLE IF NOT EXISTS public.customer_subscriptions (
   UNIQUE (professional_id, client_id, plan_id)
 );
 COMMENT ON TABLE public.customer_subscriptions IS 'Assinatura do cliente final em um plano do estabelecimento — espelho do Stripe (direct charges).';
-COMMENT ON COLUMN public.customer_subscriptions.stripe_customer_account_id IS 'Account v2 (configuration.customer) escopada ao estabelecimento. Nunca usar um customer global por cliente.';
+-- Idem: a tabela pode já existir sem estas colunas; adicionar antes de comentar.
 ALTER TABLE public.customer_subscriptions
   ADD COLUMN IF NOT EXISTS stripe_customer_account_id TEXT,
   ADD COLUMN IF NOT EXISTS stripe_checkout_session_id TEXT,
   ADD COLUMN IF NOT EXISTS checkout_nonce TEXT,
   ADD COLUMN IF NOT EXISTS contracted_allowances JSONB;
+COMMENT ON COLUMN public.customer_subscriptions.stripe_customer_account_id IS 'Account v2 (configuration.customer) escopada ao estabelecimento. Nunca usar um customer global por cliente.';
 COMMENT ON COLUMN public.customer_subscriptions.contracted_allowances IS 'Snapshot {servico_uuid: quantidade} capturado no checkout. Base do período contratado.';
 
 DO $$
