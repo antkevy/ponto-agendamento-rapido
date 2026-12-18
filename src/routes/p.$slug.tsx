@@ -1970,6 +1970,7 @@ function WhenStep({
 
   const { data: proBlocks } = useQuery({
     queryKey: ["public-blocks", pro.id, monthStart.toISOString()],
+    staleTime: 0,
     queryFn: async () => {
       const { data, error } = await supabase
         .from(db.bloqueios)
@@ -1984,6 +1985,7 @@ function WhenStep({
 
   const { data: empBlocks } = useQuery({
     queryKey: ["public-emp-blocks", employee?.id, monthStart.toISOString()],
+    staleTime: 0,
     enabled: !!employee,
     queryFn: async () => {
       const { data, error } = await supabase
