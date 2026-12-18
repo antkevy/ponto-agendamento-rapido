@@ -115,6 +115,13 @@
   --sidebar-accent-foreground: oklch(0.19 0.04 258);
   --sidebar-border: oklch(0.92 0.01 240);
   --sidebar-ring: oklch(0.56 0.13 240);
+
+  /* Superfícies e movimento (upgrade visual fase 1):
+     uma sombra de card, uma de overlay, duas durações no sistema todo. */
+  --shadow-card: 0 1px 2px oklch(0.19 0.04 258 / 0.05);
+  --shadow-overlay: 0 16px 40px -16px oklch(0.19 0.04 258 / 0.25);
+  --duration-hover: 150ms;
+  --duration-panel: 200ms;
 }
 
 .dark {
@@ -171,6 +178,11 @@
   --sidebar-accent-foreground: oklch(0.98 0.005 240);
   --sidebar-border: oklch(0.3 0.02 258);
   --sidebar-ring: oklch(0.68 0.15 240);
+
+  --shadow-card: 0 1px 2px oklch(0 0 0 / 0.3);
+  --shadow-overlay: 0 16px 40px -16px oklch(0 0 0 / 0.6);
+  --duration-hover: 150ms;
+  --duration-panel: 200ms;
 }
 
 @layer base {
@@ -222,46 +234,29 @@
    * escopa por ele). Texto e demais Ã­cones nÃ£o mudam.
    */
   html:not(.dark) .booking-page svg[class*="text-muted-foreground"],
-  /* Glassmorphism do aether-card (uiverse.io) */
+  /* Superfície de card (antes: glassmorphism do aether-card/uiverse,
+     com cores claras fixas que quebravam no tema escuro). Agora é o
+     card padrão do sistema: fundo, borda hairline e sombra mínima,
+     resolvidos pelos tokens nos dois temas. Sem blur: blur sobre
+     listas/calendário roláveis é o efeito que mais pesa. */
   .glassmorphism {
-    --color-ink: #1d1d1f;
-    --color-ink-inverse: #f5f5f7;
-    --color-ink-secondary: #54545a;
-    --color-ink-tertiary: #86868b;
-    --color-surface-raised: rgba(255, 255, 255, 0.85);
-    --color-surface-glass: rgba(255, 255, 255, 0.55);
-    --color-hairline: rgba(15, 23, 42, 0.08);
-    --glass-bevel-light: rgba(255, 255, 255, 0.9);
-    --glass-bevel-soft: rgba(255, 255, 255, 0.55);
-    --glass-blur: blur(20px) saturate(180%);
     position: relative;
     padding: 1.25rem;
-    border-radius: 20px;
-    background: var(--color-surface-raised);
-    -webkit-backdrop-filter: var(--glass-blur);
-    backdrop-filter: var(--glass-blur);
-    border: 1px solid var(--color-hairline);
+    border-radius: var(--radius-xl);
+    background: var(--card);
+    color: var(--card-foreground);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-card);
   }
 
   html:not(.dark) .booking-page .text-muted-foreground svg {
     filter: drop-shadow(0 0 0.4px oklch(0 0 0 / 0.35));
   }
 
-  /* .card-elevated substituído por estilo glassmorphism aether-card (uiverse.io) */
+  /* Card elevado: mesma superfície do sistema, só com mais respiro.
+     Mantém as classes __header/__icon/__badge/__title/__body/__footer
+     usadas pelas rotas, agora tokenizadas (antes: tinta clara fixa). */
   .card-elevated {
-    --color-ink: #1d1d1f;
-    --color-ink-inverse: #f5f5f7;
-    --color-ink-secondary: #54545a;
-    --color-ink-tertiary: #86868b;
-    --color-surface-raised: rgba(255, 255, 255, 0.85);
-    --color-surface-glass: rgba(255, 255, 255, 0.55);
-    --color-hairline: rgba(15, 23, 42, 0.08);
-    --glass-bevel-light: rgba(255, 255, 255, 0.9);
-    --glass-bevel-soft: rgba(255, 255, 255, 0.55);
-    --glass-blur: blur(20px) saturate(180%);
-    --dur-med: 220ms;
-    --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
-
     position: relative;
     width: 100%;
     padding: 1.5rem;
@@ -269,38 +264,11 @@
     flex-direction: column;
     gap: 0.75rem;
     overflow: hidden;
-    background: var(--color-surface-raised);
-    -webkit-backdrop-filter: var(--glass-blur);
-    backdrop-filter: var(--glass-blur);
-    border: 1px solid var(--color-hairline);
-    border-radius: 24px;
-    box-shadow:
-      var(--glass-bevel-inset),
-      var(--glass-shadow-raised);
-  }
-
-  .card-elevated::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    background: linear-gradient(
-      135deg,
-      rgba(255, 255, 255, 0.45) 0%,
-      rgba(255, 255, 255, 0) 24%,
-      rgba(255, 255, 255, 0) 76%,
-      rgba(255, 255, 255, 0.22) 100%
-    );
-    mix-blend-mode: screen;
-  }
-
-  .card-elevated__header,
-  .card-elevated__title,
-  .card-elevated__body,
-  .card-elevated__footer {
-    position: relative;
-    z-index: 1;
+    background: var(--card);
+    color: var(--card-foreground);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-card);
   }
 
   .card-elevated__header {
@@ -311,17 +279,14 @@
   }
 
   .card-elevated__icon {
-    width: 44px;
-    height: 44px;
-    border-radius: 9999px;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-lg);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: var(--color-ink);
-    color: var(--color-ink-inverse);
-    box-shadow:
-      0 4px 10px rgba(15, 23, 42, 0.28),
-      inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    background: color-mix(in oklab, var(--accent) 12%, transparent);
+    color: var(--accent);
   }
 
   .card-elevated__badge {
@@ -333,26 +298,24 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
     font-weight: 600;
-    color: var(--color-ink-secondary);
-    background: var(--color-surface-glass);
-    border: 1px solid var(--color-hairline);
+    color: var(--muted-foreground);
+    background: var(--muted);
     border-radius: 9999px;
-    box-shadow: var(--glass-bevel-inset);
   }
 
   .card-elevated__title {
     margin: 0;
-    font-size: 1.0625rem;
+    font-size: 1rem;
     font-weight: 600;
-    letter-spacing: -0.012em;
-    color: var(--color-ink);
+    letter-spacing: -0.01em;
+    color: var(--card-foreground);
   }
 
   .card-elevated__body {
     margin: 0;
     font-size: 0.9375rem;
     line-height: 1.6;
-    color: var(--color-ink-secondary);
+    color: var(--muted-foreground);
   }
 
   .card-elevated__footer {
@@ -364,59 +327,45 @@
   }
 
   .card-elevated__meta {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 0.6875rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--color-ink-tertiary);
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
   }
 
   .card-elevated__action {
     font-family: inherit;
     font-size: 0.8125rem;
     font-weight: 500;
-    color: var(--color-ink-secondary);
+    color: var(--muted-foreground);
     background: transparent;
     border: none;
-    border-radius: 99999px;
+    border-radius: var(--radius-md);
     padding: 0.375rem 0.75rem;
     cursor: pointer;
     transition:
-      color var(--dur-med) var(--ease-out),
-      background var(--dur-med) var(--ease-out);
+      color var(--duration-hover) ease,
+      background-color var(--duration-hover) ease;
   }
 
   .card-elevated__action:hover {
-    color: var(--color-ink);
-    background: rgba(255, 255, 255, 0.35);
+    color: var(--foreground);
+    background: var(--muted);
   }
   .btn-brand {
-    background-image: linear-gradient(
-      180deg,
-      color-mix(in oklab, var(--btn-color) 82%, white) 0%,
-      var(--btn-color) 100%
-    );
+    background: var(--btn-color);
     color: var(--btn-foreground);
     font-weight: 600;
     border-radius: var(--radius-lg);
     padding: 0.75rem 1.25rem;
     min-height: 44px;
-    box-shadow:
-      0 6px 16px -8px color-mix(in oklab, var(--btn-color) 50%, transparent),
-      inset 0 1px 0 oklch(1 0 0 / 0.2);
     transition:
-      transform 200ms cubic-bezier(0.34, 1.4, 0.64, 1),
-      filter 200ms ease,
-      box-shadow 200ms ease;
+      background-color var(--duration-hover) ease,
+      transform var(--duration-hover) ease;
   }
   .btn-brand:hover {
-    filter: brightness(1.06);
-    box-shadow:
-      0 10px 22px -8px color-mix(in oklab, var(--btn-color) 55%, transparent),
-      inset 0 1px 0 oklch(1 0 0 / 0.25);
+    background: color-mix(in oklab, var(--btn-color) 90%, black);
   }
   .btn-brand:active {
-    transform: scale(0.97);
+    transform: scale(0.98);
   }
 
   .btn-outline-brand {
@@ -441,33 +390,21 @@
   }
 
   .btn-gradient {
-    background-image: linear-gradient(
-      180deg,
-      color-mix(in oklab, var(--btn-color) 78%, white) 0%,
-      var(--btn-color) 100%
-    );
+    background: var(--btn-color);
     color: var(--btn-foreground);
     font-weight: 600;
     border-radius: 9999px;
     padding: 0.95rem 1.6rem;
     min-height: 52px;
-    box-shadow:
-      0 12px 28px -12px color-mix(in oklab, var(--btn-color) 60%, transparent),
-      inset 0 1px 0 oklch(1 0 0 / 0.28);
     transition:
-      transform 220ms cubic-bezier(0.34, 1.4, 0.64, 1),
-      box-shadow 220ms ease,
-      filter 220ms ease;
+      background-color var(--duration-hover) ease,
+      transform var(--duration-hover) ease;
   }
   .btn-gradient:hover {
-    filter: brightness(1.06);
-    box-shadow:
-      0 18px 34px -12px color-mix(in oklab, var(--btn-color) 70%, transparent),
-      inset 0 1px 0 oklch(1 0 0 / 0.32);
-    transform: translateY(-1px);
+    background: color-mix(in oklab, var(--btn-color) 90%, black);
   }
   .btn-gradient:active {
-    transform: scale(0.97);
+    transform: scale(0.98);
   }
 
   .btn-pill-outline {
@@ -495,34 +432,21 @@
   }
 
   .btn-pill-solid {
-    background-image: linear-gradient(
-      180deg,
-      color-mix(in oklab, var(--btn-color) 78%, white) 0%,
-      var(--btn-color) 100%
-    );
+    background: var(--btn-color);
     color: var(--btn-foreground);
     font-weight: 600;
     border-radius: 9999px;
     padding: 0.65rem 1.15rem;
     min-height: 44px;
-    box-shadow:
-      0 8px 18px -8px color-mix(in oklab, var(--btn-color) 60%, transparent),
-      inset 0 1px 0 oklch(1 0 0 / 0.25);
     transition:
-      filter 200ms ease,
-      transform 200ms cubic-bezier(0.34, 1.4, 0.64, 1),
-      box-shadow 200ms ease;
+      background-color var(--duration-hover) ease,
+      transform var(--duration-hover) ease;
   }
   .btn-pill-solid:hover {
-    filter: brightness(1.06);
-    color: var(--btn-foreground);
-    box-shadow:
-      0 12px 24px -8px color-mix(in oklab, var(--btn-color) 70%, transparent),
-      inset 0 1px 0 oklch(1 0 0 / 0.3);
-    transform: translateY(-1px);
+    background: color-mix(in oklab, var(--btn-color) 90%, black);
   }
   .btn-pill-solid:active {
-    transform: scale(0.97);
+    transform: scale(0.98);
   }
 
   .badge-pill {
@@ -622,7 +546,7 @@
     background: linear-gradient(
       90deg,
       var(--muted) 0%,
-      oklch(0.94 0.008 240) 50%,
+      color-mix(in oklab, var(--muted) 55%, var(--card)) 50%,
       var(--muted) 100%
     );
     background-size: 200% 100%;
@@ -634,21 +558,30 @@
 
   .ui-card {
     background: var(--card);
+    color: var(--card-foreground);
     border: 1px solid var(--border);
-    border-radius: 1.25rem;
-    box-shadow:
-      0 1px 2px oklch(0 0 0 / 0.04),
-      0 18px 40px -30px oklch(0 0 0 / 0.45);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-card);
   }
 
+  /* Antes: vidro com blur pesado. Agora: mesma superfície do ui-card;
+     a classe fica para não quebrar quem já usa, sem efeito próprio. */
   .ui-card-glass {
-    background: color-mix(in oklab, var(--card) 82%, transparent);
-    border: 1px solid color-mix(in oklab, var(--border) 80%, transparent);
-    border-radius: 1.5rem;
-    backdrop-filter: blur(22px) saturate(140%);
-    box-shadow:
-      0 30px 80px -40px oklch(0 0 0 / 0.7),
-      inset 0 1px 0 oklch(1 0 0 / 0.06);
+    background: var(--card);
+    color: var(--card-foreground);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-card);
+  }
+
+  /* Stat card: classe usada pelo painel/faturamento; antes não tinha
+     definição própria e dependia do glassmorphism. */
+  .stat-card {
+    background: var(--card);
+    color: var(--card-foreground);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-card);
   }
 
   .ui-icon-bubble {
@@ -673,19 +606,14 @@
   }
 
   .ui-btn-primary {
-    background-image: linear-gradient(
-      180deg,
-      color-mix(in oklab, var(--btn-color) 82%, white) 0%,
-      var(--btn-color) 100%
-    );
+    background: var(--btn-color);
     color: var(--btn-foreground);
-    box-shadow:
-      0 14px 30px -14px color-mix(in oklab, var(--btn-color) 75%, transparent),
-      inset 0 1px 0 oklch(1 0 0 / 0.28);
+    transition:
+      background-color var(--duration-hover) ease,
+      transform var(--duration-hover) ease;
   }
   .ui-btn-primary:hover {
-    filter: brightness(1.07);
-    transform: translateY(-1px);
+    background: color-mix(in oklab, var(--btn-color) 90%, black);
   }
   .ui-btn-primary:active {
     transform: scale(0.98);
@@ -825,6 +753,19 @@
       color-mix(in oklab, var(--background) 88%, transparent) 45%,
       var(--background) 100%
     );
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton,
+  .animate-fade-in-up,
+  .animate-ui-slide-up,
+  .animate-ui-scale-in,
+  .ui-stagger,
+  .animate-marquee,
+  .animate-float,
+  .animate-float-delay {
+    animation: none !important;
   }
 }
 
@@ -1153,4 +1094,3 @@
 .subscription-progress::-moz-progress-bar {
   background: var(--primary);
 }
-

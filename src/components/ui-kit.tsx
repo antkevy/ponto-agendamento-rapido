@@ -31,8 +31,8 @@ export function UIButton({
       type={rest.type ?? "button"}
       {...rest}
       className={cn(
-        "ui-ripple inline-flex items-center justify-center gap-2 font-semibold rounded-2xl transition-all",
-        size === "lg" ? "min-h-[56px] px-6 text-base" : "min-h-[48px] px-5 text-sm",
+        "inline-flex items-center justify-center gap-2 font-semibold rounded-xl transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        size === "lg" ? "min-h-[52px] px-6 text-base" : "min-h-[44px] px-5 text-sm",
         variant === "primary" && "ui-btn-primary",
         variant === "outline" && "ui-btn-outline",
         variant === "ghost" && "ui-btn-ghost",
@@ -52,13 +52,14 @@ export function UIButton({
 export function UICard({
   className,
   children,
-  glass,
+  glass: _glass,
 }: {
   className?: string;
   children: ReactNode;
+  /** @deprecated Sem efeito: card único do sistema (fase 1). */
   glass?: boolean;
 }) {
-  return <div className={cn(glass ? "ui-card-glass" : "ui-card", className)}>{children}</div>;
+  return <div className={cn("ui-card", className)}>{children}</div>;
 }
 
 export function UICardHeader({
@@ -116,7 +117,7 @@ export function UITitle({
   return (
     <h1
       className={cn(
-        "font-black tracking-tight text-foreground leading-[1.08]",
+        "font-bold tracking-tight text-foreground leading-[1.12]",
         size === "lg" ? "text-3xl sm:text-[2.6rem]" : "text-2xl sm:text-3xl",
         className,
       )}
