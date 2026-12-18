@@ -40,10 +40,6 @@ export function startStripeOnboarding(body: {
   return post("/api/stripe/connect/start", body);
 }
 
-export function updateStripeFee(body: { amount_cents: number }): Promise<{ ok: true }> {
-  return post("/api/stripe/connect/fee", body);
-}
-
 export function publishStripePlans(body: { plan_ids?: string[] } = {}): Promise<{
   ok: true;
   pricesCreated: number;

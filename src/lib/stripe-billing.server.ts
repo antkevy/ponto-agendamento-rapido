@@ -479,28 +479,6 @@ export async function handleStripeConnectStatus(request: Request): Promise<Respo
   });
 }
 
-export async function handleStripeFeeUpdate(request: Request): Promise<Response> {
-  if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
-  const pro = await authenticatedProfessional(request);
-  // A comissão afeta cobranças reais: exige perfil administrador.
-  const security = await restOne<{ role: string }>("user_security", {
-    select: "role",
-    user_id: `eq.${pro.user_id}`,
-  });
-  if (security?.role !== "admin") {
-    throw new StripeBillingError(403, "Somente administradores podem alterar a comissão.");
-  }
-  const account = await getAccountForPro(pro.id);
-  if (!account) throw new StripeBillingError(404, "Conta Connect não encontrada.");
-  const body = await readJson(request);
-  const amount = body.amount_cents;
-  if (typeof amount !== "number" || !Number.isInteger(amount) || amount < 0 || amount > 100_000) {
-    throw new StripeBillingError(400, "Informe a comissão em centavos (0 a 100000).");
-  }
-  await updateRow("stripe_accounts", account.id, { saas_application_fee_amount: amount });
-  return jsonResponse({ ok: true, amount_cents: amount });
-}
-
 // ---------------------------------------------------------------------------
 // Produto/Price e Customer Portal
 // ---------------------------------------------------------------------------

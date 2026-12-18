@@ -2,8 +2,12 @@
 
 Modelo escolhido: **SaaS Platform com Direct Charges**. O estabelecimento é
 _merchant of record_ (conta Connect `configuration.merchant`); a Agendaí cobra
-apenas uma **comissão fixa por fatura**, definida por estabelecimento em
-`stripe_accounts.saas_application_fee_amount` (centavos).
+**nenhuma comissão sobre as vendas** dos estabelecimentos: a monetização é
+pelos planos do Agendaí. O campo
+`stripe_accounts.saas_application_fee_amount` (centavos) permanece no banco
+com padrão zero e **não é editável pelo estabelecimento** (sem UI nem
+endpoint); a tela de Pagamentos só exibe o valor vigente como somente
+leitura.
 
 O Asaas continua sendo usado apenas para a assinatura SaaS da plataforma
 (`saas_*`). Os dois fluxos são independentes.
@@ -121,7 +125,8 @@ Não usar `transfer_data[destination]`, `on_behalf_of` ou
 
 1. **Estabelecimento**: `/app/configuracoes` → aba **Pagamentos** → _Conectar com
    Stripe_. O onboarding é hospedado pelo Stripe.
-2. Após a conta ficar ativa, definir a comissão fixa (R$) na mesma aba.
+2. Após a conta ficar ativa, a mesma aba mostra a taxa do Agendaí por fatura
+   (R$ 0,00) somente como informação; não há o que configurar.
 3. **Planos**: `/app/servicos` → aba **Planos** → _Publicar planos_. Isso cria
    Product/Price na conta conectada e a configuração do Customer Portal.
 4. **Cliente**: na página pública `/p/:slug`, selecionar um plano, preencher
@@ -137,8 +142,7 @@ Não usar `transfer_data[destination]`, `on_behalf_of` ou
 | Rota                                | Autenticação                 | Finalidade                                |
 | ----------------------------------- | ---------------------------- | ----------------------------------------- |
 | `POST /api/stripe/connect/start`    | JWT do estabelecimento       | cria conta Connect e link de onboarding   |
-| `GET /api/stripe/connect/status`    | JWT                          | status da conta e comissão                |
-| `POST /api/stripe/connect/fee`      | JWT                          | define comissão fixa em centavos          |
+| `GET /api/stripe/connect/status`    | JWT                          | status da conta e taxa vigente (leitura)  |
 | `POST /api/stripe/plans/publish`    | JWT                          | cria/atualiza Product/Price e portal      |
 | `POST /api/stripe/checkout`         | origem + dados do cliente    | Checkout de assinatura                    |
 | `GET /api/stripe/checkout-status`   | session_id + slug            | estado real da assinatura após o retorno  |
