@@ -45,7 +45,7 @@ import {
   shiftKey,
 } from "@/lib/faturamento-dates";
 import { OverviewBlock, RevenueMedals } from "@/components/faturamento/overview";
-import { MEDALS } from "@/components/faturamento/medals";
+import { useFaturamentoOverview } from "@/hooks/use-faturamento-overview";
 
 const PeriodCalendar = lazy(() =>
   import("@/components/faturamento/period-calendar").then((module) => ({
@@ -522,10 +522,6 @@ function Page() {
     () => periodBounds(selectedKey, period, from, to, timeZone),
     [selectedKey, period, from, to, timeZone],
   );
-  const { start: todayStart, end: todayEnd } = useMemo(() => {
-    const [year, month, day] = todayKey.split("-").map(Number);
-    return zonedDayBounds(year, month, day, timeZone);
-  }, [todayKey, timeZone]);
 
   const {
     data: raw,
@@ -604,78 +600,8 @@ function Page() {
   });
 
   // Visão fixa (hoje / 7 dias / mês / histórico) + medalhas de faturamento.
-  // Histórico de concluídos em páginas, com teto de 10.000 linhas.
-  const {
-    data: overview,
-    isLoading: overviewLoading,
-    isError: overviewError,
-  } = useQuery({
-    queryKey: ["faturamento-overview", pro?.id],
-    enabled: !!pro?.id,
-    staleTime: 60_000,
-    queryFn: async () => {
-      const proId = pro!.id;
-      const completed: { starts_at: string; service_snapshot_price_cents: number }[] = [];
-      const PAGE = 1000;
-      const MAX_PAGES = 10;
-      for (let page = 0; page < MAX_PAGES; page += 1) {
-        const result = await supabase
-          .from(db.agendamentos)
-          .select("starts_at, service_snapshot_price_cents")
-          .eq("professional_id", proId)
-          .eq("status", "completed")
-          .order("starts_at", { ascending: true })
-          .range(page * PAGE, (page + 1) * PAGE - 1);
-        if (result.error) throw result.error;
-        const rows = (result.data ?? []) as unknown as {
-          starts_at: string;
-          service_snapshot_price_cents: number;
-        }[];
-        completed.push(...rows);
-        if (rows.length < PAGE) break;
-      }
-
-      const todayResult = await supabase
-        .from(db.agendamentos)
-        .select("id, status")
-        .eq("professional_id", proId)
-        .gte("starts_at", todayStart.toISOString())
-        .lt("starts_at", todayEnd.toISOString());
-      if (todayResult.error) throw todayResult.error;
-
-      const weekKey = shiftKey(todayKey, -6);
-      const monthKey = `${todayKey.slice(0, 7)}-01`;
-      let day = 0;
-      let week = 0;
-      let month = 0;
-      let total = 0;
-      const byDay = new Map<string, number>();
-      for (const appt of completed) {
-        const key = zonedDateKey(new Date(appt.starts_at), timeZone);
-        const cents = appt.service_snapshot_price_cents;
-        total += cents;
-        if (key >= weekKey) week += cents;
-        if (key >= monthKey) month += cents;
-        if (key === todayKey) day += cents;
-        byDay.set(key, (byDay.get(key) ?? 0) + cents);
-      }
-
-      // Data em que cada medalha foi conquistada (acumulado cronológico).
-      const achievedOn: Record<number, string> = {};
-      let running = 0;
-      for (const key of [...byDay.keys()].sort()) {
-        running += byDay.get(key)!;
-        for (const medal of MEDALS) {
-          if (achievedOn[medal.cents] === undefined && running >= medal.cents) {
-            achievedOn[medal.cents] = key;
-          }
-        }
-      }
-
-      const todayCount = (todayResult.data ?? []).filter((a) => a.status !== "cancelled").length;
-      return { day, week, month, total, achievedOn, todayCount };
-    },
-  });
+  // Compartilhada com o painel via mesma queryKey (cache unificado).
+  const { data: overview, isError: overviewError } = useFaturamentoOverview(pro?.id, timeZone);
 
   const saveCommission = useMutation({
     mutationFn: async ({ id, percent }: { id: string; percent: number }) => {
@@ -969,7 +895,7 @@ function Page() {
         </div>
 
         {!overviewError && (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
             <OverviewBlock
               icon={CalendarCheck}
               label="Hoje"
@@ -977,7 +903,7 @@ function Page() {
               value={formatBRL(overview?.day ?? 0)}
               hint={`${overview?.todayCount ?? 0} agendamento(s) hoje`}
               tone="success"
-              loading={overviewLoading}
+              loading={!overview}
             />
             <OverviewBlock
               icon={TrendingUp}
@@ -986,7 +912,7 @@ function Page() {
               value={formatBRL(overview?.week ?? 0)}
               hint="Acumulado dos últimos 7 dias"
               tone="accent"
-              loading={overviewLoading}
+              loading={!overview}
             />
             <OverviewBlock
               icon={Wallet}
@@ -995,7 +921,7 @@ function Page() {
               value={formatBRL(overview?.month ?? 0)}
               hint="Atendimentos concluídos no mês"
               tone="warning"
-              loading={overviewLoading}
+              loading={!overview}
             />
             <OverviewBlock
               icon={Coins}
@@ -1004,7 +930,7 @@ function Page() {
               value={formatBRL(overview?.total ?? 0)}
               hint="Todos os atendimentos concluídos"
               tone="primary"
-              loading={overviewLoading}
+              loading={!overview}
             />
           </div>
         )}
@@ -1015,7 +941,7 @@ function Page() {
           <RevenueMedals
             totalCents={overview?.total}
             achievedOn={overview?.achievedOn}
-            loading={overviewLoading}
+            loading={!overview}
           />
         </div>
       )}

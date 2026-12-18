@@ -144,112 +144,115 @@ export function RevenueMedals({
         </div>
       </div>
 
-      {loading ? (
-        <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" role="status">
+      {/* Card do total: sempre renderizado (inclusive carregando), para o
+          valor nunca sumir em nenhuma resolução. */}
+      <div className="mt-5 rounded-2xl border border-border bg-muted/30 p-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+              Faturamento acumulado
+            </p>
+            <p className="mt-1 text-2xl font-black tracking-tight text-foreground tabular-nums">
+              {formatBRL(total)}
+            </p>
+          </div>
+          <div className="min-w-0 sm:text-right">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+              {next ? "Próxima meta" : "Conquistas"}
+            </p>
+            <p
+              className={cn(
+                "mt-1 text-lg font-black tracking-tight tabular-nums",
+                next ? "text-accent" : "text-[var(--success)]",
+              )}
+            >
+              {next ? formatBRL(next.cents) : "Todas atingidas 🎉"}
+            </p>
+          </div>
+        </div>
+        <div
+          className="mt-3 h-2 overflow-hidden rounded-full bg-muted"
+          role="progressbar"
+          aria-valuenow={Math.round(progress)}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label="Progresso para a próxima medalha"
+        >
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-accent to-[var(--success)] transition-[width] duration-700"
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+      </div>
+
+      {loading && totalCents === undefined ? (
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" role="status">
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="skeleton h-[76px] rounded-2xl" />
           ))}
         </div>
       ) : (
-        <>
-          <div className="mt-5 rounded-2xl border border-border bg-muted/30 p-4">
-            <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-                  Faturamento acumulado
-                </p>
-                <p className="mt-1 text-2xl font-black tabular-nums tracking-tight">
-                  {formatBRL(total)}
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-                  {next ? "Próxima meta" : "Conquistas"}
-                </p>
-                <p
-                  className={cn(
-                    "mt-1 text-lg font-black tabular-nums tracking-tight",
-                    next ? "text-accent" : "text-[var(--success)]",
-                  )}
-                >
-                  {next ? formatBRL(next.cents) : "Todas atingidas 🎉"}
-                </p>
-              </div>
-            </div>
-            <div
-              className="mt-3 h-2 overflow-hidden rounded-full bg-muted"
-              role="progressbar"
-              aria-valuenow={Math.round(progress)}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label="Progresso para a próxima medalha"
-            >
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-accent to-[var(--success)] transition-[width] duration-700"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
-          </div>
-
-          <ul className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {MEDALS.map((medal) => {
-              const achieved = total >= medal.cents;
-              const isNext = next?.cents === medal.cents;
-              const tier = TIERS[medal.key];
-              const date = achievedOn?.[medal.cents];
-              return (
-                <li
-                  key={medal.key}
-                  className={cn(
-                    "rounded-2xl border p-4 transition-all",
-                    achieved
-                      ? "border-[var(--success)]/40 bg-[var(--success)]/5"
-                      : isNext
-                        ? "border-accent/40 bg-accent/5"
-                        : "border-border bg-card opacity-90",
-                  )}
-                >
-                  <div className="flex items-center gap-3">
-                    <span
-                      aria-hidden
-                      className="grid h-11 w-11 shrink-0 place-items-center rounded-full border"
-                      style={{
-                        color: tier.color,
-                        borderColor: tier.ring,
-                        background: `radial-gradient(circle at 32% 28%, ${tier.glow}, transparent 72%)`,
-                      }}
-                    >
-                      <Medal className="h-6 w-6" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-black tabular-nums">
-                        {formatBRL(medal.cents)}
-                      </p>
-                      <p className="text-xs text-muted-foreground">{medal.label}</p>
-                    </div>
-                    <span
-                      className={cn(
-                        "shrink-0 rounded-full px-2 py-1 text-[10px] font-bold",
-                        achieved
-                          ? "bg-[var(--success)]/10 text-[var(--success)]"
-                          : isNext
-                            ? "bg-accent/10 text-accent"
-                            : "bg-muted text-muted-foreground",
-                      )}
-                    >
-                      {achieved ? "Conquistada" : isNext ? "Próxima meta" : "A conquistar"}
-                    </span>
-                  </div>
-                  {achieved && date && (
-                    <p className="mt-2 text-[11px] text-muted-foreground">
-                      Conquistada em <span className="font-semibold">{formatKey(date)}</span>
+        <ul className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {MEDALS.map((medal) => {
+            const achieved = total >= medal.cents;
+            const isNext = next?.cents === medal.cents;
+            const tier = TIERS[medal.key];
+            const date = achievedOn?.[medal.cents];
+            return (
+              <li
+                key={medal.key}
+                className={cn(
+                  "flex flex-col rounded-2xl border p-4 transition-all",
+                  achieved
+                    ? "border-[var(--success)]/40 bg-[var(--success)]/5"
+                    : isNext
+                      ? "border-accent/40 bg-accent/5"
+                      : "border-border bg-card opacity-90",
+                )}
+              >
+                {/* Valor sempre na largura total do card (sem espremer no desktop). */}
+                <div className="flex items-center gap-3">
+                  <span
+                    aria-hidden
+                    className="grid h-11 w-11 shrink-0 place-items-center rounded-full border"
+                    style={{
+                      color: tier.color,
+                      borderColor: tier.ring,
+                      background: `radial-gradient(circle at 32% 28%, ${tier.glow}, transparent 72%)`,
+                    }}
+                  >
+                    <Medal className="h-6 w-6" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words text-sm font-black text-foreground tabular-nums">
+                      {formatBRL(medal.cents)}
                     </p>
+                    <p className="text-xs text-muted-foreground">{medal.label}</p>
+                  </div>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-border/60 pt-3">
+                  <span
+                    className={cn(
+                      "shrink-0 rounded-full px-2 py-1 text-[10px] font-bold",
+                      achieved
+                        ? "bg-[var(--success)]/10 text-[var(--success)]"
+                        : isNext
+                          ? "bg-accent/10 text-accent"
+                          : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {achieved ? "Conquistada" : isNext ? "Próxima meta" : "A conquistar"}
+                  </span>
+                  {achieved && date && (
+                    <span className="text-[11px] text-muted-foreground">
+                      em <span className="font-semibold">{formatKey(date)}</span>
+                    </span>
                   )}
-                </li>
-              );
-            })}
-          </ul>
-        </>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </section>
   );

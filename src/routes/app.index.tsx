@@ -25,6 +25,8 @@ import {
 } from "lucide-react";
 import { OnboardingCard } from "@/components/onboarding-card";
 import { StatCard } from "@/components/ui/stat-card";
+import { RevenueMedals } from "@/components/faturamento/overview";
+import { useFaturamentoOverview } from "@/hooks/use-faturamento-overview";
 
 const COLORS = ["#0284C7", "#16A34A", "#DC2626", "#F59E0B", "#8B5CF6", "#EC4899", "#14B8A6"];
 
@@ -41,6 +43,9 @@ function Dashboard() {
   const { data: pro, isLoading } = useMyProfessional();
   const timeZone = pro?.timezone ?? null;
   const [monthOffset, setMonthOffset] = useState(0);
+
+  // Metas de faturamento acumulado (mesma query da aba Faturamento).
+  const overviewQuery = useFaturamentoOverview(pro?.id, timeZone);
 
   // Datas civis sempre no fuso do profissional, nunca no do navegador.
   const todayKey = useMemo(() => zonedTodayKey(timeZone), [timeZone]);
@@ -197,6 +202,16 @@ function Dashboard() {
         <OnboardingCard />
       ) : (
         <>
+          {!overviewQuery.isError && (
+            <div className="mb-5">
+              <RevenueMedals
+                totalCents={overviewQuery.data?.total}
+                achievedOn={overviewQuery.data?.achievedOn}
+                loading={!overviewQuery.data && !overviewQuery.isError}
+              />
+            </div>
+          )}
+
           <div className="flex items-center justify-between mb-5">
             <div className="flex items-center gap-2">
               <button
