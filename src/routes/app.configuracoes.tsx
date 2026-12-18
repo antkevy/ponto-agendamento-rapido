@@ -1,4 +1,4 @@
-import { privatePageMetadata } from "@/lib/page-metadata";
+﻿import { privatePageMetadata } from "@/lib/page-metadata";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -24,8 +24,8 @@ import type { ProfessionalTheme } from "@/lib/appearance";
 export const Route = createFileRoute("/app/configuracoes")({
   head: () =>
     privatePageMetadata(
-      "Configurações — Agendaí",
-      "Gerencie a identidade visual, segurança e conexão Stripe do seu estabelecimento no Agendaí.",
+      "ConfiguraÃ§Ãµes â€” AgendaÃ­",
+      "Gerencie a identidade visual, seguranÃ§a e conexÃ£o Stripe do seu estabelecimento no AgendaÃ­.",
     ),
   component: Page,
 });
@@ -56,7 +56,7 @@ function Page() {
       msg_confirmed: pro.msg_confirmed ?? "",
       msg_cancelled: pro.msg_cancelled ?? "",
     };
-    // Um refetch em background não pode apagar o que o usuário está digitando.
+    // Um refetch em background nÃ£o pode apagar o que o usuÃ¡rio estÃ¡ digitando.
     setForm((current) => {
       const isPristine =
         current.business_name === "" && current.slug === "" && current.description === "";
@@ -92,13 +92,13 @@ function Page() {
       qc.invalidateQueries({ queryKey: ["my-professional"] });
     },
     onError: (e: Error) =>
-      toast.error(e.message.includes("duplicate") ? "Este endereço já está em uso." : e.message),
+      toast.error(e.message.includes("duplicate") ? "Este endereÃ§o jÃ¡ estÃ¡ em uso." : e.message),
   });
 
   return (
-    <AppShell title="Configurações">
+    <AppShell title="ConfiguraÃ§Ãµes">
       {isLoading ? (
-        <div className="skeleton h-32" role="status" aria-label="Carregando configurações" />
+        <div className="skeleton h-32" role="status" aria-label="Carregando configuraÃ§Ãµes" />
       ) : !pro ? (
         <OnboardingCard />
       ) : (
@@ -117,7 +117,7 @@ function Page() {
             }}
           >
             <div className="min-w-0">
-              <p className="text-xs opacity-80">Sua página pública</p>
+              <p className="text-xs opacity-80">Sua pÃ¡gina pÃºblica</p>
               <p className="font-mono text-sm break-all">/p/{form.slug || pro.slug}</p>
             </div>
             <div className="flex gap-2 shrink-0">
@@ -127,7 +127,7 @@ function Page() {
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 bg-white text-[#0F172A] font-semibold rounded-full px-5 py-2.5 min-h-[44px] hover:bg-white/90 hover:text-[#0F172A] transition"
               >
-                <ExternalLink className="h-4 w-4" /> Ver página
+                <ExternalLink className="h-4 w-4" /> Ver pÃ¡gina
               </a>
               <button
                 type="button"
@@ -147,45 +147,45 @@ function Page() {
           <Tabs defaultValue="perfil" className="w-full">
             <TabsList className="w-full justify-start">
               <TabsTrigger value="perfil">Perfil</TabsTrigger>
-              <TabsTrigger value="localizacao">Localização & Contato</TabsTrigger>
+              <TabsTrigger value="localizacao">LocalizaÃ§Ã£o & Contato</TabsTrigger>
               <TabsTrigger value="mensagens">Mensagens</TabsTrigger>
-              <TabsTrigger value="apariencia">Aparência</TabsTrigger>
+              <TabsTrigger value="apariencia">AparÃªncia</TabsTrigger>
               <TabsTrigger value="pagamentos">Pagamentos</TabsTrigger>
-              <TabsTrigger value="seguranca">Segurança</TabsTrigger>
+              <TabsTrigger value="seguranca">SeguranÃ§a</TabsTrigger>
             </TabsList>
 
             <TabsContent value="perfil" className="space-y-6">
               <div className="card-elevated p-6 space-y-5">
-                <h3 className="text-lg font-bold tracking-tight">Perfil do negócio</h3>
-                <F label="Nome do negócio">
+                <h3 className="text-lg font-bold tracking-tight">Perfil do negÃ³cio</h3>
+                <F label="Nome do negÃ³cio">
                   <input
                     required
                     value={form.business_name}
                     onChange={(e) => setForm({ ...form, business_name: e.target.value })}
-                    placeholder="Ex.: Barbearia do João"
+                    placeholder="Ex.: Barbearia do JoÃ£o"
                     className={cls}
                   />
                 </F>
-                <F label="Descrição">
+                <F label="DescriÃ§Ã£o">
                   <textarea
                     rows={3}
                     value={form.description}
                     onChange={(e) => setForm({ ...form, description: e.target.value })}
                     className={cls}
-                    placeholder="Fale um pouco sobre seu negócio..."
+                    placeholder="Fale um pouco sobre seu negÃ³cio..."
                   />
                 </F>
                 <ImageUpload
                   value={form.logo_url}
                   onChange={(v) => setForm({ ...form, logo_url: v })}
-                  label="Logo do negócio"
+                  label="Logo do negÃ³cio"
                   shape="circle"
                   folder="logos"
                 />
               </div>
 
               <div className="card-elevated p-6 space-y-5">
-                <h3 className="text-lg font-bold tracking-tight">Endereço público</h3>
+                <h3 className="text-lg font-bold tracking-tight">EndereÃ§o pÃºblico</h3>
                 <p className="text-xs text-muted-foreground -mt-3">
                   URL que seus clientes usam para agendar.
                 </p>
@@ -203,12 +203,12 @@ function Page() {
 
             <TabsContent value="localizacao" className="space-y-6">
               <div className="card-elevated p-6 space-y-5">
-                <h3 className="text-lg font-bold tracking-tight">Localização</h3>
-                <F label="Endereço físico">
+                <h3 className="text-lg font-bold tracking-tight">LocalizaÃ§Ã£o</h3>
+                <F label="EndereÃ§o fÃ­sico">
                   <input
                     value={form.address}
                     onChange={(e) => setForm({ ...form, address: e.target.value })}
-                    placeholder="Rua, número, bairro..."
+                    placeholder="Rua, nÃºmero, bairro..."
                     className={cls}
                   />
                 </F>
@@ -281,7 +281,7 @@ function Page() {
           </Tabs>
 
           <button disabled={save.isPending} className="btn-brand disabled:opacity-60">
-            {save.isPending ? "Salvando..." : "Salvar alterações"}
+            {save.isPending ? "Salvando..." : "Salvar alteraÃ§Ãµes"}
           </button>
         </form>
       )}
@@ -300,3 +300,4 @@ function F({ label, hint, children }: { label: string; hint?: string; children: 
     </label>
   );
 }
+

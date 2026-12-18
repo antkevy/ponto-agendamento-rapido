@@ -606,7 +606,7 @@ function ApptsTable({
                 title="Ver detalhes"
               >
                 <span className="ui-icon-bubble h-9 w-9 shrink-0 grid place-items-center rounded-full text-sm font-bold">
-                  {a.client_name.charAt(0).toUpperCase()}
+                  {a.client_name ? a.client_name.charAt(0).toUpperCase() : "?"}
                 </span>
                 <span className="min-w-0">
                   <span className="block font-semibold truncate max-w-[160px] hover:text-accent transition-colors">
@@ -1204,7 +1204,7 @@ function NewAppointmentForm({
                 {selectedClient && (
                   <div className="flex items-center gap-3 p-2.5 rounded-xl border border-border bg-muted/50">
                     <span className="ui-icon-bubble h-9 w-9 grid place-items-center rounded-full shrink-0 font-bold text-sm">
-                      {selectedClient.name.charAt(0).toUpperCase()}
+                      {selectedClient.name ? selectedClient.name.charAt(0).toUpperCase() : "?"}
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold text-foreground truncate">
