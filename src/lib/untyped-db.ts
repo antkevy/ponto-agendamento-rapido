@@ -28,7 +28,11 @@ export function untypedFrom<T = unknown>(table: string): Builder<T> {
 
 /** Bridge only for prepared RPCs absent from the integration-managed types. */
 export function preparedRpc<T>(
-  name: "save_customer_plan" | "client_subscription_dashboard" | "owner_subscription_dashboard",
+  name:
+    | "save_customer_plan"
+    | "client_subscription_dashboard"
+    | "owner_subscription_dashboard"
+    | "faturamento_overview",
   args: Record<string, unknown>,
 ): QueryResult<T> {
   return (

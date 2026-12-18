@@ -1,14 +1,25 @@
-import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
-import { zonedDateKey, zonedDayBounds, zonedTodayKey } from "@/lib/booking";
+import { isValidTimeZone, zonedDateKey, zonedDayBounds, zonedTodayKey } from "@/lib/booking";
+import { preparedRpc } from "@/lib/untyped-db";
 import { shiftKey } from "@/lib/faturamento-dates";
 import { MEDALS } from "@/components/faturamento/medals";
 
 type CompletedRow = {
   starts_at: string;
   service_snapshot_price_cents: number;
+};
+
+/** Formato retornado pela RPC `faturamento_overview` (docs/sql). */
+type OverviewRpc = {
+  day?: number;
+  week?: number;
+  month?: number;
+  total?: number;
+  todayCount?: number;
+  achievedOn?: Record<string, string | null>;
 };
 
 export type FaturamentoOverview = {
@@ -71,11 +82,43 @@ async function fetchCompletedSequential(proId: string): Promise<CompletedRow[]> 
 }
 
 /**
+ * Só libera quando o navegador estiver ocioso (ou após um teto de 2s).
+ * Usado no painel para que os indicadores principais renderizem antes de
+ * disparar a busca do histórico de faturamento (que pode ser pesada).
+ */
+function useIdleReady(defer: boolean): boolean {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (!defer || ready) return;
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === "function") {
+      const id = w.requestIdleCallback(() => setReady(true), { timeout: 2_000 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const t = window.setTimeout(() => setReady(true), 300);
+    return () => window.clearTimeout(t);
+  }, [defer, ready]);
+  return !defer || ready;
+}
+
+/**
  * Visão fixa de faturamento (hoje / 7 dias / mês / histórico) + datas de
  * conquista das medalhas. Compartilhada entre o painel e a aba Faturamento
  * (mesma queryKey = cache compartilhado).
+ *
+ * `defer` adia a busca até o navegador ficar ocioso — usado no painel para
+ * não competir com as queries dos indicadores no primeiro paint.
  */
-export function useFaturamentoOverview(proId: string | undefined, timeZone: string | null) {
+export function useFaturamentoOverview(
+  proId: string | undefined,
+  timeZone: string | null,
+  options?: { defer?: boolean },
+) {
+  const defer = !!options?.defer;
+  const idleReady = useIdleReady(defer);
   const todayKey = useMemo(() => zonedTodayKey(timeZone), [timeZone]);
   const { start: todayStart, end: todayEnd } = useMemo(() => {
     const [year, month, day] = todayKey.split("-").map(Number);
@@ -84,10 +127,43 @@ export function useFaturamentoOverview(proId: string | undefined, timeZone: stri
 
   return useQuery<FaturamentoOverview>({
     queryKey: ["faturamento-overview", proId],
-    enabled: !!proId,
-    staleTime: 60_000,
+    enabled: !!proId && idleReady,
+    staleTime: 5 * 60_000,
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const id = proId!;
+      const tz = isValidTimeZone(timeZone)
+        ? timeZone
+        : Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+      // 1) Caminho rápido: RPC `faturamento_overview` (docs/sql/
+      //    faturamento_overview.sql) — uma única varredura no banco em vez
+      //    de baixar até 10.000 linhas para somar no navegador.
+      const rpc = await preparedRpc<OverviewRpc>("faturamento_overview", {
+        p_professional_id: id,
+        p_timezone: tz,
+      });
+      if (!rpc.error && rpc.data) {
+        const achievedOn: Record<number, string> = {};
+        for (const [key, value] of Object.entries(rpc.data.achievedOn ?? {})) {
+          if (value) achievedOn[Number(key)] = value;
+        }
+        return {
+          day: rpc.data.day ?? 0,
+          week: rpc.data.week ?? 0,
+          month: rpc.data.month ?? 0,
+          total: rpc.data.total ?? 0,
+          todayCount: rpc.data.todayCount ?? 0,
+          achievedOn,
+        } satisfies FaturamentoOverview;
+      }
+      if (rpc.error) {
+        // Provavelmente a migração ainda não foi aplicada (ou fuso inválido):
+        // cai no paginado abaixo, que sempre funciona.
+        console.warn("[faturamento-overview] RPC indisponível, usando fallback:", rpc.error);
+      }
+
+      // 2) Fallback paginado (compatibilidade sem a migração).
       const [countResult, todayResult] = await Promise.all([
         supabase
           .from(db.agendamentos)

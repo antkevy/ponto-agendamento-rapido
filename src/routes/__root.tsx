@@ -132,7 +132,9 @@ function SessionSync() {
 
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "TOKEN_REFRESHED" || event === "SIGNED_IN") {
+      // Só em troca real de usuário. TOKEN_REFRESHED não muda dado nenhum e
+      // invalidar tudo nele refazia TODAS as queries do app sem motivo.
+      if (event === "SIGNED_IN") {
         void queryClient.invalidateQueries();
       }
     });

@@ -70,7 +70,7 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
   return (
     <div className="min-h-screen bg-surface">
       {/* Mobile top bar */}
-      <header className="lg:hidden sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border flex items-center justify-between px-4 h-14">
+      <header className="lg:hidden sticky top-0 z-40 bg-background border-b border-border flex items-center justify-between px-4 h-14">
         <BrandLogo to="/app" size="sm" />
         <div className="flex items-center gap-1">
           {ThemeButton}
@@ -101,7 +101,7 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
         <aside
           id="sidebar-mobile"
           inert={isMobile && !open}
-          className={`dark fixed lg:sticky top-14 lg:top-0 inset-x-0 lg:inset-auto bottom-0 lg:bottom-auto z-30 lg:h-screen w-3/5 max-w-72 lg:w-64 overflow-y-auto border-r border-white/10 bg-sidebar/95 text-sidebar-foreground shadow-2xl backdrop-blur-xl transition-transform duration-300 ease-in-out lg:translate-x-0 lg:pointer-events-auto ${open ? "translate-x-0" : "-translate-x-full pointer-events-none"}`}
+          className={`dark fixed lg:sticky top-14 lg:top-0 inset-x-0 lg:inset-auto bottom-0 lg:bottom-auto z-30 lg:h-screen w-3/5 max-w-72 lg:w-64 overflow-y-auto border-r border-white/10 bg-sidebar text-sidebar-foreground shadow-2xl transition-transform duration-300 ease-in-out lg:translate-x-0 lg:pointer-events-auto ${open ? "translate-x-0" : "-translate-x-full pointer-events-none"}`}
         >
           <div className="hidden lg:flex items-center justify-between h-20 px-6 border-b border-white/10">
             <BrandLogo to="/app" />
@@ -116,6 +116,7 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
               <Link
                 key={l.to}
                 to={l.to as string}
+                preload="intent"
                 onClick={() => setOpen(false)}
                 activeOptions={{ exact: l.exact }}
                 activeProps={{ "data-active": "true" } as never}
@@ -150,7 +151,7 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
       {/* Bottom tab bar (mobile) */}
       <nav
         aria-label="Navegação principal"
-        className="dark lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#08090b]/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_32px_rgba(0,0,0,0.5)] backdrop-blur-xl [transform:translateZ(0)]"
+        className="dark lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#08090b] pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_32px_rgba(0,0,0,0.5)] [transform:translateZ(0)]"
       >
         <div className="grid grid-cols-5">
           {links
@@ -161,6 +162,7 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
               <Link
                 key={l.to}
                 to={l.to as string}
+                preload="intent"
                 onClick={() => setOpen(false)}
                 activeOptions={{ exact: l.exact }}
                 activeProps={{ "data-active": "true" } as never}

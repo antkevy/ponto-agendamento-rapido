@@ -260,7 +260,7 @@ function Landing() {
   return (
     <div className="min-h-screen bg-background overflow-x-clip">
       {/* Header */}
-      <header className="sticky top-0 z-50 border-b border-border/60 bg-background/80 backdrop-blur-xl">
+      <header className="sticky top-0 z-50 border-b border-border/60 bg-background">
         <div className="max-w-6xl mx-auto px-5 sm:px-8 h-16 sm:h-20 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2.5">
             <span
@@ -315,7 +315,7 @@ function Landing() {
         {/* Mobile nav panel */}
         <div
           className={cn(
-            "md:hidden overflow-y-auto scrollbar-slim border-t border-border/60 bg-background/95 backdrop-blur-xl transition-[max-height,opacity] duration-300 ease-in-out",
+            "md:hidden overflow-y-auto scrollbar-slim border-t border-border/60 bg-background transition-[max-height,opacity] duration-300 ease-in-out",
             mobileNav
               ? "max-h-[min(75vh,26rem)] opacity-100"
               : "max-h-0 opacity-0 pointer-events-none",

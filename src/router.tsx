@@ -23,10 +23,17 @@ export const getRouter = () => {
     }),
     defaultOptions: {
       queries: {
+        // Dados de painel mudam pouco entre visitas: manter 30s frescos evita
+        // refazer todas as queries a cada navegação (staleTime 0 = refetch em
+        // toda montagem, que era o padrão e deixava o site "lento").
+        staleTime: 30_000,
+        gcTime: 5 * 60_000,
+        refetchOnWindowFocus: false,
         retry: (failureCount, error) => {
           if (isAuthError(error)) return false;
-          return failureCount < 3;
+          return failureCount < 2;
         },
+        retryDelay: (attempt) => Math.min(1_000 * 2 ** attempt, 5_000),
       },
     },
   });

@@ -532,11 +532,12 @@ function Page() {
     enabled: !!pro?.id,
     queryFn: async () => {
       const proId = pro!.id;
-      const appts: ApptRow[] = [];
       const PAGE = 1000;
+      const MAX_PAGES = 20;
       const BASE_COLS =
         "id, starts_at, employee_id, service_snapshot_name, service_snapshot_price_cents, status";
-      for (let range = 0; ; range += PAGE) {
+
+      const fetchApptPage = async (range: number): Promise<ApptRow[]> => {
         let result = await supabase
           .from(db.agendamentos)
           .select(`${BASE_COLS}, billing_source, covered_amount_cents`)
@@ -544,6 +545,7 @@ function Page() {
           .gte("starts_at", bounds.start.toISOString())
           .lt("starts_at", bounds.end.toISOString())
           .order("starts_at", { ascending: true })
+          .order("id", { ascending: true })
           .range(range, range + PAGE - 1);
         // Base anterior à migração Stripe: colunas novas ausentes → reconsulta.
         if (
@@ -558,21 +560,52 @@ function Page() {
             .gte("starts_at", bounds.start.toISOString())
             .lt("starts_at", bounds.end.toISOString())
             .order("starts_at", { ascending: true })
+            .order("id", { ascending: true })
             .range(range, range + PAGE - 1);
           result = fallback as typeof result;
         }
         if (result.error) throw result.error;
-        const page = (result.data ?? []) as unknown as ApptRow[];
-        appts.push(...page);
-        if (page.length < PAGE) break;
+        return (result.data ?? []) as unknown as ApptRow[];
+      };
+
+      // Count + funcionários entram já na 1ª ida (paralelo).
+      const [countResult, withCommission] = await Promise.all([
+        supabase
+          .from(db.agendamentos)
+          .select("id", { count: "exact", head: true })
+          .eq("professional_id", proId)
+          .gte("starts_at", bounds.start.toISOString())
+          .lt("starts_at", bounds.end.toISOString()),
+        supabase
+          .from(db.funcionarios)
+          .select("id, name, photo_url, is_active, commission_percent")
+          .eq("professional_id", proId),
+      ]);
+
+      let appts: ApptRow[];
+      if (countResult.error) {
+        // Sem count → paginando sequencialmente (compatibilidade).
+        const rows: ApptRow[] = [];
+        for (let range = 0; ; range += PAGE) {
+          const page = await fetchApptPage(range);
+          rows.push(...page);
+          if (page.length < PAGE || rows.length >= PAGE * MAX_PAGES) break;
+        }
+        appts = rows;
+      } else {
+        // Todas as páginas em paralelo: 2 idas no total em vez de N+1.
+        const pageCount = Math.min(
+          Math.max(1, Math.ceil((countResult.count ?? 0) / PAGE)),
+          MAX_PAGES,
+        );
+        const pages = await Promise.all(
+          Array.from({ length: pageCount }, (_, page) => fetchApptPage(page * PAGE)),
+        );
+        appts = pages.flat();
       }
 
       let employees: EmployeeRow[] = [];
       let commissionReady = true;
-      const withCommission = await supabase
-        .from(db.funcionarios)
-        .select("id, name, photo_url, is_active, commission_percent")
-        .eq("professional_id", proId);
       if (withCommission.error) {
         const code = withCommission.error.code ?? "";
         const missingColumn =
