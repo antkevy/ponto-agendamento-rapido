@@ -82,20 +82,40 @@ function withSecurityHeaders(response: Response): Response {
   headers.set("x-frame-options", "DENY");
   headers.set("referrer-policy", "strict-origin-when-cross-origin");
   headers.set("permissions-policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
-  if (process.env.APP_ENABLE_CSP === "1") {
+  // COOP preservando popups abertos pelo app (WhatsApp/Stripe); COEP
+  // require-corp NÃO é usado: bloquearia Turnstile e imagens do Storage
+  // sem ganho (não há SharedArrayBuffer/cross-origin isolation no app).
+  headers.set("cross-origin-opener-policy", "same-origin-allow-popups");
+  headers.set("cross-origin-resource-policy", "same-site");
+  // HTML (SSR) nunca deve ser cacheado por CDN/navegador compartilhado.
+  const contentType = headers.get("content-type") ?? "";
+  if (contentType.includes("text/html") && !headers.has("cache-control")) {
+    headers.set("cache-control", "private, no-store");
+  }
+  // CSP: APP_ENABLE_CSP=1 força (enforcing); =0 desliga (kill-switch);
+  // ausente/"report" = Report-Only por padrão, para coletar violações em
+  // produção antes de forçar. 'unsafe-inline' em script cobre o bootstrap
+  // inline do TanStack/Vite até haver nonce; Turnstile precisa de script+frame.
+  const cspMode = process.env.APP_ENABLE_CSP;
+  if (cspMode !== "0") {
+    const csp = [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
+      "style-src 'self' 'unsafe-inline'",
+      "font-src 'self' data:",
+      "img-src 'self' data: blob: https://*.supabase.co",
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+      "frame-src https://challenges.cloudflare.com https://*.stripe.com",
+      "worker-src 'self' blob:",
+      "object-src 'none'",
+      "frame-ancestors 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "upgrade-insecure-requests",
+    ].join("; ");
     headers.set(
-      "content-security-policy",
-      [
-        "default-src 'self'",
-        "script-src 'self'",
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-        "font-src 'self' https://fonts.gstatic.com",
-        "img-src 'self' data: blob: https:",
-        "connect-src 'self' https:",
-        "frame-ancestors 'none'",
-        "base-uri 'self'",
-        "form-action 'self'",
-      ].join("; "),
+      cspMode === "1" ? "content-security-policy" : "content-security-policy-report-only",
+      csp,
     );
   }
   return new Response(response.body, {
@@ -359,6 +379,9 @@ export default {
               TURNSTILE_SITE_KEY: Boolean(process.env.TURNSTILE_SITE_KEY),
               TURNSTILE_SECRET_KEY: Boolean(process.env.TURNSTILE_SECRET_KEY),
               APP_SITE_URL: Boolean(process.env.APP_SITE_URL),
+              APP_ENABLE_CSP: process.env.APP_ENABLE_CSP ?? "report",
+              APP_DATA_ENCRYPTION_KEY: Boolean(process.env.APP_DATA_ENCRYPTION_KEY),
+              LOGTAIL_SOURCE_TOKEN: Boolean(process.env.LOGTAIL_SOURCE_TOKEN),
               ...stripeConfigStatus(),
             },
           }),
