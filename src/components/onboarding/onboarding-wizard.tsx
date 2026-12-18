@@ -125,9 +125,17 @@ export function OnboardingWizard() {
   }
 
   return (
-    <div className="min-h-screen bg-page-gradient">
-      <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
+    <div className="relative isolate min-h-screen overflow-hidden bg-page-gradient">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-80"
+        style={{
+          background:
+            "radial-gradient(circle at 50% 0%, color-mix(in oklab, var(--primary) 16%, transparent) 0%, transparent 70%)",
+        }}
+      />
+      <header className="sticky top-0 z-30 border-b border-border/60 bg-background/70 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-3">
           <BrandLogo to="/app" size="sm" />
           <Link
             to="/app"
@@ -136,17 +144,17 @@ export function OnboardingWizard() {
             Pular por agora
           </Link>
         </div>
-        <div className="h-1 w-full bg-muted" role="presentation">
+        <div className="h-1 w-full bg-muted/60" role="presentation">
           <div
-            className="h-full bg-accent transition-[width] duration-500 ease-out"
+            className="h-full rounded-r-full bg-primary transition-[width] duration-500 ease-out"
             style={{ width: `${(step / TOTAL_STEPS) * 100}%` }}
           />
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-4 py-6 sm:py-10">
+      <main className="mx-auto max-w-2xl px-4 py-6 sm:py-10">
         <div className="mb-4 flex items-center justify-between gap-2">
-          <span className="ui-badge">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-primary">
             <Sparkles className="h-3.5 w-3.5" /> Configuração guiada
           </span>
           <span className="text-xs font-semibold text-muted-foreground">
@@ -166,11 +174,12 @@ export function OnboardingWizard() {
                   disabled={s.id >= step}
                   aria-current={state === "current" ? "step" : undefined}
                   className={cn(
-                    "flex w-full min-h-[44px] items-center justify-center gap-1.5 rounded-xl border px-2 py-1.5 text-xs font-semibold transition-colors sm:text-sm",
-                    state === "current" && "border-accent bg-accent text-accent-foreground",
+                    "flex w-full min-h-[44px] items-center justify-center gap-1.5 rounded-2xl border px-2 py-2 text-[11px] font-bold uppercase tracking-wide transition-all sm:text-xs",
+                    state === "current" &&
+                      "border-primary bg-primary text-primary-foreground shadow-lg shadow-primary/25",
                     state === "done" &&
-                      "border-success/30 bg-success/10 text-[var(--success)] hover:bg-success/15",
-                    state === "todo" && "border-border bg-card text-muted-foreground",
+                      "border-[var(--success)]/25 bg-[var(--success)]/10 text-[var(--success)] hover:bg-[var(--success)]/20",
+                    state === "todo" && "border-transparent bg-muted/60 text-muted-foreground",
                   )}
                 >
                   {state === "done" ? (
@@ -185,7 +194,7 @@ export function OnboardingWizard() {
           })}
         </ol>
 
-        <section key={step} className="ui-card animate-fade-in-up p-5 sm:p-7">
+        <section key={step} className="ui-card-glass animate-fade-in-up p-5 sm:p-8">
           {step === 1 && (
             <IdentityStep
               pro={pro ?? null}
@@ -217,7 +226,8 @@ export function OnboardingWizard() {
           )}
         </section>
 
-        <p className="mt-5 text-center text-xs leading-relaxed text-muted-foreground">
+        <p className="mt-6 flex items-center justify-center gap-1.5 text-center text-xs leading-relaxed text-muted-foreground">
+          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--success)]" />
           Pode ficar tranquilo: o progresso é salvo a cada etapa. Você pode alterar tudo depois pelo
           painel.
         </p>
@@ -236,13 +246,15 @@ function StepHeading({
   subtitle: string;
 }) {
   return (
-    <div className="mb-5 flex items-start gap-3">
-      <span className="ui-icon-bubble grid h-12 w-12 shrink-0 place-items-center rounded-2xl">
-        <Icon className="h-5 w-5" />
+    <div className="mb-6 flex items-start gap-3">
+      <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-primary/25 bg-primary/10 text-primary">
+        <Icon className="h-6 w-6" />
       </span>
       <div className="min-w-0">
-        <h1 className="text-xl font-black tracking-tight text-foreground sm:text-2xl">{title}</h1>
-        <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">{subtitle}</p>
+        <h1 className="text-2xl font-black tracking-tight text-foreground sm:text-3xl">{title}</h1>
+        <p className="mt-1 text-sm leading-relaxed text-muted-foreground sm:text-base">
+          {subtitle}
+        </p>
       </div>
     </div>
   );
@@ -282,39 +294,39 @@ function StepFooter({
   disabled?: boolean;
 }) {
   return (
-    <div className="mt-6 flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        {onBack && (
+    <div className="mt-8 space-y-4 border-t border-border/60 pt-5">
+      <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-2">
+        {onBack ? (
           <button
             type="button"
             onClick={onBack}
-            className="btn-outline-brand inline-flex min-h-[44px] items-center gap-1.5 text-sm"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" /> Voltar
           </button>
+        ) : (
+          <span />
         )}
-      </div>
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         {onSkip && (
           <button
             type="button"
             onClick={onSkip}
-            className="inline-flex min-h-[44px] items-center justify-center px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex min-h-[44px] items-center justify-center rounded-xl px-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
             Pular esta etapa
           </button>
         )}
-        <button
-          type="button"
-          onClick={onSubmit}
-          disabled={saving || disabled}
-          className="btn-brand inline-flex min-h-[48px] items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-          {submitLabel}
-          {!saving && <ArrowRight className="h-4 w-4" />}
-        </button>
       </div>
+      <button
+        type="button"
+        onClick={onSubmit}
+        disabled={saving || disabled}
+        className="btn-brand flex h-14 w-full items-center justify-center gap-2 rounded-2xl text-base font-black disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {saving ? <Loader2 className="h-5 w-5 animate-spin" /> : null}
+        {submitLabel}
+        {!saving && <ArrowRight className="h-5 w-5" />}
+      </button>
     </div>
   );
 }
@@ -499,7 +511,7 @@ function IdentityStep({ pro, onDone }: { pro: Pro | null; onDone: (profileId: st
             </span>
           }
         >
-          <div className="flex min-h-[52px] items-center rounded-xl border border-border bg-[var(--input-bg)] pl-3">
+          <div className="flex min-h-[52px] items-center rounded-2xl border border-border bg-[var(--input-bg)] pl-3 transition-colors focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/20">
             <span className="shrink-0 text-sm font-medium text-muted-foreground">/p/</span>
             <input
               value={slug}
@@ -745,7 +757,7 @@ function ServicesStep({
         subtitle="O que o cliente poderá agendar. Preencha nome, preço e duração de cada item."
       />
       {(existing?.length ?? 0) > 0 && (
-        <div className="mb-4 rounded-xl border border-[var(--success)]/30 bg-[var(--success)]/10 p-3">
+        <div className="mb-4 rounded-2xl border border-[var(--success)]/30 bg-[var(--success)]/10 p-3">
           <p className="mb-1.5 text-xs font-bold uppercase tracking-wide text-[var(--success)]">
             Já cadastrados
           </p>
@@ -766,7 +778,10 @@ function ServicesStep({
       )}
       <div className="space-y-3">
         {rows.map((row, index) => (
-          <div key={row.key} className="card-elevated space-y-2 p-3">
+          <div
+            key={row.key}
+            className="rounded-2xl border border-border/70 bg-card/60 p-4 backdrop-blur-sm space-y-2"
+          >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
                 Serviço {index + 1}
@@ -822,7 +837,7 @@ function ServicesStep({
         <button
           type="button"
           onClick={() => setRows((current) => [...current, newServiceDraft()])}
-          className="btn-outline-brand inline-flex w-full items-center justify-center gap-1.5 text-sm"
+          className="inline-flex min-h-[48px] w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-border bg-transparent text-sm font-semibold text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary"
         >
           <Plus className="h-4 w-4" /> Adicionar outro serviço
         </button>
@@ -919,7 +934,7 @@ function ProductsStep({
         subtitle="Opcional. Se você vende produtos, cadastre-os agora para oferecer durante o agendamento."
       />
       {(existing?.length ?? 0) > 0 && (
-        <div className="mb-4 rounded-xl border border-[var(--success)]/30 bg-[var(--success)]/10 p-3">
+        <div className="mb-4 rounded-2xl border border-[var(--success)]/30 bg-[var(--success)]/10 p-3">
           <p className="mb-1.5 text-xs font-bold uppercase tracking-wide text-[var(--success)]">
             Já cadastrados
           </p>
@@ -938,7 +953,10 @@ function ProductsStep({
       )}
       <div className="space-y-3">
         {rows.map((row, index) => (
-          <div key={row.key} className="card-elevated space-y-2 p-3">
+          <div
+            key={row.key}
+            className="rounded-2xl border border-border/70 bg-card/60 p-4 backdrop-blur-sm space-y-2"
+          >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
                 Produto {index + 1}
@@ -977,7 +995,7 @@ function ProductsStep({
         <button
           type="button"
           onClick={() => setRows((current) => [...current, newProductDraft()])}
-          className="btn-outline-brand inline-flex w-full items-center justify-center gap-1.5 text-sm"
+          className="inline-flex min-h-[48px] w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-border bg-transparent text-sm font-semibold text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary"
         >
           <Plus className="h-4 w-4" /> Adicionar produto
         </button>
@@ -1148,7 +1166,7 @@ function ScheduleStep({
         subtitle="Ative os dias em que seus clientes poderão agendar e defina o horário de atendimento."
       />
       {(existing?.length ?? 0) > 0 && (
-        <p className="mb-4 rounded-xl border border-border bg-muted/60 p-3 text-xs text-muted-foreground">
+        <p className="mb-4 rounded-2xl border border-border bg-muted/60 p-3 text-xs text-muted-foreground">
           Você já tem {(existing?.length ?? 0) > 1 ? "faixas de horário" : "uma faixa de horário"}{" "}
           configuradas. Elas serão mantidas; as novas faixas serão somadas.
         </p>
@@ -1162,7 +1180,7 @@ function ScheduleStep({
           Preencher seg–sex (9h–18h)
         </button>
       </div>
-      <div className="card-elevated divide-y divide-border overflow-hidden">
+      <div className="overflow-hidden rounded-2xl border border-border/70 bg-card/60 backdrop-blur-sm divide-y divide-border">
         {WEEKDAYS_PT.map((label, weekday) => {
           const day = current[weekday];
           return (
@@ -1384,13 +1402,13 @@ function ReviewStep({
         subtitle="Confira o que foi configurado. Ao publicar, seus clientes já poderão escolher um serviço, uma data e um horário."
       />
       {!hasServices && (
-        <p className="mb-4 rounded-xl border border-[var(--warning)]/40 bg-[var(--warning)]/10 p-3 text-sm">
+        <p className="mb-4 rounded-2xl border border-[var(--warning)]/40 bg-[var(--warning)]/10 p-3 text-sm">
           Cadastre pelo menos um serviço antes de publicar. Sua página precisa ter algo para
           agendar.
         </p>
       )}
       {openDays === 0 && (
-        <p className="mb-4 rounded-xl border border-[var(--warning)]/40 bg-[var(--warning)]/10 p-3 text-sm">
+        <p className="mb-4 rounded-2xl border border-[var(--warning)]/40 bg-[var(--warning)]/10 p-3 text-sm">
           Sem horários definidos, sua página não mostrará opções de agendamento.
         </p>
       )}
@@ -1398,7 +1416,10 @@ function ReviewStep({
         {summary.map((item) => {
           const Icon = item.icon;
           return (
-            <div key={item.step} className="card-elevated p-3.5">
+            <div
+              key={item.step}
+              className="rounded-2xl border border-border/70 bg-card/60 p-4 backdrop-blur-sm"
+            >
               <div className="flex items-center justify-between gap-2">
                 <p className="inline-flex items-center gap-2 text-sm font-bold">
                   <Icon className="h-4 w-4 text-accent" /> {item.title}
@@ -1428,17 +1449,17 @@ function ReviewStep({
           to="/p/$slug"
           params={{ slug: pro.slug }}
           target="_blank"
-          className="mt-4 inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-accent hover:underline"
+          className="mt-4 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border px-4 text-sm font-semibold text-foreground transition-colors hover:border-primary/50 hover:text-primary"
         >
           <ExternalLink className="h-4 w-4" /> Ver minha página pública
         </Link>
       )}
 
-      <div className="mt-6 flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mt-8 space-y-4 border-t border-border/60 pt-5">
         <button
           type="button"
           onClick={onBack}
-          className="btn-outline-brand inline-flex min-h-[44px] items-center gap-1.5 text-sm"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" /> Voltar
         </button>
@@ -1452,9 +1473,9 @@ function ReviewStep({
             }
             onFinish();
           }}
-          className="btn-brand inline-flex min-h-[48px] items-center justify-center gap-2"
+          className="btn-brand flex h-14 w-full items-center justify-center gap-2 rounded-2xl text-base font-black"
         >
-          <Rocket className="h-4 w-4" /> Publicar e abrir meu painel
+          <Rocket className="h-5 w-5" /> Publicar e abrir meu painel
         </button>
       </div>
     </>
