@@ -6,14 +6,14 @@ para o bundle do browser).
 
 ## Variáveis de ambiente (Worker/Lovable secrets)
 
-| Variável | Para quê | Sem ela |
-|---|---|---|
-| `APP_ENABLE_CSP` | `1` força CSP; `0` desliga; ausente/`report` = Report-Only | CSP só reporta violações |
-| `APP_DATA_ENCRYPTION_KEY` | AES-256-GCM (32 bytes em base64) para PII em logs de auditoria | PII vira `[redacted]`; hash cai para SHA-256 puro |
-| `LOGTAIL_SOURCE_TOKEN` | Envio de logs de auditoria ao Better Stack/Logtail | Auditoria vira no-op silencioso |
-| `SUPABASE_SERVICE_ROLE_KEY` | Acesso admin ao Supabase, só em módulos `.server.ts` | Rotas server de billing/team falham |
-| `STRIPE_SECRET_KEY` + signing secrets | Stripe Connect e webhooks (test/live separados) | Pagamentos/webhooks falham |
-| `TURNSTILE_SECRET_KEY` | Verificação anti-bot server-side | Verificação falha fechada |
+| Variável                              | Para quê                                                       | Sem ela                                           |
+| ------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------- |
+| `APP_ENABLE_CSP`                      | `1` força CSP; `0` desliga; ausente/`report` = Report-Only     | CSP só reporta violações                          |
+| `APP_DATA_ENCRYPTION_KEY`             | AES-256-GCM (32 bytes em base64) para PII em logs de auditoria | PII vira `[redacted]`; hash cai para SHA-256 puro |
+| `LOGTAIL_SOURCE_TOKEN`                | Envio de logs de auditoria ao Better Stack/Logtail             | Auditoria vira no-op silencioso                   |
+| `SUPABASE_SERVICE_ROLE_KEY`           | Acesso admin ao Supabase, só em módulos `.server.ts`           | Rotas server de billing/team falham               |
+| `STRIPE_SECRET_KEY` + signing secrets | Stripe Connect e webhooks (test/live separados)                | Pagamentos/webhooks falham                        |
+| `TURNSTILE_SECRET_KEY`                | Verificação anti-bot server-side                               | Verificação falha fechada                         |
 
 Confira presença (só booleanos, nunca valores) em `/api/diagnostics`.
 

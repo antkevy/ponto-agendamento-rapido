@@ -98,13 +98,26 @@ async function mockSupabase(page: Page) {
     }
     if (path.endsWith("/rest/v1/funcionarios")) {
       await json(route, [
-        { id: "00000000-0000-4000-8000-000000000020", name: "Equipe E2E", photo_url: null, is_active: true, commission_percent: 10 },
+        {
+          id: "00000000-0000-4000-8000-000000000020",
+          name: "Equipe E2E",
+          photo_url: null,
+          is_active: true,
+          commission_percent: 10,
+        },
       ]);
       return;
     }
     if (path.endsWith("/rest/v1/servicos")) {
       await json(route, [
-        { id: "svc-1", professional_id: PRO_ID, name: "Corte", price_cents: 10000, duration_minutes: 30, is_active: true },
+        {
+          id: "svc-1",
+          professional_id: PRO_ID,
+          name: "Corte",
+          price_cents: 10000,
+          duration_minutes: 30,
+          is_active: true,
+        },
       ]);
       return;
     }
@@ -178,13 +191,17 @@ async function auditPage(page: Page, route: string) {
   // 2) Alvos de toque < 44px (botões/links visíveis).
   const small = await page.evaluate(() => {
     const out: string[] = [];
-    for (const el of Array.from(document.querySelectorAll("button, a[href], [role=button], [role=tab]"))) {
+    for (const el of Array.from(
+      document.querySelectorAll("button, a[href], [role=button], [role=tab]"),
+    )) {
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
       const style = getComputedStyle(el);
       if (style.visibility === "hidden" || style.display === "none") continue;
       if (r.height < 40 || r.width < 40) {
-        out.push(`${el.tagName.toLowerCase()}"${(el.textContent ?? "").trim().slice(0, 30)}" ${Math.round(r.width)}x${Math.round(r.height)}`);
+        out.push(
+          `${el.tagName.toLowerCase()}"${(el.textContent ?? "").trim().slice(0, 30)}" ${Math.round(r.width)}x${Math.round(r.height)}`,
+        );
       }
     }
     return out.slice(0, 12);
@@ -206,7 +223,14 @@ async function auditPage(page: Page, route: string) {
 test.describe("auditoria mobile", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  for (const route of ["/", "/app", "/app/faturamento", "/app/agendamentos", "/app/configuracoes", "/onboarding"]) {
+  for (const route of [
+    "/",
+    "/app",
+    "/app/faturamento",
+    "/app/agendamentos",
+    "/app/configuracoes",
+    "/onboarding",
+  ]) {
     test(`mobile ${route}`, async ({ page }) => {
       const { loadMs } = await auditPage(page, route);
       console.log(`[audit] ${route} carregou em ${loadMs}ms`);

@@ -8,7 +8,6 @@ description: >-
   BFCM, Black Friday, Cyber Monday, holiday, holiday sales, or peak-season
   dashboard, such as "build me a holiday dashboard" or "build me a Cyber Monday
   dashboard," even without the word BFCM.
-
 ---
 
 ## Stripe BFCM Dashboard

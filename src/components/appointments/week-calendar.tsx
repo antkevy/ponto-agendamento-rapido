@@ -248,12 +248,8 @@ function WeekCalendarInner({
         layEvents(list).map(({ a, lane, lanes }) => {
           const start = new Date(a.starts_at);
           const end = new Date(a.ends_at);
-          const startMin =
-            hourInTimeZone(start, timeZone) * 60 + minuteInTimeZone(start, timeZone);
-          const durationMin = Math.max(
-            15,
-            Math.round((end.getTime() - start.getTime()) / 60000),
-          );
+          const startMin = hourInTimeZone(start, timeZone) * 60 + minuteInTimeZone(start, timeZone);
+          const durationMin = Math.max(15, Math.round((end.getTime() - start.getTime()) / 60000));
           const heightPx = Math.max((durationMin / 60) * CAL_HOUR_PX, 28);
           const laneW = 100 / lanes;
           return {

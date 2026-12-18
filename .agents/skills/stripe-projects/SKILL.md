@@ -26,7 +26,6 @@ allowed-tools:
   - mcp__stripe__stripe_api_details
   - mcp__stripe__stripe_api_search
   - mcp__stripe__search_stripe_documentation
-
 ---
 
 ## Choose a workflow

@@ -15,7 +15,6 @@ allowed-tools:
   - Bash(stripe --version)
   - Bash(stripe tools plan *)
   - Bash(stripe sandbox create *)
-
 ---
 
 # Stripe Implementation Planner

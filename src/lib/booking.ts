@@ -29,10 +29,7 @@ function timeToMinutes(t: string): number {
 // são chamadas por item em listas/calendários a cada render. A chave é
 // locale + opções serializadas; o número de combinações reais é pequeno.
 const formatterCache = new Map<string, Intl.DateTimeFormat>();
-function getFormatter(
-  locale: string,
-  options: Intl.DateTimeFormatOptions,
-): Intl.DateTimeFormat {
+function getFormatter(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
   const key = `${locale}|${JSON.stringify(options)}`;
   let formatter = formatterCache.get(key);
   if (!formatter) {

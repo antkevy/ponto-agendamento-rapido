@@ -1037,8 +1037,8 @@ function BloqueiosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
         </button>
       )}
       {showForm && (
-          <BlockForm onSubmit={(v) => add.mutate(v)} saving={add.isPending} timeZone={pro.timezone} />
-        )}
+        <BlockForm onSubmit={(v) => add.mutate(v)} saving={add.isPending} timeZone={pro.timezone} />
+      )}
       <ul className="space-y-2">
         {(blocks ?? []).length === 0 && (
           <li className="text-sm text-muted-foreground">Nenhum bloqueio ativo.</li>

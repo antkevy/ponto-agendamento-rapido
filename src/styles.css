@@ -117,6 +117,18 @@
   --sidebar-ring: oklch(0.56 0.13 240);
 }
 
+/* Sidebar no modo escuro - aplicado quando .dark está no elemento <html> */
+.dark {
+  --sidebar: oklch(0.18 0.02 258);
+  --sidebar-foreground: oklch(0.98 0.005 240);
+  --sidebar-primary: oklch(0.72 0.13 240);
+  --sidebar-primary-foreground: oklch(0.16 0.02 258);
+  --sidebar-accent: oklch(0.24 0.02 258);
+  --sidebar-accent-foreground: oklch(0.98 0.005 240);
+  --sidebar-border: oklch(0.3 0.02 258);
+  --sidebar-ring: oklch(0.68 0.15 240);
+}
+
 .dark {
   color-scheme: dark;
   --background: oklch(0.16 0.02 258);
@@ -172,6 +184,18 @@
   --sidebar-accent-foreground: oklch(0.19 0.04 258);
   --sidebar-border: oklch(0.92 0.01 240);
   --sidebar-ring: oklch(0.56 0.13 240);
+}
+
+/* Sidebar no modo escuro - aplicado quando .dark está no elemento <html> */
+.dark {
+  --sidebar: oklch(0.18 0.02 258);
+  --sidebar-foreground: oklch(0.98 0.005 240);
+  --sidebar-primary: oklch(0.72 0.13 240);
+  --sidebar-primary-foreground: oklch(0.16 0.02 258);
+  --sidebar-accent: oklch(0.24 0.02 258);
+  --sidebar-accent-foreground: oklch(0.98 0.005 240);
+  --sidebar-border: oklch(0.3 0.02 258);
+  --sidebar-ring: oklch(0.68 0.15 240);
 }
 
 @layer base {
