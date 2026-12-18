@@ -37,9 +37,9 @@ export function StatCard({
   const trendUp = (trend ?? 0) >= 0;
   const tickerValue = ticker && typeof value === "number" ? value : null;
   return (
-    <div className={cn("card-elevated p-5 animate-fade-in-up", className)}>
+    <div className={cn("stat-card p-5 animate-fade-in-up", className)}>
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <span className="text-sm font-medium text-muted-foreground">{label}</span>
           <p className="mt-2 text-xl sm:text-3xl font-black tracking-tight leading-tight text-foreground">
             {tickerValue === null ? (
@@ -55,11 +55,11 @@ export function StatCard({
           {hint && <p className="text-xs text-muted-foreground mt-1">{hint}</p>}
         </div>
         <span
-          className="h-11 w-11 shrink-0 grid place-items-center rounded-2xl border"
+          className="h-11 w-11 shrink-0 grid place-items-center rounded-xl border"
           style={{
-            backgroundColor: `color-mix(in oklab, ${color} 14%, transparent)`,
+            backgroundColor: `color-mix(in oklab, ${color} 12%, transparent)`,
             color,
-            borderColor: `color-mix(in oklab, ${color} 28%, transparent)`,
+            borderColor: `color-mix(in oklab, ${color} 26%, transparent)`,
           }}
         >
           <Icon className="h-5 w-5" />

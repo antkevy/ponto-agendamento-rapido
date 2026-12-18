@@ -204,73 +204,77 @@ function Dashboard() {
         <OnboardingCard />
       ) : (
         <>
-          <div className="mb-5 flex flex-col-reverse gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setMonthOffset((p) => p - 1)}
-                className="p-2 min-h-[44px] min-w-[44px] grid place-items-center rounded-lg hover:bg-muted border border-border"
-                aria-label="Mês anterior"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <span className="font-bold capitalize text-lg">{monthLabel}</span>
-              <button
-                onClick={() => setMonthOffset((p) => p + 1)}
-                className="p-2 min-h-[44px] min-w-[44px] grid place-items-center rounded-lg hover:bg-muted border border-border"
-                aria-label="Próximo mês"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-              {monthOffset !== 0 && (
+          {/* Header: período + medalhas + atualizar */}
+          <header className="mb-6 border-b border-border pb-4">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div className="flex items-center gap-2">
                 <button
-                  onClick={() => setMonthOffset(0)}
-                  className="min-h-[44px] px-2 text-xs text-accent hover:underline ml-2"
+                  onClick={() => setMonthOffset((p) => p - 1)}
+                  className="p-2 min-h-[44px] min-w-[44px] grid place-items-center rounded-lg hover:bg-muted/50 border border-border transition-colors"
+                  aria-label="Mês anterior"
                 >
-                  Voltar ao mês atual
+                  <ChevronLeft className="h-4 w-4" />
                 </button>
-              )}
-            </div>
-            {/* Canto superior direito: medalhas compactas + atualizar. */}
-            <div className="flex w-full items-center gap-2 sm:w-auto">
-              {!overviewQuery.isError && (
-                <RevenueMedalsPill
-                  totalCents={overviewQuery.data?.total}
-                  loading={!overviewQuery.data && !overviewQuery.isError}
-                  className="min-w-0 flex-1 sm:flex-none"
-                />
-              )}
-              <button
-                onClick={() => void refetch()}
-                disabled={isFetching}
-                aria-busy={isFetching || undefined}
-                title="Atualizar dados"
-                className={`p-2 min-h-[44px] min-w-[44px] shrink-0 grid place-items-center rounded-lg border transition-colors ${
-                  isFetching
-                    ? "border-accent/40 bg-accent/10 text-accent disabled:opacity-100"
-                    : "border-border text-muted-foreground hover:bg-muted disabled:opacity-60"
-                }`}
-              >
-                <RefreshCw
-                  className={`h-4 w-4 origin-center transition-colors ${
-                    isFetching ? "animate-spin text-accent" : "text-muted-foreground"
+                <span className="font-bold capitalize text-lg">{monthLabel}</span>
+                <button
+                  onClick={() => setMonthOffset((p) => p + 1)}
+                  className="p-2 min-h-[44px] min-w-[44px] grid place-items-center rounded-lg hover:bg-muted/50 border border-border transition-colors"
+                  aria-label="Próximo mês"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+                {monthOffset !== 0 && (
+                  <button
+                    onClick={() => setMonthOffset(0)}
+                    className="min-h-[44px] px-2 text-xs text-accent hover:underline"
+                  >
+                    Voltar ao mês atual
+                  </button>
+                )}
+              </div>
+              {/* Canto superior direito: medalhas compactas + atualizar */}
+              <div className="flex items-center gap-2 sm:w-auto">
+                {!overviewQuery.isError && (
+                  <RevenueMedalsPill
+                    totalCents={overviewQuery.data?.total}
+                    loading={!overviewQuery.data && !overviewQuery.isError}
+                    className="min-w-0"
+                  />
+                )}
+                <button
+                  onClick={() => void refetch()}
+                  disabled={isFetching}
+                  aria-busy={isFetching || undefined}
+                  title="Atualizar dados"
+                  className={`p-2 min-h-[44px] min-w-[44px] shrink-0 grid place-items-center rounded-lg border transition-colors ${
+                    isFetching
+                      ? "border-accent/40 bg-accent/10 text-accent disabled:opacity-100"
+                      : "border-border text-muted-foreground hover:bg-muted disabled:opacity-60"
                   }`}
-                />
-              </button>
+                >
+                  <RefreshCw
+                    className={`h-4 w-4 origin-center transition-colors ${
+                      isFetching ? "animate-spin text-accent" : "text-muted-foreground"
+                    }`}
+                  />
+                </button>
+              </div>
             </div>
-          </div>
+          </header>
 
           {isError && (
-            <div role="alert" className="card-elevated p-4 mb-4 text-sm text-destructive">
+            <div role="alert" className="stat-card p-4 mb-4 text-sm text-destructive">
               Não foi possível carregar os dados do painel. Tente novamente.
             </div>
           )}
 
-          <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+          {/* Stats cards line */}
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 mb-6">
             {!stats || isError ? (
               Array.from({ length: 4 }).map((_, i) => (
                 <div
                   key={i}
-                  className="card-elevated p-5"
+                  className="stat-card p-4"
                   role="status"
                   aria-label="Carregando indicadores"
                 >
@@ -321,72 +325,82 @@ function Dashboard() {
             )}
           </div>
 
+          {/* Charts section */}
           {!isError && stats && (
-            <>
-              <div className="mt-6 card-elevated p-5">
-                <h2 className="text-lg font-bold tracking-tight text-foreground mb-4">
-                  Receita diária
-                </h2>
-                {stats.dailyData.every((d) => d.receita === 0) ? (
-                  <p className="text-sm text-muted-foreground py-8 text-center">
-                    Nenhum dado no período.
-                  </p>
-                ) : (
-                  <DailyRevenueChart data={stats.dailyData} />
-                )}
-              </div>
+            <div className="grid gap-6 mb-6">
+              <div className="grid gap-4 md:grid-cols-2">
+                <div>
+                  <h2 className="text-lg font-bold tracking-tight text-foreground mb-4">
+                    Receita diária
+                  </h2>
+                  {stats.dailyData.every((d) => d.receita === 0) ? (
+                    <p className="text-sm text-muted-foreground py-4 text-center">
+                      Nenhum dado no período.
+                    </p>
+                  ) : (
+                    <DailyRevenueChart data={stats.dailyData} />
+                  )}
+                </div>
 
-              <div className="mt-6 grid gap-6 lg:grid-cols-2">
-                <div className="card-elevated p-5">
+                <div>
                   <h2 className="text-lg font-bold tracking-tight text-foreground mb-4">
                     Receita por serviço
                   </h2>
                   {stats.serviceData.length === 0 ? (
-                    <p className="text-sm text-muted-foreground py-8 text-center">
+                    <p className="text-sm text-muted-foreground py-4 text-center">
                       Nenhum dado no período.
                     </p>
                   ) : (
                     <ServiceBars data={stats.serviceData} />
                   )}
                 </div>
+              </div>
 
-                <div className="card-elevated p-5">
+              <div className="mt-6 md:mt-0 grid gap-4 md:grid-cols-2">
+                <div>
                   <h2 className="text-lg font-bold tracking-tight text-foreground mb-4">
                     Status dos agendamentos
                   </h2>
                   {stats.statusData.length === 0 ? (
-                    <p className="text-sm text-muted-foreground py-8 text-center">
+                    <p className="text-sm text-muted-foreground py-4 text-center">
                       Nenhum dado no período.
                     </p>
                   ) : (
                     <StatusBars data={stats.statusData} />
                   )}
                 </div>
-              </div>
-            </>
-          )}
 
-          {!isError && stats && (stats.prevRevenue > 0 || stats.prevCount > 0) && (
-            <div className="mt-6 card-elevated p-5">
-              <h2 className="text-lg font-bold tracking-tight text-foreground mb-4">
-                Comparação com mês anterior
-              </h2>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <p className="text-xs text-muted-foreground">Receita</p>
-                  <p className="text-xl font-black mt-1">{formatBRL(stats.totalRevenue)}</p>
-                  <ComparisonBadge current={stats.totalRevenue} previous={stats.prevRevenue} />
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Atendimentos</p>
-                  <p className="text-xl font-black mt-1">{stats.monthCount}</p>
-                  <ComparisonBadge current={stats.monthCount} previous={stats.prevCount} />
-                </div>
+                {!isError && stats && (stats.prevRevenue > 0 || stats.prevCount > 0) && (
+                  <div>
+                    <h2 className="text-lg font-bold tracking-tight text-foreground mb-4">
+                      Comparação com mês anterior
+                    </h2>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <p className="text-xs text-muted-foreground">Receita</p>
+                        <p className="text-xl font-black">{formatBRL(stats.totalRevenue)}</p>
+                        <ComparisonBadge
+                          current={stats.totalRevenue}
+                          previous={stats.prevRevenue}
+                        />
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Atendimentos</p>
+                        <p className="text-xl font-black">{stats.monthCount}</p>
+                        <ComparisonBadge
+                          current={stats.monthCount}
+                          previous={stats.prevCount}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}
 
-          <section className="mt-6 card-elevated p-5">
+          {/* Agendamentos section */}
+          <section className="mt-6 grid gap-4 md:grid-cols-2">
             <h2 className="text-xl font-black tracking-tight text-foreground mb-4">
               Agendamentos de hoje
             </h2>
@@ -557,10 +571,13 @@ function ServiceBars({ data }: { data: { name: string; receita: number; count: n
               <span className="font-semibold shrink-0 tabular-nums">{formatBRL(s.receita)}</span>
             </div>
             <div className="flex items-center gap-2">
-              <div className="h-2 flex-1 rounded-full bg-muted overflow-hidden">
+              <div className="h-2 flex-1 rounded-full overflow-hidden">
                 <div
                   className="h-full rounded-full"
-                  style={{ width: `${pct}%`, backgroundColor: COLORS[i % COLORS.length] }}
+                  style={{
+                    width: `${pct}%`,
+                    background: `linear-gradient(to right, color-mix(in oklab, var(--accent) 80%, transparent), color-mix(in oklab, var(--brand) 80%, transparent))`,
+                  }}
                 />
               </div>
               <span className="text-xs text-muted-foreground w-9 text-right tabular-nums shrink-0">
@@ -592,10 +609,13 @@ function StatusBars({ data }: { data: { name: string; value: number; color: stri
               </span>
               <span className="font-semibold shrink-0 tabular-nums">{s.value}</span>
             </div>
-            <div className="h-2 rounded-full bg-muted overflow-hidden">
+            <div className="h-2 rounded-full overflow-hidden">
               <div
                 className="h-full rounded-full"
-                style={{ width: `${pct}%`, backgroundColor: s.color }}
+                style={{
+                  width: `${pct}%`,
+                  background: `linear-gradient(to right, ${s.color}, color-mix(in oklab, ${s.color} 90%, transparent))`,
+                }}
               />
             </div>
           </div>
