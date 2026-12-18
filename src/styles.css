@@ -198,6 +198,9 @@
   }
   html {
     -webkit-font-smoothing: antialiased;
+    /* Fundo predominante do tema: branco puro no claro. O boot script já
+       pinta este fundo inline antes do CSS; aqui ele fica como regra. */
+    background-color: var(--background);
   }
   input,
   select,

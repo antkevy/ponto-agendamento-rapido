@@ -113,10 +113,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="pt-BR">
+    <html lang="pt-BR" suppressHydrationWarning>
       <head>
-        <HeadContent />
+        {/* Tema antes da folha de estilo e da primeira pintura: a página
+            já nasce clara (fundo branco) ou escura, sem flash. O script
+            mexe na classe do <html> antes do React, daí o
+            suppressHydrationWarning acima. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+        <HeadContent />
         <script dangerouslySetInnerHTML={{ __html: publicRuntimeEnvScript() }} />
       </head>
       <body>

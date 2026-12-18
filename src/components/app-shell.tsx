@@ -149,13 +149,19 @@ export function AppShell({
 
   // Controle de tema como era antes do upgrade: botão 44px, ícone sol/lua
   // de 20px em cor cheia, no topo da sidebar (desktop) e da barra mobile.
-  // O comportamento não mudou: alterna a classe `dark` no <html> e o
-  // sistema continua sendo a fonte da verdade (sem preferência gravada).
+  // A escolha é gravada (localStorage) e vence o tema do sistema nas
+  // próximas cargas; o ícone mostra o destino do toque e o rótulo diz o
+  // tema atual, para ficar óbvio em qual tema a dashboard está.
   const themeButton = (
     <button
       type="button"
       onClick={toggle}
-      aria-label="Alternar tema"
+      aria-label={
+        theme === "dark"
+          ? "Tema escuro. Mudar para o tema claro"
+          : "Tema claro. Mudar para o tema escuro"
+      }
+      title={theme === "dark" ? "Mudar para o tema claro" : "Mudar para o tema escuro"}
       className="grid min-h-[44px] min-w-[44px] place-items-center rounded-md p-2 text-foreground transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
