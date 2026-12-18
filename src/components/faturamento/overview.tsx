@@ -214,6 +214,68 @@ export function RevenueMedalsPill({
 }
 
 /**
+ * Meta/medalha compacta da barra superior mobile: pill pequena entre a
+ * logo e os ícones de tema/menu, sempre visível nas telas da dashboard.
+ * Em telas bem estreitas (~360px) mostra só ícone + percentual; o nome
+ * da próxima medalha entra a partir de 420px. Clique leva para
+ * Faturamento. No desktop quem aparece é o card de destaque
+ * (RevenueMedalsPill) no topo direito do Painel.
+ */
+export function RevenueMedalTopbarPill({
+  totalCents,
+  loading = false,
+  className,
+}: {
+  totalCents?: number;
+  loading?: boolean;
+  className?: string;
+}) {
+  const total = totalCents ?? 0;
+  const next = MEDALS.find((m) => total < m.cents);
+  const current = [...MEDALS].reverse().find((m) => total >= m.cents);
+  const progress = next ? Math.min(100, (total / next.cents) * 100) : 100;
+  const tier = TIERS[(current ?? MEDALS[0]).key];
+
+  if (loading && totalCents === undefined) {
+    return (
+      <div
+        className={cn("skeleton h-10 w-16 shrink-0 rounded-full min-[420px]:w-28", className)}
+        role="status"
+        aria-label="Carregando medalhas"
+      />
+    );
+  }
+
+  const label = next
+    ? `Meta ${next.label}: ${Math.round(progress)}% de ${formatGoal(next.cents)}. Faltam ${formatBRL(next.cents - total)}.`
+    : "Todas as medalhas de faturamento atingidas.";
+
+  return (
+    <Link
+      to="/app/faturamento"
+      aria-label={label}
+      title={label}
+      className={cn(
+        "flex h-10 min-w-0 shrink items-center gap-1.5 rounded-full bg-primary px-3 text-primary-foreground shadow-[var(--shadow-card)] transition-opacity duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        className,
+      )}
+    >
+      <span
+        aria-hidden
+        className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary-foreground/15"
+        style={{ color: tier.color }}
+      >
+        <Medal className="h-3.5 w-3.5" />
+      </span>
+      <span className="shrink-0 text-xs font-bold tabular-nums">{Math.round(progress)}%</span>
+      <span className="hidden truncate text-xs font-medium opacity-80 min-[420px]:inline">
+        · {next ? next.label : "Máximo"}
+      </span>
+    </Link>
+  );
+}
+
+/**
  * Medalhas de faturamento: conquistas pelo valor acumulado em
  * atendimentos concluídos (mesmas metas do TTime).
  */

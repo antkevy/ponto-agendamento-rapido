@@ -45,11 +45,13 @@ export function StatCard({
   const trendUp = (trend ?? 0) >= 0;
   const tickerValue = ticker && typeof value === "number" ? value : null;
   return (
-    <div className={cn("stat-card p-5", className)}>
-      <div className="flex items-start justify-between gap-3">
+    <div className={cn("stat-card p-4 sm:p-5", className)}>
+      <div className="flex items-start justify-between gap-2 sm:gap-3">
         <div className="min-w-0 flex-1">
-          <span className="text-[13px] font-medium text-muted-foreground">{label}</span>
-          <p className="mt-1.5 text-2xl font-bold tracking-tight leading-tight text-foreground sm:text-[28px]">
+          <span className="block truncate text-xs font-medium text-muted-foreground sm:text-[13px]">
+            {label}
+          </span>
+          <p className="mt-1 text-xl font-bold tracking-tight leading-tight text-foreground sm:mt-1.5 sm:text-2xl lg:text-[28px]">
             {tickerValue === null ? (
               <span className="whitespace-nowrap tabular-nums">{value}</span>
             ) : (
@@ -60,10 +62,14 @@ export function StatCard({
               />
             )}
           </p>
-          {hint && <p className="text-xs text-muted-foreground mt-1">{hint}</p>}
+          {hint && (
+            <p className="mt-0.5 truncate text-[11px] text-muted-foreground sm:mt-1 sm:text-xs">
+              {hint}
+            </p>
+          )}
         </div>
         <span
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-lg"
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg sm:h-9 sm:w-9"
           style={{
             backgroundColor: `color-mix(in oklab, ${color} 10%, transparent)`,
             color,
@@ -73,7 +79,10 @@ export function StatCard({
         </span>
       </div>
       {typeof trend === "number" && trend !== 0 && (
-        <span className="mt-3 inline-flex items-center gap-1.5 text-xs">
+        <span
+          className="mt-2 inline-flex items-center gap-1.5 text-xs sm:mt-3"
+          title="vs mês anterior"
+        >
           <span
             className={cn(
               "inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 font-semibold tabular-nums",
@@ -87,7 +96,7 @@ export function StatCard({
             )}
             {Math.abs(trend).toFixed(1)}%
           </span>
-          <span className="text-muted-foreground">vs mês anterior</span>
+          <span className="hidden text-muted-foreground min-[420px]:inline">vs mês anterior</span>
         </span>
       )}
     </div>

@@ -209,29 +209,29 @@ function Dashboard() {
           <RevenueMedalsPill
             totalCents={overviewQuery.data?.total}
             loading={!overviewQuery.data && !overviewQuery.isError}
-            className="w-[min(86vw,20rem)]"
+            className="hidden w-80 lg:block"
           />
         ) : undefined
       }
     >
       {isLoading ? (
-        <div className="space-y-4" role="status" aria-label="Carregando painel">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="space-y-3 lg:space-y-4" role="status" aria-label="Carregando painel">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
             {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="stat-card rounded-3xl p-5">
-                <div className="skeleton h-4 w-20" />
-                <div className="skeleton mt-3 h-9 w-28" />
-                <div className="skeleton mt-3 h-3 w-24" />
+              <div key={i} className="stat-card rounded-3xl p-4 sm:p-5">
+                <div className="skeleton h-4 w-16 sm:w-20" />
+                <div className="skeleton mt-2 h-7 w-20 sm:mt-3 sm:h-9 sm:w-28" />
+                <div className="skeleton mt-2 h-3 w-20 sm:mt-3 sm:w-24" />
               </div>
             ))}
           </div>
-          <div className="grid gap-4 lg:grid-cols-3">
-            <div className="stat-card rounded-3xl p-5 lg:col-span-2">
+          <div className="grid gap-3 lg:grid-cols-3 lg:gap-4">
+            <div className="stat-card rounded-3xl p-4 sm:p-5 lg:col-span-2">
               <div className="skeleton h-5 w-36" />
-              <div className="skeleton mt-4 h-40 w-full" />
+              <div className="skeleton mt-3 h-32 w-full sm:mt-4 sm:h-40" />
             </div>
-            <div className="stat-card rounded-3xl p-5">
-              <div className="skeleton h-5 w-44" />
+            <div className="stat-card rounded-3xl p-4 sm:p-5">
+              <div className="skeleton h-5 w-40 sm:w-44" />
               <div className="skeleton mt-4 h-12 w-full" />
               <div className="skeleton mt-3 h-12 w-full" />
               <div className="skeleton mt-3 h-12 w-full" />
@@ -243,8 +243,8 @@ function Dashboard() {
       ) : (
         <>
           {/* Seletor de mês em pílula + atualizar */}
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-1 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)]">
+          <div className="mb-3 flex items-center justify-between gap-2 lg:mb-5 lg:gap-3">
+            <div className="flex min-w-0 flex-1 items-center gap-0.5 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:flex-none sm:gap-1">
               <button
                 onClick={() => setMonthOffset((p) => p - 1)}
                 className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -252,7 +252,9 @@ function Dashboard() {
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
-              <span className="min-w-36 text-center font-semibold capitalize">{monthLabel}</span>
+              <span className="min-w-0 flex-1 truncate text-center text-sm font-semibold capitalize sm:min-w-36 sm:flex-none sm:text-base">
+                {monthLabel}
+              </span>
               <button
                 onClick={() => setMonthOffset((p) => p + 1)}
                 className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -290,7 +292,7 @@ function Dashboard() {
               icon={AlertTriangle}
               title="Não foi possível carregar o painel"
               description="Os dados não vieram do servidor. Isso não significa agenda vazia."
-              className="mb-4 rounded-3xl"
+              className="mb-3 rounded-3xl lg:mb-4"
               action={
                 <button
                   onClick={() => void refetch()}
@@ -304,18 +306,18 @@ function Dashboard() {
 
           {/* KPIs: cards neutros arredondados, delta em pill.
               O único card colorido da tela é a meta, no topo direito. */}
-          <div className="mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mb-3 grid grid-cols-2 gap-3 lg:mb-4 lg:grid-cols-4 lg:gap-4">
             {!stats || isError ? (
               Array.from({ length: 4 }).map((_, i) => (
                 <div
                   key={i}
-                  className="stat-card rounded-3xl p-5"
+                  className="stat-card rounded-3xl p-4 sm:p-5"
                   role="status"
                   aria-label="Carregando indicadores"
                 >
-                  <div className="skeleton h-4 w-20" />
-                  <div className="skeleton mt-3 h-9 w-28" />
-                  <div className="skeleton mt-3 h-3 w-24" />
+                  <div className="skeleton h-4 w-16 sm:w-20" />
+                  <div className="skeleton mt-2 h-7 w-20 sm:mt-3 sm:h-9 sm:w-28" />
+                  <div className="skeleton mt-2 h-3 w-20 sm:mt-3 sm:w-24" />
                 </div>
               ))
             ) : (
@@ -367,12 +369,12 @@ function Dashboard() {
           {!isError && stats && (
             <>
               {/* Bento: gráfico largo + próximos agendamentos em lista */}
-              <div className="mb-4 grid gap-4 lg:grid-cols-3">
+              <div className="mb-3 grid gap-3 lg:mb-4 lg:grid-cols-3 lg:gap-4">
                 <section
-                  className="stat-card rounded-3xl p-5 lg:col-span-2"
+                  className="stat-card rounded-3xl p-4 sm:p-5 lg:col-span-2"
                   aria-label="Receita diária"
                 >
-                  <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+                  <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2 sm:mb-4">
                     <div>
                       <h2 className="text-base font-semibold tracking-tight text-foreground">
                         Receita diária
@@ -390,21 +392,24 @@ function Dashboard() {
                       icon={Inbox}
                       title="Nenhuma receita no período"
                       description="Quando houver agendamentos neste mês, a receita diária aparece aqui."
-                      className="border-0 py-8"
+                      className="border-0 py-5 sm:py-8"
                     />
                   ) : (
                     <DailyRevenueChart data={stats.dailyData} todayDay={todayDay} />
                   )}
                 </section>
 
-                <section className="stat-card rounded-3xl p-5" aria-label="Próximos agendamentos">
+                <section
+                  className="stat-card rounded-3xl p-4 sm:p-5"
+                  aria-label="Próximos agendamentos"
+                >
                   <div className="mb-3 flex items-center justify-between gap-2">
                     <h2 className="text-base font-semibold tracking-tight text-foreground">
                       Próximos agendamentos
                     </h2>
                     <Link
                       to="/app/agendamentos"
-                      className="inline-flex min-h-[36px] items-center rounded-full px-2 text-xs font-semibold text-accent transition-colors duration-150 hover:bg-accent/10"
+                      className="inline-flex min-h-[40px] items-center rounded-full px-2 text-xs font-semibold text-accent transition-colors duration-150 hover:bg-accent/10"
                     >
                       Ver todos
                     </Link>
@@ -414,7 +419,7 @@ function Dashboard() {
                       icon={CalendarClock}
                       title="Nada agendado ainda"
                       description="Os próximos atendimentos confirmados aparecem aqui."
-                      className="border-0 py-8"
+                      className="border-0 py-5 sm:py-8"
                     />
                   ) : (
                     <ul className="space-y-1">
@@ -451,8 +456,11 @@ function Dashboard() {
               </div>
 
               {/* Bento: hoje, serviços e status/comparação */}
-              <div className="grid gap-4 lg:grid-cols-3">
-                <section className="stat-card rounded-3xl p-5" aria-label="Agendamentos de hoje">
+              <div className="grid gap-3 lg:grid-cols-3 lg:gap-4">
+                <section
+                  className="stat-card rounded-3xl p-4 sm:p-5"
+                  aria-label="Agendamentos de hoje"
+                >
                   <h2 className="mb-3 text-base font-semibold tracking-tight text-foreground">
                     Agendamentos de hoje
                   </h2>
@@ -461,7 +469,7 @@ function Dashboard() {
                       icon={Calendar}
                       title="Nenhum agendamento hoje"
                       description="A agenda de hoje está livre."
-                      className="border-0 py-8"
+                      className="border-0 py-5 sm:py-8"
                     />
                   ) : (
                     <ul className="space-y-1">
@@ -494,8 +502,11 @@ function Dashboard() {
                   )}
                 </section>
 
-                <section className="stat-card rounded-3xl p-5" aria-label="Receita por serviço">
-                  <h2 className="mb-4 text-base font-semibold tracking-tight text-foreground">
+                <section
+                  className="stat-card rounded-3xl p-4 sm:p-5"
+                  aria-label="Receita por serviço"
+                >
+                  <h2 className="mb-3 text-base font-semibold tracking-tight text-foreground sm:mb-4">
                     Receita por serviço
                   </h2>
                   {stats.serviceData.length === 0 ? (
@@ -503,15 +514,18 @@ function Dashboard() {
                       icon={Inbox}
                       title="Nenhum dado no período"
                       description="A receita por serviço aparece com os primeiros agendamentos do mês."
-                      className="border-0 py-8"
+                      className="border-0 py-5 sm:py-8"
                     />
                   ) : (
                     <ServiceBars data={stats.serviceData} />
                   )}
                 </section>
 
-                <section className="stat-card rounded-3xl p-5" aria-label="Status dos agendamentos">
-                  <h2 className="mb-4 text-base font-semibold tracking-tight text-foreground">
+                <section
+                  className="stat-card rounded-3xl p-4 sm:p-5"
+                  aria-label="Status dos agendamentos"
+                >
+                  <h2 className="mb-3 text-base font-semibold tracking-tight text-foreground sm:mb-4">
                     Status dos agendamentos
                   </h2>
                   {stats.statusData.length === 0 ? (
@@ -519,7 +533,7 @@ function Dashboard() {
                       icon={Inbox}
                       title="Nenhum dado no período"
                       description="Agendados, concluídos e cancelados aparecem aqui."
-                      className="border-0 py-8"
+                      className="border-0 py-5 sm:py-8"
                     />
                   ) : (
                     <StatusBars data={stats.statusData} />
@@ -587,7 +601,7 @@ function DailyRevenueChart({
     <div className="overflow-x-auto scrollbar-slim">
       {/* O padding superior reserva espaço para o balão: sem ele, o
           `overflow-x-auto` abaixo recorta o tooltip que fica acima da barra. */}
-      <div className="flex items-end gap-px min-w-max h-40 sm:h-48 pt-8">
+      <div className="flex items-end gap-px min-w-max h-32 sm:h-48 pt-7 sm:pt-8">
         {data.map((d, i) => {
           const isZero = d.receita === 0;
           const height = isZero ? 3 : Math.max((d.receita / max) * 100, 8);

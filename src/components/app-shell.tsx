@@ -5,6 +5,9 @@ import { useAuth } from "@/hooks/use-auth";
 import { useTheme } from "@/hooks/use-theme";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { BrandLogo } from "@/components/brand-logo";
+import { useMyProfessional } from "@/hooks/use-my-professional";
+import { useFaturamentoOverview } from "@/hooks/use-faturamento-overview";
+import { RevenueMedalTopbarPill } from "@/components/faturamento/overview";
 import {
   BarChart3,
   Briefcase,
@@ -90,6 +93,13 @@ export function AppShell({
   const isMobile = useIsMobile();
   const [open, setOpen] = useState(false);
 
+  // Meta/medalha compacta da topbar mobile, visível em todas as telas da
+  // dashboard. Mesma queryKey do Painel/Faturamento (cache compartilhado,
+  // staleTime de 5 min) e defer para não competir com o primeiro paint:
+  // nenhuma busca pesada nova por tela.
+  const { data: pro, isLoading: proLoading } = useMyProfessional();
+  const overviewQuery = useFaturamentoOverview(pro?.id, pro?.timezone ?? null, { defer: true });
+
   useEffect(() => {
     if (!loading && !user) router.navigate({ to: "/entrar" });
   }, [loading, user, router]);
@@ -169,10 +179,27 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-surface">
-      {/* Mobile top bar */}
-      <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-border bg-background/95 px-4 backdrop-blur lg:hidden">
-        <BrandLogo to="/app" size="sm" />
-        <div className="flex items-center gap-1">
+      {/* Mobile top bar: logo, meta/medalha compacta no espaço central e
+          tema/menu à direita. No desktop a meta é o card de destaque do
+          Painel, então a pill só existe aqui (lg:hidden no header). */}
+      <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-border bg-background/95 px-4 backdrop-blur lg:hidden">
+        <BrandLogo to="/app" size="sm" className="shrink-0" />
+        <div className="flex min-w-0 flex-1 items-center justify-center">
+          {pro && !overviewQuery.isError ? (
+            <RevenueMedalTopbarPill
+              totalCents={overviewQuery.data?.total}
+              loading={!overviewQuery.data && !overviewQuery.isError}
+            />
+          ) : proLoading ? (
+            // Reserva o espaço enquanto o estabelecimento carrega, para a
+            // topbar não pular quando a pill entrar.
+            <div
+              aria-hidden
+              className="skeleton h-10 w-16 shrink-0 rounded-full min-[420px]:w-28"
+            />
+          ) : null}
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
           {themeButton}
           <button
             type="button"
@@ -242,9 +269,9 @@ export function AppShell({
         </aside>
 
         <main className="min-w-0 flex-1">
-          <div className="mx-auto max-w-6xl px-4 pb-24 pt-6 sm:px-6 lg:px-10 lg:py-8 lg:pb-10">
+          <div className="mx-auto max-w-6xl px-4 pb-24 pt-4 sm:px-6 lg:px-10 lg:py-8 lg:pb-10">
             {(title || actions) && (
-              <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+              <div className="mb-4 flex flex-wrap items-start justify-between gap-3 lg:mb-6">
                 <div className="min-w-0">
                   {title && (
                     <h1 className="text-2xl font-bold tracking-tight text-foreground lg:text-[28px] lg:leading-9">
