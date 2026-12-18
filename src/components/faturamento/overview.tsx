@@ -116,9 +116,10 @@ function formatGoal(cents: number): string {
 }
 
 /**
- * Medalha + acumulado + meta atual num bloco bem pequeno para o canto
- * superior direito do painel (mesmo formato do widget do TTime). Clique
- * leva para a aba Faturamento com os detalhes das conquistas.
+ * Meta/medalha do topo do Painel, canto superior direito: é o card de
+ * destaque colorido da tela (um por tela, linguagem Halden/Fernly),
+ * sólido no primary do projeto, com acumulado vs. próxima meta,
+ * percentual e quanto falta. Clique leva para a aba Faturamento.
  */
 export function RevenueMedalsPill({
   totalCents,
@@ -138,7 +139,7 @@ export function RevenueMedalsPill({
   if (loading && totalCents === undefined) {
     return (
       <div
-        className={cn("skeleton h-[52px] w-full rounded-xl sm:w-56", className)}
+        className={cn("skeleton h-[104px] w-full rounded-3xl sm:w-80", className)}
         role="status"
         aria-label="Carregando medalhas"
       />
@@ -149,27 +150,45 @@ export function RevenueMedalsPill({
     ? `Faturamento acumulado ${formatBRL(total)}. Faltam ${formatBRL(next.cents - total)} para ${next.label}.`
     : `Faturamento acumulado ${formatBRL(total)}. Todas as medalhas atingidas.`;
 
+  // Card de destaque único da tela (mistura Halden/Fernly): sólido no
+  // accent do projeto (primary), texto em primary-foreground nos dois
+  // temas. A cor do nível da medalha aparece só no ícone e no ponto.
   return (
     <Link
       to="/app/faturamento"
       aria-label={label}
       className={cn(
-        "flex min-h-11 w-full min-w-0 items-center gap-2 rounded-xl border border-border bg-card px-2.5 py-1.5 text-left transition-colors hover:border-accent/40 sm:w-56",
+        "block w-full min-w-0 rounded-3xl bg-primary px-5 py-4 text-left text-primary-foreground shadow-[var(--shadow-card)] transition-transform duration-150 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:w-80",
         className,
       )}
     >
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[10px] font-medium leading-tight text-muted-foreground">
-          Faturamento acumulado
-        </p>
-        <p className="truncate text-xs font-black leading-tight tabular-nums text-foreground">
-          {formatBRL(total)}
-          {next && (
-            <span className="font-semibold text-muted-foreground"> / {formatGoal(next.cents)}</span>
-          )}
-        </p>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="flex items-center gap-1.5 truncate text-[11px] font-semibold uppercase tracking-[0.08em] opacity-75">
+            <span
+              aria-hidden
+              className="h-2 w-2 shrink-0 rounded-full"
+              style={{ backgroundColor: tier.color }}
+            />
+            {next ? `Meta ${next.label}` : "Todas as medalhas"}
+          </p>
+          <p className="mt-1 truncate text-2xl font-bold leading-tight tracking-tight tabular-nums">
+            {formatBRL(total)}
+            {next && (
+              <span className="text-sm font-medium opacity-70"> / {formatGoal(next.cents)}</span>
+            )}
+          </p>
+        </div>
+        <span
+          aria-hidden
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary-foreground/15"
+        >
+          <Medal className="h-5 w-5" />
+        </span>
+      </div>
+      <div className="mt-3 flex items-center gap-2.5">
         <div
-          className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted"
+          className="h-2 flex-1 overflow-hidden rounded-full bg-primary-foreground/25"
           role="progressbar"
           aria-valuenow={Math.round(progress)}
           aria-valuemin={0}
@@ -177,22 +196,19 @@ export function RevenueMedalsPill({
           aria-label="Progresso para a próxima medalha"
         >
           <div
-            className="h-full rounded-full bg-gradient-to-r from-accent to-[var(--success)] transition-[width] duration-700"
+            className="h-full rounded-full bg-primary-foreground transition-[width] duration-500"
             style={{ width: `${progress}%` }}
           />
         </div>
+        <span className="shrink-0 rounded-full bg-primary-foreground/15 px-2 py-0.5 text-[11px] font-bold tabular-nums">
+          {Math.round(progress)}%
+        </span>
       </div>
-      <span
-        aria-hidden
-        className="grid h-8 w-8 shrink-0 place-items-center rounded-full border"
-        style={{
-          color: tier.color,
-          borderColor: tier.ring,
-          background: `radial-gradient(circle at 32% 28%, ${tier.glow}, transparent 72%)`,
-        }}
-      >
-        <Medal className="h-4 w-4" />
-      </span>
+      <p className="mt-2 truncate text-xs leading-tight opacity-80">
+        {next
+          ? `Faltam ${formatBRL(next.cents - total)}${current ? ` · você é ${current.label}` : ""}`
+          : "Você atingiu o nível máximo"}
+      </p>
     </Link>
   );
 }

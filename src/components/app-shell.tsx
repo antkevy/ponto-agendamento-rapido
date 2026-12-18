@@ -71,7 +71,7 @@ const allLinks: NavLink[] = [...navGroups.flatMap((g) => g.links), accountLink];
 let prefetchedMenuRoutes = false;
 
 const navItemClass =
-  "group relative flex min-h-[40px] items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-sidebar-foreground/70 transition-colors duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-foreground before:absolute before:left-0 before:top-1/2 before:h-5 before:w-[3px] before:-translate-y-1/2 before:rounded-full before:bg-sidebar-primary before:opacity-0 before:transition-opacity data-[active=true]:before:opacity-100";
+  "group relative flex min-h-[40px] items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium text-sidebar-foreground/70 transition-colors duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-foreground before:absolute before:left-0 before:top-1/2 before:h-5 before:w-[3px] before:-translate-y-1/2 before:rounded-full before:bg-sidebar-primary before:opacity-0 before:transition-opacity data-[active=true]:before:opacity-100";
 
 export function AppShell({
   children,
@@ -137,18 +137,18 @@ export function AppShell({
     );
   }
 
+  // Controle de tema como era antes do upgrade: botão 44px, ícone sol/lua
+  // de 20px em cor cheia, no topo da sidebar (desktop) e da barra mobile.
+  // O comportamento não mudou: alterna a classe `dark` no <html> e o
+  // sistema continua sendo a fonte da verdade (sem preferência gravada).
   const themeButton = (
     <button
       type="button"
       onClick={toggle}
-      aria-label={theme === "dark" ? "Usar tema claro" : "Usar tema escuro"}
-      className="grid min-h-[40px] min-w-[40px] place-items-center rounded-lg text-sidebar-foreground/70 transition-colors duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+      aria-label="Alternar tema"
+      className="grid min-h-[44px] min-w-[44px] place-items-center rounded-md p-2 text-foreground transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      {theme === "dark" ? (
-        <Sun className="h-[18px] w-[18px]" />
-      ) : (
-        <Moon className="h-[18px] w-[18px]" />
-      )}
+      {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
     </button>
   );
 
@@ -203,8 +203,8 @@ export function AppShell({
           inert={isMobile && !open}
           className={`fixed inset-x-0 bottom-0 top-14 z-30 flex w-64 max-w-[85vw] flex-col overflow-y-auto border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xl transition-transform duration-200 ease-out lg:sticky lg:inset-auto lg:top-0 lg:h-screen lg:w-60 lg:translate-x-0 lg:shadow-none ${open ? "translate-x-0" : "pointer-events-none -translate-x-full lg:pointer-events-auto"}`}
         >
-          <div className="hidden h-16 items-center justify-between border-b border-sidebar-border px-5 lg:flex">
-            <BrandLogo to="/app" size="sm" />
+          <div className="hidden h-20 items-center justify-between border-b border-sidebar-border px-6 lg:flex">
+            <BrandLogo to="/app" />
             {themeButton}
           </div>
 
@@ -225,7 +225,7 @@ export function AppShell({
             <button
               type="button"
               onClick={handleSignOut}
-              className="flex min-h-[40px] w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-sidebar-foreground/70 transition-colors duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+              className="flex min-h-[40px] w-full items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium text-sidebar-foreground/70 transition-colors duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
             >
               <LogOut className="h-[18px] w-[18px] shrink-0" strokeWidth={2} />
               Sair
@@ -263,10 +263,11 @@ export function AppShell({
         </main>
       </div>
 
-      {/* Barra inferior mobile */}
+      {/* Barra inferior mobile flutuante em pílula (linguagem Halden/Fernly):
+          superfície sólida tokenizada, sem blur sobre a lista rolável. */}
       <nav
         aria-label="Navegação principal"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+        className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 grid grid-cols-4 gap-1 rounded-full border border-border bg-card p-1.5 shadow-[var(--shadow-overlay)] lg:hidden"
       >
         {mobileLinks.map((l) => (
           <Link
@@ -275,7 +276,7 @@ export function AppShell({
             preload="intent"
             activeOptions={{ exact: l.exact }}
             activeProps={{ "data-active": "true" } as never}
-            className="flex min-h-[56px] flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[active=true]:font-semibold data-[active=true]:text-primary"
+            className="flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-medium text-muted-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[active=true]:bg-primary data-[active=true]:font-semibold data-[active=true]:text-primary-foreground"
           >
             <l.icon className="h-5 w-5" strokeWidth={2} />
             {l.label}

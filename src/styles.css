@@ -242,7 +242,7 @@
   .glassmorphism {
     position: relative;
     padding: 1.25rem;
-    border-radius: var(--radius-xl);
+    border-radius: var(--radius-3xl);
     background: var(--card);
     color: var(--card-foreground);
     border: 1px solid var(--border);
@@ -267,7 +267,7 @@
     background: var(--card);
     color: var(--card-foreground);
     border: 1px solid var(--border);
-    border-radius: var(--radius-xl);
+    border-radius: var(--radius-3xl);
     box-shadow: var(--shadow-card);
   }
 
@@ -580,7 +580,7 @@
     background: var(--card);
     color: var(--card-foreground);
     border: 1px solid var(--border);
-    border-radius: var(--radius-xl);
+    border-radius: var(--radius-3xl);
     box-shadow: var(--shadow-card);
   }
 
