@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { OnboardingCard } from "@/components/onboarding-card";
 import { StatCard } from "@/components/ui/stat-card";
-import { RevenueMedals } from "@/components/faturamento/overview";
+import { RevenueMedalsPill } from "@/components/faturamento/overview";
 import { useFaturamentoOverview } from "@/hooks/use-faturamento-overview";
 
 const COLORS = ["#0284C7", "#16A34A", "#DC2626", "#F59E0B", "#8B5CF6", "#EC4899", "#14B8A6"];
@@ -45,7 +45,8 @@ function Dashboard() {
   const [monthOffset, setMonthOffset] = useState(0);
 
   // Metas de faturamento acumulado (mesma query da aba Faturamento).
-  const overviewQuery = useFaturamentoOverview(pro?.id, timeZone);
+  // defer: busca só quando o navegador fica ocioso, sem atrapalhar o 1º paint.
+  const overviewQuery = useFaturamentoOverview(pro?.id, timeZone, { defer: true });
 
   // Datas civis sempre no fuso do profissional, nunca no do navegador.
   const todayKey = useMemo(() => zonedTodayKey(timeZone), [timeZone]);
@@ -77,6 +78,7 @@ function Dashboard() {
     queryKey: ["dashboard-stats", pro?.id, monthOffset, timeZone],
     enabled: !!pro?.id,
     placeholderData: (prev) => prev,
+    staleTime: 60_000,
     queryFn: async () => {
       const proId = pro!.id;
 
@@ -202,17 +204,7 @@ function Dashboard() {
         <OnboardingCard />
       ) : (
         <>
-          {!overviewQuery.isError && (
-            <div className="mb-5">
-              <RevenueMedals
-                totalCents={overviewQuery.data?.total}
-                achievedOn={overviewQuery.data?.achievedOn}
-                loading={!overviewQuery.data && !overviewQuery.isError}
-              />
-            </div>
-          )}
-
-          <div className="flex items-center justify-between mb-5">
+          <div className="mb-5 flex flex-col-reverse gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setMonthOffset((p) => p - 1)}
@@ -238,23 +230,33 @@ function Dashboard() {
                 </button>
               )}
             </div>
-            <button
-              onClick={() => void refetch()}
-              disabled={isFetching}
-              aria-busy={isFetching || undefined}
-              title="Atualizar dados"
-              className={`p-2 min-h-[44px] min-w-[44px] grid place-items-center rounded-lg border transition-colors ${
-                isFetching
-                  ? "border-accent/40 bg-accent/10 text-accent disabled:opacity-100"
-                  : "border-border text-muted-foreground hover:bg-muted disabled:opacity-60"
-              }`}
-            >
-              <RefreshCw
-                className={`h-4 w-4 origin-center transition-colors ${
-                  isFetching ? "animate-spin text-accent" : "text-muted-foreground"
+            {/* Canto superior direito: medalhas compactas + atualizar. */}
+            <div className="flex w-full items-center gap-2 sm:w-auto">
+              {!overviewQuery.isError && (
+                <RevenueMedalsPill
+                  totalCents={overviewQuery.data?.total}
+                  loading={!overviewQuery.data && !overviewQuery.isError}
+                  className="min-w-0 flex-1 sm:flex-none"
+                />
+              )}
+              <button
+                onClick={() => void refetch()}
+                disabled={isFetching}
+                aria-busy={isFetching || undefined}
+                title="Atualizar dados"
+                className={`p-2 min-h-[44px] min-w-[44px] shrink-0 grid place-items-center rounded-lg border transition-colors ${
+                  isFetching
+                    ? "border-accent/40 bg-accent/10 text-accent disabled:opacity-100"
+                    : "border-border text-muted-foreground hover:bg-muted disabled:opacity-60"
                 }`}
-              />
-            </button>
+              >
+                <RefreshCw
+                  className={`h-4 w-4 origin-center transition-colors ${
+                    isFetching ? "animate-spin text-accent" : "text-muted-foreground"
+                  }`}
+                />
+              </button>
+            </div>
           </div>
 
           {isError && (

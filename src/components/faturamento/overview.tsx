@@ -1,4 +1,5 @@
 import { Medal, type LucideIcon } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { formatBRL } from "@/lib/booking";
 import { MEDALS } from "@/components/faturamento/medals";
 import { cn } from "@/lib/utils";
@@ -106,6 +107,140 @@ function formatKey(key: string): string {
   const [y, m, d] = key.split("-").map(Number);
   if (!y || !m || !d) return key;
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("pt-BR", { timeZone: "UTC" });
+}
+
+/** "R$ 10 mil" — jeito curto do TTime de mostrar as metas. */
+function formatGoal(cents: number): string {
+  const thousands = cents / 100_000; // R$ 10.000 = 10 mil
+  return thousands >= 1 ? `R$ ${thousands.toLocaleString("pt-BR")} mil` : formatBRL(cents);
+}
+
+/** "10 mil" (sem o R$), para as etiquetas pequenas da cadeia de medalhas. */
+function formatGoalShort(cents: number): string {
+  return formatGoal(cents).replace(/^R\$ /, "");
+}
+
+/**
+ * Medalha + acumulado + meta atual + cadeia de metas, num bloco pequeno
+ * para o canto superior direito do painel (estilo TTime). Clique leva para
+ * a aba Faturamento com os detalhes das conquistas.
+ */
+export function RevenueMedalsPill({
+  totalCents,
+  loading = false,
+  className,
+}: {
+  totalCents?: number;
+  loading?: boolean;
+  className?: string;
+}) {
+  const total = totalCents ?? 0;
+  const next = MEDALS.find((m) => total < m.cents);
+  const current = [...MEDALS].reverse().find((m) => total >= m.cents);
+  const progress = next ? Math.min(100, (total / next.cents) * 100) : 100;
+  const tier = TIERS[(current ?? MEDALS[0]).key];
+
+  if (loading && totalCents === undefined) {
+    return (
+      <div
+        className={cn("skeleton h-[78px] w-full rounded-2xl sm:w-72", className)}
+        role="status"
+        aria-label="Carregando medalhas"
+      />
+    );
+  }
+
+  const label = next
+    ? `Faturamento acumulado ${formatBRL(total)}. Faltam ${formatBRL(next.cents - total)} para ${next.label}.`
+    : `Faturamento acumulado ${formatBRL(total)}. Todas as medalhas atingidas.`;
+
+  return (
+    <Link
+      to="/app/faturamento"
+      aria-label={label}
+      className={cn(
+        "block w-full min-w-0 rounded-2xl border border-border bg-card p-3 text-left transition-colors hover:border-accent/40 sm:w-72",
+        className,
+      )}
+    >
+      <div className="flex items-center gap-2.5">
+        <span
+          aria-hidden
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-full border"
+          style={{
+            color: tier.color,
+            borderColor: tier.ring,
+            background: `radial-gradient(circle at 32% 28%, ${tier.glow}, transparent 72%)`,
+          }}
+        >
+          <Medal className="h-5 w-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline justify-between gap-2">
+            <p className="truncate text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+              Faturamento acumulado
+            </p>
+            {next && (
+              <span className="shrink-0 text-[10px] font-black text-accent">
+                faltam {formatBRL(next.cents - total)}
+              </span>
+            )}
+          </div>
+          <p className="truncate text-sm font-black tabular-nums text-foreground">
+            {formatBRL(total)}
+            {next && (
+              <span className="font-semibold text-muted-foreground">
+                {" "}
+                / {formatGoal(next.cents)}
+              </span>
+            )}
+          </p>
+          <div
+            className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted"
+            role="progressbar"
+            aria-valuenow={Math.round(progress)}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label="Progresso para a próxima medalha"
+          >
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-accent to-[var(--success)] transition-[width] duration-700"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Cadeia: bronze e, do lado, a meta para subir — e assim por diante. */}
+      <ul className="mt-2 flex flex-wrap items-center gap-1">
+        {MEDALS.map((medal) => {
+          const achieved = total >= medal.cents;
+          const isNext = next?.cents === medal.cents;
+          const t = TIERS[medal.key];
+          return (
+            <li
+              key={medal.key}
+              className={cn(
+                "flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-black tabular-nums",
+                achieved
+                  ? "border-transparent bg-muted"
+                  : isNext
+                    ? "border-accent/50 bg-accent/10 text-accent"
+                    : "border-border text-muted-foreground",
+              )}
+            >
+              <Medal
+                className="h-3 w-3"
+                style={{ color: achieved ? t.color : undefined }}
+                aria-hidden
+              />
+              {achieved ? medal.label : formatGoalShort(medal.cents)}
+            </li>
+          );
+        })}
+      </ul>
+    </Link>
+  );
 }
 
 /**
