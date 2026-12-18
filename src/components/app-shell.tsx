@@ -79,49 +79,14 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
     );
   }
 
-  // Switch de tema adaptado de: https://uiverse.io/Creatlydev/massive-quail-70
-  // From Uiverse.io by Creatlydev - https://uiverse.io/Creatlydev/massive-quail-70
-  // MIT License, Copyright (c) Creatlydev (Samir Yangua Ruiz)
-  const ThemeSwitch = (
-    <label
-      htmlFor="theme-switch"
-      className="relative w-10 h-10 cursor-pointer select-none"
+  const ThemeButton = (
+    <button
+      onClick={toggle}
+      aria-label="Alternar tema"
+      className="p-2 min-h-[44px] min-w-[44px] grid place-items-center rounded-md hover:bg-sidebar-accent hover:text-sidebar-accent-foreground text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
     >
-      <input
-        type="checkbox"
-        id="theme-switch"
-        className="hidden"
-        onChange={toggle}
-        aria-label="Alternar tema"
-      />
-      <div class="relative group">
-        <svg
-          className="icon icon--moon absolute left-0 top-0 w-5 h-5 text-sidebar-foreground transition-transform group-data-[state=dark]:rotate-180"
-          viewBox="0 0 24 24"
-          fill="currentColor"
-          width="24"
-          height="24"
-        >
-          <path
-            fill-rule="evenodd"
-            d="M9.528 1.718a.75.75 0 01.162.819A8.97 8.97 0 009 6a9 9 0 009 9 8.97 8.97 0 003.463-.69.75.75 0 01.981.98 10.503 10.503 0 01-9.694 6.46c-5.799 0-10.5-4.701-10.5-10.5 0-4.368 2.667-8.112 6.46-9.694a.75.75 0 01.818.162z"
-            clip-rule="evenodd"
-          ></path>
-        </svg>
-
-        <svg
-          className="icon icon--sun absolute left-0 top-0 w-5 h-5 text-sidebar-foreground transition-transform group-data-[state=dark]:rotate-360"
-          viewBox="0 0 24 24"
-          fill="currentColor"
-          width="24"
-          height="24"
-        >
-          <path
-            d="M12 2.25a.75.75 0 01.75.75v2.25a.75.75 0 01-1.5 0V3a.75.75 0 01.75-.75zM7.5 12a4.5 4.5 0 119 0 4.5 4.5 0 01-9 0zM18.894 6.166a.75.75 0 00-1.06-1.06l-1.591 1.59a.75.75 0 101.06 1.061l1.591-1.59zM21.75 12a.75.75 0 01-.75.75h-2.25a.75.75 0 010-1.5H21a.75.75 0 01.75.75zM17.834 18.894a.75.75 0 001.06-1.06l-1.59-1.591a.75.75 0 10-1.061 1.06l1.59 1.591zM12 18a.75.75 0 01.75.75V21a.75.75 0 01-1.5 0v-2.25A.75.75 0 0112 18zM7.758 17.303a.75.75 0 00-1.061-1.06l-1.591 1.59a.75.75 0 001.06 1.061l1.591-1.59zM6 12a.75.75 0 01-.75.75H3a.75.75 0 010-1.5h2.25A.75.75 0 016 12zM6.697 7.757a.75.75 0 001.06-1.06l-1.59-1.591a.75.75 0 00-1.061 1.06l1.59 1.591z"
-          ></path>
-        </svg>
-      </div>
-    </label>
+      {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+    </button>
   );
 
   return (
@@ -130,7 +95,7 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
       <header className="lg:hidden sticky top-0 z-40 bg-background border-b border-border flex items-center justify-between px-4 h-14">
         <BrandLogo to="/app" size="sm" />
         <div className="flex items-center gap-1">
-          {ThemeSwitch}
+          {ThemeButton}
           <button
             type="button"
             onClick={() => setOpen(!open)}
@@ -162,7 +127,7 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
         >
           <div className="hidden lg:flex items-center justify-between h-20 px-6 border-b border-sidebar-border">
             <BrandLogo to="/app" />
-            {ThemeSwitch}
+            {ThemeButton}
           </div>
 
           <nav className="p-3 space-y-1">
@@ -204,44 +169,6 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
           </div>
         </main>
       </div>
-
-      {/* Bottom tab bar (mobile) */}
-      <nav
-        aria-label="Navegação principal"
-        className="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-sidebar-border bg-sidebar text-sidebar-foreground pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_32px_rgba(0,0,0,0.12)] dark:shadow-[0_-8px_32px_rgba(0,0,0,0.5)] [transform:translateZ(0)]"
-      >
-        <div className="grid grid-cols-5">
-          {links
-            .filter((l) =>
-              ["/app", "/app/agendamentos", "/app/servicos", "/app/assinantes"].includes(l.to),
-            )
-            .map((l) => (
-              <Link
-                key={l.to}
-                to={l.to as string}
-                preload="intent"
-                onClick={() => setOpen(false)}
-                activeOptions={{ exact: l.exact }}
-                activeProps={{ "data-active": "true" } as never}
-                className="group flex flex-col items-center justify-center gap-1 min-h-[56px] py-1.5 text-[10px] font-medium text-sidebar-foreground/60 data-[active=true]:text-sidebar-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring"
-              >
-                <span className="grid place-items-center h-7 w-12 rounded-full transition-colors group-data-[active=true]:bg-sidebar-primary/15">
-                  <l.icon className="h-[22px] w-[22px]" strokeWidth={2} />
-                </span>
-                {l.label}
-              </Link>
-            ))}
-          <Button
-            variant="ghost"
-            aria-label="Abrir demais páginas"
-            onClick={() => setOpen(true)}
-            className="flex flex-col gap-1 min-h-14 h-auto py-1.5 text-[10px] text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring rounded-none"
-          >
-            <MoreHorizontal className="h-[22px] w-[22px]" />
-            Mais
-          </Button>
-        </div>
-      </nav>
     </div>
   );
 }

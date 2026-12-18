@@ -12,6 +12,11 @@ const TONE_VAR: Record<StatTone, string> = {
   destructive: "var(--destructive)",
 };
 
+/**
+ * StatCard adaptado de: https://uiverse.io/Creatlydev/aether-card
+ * From Uiverse.io by Creatlydev - https://uiverse.io/Creatlydev/aether-card
+ * MIT License, Copyright (c) Creatlydev (Samir Yangua Ruiz)
+ */
 export function StatCard({
   icon: Icon,
   label,
@@ -37,7 +42,7 @@ export function StatCard({
   const trendUp = (trend ?? 0) >= 0;
   const tickerValue = ticker && typeof value === "number" ? value : null;
   return (
-    <div className={cn("stat-card p-5 animate-fade-in-up", className)}>
+    <div className={cn("stat-card p-5 animate-fade-in-up glassmorphism", className)}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <span className="text-sm font-medium text-muted-foreground">{label}</span>
