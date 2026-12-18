@@ -214,10 +214,24 @@ export function RevenueMedalsPill({
 }
 
 /**
- * Meta/medalha compacta da barra superior mobile: pill pequena entre a
- * logo e os ícones de tema/menu, sempre visível nas telas da dashboard.
- * Em telas bem estreitas (~360px) mostra só ícone + percentual; o nome
- * da próxima medalha entra a partir de 420px. Clique leva para
+ * Valor curto para a pill da topbar: "R$ 210", "R$ 9,8 mil", "R$ 1,2 mi".
+ */
+function formatCompactBRL(cents: number): string {
+  return new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+    notation: "compact",
+    maximumFractionDigits: 1,
+  }).format(cents / 100);
+}
+
+/**
+ * Meta/medalha compacta da barra superior mobile: pill entre a logo e os
+ * ícones de tema/menu, sempre visível nas telas da dashboard, ocupando o
+ * espaço central disponível. Duas linhas miúdas: percentual + próxima
+ * medalha em cima, valor acumulado de meta embaixo (ex.: "2% · Bronze" /
+ * "R$ 210 de R$ 10 mil"). Em telas bem estreitas (~360px) o texto trunca
+ * com elegância sem apertar logo nem ícones. Clique leva para
  * Faturamento. No desktop quem aparece é o card de destaque
  * (RevenueMedalsPill) no topo direito do Painel.
  */
@@ -239,7 +253,7 @@ export function RevenueMedalTopbarPill({
   if (loading && totalCents === undefined) {
     return (
       <div
-        className={cn("skeleton h-10 w-16 shrink-0 rounded-full min-[420px]:w-28", className)}
+        className={cn("skeleton h-11 w-full max-w-44 shrink rounded-full", className)}
         role="status"
         aria-label="Carregando medalhas"
       />
@@ -256,20 +270,26 @@ export function RevenueMedalTopbarPill({
       aria-label={label}
       title={label}
       className={cn(
-        "flex h-10 min-w-0 shrink items-center gap-1.5 rounded-full bg-primary px-3 text-primary-foreground shadow-[var(--shadow-card)] transition-opacity duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "flex h-11 w-full min-w-0 max-w-52 shrink items-center justify-center gap-2 rounded-full bg-primary px-2.5 text-primary-foreground shadow-[var(--shadow-card)] transition-opacity duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         className,
       )}
     >
       <span
         aria-hidden
-        className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary-foreground/15"
+        className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary-foreground/15"
         style={{ color: tier.color }}
       >
-        <Medal className="h-3.5 w-3.5" />
+        <Medal className="h-4 w-4" />
       </span>
-      <span className="shrink-0 text-xs font-bold tabular-nums">{Math.round(progress)}%</span>
-      <span className="hidden truncate text-xs font-medium opacity-80 min-[420px]:inline">
-        · {next ? next.label : "Máximo"}
+      <span className="min-w-0 leading-tight">
+        <span className="block truncate text-[11px] font-bold tabular-nums">
+          {Math.round(progress)}% · {next ? next.label : "Máximo"}
+        </span>
+        <span className="block truncate text-[10px] font-medium tabular-nums opacity-80">
+          {next
+            ? `${formatCompactBRL(total)} de ${formatGoal(next.cents)}`
+            : `${formatCompactBRL(total)} acumulados`}
+        </span>
       </span>
     </Link>
   );

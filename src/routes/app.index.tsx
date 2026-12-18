@@ -218,7 +218,7 @@ function Dashboard() {
         <div className="space-y-3 lg:space-y-4" role="status" aria-label="Carregando painel">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
             {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="stat-card rounded-3xl p-4 sm:p-5">
+              <div key={i} className="stat-card min-w-0 rounded-3xl p-4 sm:p-5">
                 <div className="skeleton h-4 w-16 sm:w-20" />
                 <div className="skeleton mt-2 h-7 w-20 sm:mt-3 sm:h-9 sm:w-28" />
                 <div className="skeleton mt-2 h-3 w-20 sm:mt-3 sm:w-24" />
@@ -226,11 +226,11 @@ function Dashboard() {
             ))}
           </div>
           <div className="grid gap-3 lg:grid-cols-3 lg:gap-4">
-            <div className="stat-card rounded-3xl p-4 sm:p-5 lg:col-span-2">
+            <div className="stat-card min-w-0 rounded-3xl p-4 sm:p-5 lg:col-span-2">
               <div className="skeleton h-5 w-36" />
               <div className="skeleton mt-3 h-32 w-full sm:mt-4 sm:h-40" />
             </div>
-            <div className="stat-card rounded-3xl p-4 sm:p-5">
+            <div className="stat-card min-w-0 rounded-3xl p-4 sm:p-5">
               <div className="skeleton h-5 w-40 sm:w-44" />
               <div className="skeleton mt-4 h-12 w-full" />
               <div className="skeleton mt-3 h-12 w-full" />
@@ -311,7 +311,7 @@ function Dashboard() {
               Array.from({ length: 4 }).map((_, i) => (
                 <div
                   key={i}
-                  className="stat-card rounded-3xl p-4 sm:p-5"
+                  className="stat-card min-w-0 rounded-3xl p-4 sm:p-5"
                   role="status"
                   aria-label="Carregando indicadores"
                 >
@@ -329,7 +329,7 @@ function Dashboard() {
                   hint="agendamentos"
                   tone="accent"
                   ticker
-                  className="rounded-3xl"
+                  className="min-w-0 rounded-3xl"
                 />
                 <StatCard
                   icon={CheckCircle2}
@@ -339,7 +339,7 @@ function Dashboard() {
                   tone="accent"
                   trend={pct(stats.monthCount, stats.prevCount)}
                   ticker
-                  className="rounded-3xl"
+                  className="min-w-0 rounded-3xl"
                 />
                 <StatCard
                   icon={DollarSign}
@@ -350,7 +350,7 @@ function Dashboard() {
                   trend={pct(stats.totalRevenue, stats.prevRevenue)}
                   ticker
                   formatTicker={(n) => formatBRL(Math.round(n))}
-                  className="rounded-3xl"
+                  className="min-w-0 rounded-3xl"
                 />
                 <StatCard
                   icon={TrendingUp}
@@ -360,7 +360,7 @@ function Dashboard() {
                   tone="accent"
                   ticker
                   formatTicker={(n) => formatBRL(Math.round(n))}
-                  className="rounded-3xl"
+                  className="min-w-0 rounded-3xl"
                 />
               </>
             )}
@@ -371,7 +371,7 @@ function Dashboard() {
               {/* Bento: gráfico largo + próximos agendamentos em lista */}
               <div className="mb-3 grid gap-3 lg:mb-4 lg:grid-cols-3 lg:gap-4">
                 <section
-                  className="stat-card rounded-3xl p-4 sm:p-5 lg:col-span-2"
+                  className="stat-card min-w-0 rounded-3xl p-4 sm:p-5 lg:col-span-2"
                   aria-label="Receita diária"
                 >
                   <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2 sm:mb-4">
@@ -400,7 +400,7 @@ function Dashboard() {
                 </section>
 
                 <section
-                  className="stat-card rounded-3xl p-4 sm:p-5"
+                  className="stat-card min-w-0 rounded-3xl p-4 sm:p-5"
                   aria-label="Próximos agendamentos"
                 >
                   <div className="mb-3 flex items-center justify-between gap-2">
@@ -458,7 +458,7 @@ function Dashboard() {
               {/* Bento: hoje, serviços e status/comparação */}
               <div className="grid gap-3 lg:grid-cols-3 lg:gap-4">
                 <section
-                  className="stat-card rounded-3xl p-4 sm:p-5"
+                  className="stat-card min-w-0 rounded-3xl p-4 sm:p-5"
                   aria-label="Agendamentos de hoje"
                 >
                   <h2 className="mb-3 text-base font-semibold tracking-tight text-foreground">
@@ -503,7 +503,7 @@ function Dashboard() {
                 </section>
 
                 <section
-                  className="stat-card rounded-3xl p-4 sm:p-5"
+                  className="stat-card min-w-0 rounded-3xl p-4 sm:p-5"
                   aria-label="Receita por serviço"
                 >
                   <h2 className="mb-3 text-base font-semibold tracking-tight text-foreground sm:mb-4">
@@ -522,7 +522,7 @@ function Dashboard() {
                 </section>
 
                 <section
-                  className="stat-card rounded-3xl p-4 sm:p-5"
+                  className="stat-card min-w-0 rounded-3xl p-4 sm:p-5"
                   aria-label="Status dos agendamentos"
                 >
                   <h2 className="mb-3 text-base font-semibold tracking-tight text-foreground sm:mb-4">
@@ -544,9 +544,9 @@ function Dashboard() {
                         Vs mês anterior
                       </p>
                       <div className="grid grid-cols-2 gap-4">
-                        <div>
+                        <div className="min-w-0">
                           <p className="text-xs text-muted-foreground">Receita</p>
-                          <p className="text-lg font-bold tabular-nums">
+                          <p className="truncate text-lg font-bold tabular-nums">
                             {formatBRL(stats.totalRevenue)}
                           </p>
                           <ComparisonBadge
@@ -554,9 +554,11 @@ function Dashboard() {
                             previous={stats.prevRevenue}
                           />
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <p className="text-xs text-muted-foreground">Atendimentos</p>
-                          <p className="text-lg font-bold tabular-nums">{stats.monthCount}</p>
+                          <p className="truncate text-lg font-bold tabular-nums">
+                            {stats.monthCount}
+                          </p>
                           <ComparisonBadge current={stats.monthCount} previous={stats.prevCount} />
                         </div>
                       </div>
@@ -598,10 +600,11 @@ function DailyRevenueChart({
   const [selected, setSelected] = useState<number | null>(null);
   const step = Math.max(1, Math.ceil(data.length / (data.length > 28 ? 5 : 8)));
   return (
-    <div className="overflow-x-auto scrollbar-slim">
-      {/* O padding superior reserva espaço para o balão: sem ele, o
-          `overflow-x-auto` abaixo recorta o tooltip que fica acima da barra. */}
-      <div className="flex items-end gap-px min-w-max h-32 sm:h-48 pt-7 sm:pt-8">
+    <div className="w-full min-w-0 max-w-full overflow-hidden">
+      {/* Sem largura mínima por dia: 31 barras dividem a largura do card
+          (antes eram 24px x 31 dias = ~750px, esticando a página no
+          mobile). O padding superior reserva espaço para o balão. */}
+      <div className="flex h-32 w-full min-w-0 items-end gap-px pt-7 sm:h-48 sm:pt-8">
         {data.map((d, i) => {
           const isZero = d.receita === 0;
           const height = isZero ? 3 : Math.max((d.receita / max) * 100, 8);
@@ -614,7 +617,7 @@ function DailyRevenueChart({
               type="button"
               onClick={() => setSelected(isSelected ? null : d.day)}
               aria-label={`Dia ${d.day} — ${formatBRL(d.receita)}${isForecast ? " (previsto)" : ""}`}
-              className="group relative flex-1 min-w-[24px] min-h-[24px] h-full flex items-end"
+              className="group relative flex h-full min-h-[24px] min-w-0 flex-1 items-end"
             >
               <div
                 className={`mx-auto w-full max-w-3.5 rounded-full transition-colors ${
@@ -656,14 +659,14 @@ function DailyRevenueChart({
           );
         })}
       </div>
-      <div className="flex gap-px mt-2 min-w-max" aria-hidden>
+      <div className="mt-2 flex w-full min-w-0 gap-px" aria-hidden>
         {data.map((d) => {
           const show = (d.day - 1) % step === 0 || d.day === data.length;
           const isSelected = selected === d.day;
           return (
             <span
               key={d.day}
-              className={`flex-1 min-w-[24px] text-center text-[10px] sm:text-[11px] font-semibold tabular-nums leading-none truncate transition-colors ${
+              className={`min-w-0 flex-1 text-center text-[10px] sm:text-[11px] font-semibold tabular-nums leading-none truncate transition-colors ${
                 isSelected ? "text-accent" : "text-muted-foreground"
               }`}
             >
@@ -685,11 +688,11 @@ function ServiceBars({ data }: { data: { name: string; receita: number; count: n
         return (
           <div key={s.name} className="space-y-1.5">
             <div className="flex items-center justify-between gap-2 text-sm">
-              <span className="truncate">{s.name}</span>
+              <span className="min-w-0 flex-1 truncate">{s.name}</span>
               <span className="font-semibold shrink-0 tabular-nums">{formatBRL(s.receita)}</span>
             </div>
             <div className="flex items-center gap-2">
-              <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-muted">
+              <div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted">
                 <div
                   className="h-full rounded-full bg-accent"
                   style={{ width: `${pct}%`, opacity: Math.max(0.35, 1 - i * 0.15) }}
@@ -715,7 +718,7 @@ function StatusBars({ data }: { data: { name: string; value: number; color: stri
         return (
           <div key={s.name} className="space-y-1.5">
             <div className="flex items-center justify-between gap-2 text-sm">
-              <span className="inline-flex items-center gap-2 truncate">
+              <span className="inline-flex min-w-0 flex-1 items-center gap-2 truncate">
                 <span
                   className="h-2.5 w-2.5 rounded-full shrink-0"
                   style={{ backgroundColor: s.color }}

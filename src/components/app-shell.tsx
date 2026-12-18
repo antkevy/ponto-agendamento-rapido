@@ -178,11 +178,11 @@ export function AppShell({
   );
 
   return (
-    <div className="min-h-screen bg-surface">
+    <div className="min-h-screen overflow-x-clip bg-surface">
       {/* Mobile top bar: logo, meta/medalha compacta no espaço central e
           tema/menu à direita. No desktop a meta é o card de destaque do
           Painel, então a pill só existe aqui (lg:hidden no header). */}
-      <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-border bg-background/95 px-4 backdrop-blur lg:hidden">
+      <header className="sticky top-0 z-40 flex h-14 items-center gap-1.5 border-b border-border bg-background/95 px-3 backdrop-blur lg:hidden">
         <BrandLogo to="/app" size="sm" className="shrink-0" />
         <div className="flex min-w-0 flex-1 items-center justify-center">
           {pro && !overviewQuery.isError ? (
@@ -193,10 +193,7 @@ export function AppShell({
           ) : proLoading ? (
             // Reserva o espaço enquanto o estabelecimento carrega, para a
             // topbar não pular quando a pill entrar.
-            <div
-              aria-hidden
-              className="skeleton h-10 w-16 shrink-0 rounded-full min-[420px]:w-28"
-            />
+            <div aria-hidden className="skeleton h-11 w-full max-w-44 shrink rounded-full" />
           ) : null}
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -269,7 +266,7 @@ export function AppShell({
         </aside>
 
         <main className="min-w-0 flex-1">
-          <div className="mx-auto max-w-6xl px-4 pb-24 pt-4 sm:px-6 lg:px-10 lg:py-8 lg:pb-10">
+          <div className="mx-auto w-full min-w-0 max-w-6xl px-4 pb-24 pt-4 sm:px-6 lg:px-10 lg:py-8 lg:pb-10">
             {(title || actions) && (
               <div className="mb-4 flex flex-wrap items-start justify-between gap-3 lg:mb-6">
                 <div className="min-w-0">
@@ -303,10 +300,10 @@ export function AppShell({
             preload="intent"
             activeOptions={{ exact: l.exact }}
             activeProps={{ "data-active": "true" } as never}
-            className="flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-medium text-muted-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[active=true]:bg-primary data-[active=true]:font-semibold data-[active=true]:text-primary-foreground"
+            className="flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[11px] font-medium text-muted-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[active=true]:bg-primary data-[active=true]:font-semibold data-[active=true]:text-primary-foreground"
           >
-            <l.icon className="h-5 w-5" strokeWidth={2} />
-            {l.label}
+            <l.icon className="h-5 w-5 shrink-0" strokeWidth={2} />
+            <span className="max-w-full truncate">{l.label}</span>
           </Link>
         ))}
       </nav>

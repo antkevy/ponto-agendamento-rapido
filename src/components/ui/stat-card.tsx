@@ -45,13 +45,13 @@ export function StatCard({
   const trendUp = (trend ?? 0) >= 0;
   const tickerValue = ticker && typeof value === "number" ? value : null;
   return (
-    <div className={cn("stat-card p-4 sm:p-5", className)}>
+    <div className={cn("stat-card min-w-0 overflow-hidden p-4 sm:p-5", className)}>
       <div className="flex items-start justify-between gap-2 sm:gap-3">
         <div className="min-w-0 flex-1">
           <span className="block truncate text-xs font-medium text-muted-foreground sm:text-[13px]">
             {label}
           </span>
-          <p className="mt-1 text-xl font-bold tracking-tight leading-tight text-foreground sm:mt-1.5 sm:text-2xl lg:text-[28px]">
+          <p className="mt-1 truncate text-lg font-bold leading-tight tracking-tight text-foreground min-[420px]:text-xl sm:mt-1.5 sm:text-2xl lg:text-[28px]">
             {tickerValue === null ? (
               <span className="whitespace-nowrap tabular-nums">{value}</span>
             ) : (
