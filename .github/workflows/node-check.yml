@@ -1,0 +1,57 @@
+name: Node.js CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    env:
+      # These are checked by /api/diagnostics; keep them in sync com os secrets do Cloudflare
+      APP_DATA_ENCRYPTION_KEY: ${{ secrets.APP_DATA_ENCRYPTION_KEY }}
+      LOGTAIL_SOURCE_TOKEN: ${{ secrets.LOGTAIL_SOURCE_TOKEN }}
+      APP_ENABLE_CSP: "0"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: ⚡ Format check
+        run: npm run format -- --check
+
+      - name: 🔍 Lint check
+        run: npm run lint
+
+      - name: 📋 Type check
+        run: npm run typecheck
+
+      - name: 🏗️ Build
+        run: npm run build
+
+      - name: 🧪 Playwright tests (se existirem)
+        run: |
+          if [ -f "npm run test:playwright" ]; then npm run test:playwright; else echo "Nenhum teste Playwright configurado ou pasta não encontrada"; fi
+
+      - name: 🔒 NPM audit
+        run: npm audit --audit-level=moderate
+
+      - name: 📊 Upload relatório de artifacts (opcional)
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-artifacts
+          path: .output/
+          if-no-files-found: warn
