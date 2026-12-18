@@ -14,6 +14,12 @@ import Stripe from "stripe";
 import { supabaseAdmin } from "../integrations/supabase/client.server";
 import { normalizeBRNumber } from "./phone";
 import { canRevealNewClientAccessCode } from "./subscription-model";
+import {
+  DEPOSIT_DISABLED,
+  depositAmountCents,
+  parseDepositConfig,
+  type DepositConfig,
+} from "./deposit";
 
 const STRIPE_API_KEY = "STRIPE_SECRET_KEY";
 // Webhooks com escopos diferentes usam secrets diferentes (um por endpoint).
@@ -1342,12 +1348,447 @@ async function syncPeriod(stripe: Stripe, subscriptionId: string, accountId: str
   }
 }
 
+// ---------------------------------------------------------------------------
+// Sinal via Pix no agendamento
+// ---------------------------------------------------------------------------
+
+type DepositConfigRow = {
+  deposit_enabled?: boolean | null;
+  deposit_type?: string | null;
+  deposit_value?: number | null;
+  deposit_cancel_hours?: number | null;
+};
+
+type DepositMetadata = {
+  kind: "deposit";
+  agendamento_id: string;
+  access_code: string;
+  professional_id: string;
+  service_id: string;
+  employee_id: string | null;
+  starts_at: string;
+  ends_at: string;
+  client_name: string;
+  client_phone: string;
+  client_email: string | null;
+  notes: string | null;
+  service_snapshot_name: string;
+  service_snapshot_price_cents: number;
+  itens_snapshot: Array<Record<string, unknown>>;
+  deposit_cents: number;
+  finalized_at?: string;
+  conflict?: boolean;
+  refunded?: boolean;
+};
+
+type DepositTransactionRow = {
+  id: string;
+  professional_id: string | null;
+  provider_payment_id: string | null;
+  metadata: DepositMetadata | null;
+};
+
+async function readDepositConfig(professionalId: string): Promise<DepositConfig> {
+  try {
+    const row = await restOne<DepositConfigRow>("profissionais", {
+      select: "deposit_enabled,deposit_type,deposit_value,deposit_cancel_hours",
+      id: `eq.${professionalId}`,
+    });
+    return parseDepositConfig(row as Record<string, unknown> | null);
+  } catch {
+    // Migração do sinal ainda não aplicada: recurso desligado.
+    return { ...DEPOSIT_DISABLED };
+  }
+}
+
+/**
+ * Cria a sessão de Checkout (Pix) do sinal. O valor é calculado no servidor a
+ * partir dos serviços/produtos do banco; o cliente nunca informa preço.
+ */
+export async function handleDepositCheckout(request: Request): Promise<Response> {
+  if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
+  assertSameOrigin(request);
+  const body = await readJson(request);
+
+  const slug = typeof body.slug === "string" ? body.slug.trim() : "";
+  const serviceIds = Array.isArray(body.service_ids)
+    ? [
+        ...new Set(
+          body.service_ids.filter((v): v is string => typeof v === "string" && UUID_KEY_RE.test(v)),
+        ),
+      ]
+    : [];
+  const productIds = Array.isArray(body.product_ids)
+    ? [
+        ...new Set(
+          body.product_ids.filter((v): v is string => typeof v === "string" && UUID_KEY_RE.test(v)),
+        ),
+      ]
+    : [];
+  const employeeId =
+    typeof body.employee_id === "string" && UUID_KEY_RE.test(body.employee_id)
+      ? body.employee_id
+      : null;
+  const startsAt = typeof body.starts_at === "string" ? new Date(body.starts_at) : null;
+  const endsAt = typeof body.ends_at === "string" ? new Date(body.ends_at) : null;
+  const clientName = typeof body.client_name === "string" ? body.client_name.trim() : "";
+  const clientPhone =
+    typeof body.client_phone === "string" ? normalizeBRNumber(body.client_phone) : "";
+  const clientEmail =
+    typeof body.client_email === "string" ? body.client_email.trim().toLowerCase() : "";
+  const notes = typeof body.notes === "string" ? body.notes.trim().slice(0, 500) : "";
+
+  if (!slug) throw new StripeBillingError(400, "Estabelecimento inválido.");
+  if (serviceIds.length === 0)
+    throw new StripeBillingError(400, "Selecione pelo menos um serviço.");
+  if (
+    !startsAt ||
+    !endsAt ||
+    Number.isNaN(startsAt.getTime()) ||
+    Number.isNaN(endsAt.getTime()) ||
+    endsAt <= startsAt
+  ) {
+    throw new StripeBillingError(400, "Horário inválido.");
+  }
+  if (clientName.length < 2 || clientName.length > 120) {
+    throw new StripeBillingError(400, "Informe seu nome.");
+  }
+  if (!/^[0-9]{10,11}$/.test(clientPhone)) {
+    throw new StripeBillingError(400, "Informe um WhatsApp válido.");
+  }
+  if (clientEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clientEmail)) {
+    throw new StripeBillingError(400, "E-mail inválido.");
+  }
+
+  const pro = await restOne<ProfessionalRow>("profissionais", {
+    select: "id,slug,business_name,user_id",
+    slug: `eq.${slug}`,
+  });
+  if (!pro) throw new StripeBillingError(404, "Estabelecimento não encontrado.");
+
+  const config = await readDepositConfig(pro.id);
+  if (!config.enabled) {
+    throw new StripeBillingError(409, "Este estabelecimento não cobra sinal no agendamento.");
+  }
+  const account = requireAccountForPro(await getAccountForPro(pro.id));
+
+  if (employeeId) {
+    const employee = await restOne<{ id: string }>("funcionarios", {
+      select: "id",
+      id: `eq.${employeeId}`,
+      professional_id: `eq.${pro.id}`,
+    });
+    if (!employee) throw new StripeBillingError(400, "Profissional inválido.");
+  }
+
+  // Serviços e produtos vêm do banco: posse e preço nunca são confiados ao cliente.
+  const services = await restList<{
+    id: string;
+    name: string;
+    price_cents: number;
+    duration_minutes: number;
+  }>("servicos", {
+    select: "id,name,price_cents,duration_minutes",
+    professional_id: `eq.${pro.id}`,
+    id: `in.(${serviceIds.join(",")})`,
+  });
+  if (services.length !== serviceIds.length) {
+    throw new StripeBillingError(400, "Serviço inválido.");
+  }
+  const orderedServices = serviceIds.map((id) => services.find((s) => s.id === id)!);
+
+  const products =
+    productIds.length > 0
+      ? await restList<{ id: string; name: string; price_cents: number }>("produtos", {
+          select: "id,name,price_cents",
+          professional_id: `eq.${pro.id}`,
+          id: `in.(${productIds.join(",")})`,
+        })
+      : [];
+  if (products.length !== productIds.length) {
+    throw new StripeBillingError(400, "Produto inválido.");
+  }
+
+  const expectedMinutes = orderedServices.reduce((a, s) => a + s.duration_minutes, 0);
+  const actualMinutes = Math.round((endsAt.getTime() - startsAt.getTime()) / 60_000);
+  if (actualMinutes !== expectedMinutes) {
+    throw new StripeBillingError(400, "Horário inválido para os serviços selecionados.");
+  }
+
+  const totalCents =
+    orderedServices.reduce((a, s) => a + s.price_cents, 0) +
+    products.reduce((a, p) => a + p.price_cents, 0);
+  const depositCents = depositAmountCents(config, totalCents);
+  if (depositCents < 100) {
+    throw new StripeBillingError(409, "O sinal configurado é menor que o mínimo de R$ 1,00.");
+  }
+
+  // Mesma regra da constraint no_conflito_agendamentos:
+  // COALESCE(employee_id, professional_id) com status confirmado.
+  const conflictScope: Record<string, string> = employeeId
+    ? { employee_id: `eq.${employeeId}` }
+    : { professional_id: `eq.${pro.id}`, employee_id: "is.null" };
+  const conflicts = await restList<{ id: string }>("agendamentos", {
+    select: "id",
+    status: "neq.cancelled",
+    starts_at: `lt.${endsAt.toISOString()}`,
+    ends_at: `gt.${startsAt.toISOString()}`,
+    ...conflictScope,
+  });
+  if (conflicts.length > 0) {
+    throw new StripeBillingError(409, "Esse horário acabou de ser reservado. Escolha outro.");
+  }
+
+  const agendamentoId = crypto.randomUUID();
+  const metadata: DepositMetadata = {
+    kind: "deposit",
+    agendamento_id: agendamentoId,
+    access_code: sixDigitCode(),
+    professional_id: pro.id,
+    service_id: orderedServices[0].id,
+    employee_id: employeeId,
+    starts_at: startsAt.toISOString(),
+    ends_at: endsAt.toISOString(),
+    client_name: clientName,
+    client_phone: clientPhone,
+    client_email: clientEmail || null,
+    notes: notes || null,
+    service_snapshot_name: orderedServices.map((s) => s.name).join(" + "),
+    service_snapshot_price_cents: totalCents,
+    itens_snapshot: [
+      ...orderedServices.slice(1).map((s) => ({
+        tipo: "servico",
+        id: s.id,
+        nome: s.name,
+        preco_cents: s.price_cents,
+      })),
+      ...products.map((p) => ({
+        tipo: "produto",
+        id: p.id,
+        nome: p.name,
+        preco_cents: p.price_cents,
+      })),
+    ],
+    deposit_cents: depositCents,
+  };
+
+  const transactionId = crypto.randomUUID();
+  await insertRow("payment_transactions", {
+    id: transactionId,
+    provider: "stripe",
+    professional_id: pro.id,
+    subscription_type: "customer",
+    amount_cents: depositCents,
+    application_fee_amount: 0,
+    currency: "BRL",
+    status: "pending",
+    kind: "single",
+    metadata,
+  });
+
+  const stripe = await getStripe();
+  const session = await stripe.checkout.sessions.create(
+    {
+      mode: "payment",
+      // Métodos de pagamento (Pix, cartão...) vêm da configuração da conta
+      // Connect: a API atual não aceita mais payment_method_types no Checkout.
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency: "brl",
+            unit_amount: depositCents,
+            product_data: { name: `Sinal · ${pro.business_name}`.slice(0, 120) },
+          },
+        },
+      ],
+      metadata: { kind: "deposit", deposit_id: transactionId },
+      payment_intent_data: { metadata: { kind: "deposit", deposit_id: transactionId } },
+      success_url: `${siteUrl(request)}/p/${pro.slug}?deposit=success&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${siteUrl(request)}/p/${pro.slug}?deposit=cancel`,
+    },
+    { stripeAccount: account.stripe_account_id },
+  );
+
+  if (!session.url) throw new StripeBillingError(500, "Não foi possível iniciar o pagamento.");
+  await updateRow("payment_transactions", transactionId, { provider_payment_id: session.id });
+
+  return jsonResponse({ url: session.url, sessionId: session.id, depositCents });
+}
+
+/** Estado real do sinal no Stripe (a URL de retorno nunca é prova de pagamento). */
+export async function handleDepositStatus(request: Request): Promise<Response> {
+  if (request.method !== "GET") return jsonResponse({ error: "method_not_allowed" }, 405);
+  const url = new URL(request.url);
+  const sessionId = url.searchParams.get("session_id") ?? "";
+  const slug = url.searchParams.get("slug") ?? "";
+  if (!/^cs_[A-Za-z0-9_]+$/.test(sessionId) || !slug) {
+    throw new StripeBillingError(400, "Sessão inválida.");
+  }
+
+  const pro = await restOne<ProfessionalRow>("profissionais", {
+    select: "id,slug,business_name,user_id",
+    slug: `eq.${slug}`,
+  });
+  if (!pro) throw new StripeBillingError(404, "Estabelecimento não encontrado.");
+  const account = requireAccountForPro(await getAccountForPro(pro.id));
+
+  const stripe = await getStripe();
+  const session = await stripe.checkout.sessions.retrieve(sessionId, undefined, {
+    stripeAccount: account.stripe_account_id,
+  });
+  const depositId =
+    typeof session.metadata?.deposit_id === "string" ? session.metadata.deposit_id : "";
+  if (!depositId) throw new StripeBillingError(404, "Pagamento não encontrado.");
+
+  const transaction = await restOne<DepositTransactionRow>("payment_transactions", {
+    select: "id,professional_id,provider_payment_id,metadata",
+    id: `eq.${depositId}`,
+  });
+  if (
+    !transaction ||
+    transaction.professional_id !== pro.id ||
+    transaction.provider_payment_id !== session.id
+  ) {
+    throw new StripeBillingError(404, "Pagamento não encontrado.");
+  }
+
+  if (session.payment_status !== "paid") {
+    return jsonResponse({
+      status: session.status === "expired" ? "expired" : session.payment_status,
+      paid: false,
+      accessCode: null,
+      appointmentId: null,
+      startsAt: null,
+      serviceName: null,
+      priceCents: null,
+      conflict: false,
+    });
+  }
+
+  const result = await finalizeDepositPayment(stripe, session, account.stripe_account_id);
+  return jsonResponse({
+    status: "paid",
+    paid: true,
+    priceCents: transaction.metadata?.service_snapshot_price_cents ?? null,
+    ...result,
+  });
+}
+
+/**
+ * Grava o agendamento depois do Pix confirmado. Idempotente pelo id do
+ * agendamento; em conflito de horário, reembolsa o sinal automaticamente.
+ */
+async function finalizeDepositPayment(
+  stripe: Stripe,
+  session: Stripe.Checkout.Session,
+  accountId: string,
+): Promise<{
+  accessCode: string | null;
+  appointmentId: string | null;
+  startsAt: string | null;
+  serviceName: string | null;
+  conflict: boolean;
+}> {
+  const empty = {
+    accessCode: null,
+    appointmentId: null,
+    startsAt: null,
+    serviceName: null,
+    conflict: false,
+  };
+  const depositId =
+    typeof session.metadata?.deposit_id === "string" ? session.metadata.deposit_id : "";
+  if (!depositId) return empty;
+
+  const transaction = await restOne<DepositTransactionRow>("payment_transactions", {
+    select: "id,professional_id,provider_payment_id,metadata",
+    id: `eq.${depositId}`,
+  });
+  const metadata = transaction?.metadata;
+  if (!transaction || !metadata?.agendamento_id) return empty;
+
+  const base = {
+    accessCode: metadata.access_code ?? null,
+    appointmentId: metadata.agendamento_id,
+    startsAt: metadata.starts_at ?? null,
+    serviceName: metadata.service_snapshot_name ?? null,
+  };
+  if (metadata.finalized_at) return { ...base, conflict: false };
+  if (metadata.conflict) return { ...base, conflict: true };
+
+  const account = await getAccountForPro(metadata.professional_id);
+  if (account?.stripe_account_id !== accountId) {
+    logTenantMismatch("deposit.finalize");
+    return { ...base, conflict: false };
+  }
+
+  try {
+    await insertRow(
+      "agendamentos",
+      {
+        id: metadata.agendamento_id,
+        professional_id: metadata.professional_id,
+        service_id: metadata.service_id,
+        employee_id: metadata.employee_id,
+        starts_at: metadata.starts_at,
+        ends_at: metadata.ends_at,
+        client_name: metadata.client_name,
+        client_phone: metadata.client_phone,
+        client_email: metadata.client_email,
+        notes: metadata.notes,
+        service_snapshot_name: metadata.service_snapshot_name,
+        service_snapshot_price_cents: metadata.service_snapshot_price_cents,
+        itens_snapshot: metadata.itens_snapshot,
+        access_code: metadata.access_code,
+      },
+      "return=minimal,resolution=ignore-duplicates",
+      { on_conflict: "id" },
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (!/no_conflito_agendamentos|exclusion|23P01/i.test(message)) throw error;
+
+    const paymentIntent = stripeIdFrom(session.payment_intent);
+    let refunded = false;
+    if (paymentIntent) {
+      try {
+        await stripe.refunds.create(
+          { payment_intent: paymentIntent },
+          { stripeAccount: accountId },
+        );
+        refunded = true;
+      } catch (refundError) {
+        console.error("[deposit] não foi possível reembolsar o sinal", refundError);
+      }
+    }
+    await updateRow("payment_transactions", transaction.id, {
+      status: refunded ? "refunded" : "pending",
+      metadata: { ...metadata, conflict: true, refunded },
+    });
+    return { ...base, conflict: true };
+  }
+
+  await updateRow("payment_transactions", transaction.id, {
+    status: "confirmed",
+    metadata: { ...metadata, finalized_at: new Date().toISOString() },
+  });
+  return { ...base, conflict: false };
+}
+
 async function processStripeEvent(stripe: Stripe, event: Stripe.Event): Promise<void> {
   const accountId = event.account ?? undefined;
 
   switch (event.type) {
     case "checkout.session.completed": {
       const session = event.data.object as Stripe.Checkout.Session;
+      // Sinal Pix do agendamento: grava o horário (ou reembolsa em conflito).
+      if (session.mode === "payment" && session.metadata?.kind === "deposit" && accountId) {
+        if (session.payment_status === "paid") {
+          await finalizeDepositPayment(stripe, session, accountId);
+        }
+        return;
+      }
       if (session.mode !== "subscription" || !accountId) return;
       const localId = session.metadata?.subscription_id ?? session.client_reference_id;
       const subscriptionId = stripeIdFrom(session.subscription);

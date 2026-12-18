@@ -48,6 +48,15 @@ import {
   type SubscriptionBenefit,
 } from "@/lib/stripe-api";
 import {
+  DEPOSIT_DISABLED,
+  depositAmountCents,
+  depositRuleLabel,
+  getDepositStatus,
+  parseDepositConfig,
+  startDepositCheckout,
+  type DepositConfig,
+} from "@/lib/deposit";
+import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -70,6 +79,7 @@ import {
   Mail,
   Pencil,
   Lock,
+  Loader2,
   Check,
   Copy,
   MousePointerClick,
@@ -313,6 +323,9 @@ function BookingPage() {
     | { kind: "cancelled"; planId?: string }
     | { kind: "portal" };
   const [returnNotice, setReturnNotice] = useState<ReturnNotice | null>(null);
+  // Retorno do pagamento do sinal Pix: só a sessão é guardada; o estado real
+  // (pago ou não) é consultado no servidor/Stripe.
+  const [depositReturn, setDepositReturn] = useState<{ sessionId: string } | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -325,7 +338,14 @@ function BookingPage() {
     } else if (params.get("portal") === "return") {
       setReturnNotice({ kind: "portal" });
     }
-    if (params.has("checkout") || params.has("portal")) {
+    const depositStatus = params.get("deposit");
+    const depositSessionId = params.get("session_id") ?? "";
+    if (depositStatus === "success" && depositSessionId) {
+      setDepositReturn({ sessionId: depositSessionId });
+    } else if (depositStatus === "cancel") {
+      toast.info("Pagamento do sinal cancelado. Nenhum horário foi reservado.");
+    }
+    if (params.has("checkout") || params.has("portal") || params.has("deposit")) {
       window.history.replaceState({}, "", window.location.pathname);
     }
   }, []);
@@ -345,6 +365,41 @@ function BookingPage() {
       toast.success("Assinatura confirmada e ativa no Stripe.");
     }
   }, [checkoutReturn.data?.usageAllowed]);
+
+  // Confirmação do sinal Pix: consulta o servidor até o pagamento resolver.
+  const depositConfirmation = useQuery({
+    queryKey: ["deposit-return", depositReturn?.sessionId],
+    enabled: !!depositReturn,
+    queryFn: () => getDepositStatus(depositReturn!.sessionId, pro.slug),
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      if (data && (data.paid || data.conflict || data.status === "expired")) return false;
+      return 3000;
+    },
+    retry: 2,
+  });
+
+  // Pagamento confirmado: reconstrói o resumo mínimo e mostra a tela de sucesso.
+  useEffect(() => {
+    const data = depositConfirmation.data;
+    if (!data?.paid || data.conflict || !data.accessCode || !data.appointmentId) return;
+    setConfirmedId(data.appointmentId);
+    setConfirmedCode(data.accessCode);
+    setConfirmedBenefit(null);
+    setWhen(data.startsAt ? new Date(data.startsAt) : new Date());
+    setSelectedServices([
+      {
+        id: data.appointmentId,
+        name: data.serviceName ?? "Atendimento",
+        duration_minutes: 0,
+        price_cents: data.priceCents ?? 0,
+        description: null,
+        image_url: null,
+        is_active: true,
+      },
+    ]);
+    setStep("done");
+  }, [depositConfirmation.data]);
 
   const { data: planos, isLoading: loadingPlanos } = useQuery({
     queryKey: ["public-planos", pro.id],
@@ -401,6 +456,21 @@ function BookingPage() {
         .order("created_at");
       if (error) throw error;
       return data as Service[];
+    },
+  });
+
+  // Sinal via Pix: configuração pública do estabelecimento. Sem a migração
+  // aplicada o recurso fica desligado (nunca quebra o agendamento).
+  const { data: depositConfig } = useQuery({
+    queryKey: ["deposit-config", pro.id],
+    staleTime: 5 * 60 * 1000,
+    queryFn: async (): Promise<DepositConfig> => {
+      const { data, error } = await untypedFrom<Record<string, unknown>[]>("profissionais")
+        .select("deposit_enabled,deposit_type,deposit_value,deposit_cancel_hours")
+        .eq("id", pro.id)
+        .limit(1);
+      if (error) return DEPOSIT_DISABLED;
+      return parseDepositConfig(data?.[0]);
     },
   });
 
@@ -708,6 +778,56 @@ function BookingPage() {
                   agendamentos&quot;.
                 </span>
               </>
+            )}
+          </div>
+        )}
+        {depositReturn && step !== "done" && !depositConfirmation.data?.paid && (
+          <div
+            role="status"
+            className="mb-4 rounded-xl border border-border bg-muted/40 p-4 text-sm animate-ui-slide-up"
+          >
+            {depositConfirmation.isError ? (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-start gap-2">
+                  <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                  Não foi possível confirmar o sinal automaticamente. Consulte seus agendamentos com
+                  seu WhatsApp e código de acesso.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void depositConfirmation.refetch()}
+                  className="font-semibold underline hover:text-foreground"
+                >
+                  Tentar novamente
+                </button>
+              </div>
+            ) : depositConfirmation.data?.conflict ? (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-start gap-2">
+                  <Info className="mt-0.5 h-4 w-4 shrink-0" />O horário foi reservado por outra
+                  pessoa durante o pagamento. Seu sinal será devolvido.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDepositReturn(null);
+                    setStep("service");
+                  }}
+                  className="font-semibold underline hover:text-foreground"
+                >
+                  Escolher outro horário
+                </button>
+              </div>
+            ) : depositConfirmation.data?.status === "expired" ? (
+              <span className="inline-flex items-start gap-2">
+                <Info className="mt-0.5 h-4 w-4 shrink-0" />O pagamento do sinal expirou. Nenhum
+                horário foi reservado.
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-2">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Confirmando seu pagamento Pix no Stripe...
+              </span>
             )}
           </div>
         )}
@@ -1435,6 +1555,7 @@ function BookingPage() {
             benefit={selectedBenefit}
             benefitPhone={benefitPhone}
             benefitCode={benefitCode}
+            depositConfig={depositConfig ?? DEPOSIT_DISABLED}
             onDone={(id, code, usedBenefit) => {
               setConfirmedId(id);
               setConfirmedCode(code);
@@ -2110,6 +2231,7 @@ function FormStep({
   benefit,
   benefitPhone,
   benefitCode,
+  depositConfig,
 }: {
   pro: {
     id: string;
@@ -2129,6 +2251,7 @@ function FormStep({
   benefit: SubscriptionBenefit | null;
   benefitPhone: string;
   benefitCode: string;
+  depositConfig: DepositConfig;
 }) {
   // Rascunho local só com dados de contato (nunca segredos). Não se aplica ao
   // fluxo de benefício, onde o WhatsApp já foi validado na etapa anterior.
@@ -2195,6 +2318,26 @@ function FormStep({
     () => selectedServices.map((s) => s.name).join(" + "),
     [selectedServices],
   );
+  // Sinal via Pix (0 quando desligado ou quando o atendimento é coberto por benefício).
+  const depositCents = useMemo(
+    () => (benefit ? 0 : depositAmountCents(depositConfig, combinedPrice)),
+    [benefit, depositConfig, combinedPrice],
+  );
+
+  async function verifyCaptchaIfRequired(): Promise<void> {
+    if (!captchaRequired) return;
+    if (captchaUnavailable)
+      throw new Error("Verificação de segurança indisponível. Contate o estabelecimento.");
+    if (!captchaToken) throw new Error("Conclua a verificação de segurança antes de continuar.");
+    const response = await fetch("/api/turnstile-verify", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ token: captchaToken }),
+    });
+    if (!response.ok) throw new Error("Não foi possível validar a verificação. Tente novamente.");
+    const result = (await response.json()) as { ok?: boolean };
+    if (!result.ok) throw new Error("Verificação de segurança expirada. Tente novamente.");
+  }
 
   const create = useMutation({
     mutationFn: async () => {
@@ -2244,21 +2387,7 @@ function FormStep({
       }
 
       // Agendamento avulso: fluxo original, preservado integralmente.
-      if (captchaRequired) {
-        if (captchaUnavailable)
-          throw new Error("Verificação de segurança indisponível. Contate o estabelecimento.");
-        if (!captchaToken)
-          throw new Error("Conclua a verificação de segurança antes de continuar.");
-        const response = await fetch("/api/turnstile-verify", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ token: captchaToken }),
-        });
-        if (!response.ok)
-          throw new Error("Não foi possível validar a verificação. Tente novamente.");
-        const result = (await response.json()) as { ok?: boolean };
-        if (!result.ok) throw new Error("Verificação de segurança expirada. Tente novamente.");
-      }
+      await verifyCaptchaIfRequired();
       // Gera uma única vez por tentativa e reaproveita em retries.
       const isRetry = bookingAttempt.current !== null;
       const attempt = (bookingAttempt.current ??= {
@@ -2363,6 +2492,42 @@ function FormStep({
     onError: (e: Error) => toast.error(e.message),
   });
 
+  // Sinal via Pix: cria a sessão de pagamento no servidor e redireciona.
+  const depositCheckout = useMutation({
+    mutationFn: async () => {
+      const errors: { name?: string; phone?: string } = {};
+      if (!name.trim()) errors.name = "Informe seu nome.";
+      if (!isValidPhoneBR(phone))
+        errors.phone = "Informe um WhatsApp válido no formato (XX) XXXXX-XXXX.";
+      if (errors.name || errors.phone) {
+        setFieldErrors(errors);
+        throw new Error(errors.name ?? errors.phone!);
+      }
+      if (email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()))
+        throw new Error("Informe um e-mail válido ou deixe em branco.");
+      setFieldErrors({});
+      await verifyCaptchaIfRequired();
+      const result = await startDepositCheckout({
+        slug: pro.slug,
+        service_ids: selectedServices.map((s) => s.id),
+        product_ids: selectedProducts.map((p) => p.id),
+        employee_id: employee?.id ?? null,
+        starts_at: when.toISOString(),
+        ends_at: new Date(when.getTime() + combinedDuration * 60 * 1000).toISOString(),
+        client_name: name.trim(),
+        client_phone: phone,
+        client_email: email.trim() || undefined,
+        notes: notes.trim() || undefined,
+      });
+      window.location.href = result.url;
+    },
+    onError: (e: Error) => toast.error(e.message),
+    onSettled: () => {
+      setCaptchaToken(null);
+      setCaptchaKey((k) => k + 1);
+    },
+  });
+
   return (
     <section className="space-y-6">
       <header className="text-center animate-ui-slide-up">
@@ -2399,7 +2564,8 @@ function FormStep({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            create.mutate();
+            if (depositCents > 0) depositCheckout.mutate();
+            else create.mutate();
           }}
           className="space-y-5"
         >
@@ -2492,18 +2658,38 @@ function FormStep({
             </div>
           )}
 
+          {depositCents > 0 && (
+            <div className="rounded-xl border border-[var(--warning)]/40 bg-[var(--warning)]/10 p-3 text-sm">
+              <p className="font-semibold">Sinal via Pix: {formatBRL(depositCents)}</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                {depositRuleLabel(depositConfig)}. O horário só é confirmado depois do pagamento do
+                Pix. Cancelamento com devolução até {depositConfig.cancelHours}h antes do
+                atendimento.
+              </p>
+            </div>
+          )}
+
           <UIButton
             type="submit"
             size="lg"
             fullWidth
-            disabled={create.isPending || captchaUnavailable || (captchaRequired && !captchaToken)}
+            disabled={
+              create.isPending ||
+              depositCheckout.isPending ||
+              captchaUnavailable ||
+              (captchaRequired && !captchaToken)
+            }
             icon={CalendarCheck2}
           >
-            {create.isPending
-              ? "Confirmando..."
-              : benefitServiceId
-                ? "Confirmar com benefício do plano"
-                : "Confirmar agendamento"}
+            {depositCheckout.isPending
+              ? "Abrindo pagamento..."
+              : create.isPending
+                ? "Confirmando..."
+                : benefitServiceId
+                  ? "Confirmar com benefício do plano"
+                  : depositCents > 0
+                    ? `Pagar sinal de ${formatBRL(depositCents)} e confirmar`
+                    : "Confirmar agendamento"}
           </UIButton>
 
           {selectedPlan && (

@@ -7,6 +7,8 @@ import { buildTooManyResponse, clientIp, GLOBAL_LIMIT, rateLimitRequest } from "
 import { verifyTurnstile } from "./lib/turnstile";
 import { setPublicRuntimeEnv } from "./lib/runtime-env";
 import {
+  handleDepositCheckout,
+  handleDepositStatus,
   handleStripeCheckout,
   handleStripeCheckoutStatus,
   handleStripeConnectStart,
@@ -256,6 +258,10 @@ async function dispatchStripeRoute(request: Request, pathname: string): Promise<
         return await handleStripeSubscriptionCancel(request);
       case "/api/stripe/checkout":
         return await handleStripeCheckout(request);
+      case "/api/deposit/checkout":
+        return await handleDepositCheckout(request);
+      case "/api/deposit/status":
+        return await handleDepositStatus(request);
       case "/api/stripe/portal":
         return await handleStripePortalSession(request);
       case "/api/stripe/checkout-status":

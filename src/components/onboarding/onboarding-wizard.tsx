@@ -29,6 +29,7 @@ import { useMyProfessional } from "@/hooks/use-my-professional";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
 import { formatBRL, slugify, WEEKDAYS_PT } from "@/lib/booking";
+import { parsePriceBRL as parsePriceBR } from "@/lib/deposit";
 import { isValidPhoneBR } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 
@@ -57,13 +58,6 @@ const CATEGORIES = [
   "Terapeuta",
   "Veterinário",
 ];
-
-/** Converte "123,45" para centavos, rejeitando entrada inválida/parcial. */
-function parsePriceBR(value: string): number | null {
-  const clean = value.trim().replace(/\s/g, "");
-  if (!/^\d{1,7}(?:[.,]\d{1,2})?$/.test(clean)) return null;
-  return Math.round(Number(clean.replace(",", ".")) * 100);
-}
 
 function toCents(value: string): number {
   return parsePriceBR(value) ?? 0;
