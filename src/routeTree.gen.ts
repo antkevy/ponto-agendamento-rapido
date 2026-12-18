@@ -20,6 +20,8 @@ import { Route as AppAgendamentosRouteImport } from './routes/app.agendamentos'
 import { Route as AppAssinantesRouteImport } from './routes/app.assinantes'
 import { Route as AppClientesRouteImport } from './routes/app.clientes'
 import { Route as AppConfiguracoesRouteImport } from './routes/app.configuracoes'
+import { Route as AppDisponibilidadeRouteImport } from './routes/app.disponibilidade'
+import { Route as AppEquipeRouteImport } from './routes/app.equipe'
 import { Route as AppFaturamentoRouteImport } from './routes/app.faturamento'
 import { Route as AppRelatorioRouteImport } from './routes/app.relatorio'
 import { Route as AppServicosRouteImport } from './routes/app.servicos'
@@ -82,6 +84,16 @@ const AppConfiguracoesRoute = AppConfiguracoesRouteImport.update({
   path: '/app/configuracoes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppDisponibilidadeRoute = AppDisponibilidadeRouteImport.update({
+  id: '/app/disponibilidade',
+  path: '/app/disponibilidade',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppEquipeRoute = AppEquipeRouteImport.update({
+  id: '/app/equipe',
+  path: '/app/equipe',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppFaturamentoRoute = AppFaturamentoRouteImport.update({
   id: '/app/faturamento',
   path: '/app/faturamento',
@@ -125,6 +137,8 @@ export interface FileRoutesByFullPath {
   '/app/assinantes': typeof AppAssinantesRoute
   '/app/clientes': typeof AppClientesRoute
   '/app/configuracoes': typeof AppConfiguracoesRoute
+  '/app/disponibilidade': typeof AppDisponibilidadeRoute
+  '/app/equipe': typeof AppEquipeRoute
   '/app/faturamento': typeof AppFaturamentoRoute
   '/app/relatorio': typeof AppRelatorioRoute
   '/app/servicos': typeof AppServicosRoute
@@ -144,6 +158,8 @@ export interface FileRoutesByTo {
   '/app/assinantes': typeof AppAssinantesRoute
   '/app/clientes': typeof AppClientesRoute
   '/app/configuracoes': typeof AppConfiguracoesRoute
+  '/app/disponibilidade': typeof AppDisponibilidadeRoute
+  '/app/equipe': typeof AppEquipeRoute
   '/app/faturamento': typeof AppFaturamentoRoute
   '/app/relatorio': typeof AppRelatorioRoute
   '/app/servicos': typeof AppServicosRoute
@@ -164,6 +180,8 @@ export interface FileRoutesById {
   '/app/assinantes': typeof AppAssinantesRoute
   '/app/clientes': typeof AppClientesRoute
   '/app/configuracoes': typeof AppConfiguracoesRoute
+  '/app/disponibilidade': typeof AppDisponibilidadeRoute
+  '/app/equipe': typeof AppEquipeRoute
   '/app/faturamento': typeof AppFaturamentoRoute
   '/app/relatorio': typeof AppRelatorioRoute
   '/app/servicos': typeof AppServicosRoute
@@ -185,6 +203,8 @@ export interface FileRouteTypes {
     | '/app/assinantes'
     | '/app/clientes'
     | '/app/configuracoes'
+    | '/app/disponibilidade'
+    | '/app/equipe'
     | '/app/faturamento'
     | '/app/relatorio'
     | '/app/servicos'
@@ -204,6 +224,8 @@ export interface FileRouteTypes {
     | '/app/assinantes'
     | '/app/clientes'
     | '/app/configuracoes'
+    | '/app/disponibilidade'
+    | '/app/equipe'
     | '/app/faturamento'
     | '/app/relatorio'
     | '/app/servicos'
@@ -223,6 +245,8 @@ export interface FileRouteTypes {
     | '/app/assinantes'
     | '/app/clientes'
     | '/app/configuracoes'
+    | '/app/disponibilidade'
+    | '/app/equipe'
     | '/app/faturamento'
     | '/app/relatorio'
     | '/app/servicos'
@@ -243,6 +267,8 @@ export interface RootRouteChildren {
   AppAssinantesRoute: typeof AppAssinantesRoute
   AppClientesRoute: typeof AppClientesRoute
   AppConfiguracoesRoute: typeof AppConfiguracoesRoute
+  AppDisponibilidadeRoute: typeof AppDisponibilidadeRoute
+  AppEquipeRoute: typeof AppEquipeRoute
   AppFaturamentoRoute: typeof AppFaturamentoRoute
   AppRelatorioRoute: typeof AppRelatorioRoute
   AppServicosRoute: typeof AppServicosRoute
@@ -331,6 +357,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppConfiguracoesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/app/disponibilidade': {
+      id: '/app/disponibilidade'
+      path: '/app/disponibilidade'
+      fullPath: '/app/disponibilidade'
+      preLoaderRoute: typeof AppDisponibilidadeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/equipe': {
+      id: '/app/equipe'
+      path: '/app/equipe'
+      fullPath: '/app/equipe'
+      preLoaderRoute: typeof AppEquipeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/app/faturamento': {
       id: '/app/faturamento'
       path: '/app/faturamento'
@@ -387,6 +427,8 @@ const rootRouteChildren: RootRouteChildren = {
   AppAssinantesRoute: AppAssinantesRoute,
   AppClientesRoute: AppClientesRoute,
   AppConfiguracoesRoute: AppConfiguracoesRoute,
+  AppDisponibilidadeRoute: AppDisponibilidadeRoute,
+  AppEquipeRoute: AppEquipeRoute,
   AppFaturamentoRoute: AppFaturamentoRoute,
   AppRelatorioRoute: AppRelatorioRoute,
   AppServicosRoute: AppServicosRoute,

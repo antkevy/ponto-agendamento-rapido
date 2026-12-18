@@ -12,6 +12,7 @@ import {
   BarChart3,
   Briefcase,
   Calendar,
+  CalendarClock,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -19,6 +20,7 @@ import {
   Repeat,
   Settings,
   Sun,
+  Users,
   Wallet,
   X,
   type LucideIcon,
@@ -29,9 +31,11 @@ type NavGroup = { label: string; links: NavLink[] };
 
 /*
  * Navegação agrupada por intenção, não por ordem de criação das telas:
- * operação do dia a dia primeiro, catálogo, financeiro e, por último,
- * a conta (configurações + sair ficam no rodapé da sidebar).
- * As rotas não mudam nesta fase — só a organização visual.
+ * operação do dia a dia, o que se vende e quando/quem atende (catálogo,
+ * disponibilidade e equipe), financeiro e, por último, a conta
+ * (configurações + sair ficam no rodapé da sidebar).
+ * /app/servicos continua sendo a rota do Catálogo para nenhum link
+ * quebrar; Disponibilidade e Equipe ganharam telas próprias.
  */
 const navGroups: NavGroup[] = [
   {
@@ -44,7 +48,11 @@ const navGroups: NavGroup[] = [
   },
   {
     label: "Catálogo",
-    links: [{ to: "/app/servicos", label: "Serviços", icon: Briefcase }],
+    links: [
+      { to: "/app/servicos", label: "Catálogo", icon: Briefcase },
+      { to: "/app/disponibilidade", label: "Disponibilidade", icon: CalendarClock },
+      { to: "/app/equipe", label: "Equipe", icon: Users },
+    ],
   },
   {
     label: "Financeiro",
@@ -61,11 +69,15 @@ const accountLink: NavLink = {
   icon: Settings,
 };
 
-/* Barra inferior mobile: os 4 destinos de uso diário. O resto vive no menu. */
+/*
+ * Barra inferior mobile: os 4 destinos de uso diário. O resto (Assinantes,
+ * Disponibilidade, Equipe, Relatório e Configurações) vive no menu da
+ * barra superior, que mostra os mesmos grupos da sidebar.
+ */
 const mobileLinks: NavLink[] = [
   { to: "/app", label: "Painel", icon: LayoutDashboard, exact: true },
   { to: "/app/agendamentos", label: "Agenda", icon: Calendar },
-  { to: "/app/servicos", label: "Serviços", icon: Briefcase },
+  { to: "/app/servicos", label: "Catálogo", icon: Briefcase },
   { to: "/app/faturamento", label: "Financeiro", icon: Wallet },
 ];
 

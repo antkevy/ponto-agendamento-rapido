@@ -1,5 +1,5 @@
 import { privatePageMetadata } from "@/lib/page-metadata";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -9,7 +9,7 @@ import { useMyProfessional } from "@/hooks/use-my-professional";
 import { useUserRole } from "@/hooks/use-user-role";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
-import { formatBRL, isValidTimeZone, WEEKDAYS_PT, zonedTimeToDate } from "@/lib/booking";
+import { formatBRL } from "@/lib/booking";
 import { publishStripePlans } from "@/lib/stripe-api";
 import { Button } from "@/components/ui/button";
 import { isMissingSchemaError, preparedRpc, untypedFrom } from "@/lib/untyped-db";
@@ -20,57 +20,40 @@ import { clearDraft, loadDraft, saveDraft } from "@/lib/draft";
 import { cn } from "@/lib/utils";
 import { ViewToggle } from "@/components/view-toggle";
 import { CATALOG_VIEWS, type ViewMode } from "@/lib/view-modes";
-import { ImageUpload } from "@/components/image-upload";
 import { Modal } from "@/components/modal";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import {
-  Pencil,
-  Trash2,
-  Plus,
-  Clock,
-  Upload,
-  X,
-  Power,
-  User,
-  Check,
-  Sparkles,
-  Tag,
-} from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { assertDeleted, ReadOnlyNotice, type Pro } from "@/components/catalogo-shared";
+import { Clock, Pencil, Plus, Power, Sparkles, Tag, Trash2, Upload, X } from "lucide-react";
 
+const CATALOG_TABS = ["servicos", "planos", "produtos"] as const;
+type CatalogTab = (typeof CATALOG_TABS)[number];
+
+/*
+ * Catálogo é só o que se vende: Serviços, Planos e Produtos. Bloqueios e
+ * Horários viraram a tela Disponibilidade (/app/disponibilidade) e
+ * Funcionários virou Equipe (/app/equipe). A rota /app/servicos continua a
+ * mesma para nenhum link quebrar; ?tab= antigo de bloqueio/horário/
+ * funcionário redireciona para a tela nova.
+ */
 export const Route = createFileRoute("/app/servicos")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    tab: typeof search.tab === "string" ? search.tab : undefined,
+  }),
+  beforeLoad: ({ search }) => {
+    if (search.tab === "bloqueios" || search.tab === "horarios") {
+      throw redirect({ to: "/app/disponibilidade", search: { tab: search.tab } });
+    }
+    if (search.tab === "funcionarios") {
+      throw redirect({ to: "/app/equipe" });
+    }
+  },
   head: () =>
     privatePageMetadata(
-      "Serviços — Agendaí",
-      "Configure serviços, planos de assinatura, benefícios e horários do seu estabelecimento no Agendaí.",
+      "Catálogo — Agendaí",
+      "Configure serviços, planos de assinatura e produtos do seu estabelecimento no Agendaí.",
     ),
   component: Page,
 });
-
-type Pro = NonNullable<NonNullable<ReturnType<typeof useMyProfessional>>["data"]>;
-
-/**
- * Delete que não apaga nenhuma linha (RLS/trigger) não gera erro no
- * PostgREST sem retorno. Pedimos as linhas apagadas e tratamos 0 como
- * falha, para nunca mostrar "Removido" sem ter removido.
- */
-function assertDeleted(rows: unknown[] | null, label: string) {
-  if (!rows || rows.length === 0) {
-    throw new Error(`Não foi possível excluir ${label}. Recarregue a página e tente novamente.`);
-  }
-}
-
-/** Interpreta um datetime-local no fuso do estabelecimento, não no do navegador. */
-function zonedLocalToIso(value: string, timeZone?: string | null): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value);
-  if (!m || !isValidTimeZone(timeZone)) return new Date(value).toISOString();
-  return zonedTimeToDate(
-    Number(m[1]),
-    Number(m[2]),
-    Number(m[3]),
-    Number(m[4]) * 60 + Number(m[5]),
-    timeZone,
-  ).toISOString();
-}
 
 type Service = {
   id: string;
@@ -101,12 +84,6 @@ type Produto = {
   is_active: boolean;
   updated_at?: string | null;
 };
-type Block = { id: string; starts_at: string; ends_at: string; reason: string | null };
-type HorarioRow = { id: string; weekday: number; start_time: string; end_time: string };
-type Employee = { id: string; name: string; photo_url: string | null; is_active: boolean };
-type EmployeeService = { id: string; name: string };
-type EmployeeAvailRow = { id: string; weekday: number; start_time: string; end_time: string };
-type EmployeeBlockRow = { id: string; starts_at: string; ends_at: string; reason: string | null };
 
 /** Converte "123,45" para centavos, rejeitando entrada inválida/parcial. */
 function parsePriceBR(value: string): number | null {
@@ -118,22 +95,37 @@ function parsePriceBR(value: string): number | null {
 function Page() {
   const { data: pro, isLoading } = useMyProfessional();
   const { canEdit } = useUserRole();
+  const { tab } = Route.useSearch();
+  const navigate = useNavigate();
+  const activeTab: CatalogTab = (CATALOG_TABS as readonly string[]).includes(tab ?? "")
+    ? (tab as CatalogTab)
+    : "servicos";
 
   return (
-    <AppShell title="Serviços">
+    <AppShell
+      title="Catálogo"
+      description="O que você vende: serviços, planos de assinatura e produtos."
+    >
       {isLoading ? (
-        <div className="skeleton h-32" role="status" aria-label="Carregando serviços" />
+        <div className="skeleton h-32" role="status" aria-label="Carregando catálogo" />
       ) : !pro ? (
         <OnboardingCard />
       ) : (
-        <Tabs defaultValue="servicos" className="w-full">
+        <Tabs
+          value={activeTab}
+          onValueChange={(value) =>
+            void navigate({
+              to: "/app/servicos",
+              search: { tab: value === "servicos" ? undefined : value },
+              replace: true,
+            })
+          }
+          className="w-full"
+        >
           <TabsList className="w-full justify-start">
             <TabsTrigger value="servicos">Serviços</TabsTrigger>
             <TabsTrigger value="planos">Planos</TabsTrigger>
             <TabsTrigger value="produtos">Produtos</TabsTrigger>
-            <TabsTrigger value="bloqueios">Bloqueios</TabsTrigger>
-            <TabsTrigger value="horarios">Horários</TabsTrigger>
-            <TabsTrigger value="funcionarios">Funcionários</TabsTrigger>
           </TabsList>
 
           <TabsContent value="servicos" className="space-y-4">
@@ -144,15 +136,6 @@ function Page() {
           </TabsContent>
           <TabsContent value="produtos" className="space-y-4">
             <ProdutosTab pro={pro} readOnly={!canEdit} />
-          </TabsContent>
-          <TabsContent value="bloqueios" className="space-y-4">
-            <BloqueiosTab pro={pro} readOnly={!canEdit} />
-          </TabsContent>
-          <TabsContent value="horarios" className="space-y-4">
-            <HorariosTab pro={pro} readOnly={!canEdit} />
-          </TabsContent>
-          <TabsContent value="funcionarios" className="space-y-4">
-            <FuncionariosTab pro={pro} readOnly={!canEdit} />
           </TabsContent>
         </Tabs>
       )}
@@ -754,14 +737,6 @@ type CatalogItem = {
   is_active: boolean;
 };
 
-function ReadOnlyNotice() {
-  return (
-    <div className="rounded-xl border border-[var(--warning)]/40 bg-[var(--warning)]/10 px-4 py-3 text-sm">
-      Você está em modo somente leitura. Apenas o administrador pode criar ou editar itens.
-    </div>
-  );
-}
-
 function CatalogHeader({
   countLabel,
   onCreateLabel,
@@ -974,569 +949,6 @@ function CatalogCard({
         )}
       </div>
     </div>
-  );
-}
-
-function BloqueiosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
-  const qc = useQueryClient();
-  const [showForm, setShowForm] = useState(false);
-
-  const { data: blocks } = useQuery({
-    queryKey: ["blocks", pro.id],
-    enabled: !!pro.id,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from(db.bloqueios)
-        .select("*")
-        .eq("professional_id", pro.id)
-        .order("starts_at");
-      if (error) throw error;
-      return data as Block[];
-    },
-  });
-
-  const add = useMutation({
-    mutationFn: async (v: { starts_at: string; ends_at: string; reason: string | null }) => {
-      const { error } = await supabase.from(db.bloqueios).insert({ professional_id: pro.id, ...v });
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["blocks"] });
-      setShowForm(false);
-      toast.success("Bloqueio adicionado.");
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-
-  const remove = useMutation({
-    mutationFn: async (id: string) => {
-      const { data: deleted, error } = await supabase
-        .from(db.bloqueios)
-        .delete()
-        .eq("id", id)
-        .eq("professional_id", pro.id)
-        .select("id");
-      if (error) throw error;
-      assertDeleted(deleted, "o bloqueio");
-    },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["blocks"] }),
-  });
-
-  return (
-    <>
-      {readOnly && <ReadOnlyNotice />}
-      <p className="text-sm text-muted-foreground">
-        Bloqueie períodos em que você não estará disponível (férias, feriados, imprevistos).
-      </p>
-      {!readOnly && (
-        <button
-          onClick={() => setShowForm((v) => !v)}
-          className="btn-brand inline-flex items-center gap-2"
-        >
-          <Plus className="h-4 w-4" /> Novo bloqueio
-        </button>
-      )}
-      {showForm && (
-        <BlockForm onSubmit={(v) => add.mutate(v)} saving={add.isPending} timeZone={pro.timezone} />
-      )}
-      <ul className="space-y-2">
-        {(blocks ?? []).length === 0 && (
-          <li className="text-sm text-muted-foreground">Nenhum bloqueio ativo.</li>
-        )}
-        {(blocks ?? []).map((b) => (
-          <li key={b.id} className="card-elevated p-4 flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="font-medium">
-                {new Date(b.starts_at).toLocaleString("pt-BR")} →{" "}
-                {new Date(b.ends_at).toLocaleString("pt-BR")}
-              </p>
-              {b.reason && <p className="text-sm text-muted-foreground truncate">{b.reason}</p>}
-            </div>
-            {!readOnly && (
-              <button
-                onClick={() => remove.mutate(b.id)}
-                className="text-destructive shrink-0 p-2 min-h-[44px] min-w-[44px] grid place-items-center"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-}
-
-function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
-  const qc = useQueryClient();
-  const [addingWeekday, setAddingWeekday] = useState<number | null>(null);
-
-  const { data: rows } = useQuery({
-    queryKey: ["availability", pro.id],
-    enabled: !!pro.id,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from(db.horarios)
-        .select("*")
-        .eq("professional_id", pro.id)
-        .order("weekday")
-        .order("start_time");
-      if (error) throw error;
-      return data as HorarioRow[];
-    },
-  });
-
-  const add = useMutation({
-    mutationFn: async (v: { weekday: number; start_time: string; end_time: string }) => {
-      const { error } = await supabase.from(db.horarios).insert({ professional_id: pro.id, ...v });
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["availability"] });
-      toast.success("Horário adicionado.");
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-
-  const remove = useMutation({
-    mutationFn: async (id: string) => {
-      const { data: deleted, error } = await supabase
-        .from(db.horarios)
-        .delete()
-        .eq("id", id)
-        .eq("professional_id", pro.id)
-        .select("id");
-      if (error) throw error;
-      assertDeleted(deleted, "o horário");
-    },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["availability"] }),
-  });
-
-  const openDays = new Set((rows ?? []).map((r) => r.weekday)).size;
-
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground max-w-xl">
-          Defina os horários de funcionamento por dia. Você pode adicionar mais de uma faixa por dia
-          (ex: manhã e tarde).
-        </p>
-        <span className="badge-pill">
-          <span
-            className={`h-2 w-2 rounded-full ${openDays > 0 ? "bg-success" : "bg-muted-foreground"}`}
-          />
-          {openDays} de 7 dias com horários
-        </span>
-      </div>
-
-      <div className="card-elevated divide-y divide-border overflow-hidden">
-        {WEEKDAYS_PT.map((label, wd) => {
-          const dayRows = (rows ?? []).filter((r) => r.weekday === wd);
-          const adding = addingWeekday === wd;
-          return (
-            <div key={wd} className="p-4 sm:px-5">
-              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                <div className="flex items-center justify-between gap-2 sm:w-36 sm:shrink-0">
-                  <h4 className="text-sm font-bold tracking-tight">{label}</h4>
-                  {dayRows.length === 0 && !adding && (
-                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                      <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/60" />
-                      Fechado
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex-1 min-w-0 flex flex-wrap items-center gap-2">
-                  {dayRows.map((r) => (
-                    <span
-                      key={r.id}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/60 pl-3 pr-1.5 py-1.5 text-sm shadow-sm"
-                    >
-                      <span className="font-mono font-semibold tracking-tight">
-                        {r.start_time.slice(0, 5)}–{r.end_time.slice(0, 5)}
-                      </span>
-                      {!readOnly && (
-                        <button
-                          onClick={() => remove.mutate(r.id)}
-                          aria-label={`Remover faixa das ${r.start_time.slice(0, 5)}`}
-                          className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-                    </span>
-                  ))}
-                  {dayRows.length === 0 && !adding && (
-                    <span className="text-xs italic text-muted-foreground">
-                      Sem horário definido
-                    </span>
-                  )}
-                </div>
-
-                <div className="sm:shrink-0">
-                  {!adding && !readOnly && (
-                    <button
-                      onClick={() => setAddingWeekday(wd)}
-                      className="btn-outline-brand inline-flex items-center justify-center gap-1 text-sm !py-2 !min-h-[40px] w-full sm:w-auto"
-                    >
-                      <Plus className="h-4 w-4" /> Adicionar
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {adding && !readOnly && (
-                <TimeRangeForm
-                  onCancel={() => setAddingWeekday(null)}
-                  onSave={(s, e) => {
-                    add.mutate({ weekday: wd, start_time: s, end_time: e });
-                    setAddingWeekday(null);
-                  }}
-                />
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
-  const qc = useQueryClient();
-  const [editing, setEditing] = useState<Employee | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [view, setView] = useState<ViewMode>("list");
-
-  const { data: employees } = useQuery({
-    queryKey: ["employees", pro.id],
-    enabled: !!pro.id,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from(db.funcionarios)
-        .select("id, name, photo_url, is_active")
-        .eq("professional_id", pro.id)
-        .order("created_at");
-      if (error) throw error;
-      return data as Employee[];
-    },
-  });
-
-  const create = useMutation({
-    mutationFn: async (v: { name: string; photo_url: string | null }) => {
-      const { error } = await supabase
-        .from(db.funcionarios)
-        .insert({ professional_id: pro.id, name: v.name, photo_url: v.photo_url });
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["employees"] });
-      setCreating(false);
-      toast.success("Funcionário adicionado.");
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-
-  const toggle = useMutation({
-    mutationFn: async (e: Employee) => {
-      const { error } = await supabase
-        .from(db.funcionarios)
-        .update({ is_active: !e.is_active })
-        .eq("id", e.id)
-        .eq("professional_id", pro.id);
-      if (error) throw error;
-    },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["employees"] }),
-    onError: (e: Error) => toast.error(e.message),
-  });
-
-  const remove = useMutation({
-    mutationFn: async (id: string) => {
-      const { data: deleted, error } = await supabase
-        .from(db.funcionarios)
-        .delete()
-        .eq("id", id)
-        .eq("professional_id", pro.id)
-        .select("id");
-      if (error) throw error;
-      assertDeleted(deleted, "o funcionário");
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["employees"] });
-      toast.success("Removido.");
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-
-  return (
-    <>
-      {readOnly && <ReadOnlyNotice />}
-      <p className="text-sm text-muted-foreground">
-        Cadastre as pessoas que atendem no seu negócio. Cada funcionário tem seus próprios serviços,
-        horários e bloqueios de agenda.
-      </p>
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        {!readOnly && (
-          <button
-            onClick={() => setCreating(true)}
-            className="btn-brand inline-flex items-center gap-2"
-          >
-            <Plus className="h-4 w-4" /> Novo funcionário
-          </button>
-        )}
-        <ViewToggle value={view} onChange={setView} availableViews={CATALOG_VIEWS} />
-      </div>
-
-      {view === "list" ? (
-        <div className="grid gap-3">
-          {(employees ?? []).length === 0 && (
-            <p className="text-muted-foreground text-sm">Nenhum funcionário ainda.</p>
-          )}
-          {(employees ?? []).map((e) => (
-            <div
-              key={e.id}
-              className={`card-elevated p-4 flex flex-col sm:flex-row sm:items-center gap-3 ${!e.is_active ? "opacity-60" : ""}`}
-            >
-              <div className="flex items-center gap-3 min-w-0 flex-1">
-                {e.photo_url ? (
-                  <img
-                    src={optimizedImageUrl(e.photo_url, 128) ?? e.photo_url}
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                    className="h-12 w-12 rounded-full object-cover border border-border shrink-0"
-                  />
-                ) : (
-                  <div className="h-12 w-12 rounded-full grid place-items-center bg-secondary shrink-0">
-                    <User className="h-5 w-5 text-muted-foreground" />
-                  </div>
-                )}
-                <div className="min-w-0">
-                  <p className="font-semibold truncate">{e.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {e.is_active ? "Ativo" : "Inativo"}
-                  </p>
-                </div>
-              </div>
-              {!readOnly && (
-                <div className="flex gap-2 shrink-0">
-                  <button
-                    onClick={() => setEditing(e)}
-                    className="btn-outline-brand inline-flex items-center gap-1 text-sm !py-2"
-                  >
-                    <Pencil className="h-4 w-4" /> Editar
-                  </button>
-                  <button
-                    onClick={() => toggle.mutate(e)}
-                    className="btn-outline-brand inline-flex items-center gap-1 text-sm !py-2"
-                    title={e.is_active ? "Desativar" : "Ativar"}
-                  >
-                    <Power className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => {
-                      if (
-                        confirm(
-                          `Excluir ${e.name}? Os agendamentos passados dele serão preservados.`,
-                        )
-                      )
-                        remove.mutate(e.id);
-                    }}
-                    className="btn-outline-brand inline-flex items-center gap-1 text-sm !py-2 text-destructive"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="grid gap-4 grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-          {(employees ?? []).length === 0 && (
-            <p className="text-muted-foreground text-sm col-span-full">Nenhum funcionário ainda.</p>
-          )}
-          {(employees ?? []).map((e) => (
-            <div
-              key={e.id}
-              className={`card-elevated p-4 flex flex-col items-center text-center gap-2 ${!e.is_active ? "opacity-60" : ""}`}
-            >
-              {e.photo_url ? (
-                <img
-                  src={optimizedImageUrl(e.photo_url, 160) ?? e.photo_url}
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  className="h-20 w-20 rounded-full object-cover border border-border"
-                />
-              ) : (
-                <div className="h-20 w-20 rounded-full grid place-items-center bg-secondary">
-                  <User className="h-8 w-8 text-muted-foreground" />
-                </div>
-              )}
-              <p className="font-semibold truncate w-full">{e.name}</p>
-              <p className="text-xs text-muted-foreground">{e.is_active ? "Ativo" : "Inativo"}</p>
-              {!readOnly && (
-                <div className="flex gap-1 mt-1 flex-wrap justify-center">
-                  <button
-                    type="button"
-                    onClick={() => setEditing(e)}
-                    aria-label={`Editar ${e.name}`}
-                    className="btn-outline-brand !min-h-[44px] !min-w-[44px] !px-2 text-xs"
-                  >
-                    <Pencil className="h-3 w-3" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => toggle.mutate(e)}
-                    aria-label={e.is_active ? `Desativar ${e.name}` : `Ativar ${e.name}`}
-                    className="btn-outline-brand !min-h-[44px] !min-w-[44px] !px-2 text-xs"
-                  >
-                    <Power className="h-3 w-3" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (confirm(`Excluir ${e.name}?`)) remove.mutate(e.id);
-                    }}
-                    aria-label={`Excluir ${e.name}`}
-                    className="btn-outline-brand !min-h-[44px] !min-w-[44px] !px-2 text-xs text-destructive"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </button>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {creating && (
-        <Modal onClose={() => setCreating(false)}>
-          <NewEmployeeForm onSubmit={(v) => create.mutate(v)} saving={create.isPending} />
-        </Modal>
-      )}
-      {editing && (
-        <Modal onClose={() => setEditing(null)}>
-          <EmployeeEditor employee={editing} onClose={() => setEditing(null)} />
-        </Modal>
-      )}
-    </>
-  );
-}
-
-function TimeRangeForm({
-  onSave,
-  onCancel,
-}: {
-  onSave: (start: string, end: string) => void;
-  onCancel: () => void;
-}) {
-  const [start, setStart] = useState("08:00");
-  const [end, setEnd] = useState("18:00");
-
-  return (
-    <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface/60 p-2.5">
-      <input
-        type="time"
-        value={start}
-        onChange={(e) => setStart(e.target.value)}
-        aria-label="Início"
-        className="min-h-[44px] rounded-lg border border-border bg-background px-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
-      />
-      <span className="text-muted-foreground">–</span>
-      <input
-        type="time"
-        value={end}
-        onChange={(e) => setEnd(e.target.value)}
-        aria-label="Fim"
-        className="min-h-[44px] rounded-lg border border-border bg-background px-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
-      />
-      <button
-        type="button"
-        onClick={() => {
-          if (!start || !end || end <= start) {
-            toast.error("O horário final deve ser depois do inicial.");
-            return;
-          }
-          onSave(start + ":00", end + ":00");
-          setStart("08:00");
-          setEnd("18:00");
-        }}
-        className="btn-brand inline-flex items-center gap-1.5 !py-2 !px-4 text-sm !min-h-[44px]"
-      >
-        <Check className="h-4 w-4" /> Salvar
-      </button>
-      <button
-        onClick={onCancel}
-        className="text-sm text-muted-foreground min-h-[40px] px-2 hover:text-foreground"
-      >
-        Cancelar
-      </button>
-    </div>
-  );
-}
-
-function BlockForm({
-  onSubmit,
-  saving,
-  timeZone,
-}: {
-  onSubmit: (v: { starts_at: string; ends_at: string; reason: string | null }) => void;
-  saving: boolean;
-  timeZone?: string | null;
-}) {
-  const [start, setStart] = useState("");
-  const [end, setEnd] = useState("");
-  const [reason, setReason] = useState("");
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!start || !end) return;
-        onSubmit({
-          starts_at: zonedLocalToIso(start, timeZone),
-          ends_at: zonedLocalToIso(end, timeZone),
-          reason: reason || null,
-        });
-      }}
-      className="card-elevated p-4 grid gap-3 sm:grid-cols-2"
-    >
-      <label className="block">
-        <span className="text-sm font-medium">Início</span>
-        <input
-          required
-          type="datetime-local"
-          value={start}
-          onChange={(e) => setStart(e.target.value)}
-          placeholder="Data e hora de início"
-          className={inputCls}
-        />
-      </label>
-      <label className="block">
-        <span className="text-sm font-medium">Fim</span>
-        <input
-          required
-          type="datetime-local"
-          value={end}
-          onChange={(e) => setEnd(e.target.value)}
-          placeholder="Data e hora de fim"
-          className={inputCls}
-        />
-      </label>
-      <label className="block sm:col-span-2">
-        <span className="text-sm font-medium">Motivo (opcional)</span>
-        <input
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          placeholder="Férias, feriado..."
-          className={inputCls}
-        />
-      </label>
-      <button disabled={saving} className="btn-brand sm:col-span-2 disabled:opacity-60">
-        {saving ? "Salvando..." : "Adicionar bloqueio"}
-      </button>
-    </form>
   );
 }
 
@@ -2069,458 +1481,4 @@ function ProdutoForm({
   );
 }
 
-function NewEmployeeForm({
-  onSubmit,
-  saving,
-}: {
-  onSubmit: (v: { name: string; photo_url: string | null }) => void;
-  saving: boolean;
-}) {
-  const [name, setName] = useState("");
-  const [photo, setPhoto] = useState("");
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        onSubmit({ name: name.trim(), photo_url: photo.trim() || null });
-      }}
-      className="space-y-4"
-    >
-      <h2 className="text-2xl font-black tracking-tight text-foreground">Novo funcionário</h2>
-      <label className="block">
-        <span className="text-sm font-medium">Nome</span>
-        <input
-          required
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Nome do funcionário"
-          className={inputCls}
-        />
-      </label>
-      <ImageUpload
-        value={photo}
-        onChange={setPhoto}
-        label="Foto (opcional)"
-        shape="circle"
-        folder="employees"
-      />
-      <button disabled={saving} className="btn-brand w-full disabled:opacity-60">
-        {saving ? "Salvando..." : "Adicionar"}
-      </button>
-    </form>
-  );
-}
-
-function EmployeeEditor({ employee, onClose }: { employee: Employee; onClose: () => void }) {
-  const [tab, setTab] = useState<"data" | "services" | "hours" | "blocks">("data");
-  return (
-    <div className="space-y-4">
-      <h2 className="text-2xl font-black tracking-tight text-foreground">{employee.name}</h2>
-      <div className="flex gap-1 border-b border-border overflow-x-auto -mx-1 px-1">
-        {[
-          ["data", "Dados"],
-          ["services", "Serviços"],
-          ["hours", "Horários"],
-          ["blocks", "Bloqueios"],
-        ].map(([k, l]) => (
-          <button
-            key={k}
-            onClick={() => setTab(k as typeof tab)}
-            data-selected={tab === k || undefined}
-            className="px-3 py-2 text-sm font-medium text-muted-foreground data-[selected]:text-primary data-[selected]:border-b-2 data-[selected]:border-accent -mb-px"
-          >
-            {l}
-          </button>
-        ))}
-      </div>
-      {tab === "data" && <DataTab employee={employee} onSaved={onClose} />}
-      {tab === "services" && <EmployeeServicesTab employee={employee} />}
-      {tab === "hours" && <EmployeeHoursTab employee={employee} />}
-      {tab === "blocks" && <EmployeeBlocksTab employee={employee} />}
-    </div>
-  );
-}
-
-function DataTab({ employee, onSaved }: { employee: Employee; onSaved: () => void }) {
-  const qc = useQueryClient();
-  const [name, setName] = useState(employee.name);
-  const [photo, setPhoto] = useState(employee.photo_url ?? "");
-  const save = useMutation({
-    mutationFn: async () => {
-      const { error } = await supabase
-        .from(db.funcionarios)
-        .update({ name: name.trim(), photo_url: photo.trim() || null })
-        .eq("id", employee.id);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["employees"] });
-      toast.success("Salvo!");
-      onSaved();
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        save.mutate();
-      }}
-      className="space-y-4"
-    >
-      <label className="block">
-        <span className="text-sm font-medium">Nome</span>
-        <input
-          required
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Nome do funcionário"
-          className={inputCls}
-        />
-      </label>
-      <ImageUpload
-        value={photo}
-        onChange={setPhoto}
-        label="Foto"
-        shape="circle"
-        folder="employees"
-      />
-
-      <button disabled={save.isPending} className="btn-brand w-full disabled:opacity-60">
-        {save.isPending ? "Salvando..." : "Salvar"}
-      </button>
-    </form>
-  );
-}
-
-function EmployeeServicesTab({ employee }: { employee: Employee }) {
-  const { data: pro } = useMyProfessional();
-  const qc = useQueryClient();
-  const { data: services } = useQuery({
-    queryKey: ["services-for-emp", pro?.id],
-    enabled: !!pro?.id,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from(db.servicos)
-        .select("id, name")
-        .eq("professional_id", pro!.id)
-        .eq("is_active", true)
-        .order("name");
-      if (error) throw error;
-      return data as EmployeeService[];
-    },
-  });
-  const { data: linked } = useQuery({
-    queryKey: ["employee-services", employee.id],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from(db.servicosFuncionario)
-        .select("service_id")
-        .eq("employee_id", employee.id);
-      if (error) throw error;
-      return new Set((data ?? []).map((r: { service_id: string }) => r.service_id));
-    },
-  });
-
-  const toggle = useMutation({
-    mutationFn: async ({ serviceId, checked }: { serviceId: string; checked: boolean }) => {
-      if (checked) {
-        // Upsert idempotente: vínculo já existente não é erro para o usuário.
-        const { error } = await supabase
-          .from(db.servicosFuncionario)
-          .upsert(
-            { employee_id: employee.id, service_id: serviceId },
-            { onConflict: "employee_id,service_id", ignoreDuplicates: true },
-          );
-        if (error) throw new Error("Não foi possível atribuir o serviço. Tente novamente.");
-      } else {
-        const { data: deleted, error } = await supabase
-          .from(db.servicosFuncionario)
-          .delete()
-          .eq("employee_id", employee.id)
-          .eq("service_id", serviceId)
-          .select("service_id");
-        if (error) throw new Error("Não foi possível remover o serviço. Tente novamente.");
-        assertDeleted(deleted, "o vínculo do serviço");
-      }
-    },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["employee-services", employee.id] }),
-    onError: (e: Error) => toast.error(e.message),
-  });
-
-  return (
-    <div>
-      <p className="text-sm text-muted-foreground mb-3">
-        Selecione quais serviços {employee.name} realiza.
-      </p>
-      {(services ?? []).length === 0 ? (
-        <p className="text-sm text-muted-foreground">Cadastre serviços primeiro em Serviços.</p>
-      ) : (
-        <ul className="space-y-2">
-          {services!.map((s) => {
-            const checked = linked?.has(s.id) ?? false;
-            return (
-              <li key={s.id}>
-                <label className="flex items-center gap-3 p-3 rounded-lg border border-border hover:bg-muted cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={(e) => toggle.mutate({ serviceId: s.id, checked: e.target.checked })}
-                    className="h-4 w-4 accent-accent"
-                  />
-                  <span className="text-sm">{s.name}</span>
-                </label>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-function EmployeeHoursTab({ employee }: { employee: Employee }) {
-  const qc = useQueryClient();
-  const { data: rows } = useQuery({
-    queryKey: ["employee-availability", employee.id],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from(db.disponibilidadeFuncionario)
-        .select("id, weekday, start_time, end_time")
-        .eq("employee_id", employee.id)
-        .order("weekday")
-        .order("start_time");
-      if (error) throw error;
-      return data as EmployeeAvailRow[];
-    },
-  });
-
-  const add = useMutation({
-    mutationFn: async (v: { weekday: number; start_time: string; end_time: string }) => {
-      const { error } = await supabase
-        .from(db.disponibilidadeFuncionario)
-        .insert({ employee_id: employee.id, ...v });
-      if (error) throw error;
-    },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["employee-availability", employee.id] }),
-    onError: (e: Error) => toast.error(e.message),
-  });
-  const remove = useMutation({
-    mutationFn: async (id: string) => {
-      const { data: deleted, error } = await supabase
-        .from(db.disponibilidadeFuncionario)
-        .delete()
-        .eq("id", id)
-        .select("id");
-      if (error) throw error;
-      assertDeleted(deleted, "o horário");
-    },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["employee-availability", employee.id] }),
-  });
-
-  return (
-    <div className="space-y-3 max-h-[60vh] overflow-y-auto">
-      <p className="text-sm text-muted-foreground">
-        Se deixar vazio, será usado o horário geral do negócio.
-      </p>
-      {WEEKDAYS_PT.map((label, wd) => {
-        const day = (rows ?? []).filter((r) => r.weekday === wd);
-        return (
-          <div key={wd} className="border border-border rounded-lg p-3">
-            <div className="flex items-center justify-between mb-2">
-              <h4 className="font-semibold text-sm">{label}</h4>
-              <QuickAdd onAdd={(s, e) => add.mutate({ weekday: wd, start_time: s, end_time: e })} />
-            </div>
-            {day.length === 0 ? (
-              <p className="text-xs text-muted-foreground">—</p>
-            ) : (
-              <ul className="flex flex-wrap gap-2">
-                {day.map((r) => (
-                  <li
-                    key={r.id}
-                    className="inline-flex items-center gap-2 bg-secondary rounded-lg px-2 py-1 text-xs"
-                  >
-                    <span className="font-mono">
-                      {r.start_time.slice(0, 5)} – {r.end_time.slice(0, 5)}
-                    </span>
-                    <button onClick={() => remove.mutate(r.id)} className="text-destructive">
-                      <Trash2 className="h-3 w-3" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function EmployeeBlocksTab({ employee }: { employee: Employee }) {
-  const { data: pro } = useMyProfessional();
-  const qc = useQueryClient();
-  const [start, setStart] = useState("");
-  const [end, setEnd] = useState("");
-  const [reason, setReason] = useState("");
-
-  const { data: blocks } = useQuery({
-    queryKey: ["employee-blocks", employee.id],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from(db.bloqueiosFuncionario)
-        .select("id, starts_at, ends_at, reason")
-        .eq("employee_id", employee.id)
-        .order("starts_at");
-      if (error) throw error;
-      return data as EmployeeBlockRow[];
-    },
-  });
-
-  const add = useMutation({
-    mutationFn: async () => {
-      if (!start || !end) throw new Error("Preencha início e fim.");
-      const { error } = await supabase.from(db.bloqueiosFuncionario).insert({
-        employee_id: employee.id,
-        starts_at: zonedLocalToIso(start, pro?.timezone),
-        ends_at: zonedLocalToIso(end, pro?.timezone),
-        reason: reason || null,
-      });
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["employee-blocks", employee.id] });
-      setStart("");
-      setEnd("");
-      setReason("");
-      toast.success("Bloqueio adicionado.");
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-  const remove = useMutation({
-    mutationFn: async (id: string) => {
-      const { data: deleted, error } = await supabase
-        .from(db.bloqueiosFuncionario)
-        .delete()
-        .eq("id", id)
-        .select("id");
-      if (error) throw error;
-      assertDeleted(deleted, "o bloqueio");
-    },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["employee-blocks", employee.id] }),
-  });
-
-  return (
-    <div className="space-y-3 max-h-[60vh] overflow-y-auto">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          add.mutate();
-        }}
-        className="grid grid-cols-2 gap-2 p-3 border border-border rounded-lg"
-      >
-        <label className="block col-span-1">
-          <span className="text-xs font-medium">Início</span>
-          <input
-            type="datetime-local"
-            value={start}
-            onChange={(e) => setStart(e.target.value)}
-            placeholder="Data e hora de início"
-            className={inputCls + " !min-h-[38px] text-sm"}
-          />
-        </label>
-        <label className="block col-span-1">
-          <span className="text-xs font-medium">Fim</span>
-          <input
-            type="datetime-local"
-            value={end}
-            onChange={(e) => setEnd(e.target.value)}
-            placeholder="Data e hora de fim"
-            className={inputCls + " !min-h-[38px] text-sm"}
-          />
-        </label>
-        <label className="block col-span-2">
-          <span className="text-xs font-medium">Motivo (opcional)</span>
-          <input
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="Férias, feriado..."
-            className={inputCls + " !min-h-[38px] text-sm"}
-          />
-        </label>
-        <button disabled={add.isPending} className="btn-brand col-span-2 text-sm">
-          {add.isPending ? "..." : "Adicionar bloqueio"}
-        </button>
-      </form>
-      <ul className="space-y-2">
-        {(blocks ?? []).length === 0 && (
-          <li className="text-sm text-muted-foreground">Nenhum bloqueio.</li>
-        )}
-        {(blocks ?? []).map((b) => (
-          <li
-            key={b.id}
-            className="border border-border rounded-lg p-3 flex items-center justify-between gap-3"
-          >
-            <div className="min-w-0">
-              <p className="text-sm font-medium">
-                {new Date(b.starts_at).toLocaleString("pt-BR")} →{" "}
-                {new Date(b.ends_at).toLocaleString("pt-BR")}
-              </p>
-              {b.reason && <p className="text-xs text-muted-foreground truncate">{b.reason}</p>}
-            </div>
-            <button onClick={() => remove.mutate(b.id)} className="text-destructive shrink-0">
-              <Trash2 className="h-4 w-4" />
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function QuickAdd({ onAdd }: { onAdd: (s: string, e: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const [start, setStart] = useState("09:00");
-  const [end, setEnd] = useState("18:00");
-  if (!open)
-    return (
-      <button onClick={() => setOpen(true)} className="text-accent text-xs font-semibold">
-        + Adicionar
-      </button>
-    );
-  return (
-    <div className="flex items-center gap-1">
-      <input
-        type="time"
-        value={start}
-        onChange={(e) => setStart(e.target.value)}
-        className="border border-border rounded px-1 py-0.5 text-xs"
-      />
-      <span className="text-xs">–</span>
-      <input
-        type="time"
-        value={end}
-        onChange={(e) => setEnd(e.target.value)}
-        className="border border-border rounded px-1 py-0.5 text-xs"
-      />
-      <button
-        onClick={() => {
-          onAdd(start + ":00", end + ":00");
-          setOpen(false);
-        }}
-        className="btn-brand !py-0.5 !px-2 text-xs !min-h-0"
-      >
-        OK
-      </button>
-      <button onClick={() => setOpen(false)} className="text-muted-foreground text-xs">
-        ×
-      </button>
-    </div>
-  );
-}
-
-const inputCls =
-  "w-full min-h-[44px] px-3 py-2 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-ring mt-1";
-
-// Reexportado para compatibilidade: appt-detail-modal.tsx importa daqui.
 export { Modal } from "@/components/modal";

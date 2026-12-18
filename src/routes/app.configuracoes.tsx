@@ -1,5 +1,5 @@
 import { privatePageMetadata } from "@/lib/page-metadata";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -21,7 +21,27 @@ import { DepositSettings } from "@/components/deposit-settings";
 import { DepositHelp } from "@/components/deposit-help";
 import type { ProfessionalTheme } from "@/lib/appearance";
 
+const CONFIG_TABS = [
+  "perfil",
+  "localizacao",
+  "mensagens",
+  "aparencia",
+  "pagamentos",
+  "seguranca",
+] as const;
+type ConfigTab = (typeof CONFIG_TABS)[number];
+
+/*
+ * Configurações agrupadas em Negócio (perfil, localização, mensagens,
+ * aparência e pagamentos do estabelecimento) e Conta (segurança do
+ * usuário). ?tab= dá endereço próprio a cada aba, ex.:
+ * /app/configuracoes?tab=pagamentos. O valor antigo "apariencia" continua
+ * aceito e cai na aba Aparência.
+ */
 export const Route = createFileRoute("/app/configuracoes")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    tab: typeof search.tab === "string" ? search.tab : undefined,
+  }),
   head: () =>
     privatePageMetadata(
       "Configurações — Agendaí",
@@ -33,6 +53,12 @@ export const Route = createFileRoute("/app/configuracoes")({
 function Page() {
   const { data: pro, isLoading } = useMyProfessional();
   const qc = useQueryClient();
+  const { tab } = Route.useSearch();
+  const navigate = useNavigate();
+  const normalizedTab = tab === "apariencia" ? "aparencia" : tab;
+  const activeTab: ConfigTab = (CONFIG_TABS as readonly string[]).includes(normalizedTab ?? "")
+    ? (normalizedTab as ConfigTab)
+    : "perfil";
   const [form, setForm] = useState({
     business_name: "",
     slug: "",
@@ -95,8 +121,21 @@ function Page() {
       toast.error(e.message.includes("duplicate") ? "Este endereço já está em uso." : e.message),
   });
 
+  // Salvar por aba: só Perfil, Localização e Mensagens usam este
+  // formulário. Aparência, Pagamentos e Segurança salvam nos próprios
+  // componentes, então o botão global antigo (que não salvava essas
+  // abas) saiu e cada aba do formulário tem o seu.
+  const saveButton = (
+    <button type="submit" disabled={save.isPending} className="btn-brand disabled:opacity-60">
+      {save.isPending ? "Salvando..." : "Salvar alterações"}
+    </button>
+  );
+
   return (
-    <AppShell title="Configurações">
+    <AppShell
+      title="Configurações"
+      description="Negócio: perfil, localização, mensagens, aparência e pagamentos. Conta: segurança."
+    >
       {isLoading ? (
         <div className="skeleton h-32" role="status" aria-label="Carregando configurações" />
       ) : !pro ? (
@@ -144,15 +183,39 @@ function Page() {
             </div>
           </div>
 
-          <Tabs defaultValue="perfil" className="w-full">
-            <TabsList className="w-full justify-start">
-              <TabsTrigger value="perfil">Perfil</TabsTrigger>
-              <TabsTrigger value="localizacao">Localização & Contato</TabsTrigger>
-              <TabsTrigger value="mensagens">Mensagens</TabsTrigger>
-              <TabsTrigger value="apariencia">Aparência</TabsTrigger>
-              <TabsTrigger value="pagamentos">Pagamentos</TabsTrigger>
-              <TabsTrigger value="seguranca">Segurança</TabsTrigger>
-            </TabsList>
+          <Tabs
+            value={activeTab}
+            onValueChange={(value) =>
+              void navigate({
+                to: "/app/configuracoes",
+                search: { tab: value === "perfil" ? undefined : value },
+                replace: true,
+              })
+            }
+            className="w-full"
+          >
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <span className="w-16 shrink-0 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                  Negócio
+                </span>
+                <TabsList className="min-w-0 flex-1 justify-start">
+                  <TabsTrigger value="perfil">Perfil</TabsTrigger>
+                  <TabsTrigger value="localizacao">Localização & Contato</TabsTrigger>
+                  <TabsTrigger value="mensagens">Mensagens</TabsTrigger>
+                  <TabsTrigger value="aparencia">Aparência</TabsTrigger>
+                  <TabsTrigger value="pagamentos">Pagamentos</TabsTrigger>
+                </TabsList>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="w-16 shrink-0 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                  Conta
+                </span>
+                <TabsList className="min-w-0 flex-1 justify-start">
+                  <TabsTrigger value="seguranca">Segurança</TabsTrigger>
+                </TabsList>
+              </div>
+            </div>
 
             <TabsContent value="perfil" className="space-y-6">
               <div className="card-elevated p-6 space-y-5">
@@ -199,6 +262,7 @@ function Page() {
                   />
                 </F>
               </div>
+              {saveButton}
             </TabsContent>
 
             <TabsContent value="localizacao" className="space-y-6">
@@ -224,6 +288,7 @@ function Page() {
                   />
                 </F>
               </div>
+              {saveButton}
             </TabsContent>
 
             <TabsContent value="mensagens" className="space-y-6">
@@ -260,9 +325,13 @@ function Page() {
                   />
                 </F>
               </div>
+              {saveButton}
             </TabsContent>
 
-            <TabsContent value="apariencia" className="space-y-6">
+            <TabsContent value="aparencia" className="space-y-6">
+              <p className="text-sm text-muted-foreground">
+                As alterações desta aba são salvas nos próprios botões dela.
+              </p>
               <AppearanceSettings
                 proId={pro.id}
                 initialTheme={pro.theme_colors as ProfessionalTheme | null}
@@ -270,19 +339,22 @@ function Page() {
             </TabsContent>
 
             <TabsContent value="pagamentos" className="space-y-6">
+              <p className="text-sm text-muted-foreground">
+                As alterações desta aba são salvas nos próprios botões dela.
+              </p>
               <StripeConnectSettings />
               <DepositHelp />
               <DepositSettings />
             </TabsContent>
 
             <TabsContent value="seguranca" className="space-y-6">
+              <p className="text-sm text-muted-foreground">
+                Segurança da sua conta de usuário. As alterações são salvas nos próprios botões
+                desta aba.
+              </p>
               <SecuritySettings />
             </TabsContent>
           </Tabs>
-
-          <button disabled={save.isPending} className="btn-brand disabled:opacity-60">
-            {save.isPending ? "Salvando..." : "Salvar alterações"}
-          </button>
         </form>
       )}
     </AppShell>
