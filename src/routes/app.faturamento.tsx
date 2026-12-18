@@ -1,7 +1,7 @@
 import { privatePageMetadata } from "@/lib/page-metadata";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   CalendarCheck,
   CalendarDays,
@@ -47,11 +47,10 @@ import {
 import { OverviewBlock, RevenueMedals } from "@/components/faturamento/overview";
 import { useFaturamentoOverview } from "@/hooks/use-faturamento-overview";
 
-const PeriodCalendar = lazy(() =>
-  import("@/components/faturamento/period-calendar").then((module) => ({
-    default: module.PeriodCalendar,
-  })),
-);
+// Import estático: o calendário tem só ~7 KB de fonte; o lazy() economizava
+// pouco no carregamento e cobrava uma requisição extra exatamente no clique
+// em "Personalizado" (waterfall percebido como lentidão ao abrir).
+import { PeriodCalendar } from "@/components/faturamento/period-calendar";
 
 export const Route = createFileRoute("/app/faturamento")({
   head: () =>
@@ -529,7 +528,10 @@ function Page() {
     isError,
   } = useQuery({
     queryKey: ["faturamento", pro?.id, bounds.start.toISOString(), bounds.end.toISOString()],
-    enabled: !!pro?.id,
+    // No período personalizado, só busca com o intervalo fechado: tocar na
+    // 1ª data não dispara uma consulta pesada de 1 dia antes da 2ª.
+    enabled: !!pro?.id && (period !== "custom" || (!!from && !!to)),
+    placeholderData: (prev) => prev,
     queryFn: async () => {
       const proId = pro!.id;
       const PAGE = 1000;
@@ -848,23 +850,17 @@ function Page() {
               </div>
               <span className="ui-badge text-[11px]">Toque para selecionar</span>
             </div>
-            <Suspense
-              fallback={
-                <div className="skeleton h-72 rounded-xl" aria-label="Carregando calendário" />
-              }
-            >
-              <PeriodCalendar
-                from={from}
-                to={to}
-                todayKey={todayKey}
-                timeZone={timeZone}
-                onChange={(nextFrom, nextTo) => {
-                  setFrom(nextFrom);
-                  setTo(nextTo);
-                  setEditing(null);
-                }}
-              />
-            </Suspense>
+            <PeriodCalendar
+              from={from}
+              to={to}
+              todayKey={todayKey}
+              timeZone={timeZone}
+              onChange={(nextFrom, nextTo) => {
+                setFrom(nextFrom);
+                setTo(nextTo);
+                setEditing(null);
+              }}
+            />
           </div>
         )}
 
@@ -1031,6 +1027,8 @@ function Page() {
                                   <img
                                     src={employee.photo}
                                     alt=""
+                                    loading="lazy"
+                                    decoding="async"
                                     className="h-full w-full object-cover"
                                   />
                                 ) : (
@@ -1102,6 +1100,8 @@ function Page() {
                             <img
                               src={employee.photo}
                               alt=""
+                              loading="lazy"
+                              decoding="async"
                               className="h-full w-full object-cover"
                             />
                           ) : (

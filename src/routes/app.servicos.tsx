@@ -342,6 +342,8 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
       return { ready: true, rows: result.data ?? [] };
     },
     retry: false,
+    // Sem planos carregados não há o que consultar (evita .in([]) e refetch).
+    enabled: planIds.length > 0,
   });
   const { data: planServices = [] } = useQuery({
     queryKey: ["plan-services", pro.id],

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Ban,
   ChevronLeft,
@@ -54,9 +54,15 @@ function Page() {
   const { data: pro, isLoading: loadingProfessional } = useMyProfessional();
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
+  // Debounce: sem isso cada tecla dispara uma RPC do dashboard.
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
   const [page, setPage] = useState(0);
   const query = useQuery({
-    queryKey: ["owner-subscription-dashboard", pro?.id, filter, search, page],
+    queryKey: ["owner-subscription-dashboard", pro?.id, filter, debouncedSearch, page],
     enabled: !!pro?.id,
     queryFn: async () => {
       if (!pro) throw new Error("Estabelecimento não encontrado.");
@@ -64,7 +70,7 @@ function Page() {
         _professional_id: pro.id,
         _page: page,
         _filter: filter,
-        _search: search,
+        _search: debouncedSearch,
       });
       if (result.error) {
         if (isMissingSchemaError(result.error)) return { missing: true as const };

@@ -16,6 +16,8 @@ export function useMyProfessional() {
   return useQuery({
     queryKey: ["my-professional", user?.id],
     enabled: !!user,
+    // Catálogo do próprio estabelecimento: mutações já invalidam a chave.
+    staleTime: 5 * 60 * 1000,
     placeholderData: (prev) => prev,
     queryFn: async (): Promise<Profissional | null> => {
       if (!user) return null;

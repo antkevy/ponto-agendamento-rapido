@@ -168,6 +168,21 @@ export function WeekCalendar({
 
   const todayKey = useMemo(() => zonedTodayKey(timeZone), [timeZone]);
 
+  // Agrupa uma vez por dia (1xN) em vez de filtrar todos os eventos para
+  // cada um dos 7 dias dentro do JSX a cada render (7xN + layEvents repetido).
+  const eventsByDay = useMemo(() => {
+    const byDay = new Map<string, Appt[]>();
+    for (const a of events) {
+      const key = zonedDateKey(new Date(a.starts_at), timeZone);
+      const list = byDay.get(key);
+      if (list) list.push(a);
+      else byDay.set(key, [a]);
+    }
+    const laid = new Map<string, ReturnType<typeof layEvents>>();
+    for (const [key, list] of byDay) laid.set(key, layEvents(list));
+    return laid;
+  }, [events, timeZone]);
+
   const weekRangeStr = useMemo(() => {
     const a = weekDays[0];
     const b = weekDays[6];
@@ -285,9 +300,7 @@ export function WeekCalendar({
               </div>
               {weekDays.map((d) => {
                 const dayKey = zonedDateKey(d, timeZone);
-                const dayEvents = layEvents(
-                  events.filter((a) => zonedDateKey(new Date(a.starts_at), timeZone) === dayKey),
-                );
+                const dayEvents = eventsByDay.get(dayKey) ?? [];
                 const isToday = dayKey === todayKey;
                 return (
                   <div

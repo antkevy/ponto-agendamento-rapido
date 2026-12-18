@@ -1,7 +1,7 @@
 import { privatePageMetadata } from "@/lib/page-metadata";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { OnboardingCard } from "@/components/onboarding-card";
@@ -62,7 +62,7 @@ import {
   type StatusFilter,
 } from "@/components/appointments";
 import { PhoneInput } from "@/components/phone-input";
-import { Modal } from "@/routes/app.servicos";
+import { Modal } from "@/components/modal";
 import { Reveal } from "@/components/reveal";
 import { StatCard } from "@/components/ui/stat-card";
 import { CardTable, DataTableHead, DataTableRow, DataTableCell } from "@/components/ui/data-table";
@@ -98,6 +98,9 @@ function Page() {
   const [range, setRange] = useState<Filter>("week");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [search, setSearch] = useState("");
+  // Filtragem/lista usam o valor adiado: digitar não re-renderiza a página
+  // inteira (lista + calendário) a cada tecla.
+  const deferredSearch = useDeferredValue(search);
   const [view, setView] = useState<ViewMode>("list");
   const [creating, setCreating] = useState(false);
   const [detail, setDetail] = useState<Appt | null>(null);
@@ -149,7 +152,7 @@ function Page() {
 
   const filtered = useMemo(() => {
     const list = (appts ?? []).filter((a) => status === "all" || a.status === status);
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     if (!q) return list;
     return list.filter(
       (a) =>
@@ -158,7 +161,7 @@ function Page() {
         (a.client_phone ?? "").includes(q) ||
         (a.client_email ?? "").toLowerCase().includes(q),
     );
-  }, [appts, search, status]);
+  }, [appts, deferredSearch, status]);
 
   const counts = useMemo(
     () => ({
@@ -438,7 +441,7 @@ function Page() {
               <WeekCalendar
                 proId={pro.id}
                 status={status}
-                search={search}
+                search={deferredSearch}
                 timeZone={timeZone}
                 onSelect={setDetail}
               />
