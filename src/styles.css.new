@@ -1,0 +1,1022 @@
+﻿@import "@fontsource-variable/inter/index.css";
+@import "@fontsource-variable/fraunces/index.css";
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * AgendaÃ­ design system.
+ * Palette: solid, no gradients. Warm-professional Brazilian identity.
+ */
+
+@theme inline {
+  --font-display: "Fraunces Variable", ui-serif, Georgia, serif;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-surface: var(--surface);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+:root {
+  --radius: 0.75rem;
+  color-scheme: light;
+
+  /* AgendaÃ­ palette (exact hex â†’ oklch) */
+  --background: oklch(1 0 0); /* #FFFFFF */
+  --foreground: oklch(0.19 0.04 258); /* #0F172A */
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.19 0.04 258);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.19 0.04 258);
+
+  --primary: oklch(0.36 0.09 240); /* #0C4A6E deep sky */
+  --primary-foreground: oklch(1 0 0);
+  --brand: oklch(0.36 0.09 240);
+  --brand-foreground: oklch(1 0 0);
+
+  --secondary: oklch(0.97 0.01 240); /* soft surface */
+  --secondary-foreground: oklch(0.19 0.04 258);
+  --surface: oklch(0.985 0.005 240); /* subtle background */
+
+  --muted: oklch(0.968 0.008 240);
+  --muted-foreground: oklch(0.55 0.03 250); /* #64748B */
+
+  --accent: oklch(0.56 0.13 240); /* #0284C7 CTA */
+  --accent-foreground: oklch(1 0 0);
+
+  --destructive: oklch(0.57 0.22 27);
+  --destructive-foreground: oklch(1 0 0);
+
+  --success: oklch(0.62 0.14 155);
+  --success-foreground: oklch(1 0 0);
+  --warning: oklch(0.75 0.15 75);
+
+  --border: oklch(0.92 0.01 240); /* #E2E8F0 */
+  --input: oklch(0.92 0.01 240);
+  --ring: oklch(0.56 0.13 240);
+
+  /* Tokens configurÃ¡veis pela Dashboard (AparÃªncia) */
+  --accent-strong: var(--accent);
+  --btn-color: var(--accent);
+  --btn-foreground: #ffffff;
+  --icon-color: var(--accent);
+  --link-color: var(--accent);
+  --badge-color: var(--accent);
+  --header-color: var(--card);
+  --input-bg: var(--card);
+  --hover-color: var(--muted);
+
+  --sidebar: oklch(0.985 0.005 240);
+  --sidebar-foreground: oklch(0.19 0.04 258);
+  --sidebar-primary: oklch(0.36 0.09 240);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.968 0.008 240);
+  --sidebar-accent-foreground: oklch(0.19 0.04 258);
+  --sidebar-border: oklch(0.92 0.01 240);
+  --sidebar-ring: oklch(0.56 0.13 240);
+}
+
+/* Sidebar no modo escuro - aplicado quando .dark estÃ¡ no elemento <html> */
+.dark {
+  --sidebar: oklch(0.18 0.02 258);
+  --sidebar-foreground: oklch(0.98 0.005 240);
+  --sidebar-primary: oklch(0.72 0.13 240);
+  --sidebar-primary-foreground: oklch(0.16 0.02 258);
+  --sidebar-accent: oklch(0.24 0.02 258);
+  --sidebar-accent-foreground: oklch(0.98 0.005 240);
+  --sidebar-border: oklch(0.3 0.02 258);
+  --sidebar-ring: oklch(0.68 0.15 240);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: oklch(0.16 0.02 258);
+  --foreground: oklch(0.97 0.005 240);
+  --card: oklch(0.2 0.025 258);
+  --card-foreground: oklch(0.97 0.005 240);
+  --popover: oklch(0.2 0.025 258);
+  --popover-foreground: oklch(0.97 0.005 240);
+
+  --primary: oklch(0.72 0.13 240);
+  --primary-foreground: oklch(0.16 0.02 258);
+  --brand: oklch(0.72 0.13 240);
+  --brand-foreground: oklch(0.16 0.02 258);
+
+  --secondary: oklch(0.24 0.02 258);
+  --secondary-foreground: oklch(0.97 0.005 240);
+  --surface: oklch(0.19 0.02 258);
+
+  --muted: oklch(0.24 0.02 258);
+  --muted-foreground: oklch(0.72 0.02 250);
+
+  --accent: oklch(0.52 0.13 240);
+  --accent-foreground: oklch(1 0 0);
+
+  --destructive: oklch(0.6 0.22 27);
+  --destructive-foreground: oklch(1 0 0);
+
+  --success: oklch(0.65 0.14 155);
+  --success-foreground: oklch(1 0 0);
+  --warning: oklch(0.78 0.15 75);
+
+  --border: oklch(0.3 0.02 258);
+  --input: oklch(0.3 0.02 258);
+  --ring: oklch(0.62 0.14 240);
+
+  --accent-strong: var(--accent);
+  --btn-color: var(--accent);
+  --btn-foreground: #ffffff;
+  --icon-color: var(--accent);
+  --link-color: var(--accent);
+  --badge-color: var(--accent);
+  --header-color: oklch(0.22 0.025 258);
+  --input-bg: oklch(0.24 0.025 258);
+  --hover-color: oklch(0.27 0.025 258);
+
+  /* Sidebar mantÃ©m tema claro independentemente do modo escuro */
+  /* As definiÃ§Ãµes abaixo garantem que a sidebar use cores claras */
+  --sidebar: oklch(0.985 0.005 240);
+  --sidebar-foreground: oklch(0.19 0.04 258);
+  --sidebar-primary: oklch(0.36 0.09 240);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.968 0.008 240);
+  --sidebar-accent-foreground: oklch(0.19 0.04 258);
+  --sidebar-border: oklch(0.92 0.01 240);
+  --sidebar-ring: oklch(0.56 0.13 240);
+}
+
+/* Sidebar no modo escuro - aplicado quando .dark estÃ¡ no elemento <html> */
+.dark {
+  --sidebar: oklch(0.18 0.02 258);
+  --sidebar-foreground: oklch(0.98 0.005 240);
+  --sidebar-primary: oklch(0.72 0.13 240);
+  --sidebar-primary-foreground: oklch(0.16 0.02 258);
+  --sidebar-accent: oklch(0.24 0.02 258);
+  --sidebar-accent-foreground: oklch(0.98 0.005 240);
+  --sidebar-border: oklch(0.3 0.02 258);
+  --sidebar-ring: oklch(0.68 0.15 240);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    -webkit-font-smoothing: antialiased;
+  }
+  input,
+  select,
+  textarea {
+    accent-color: var(--accent);
+  }
+  /* Android/iOS: evita o zoom automÃ¡tico ao focar campos no mobile
+     (o Chrome dÃ¡ zoom em inputs com fonte < 16px). */
+  @media (max-width: 767px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+  }
+  .font-display {
+    font-family: var(--font-display);
+    font-feature-settings: "ss01", "ss02";
+    letter-spacing: -0.02em;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-sans);
+    letter-spacing: -0.02em;
+  }
+}
+
+@layer components {
+  /*
+   * PÃ¡gina pÃºblica de agendamento (/p/:slug).
+   * No tema claro, Ã­cones pequenos na cor muted somem no fundo branco.
+   * Aplica uma sombra sutil externa (drop-shadow) sÃ³ nos Ã­cones SVG muted,
+   * e sÃ³ no tema claro (a classe .dark fica no <html>, entÃ£o o seletor
+   * escopa por ele). Texto e demais Ã­cones nÃ£o mudam.
+   */
+  html:not(.dark) .booking-page svg[class*="text-muted-foreground"],
+  html:not(.dark) .booking-page .text-muted-foreground svg {
+    filter: drop-shadow(0 0 0.4px oklch(0 0 0 / 0.35));
+  }
+
+  .card-elevated {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+  }
+  .btn-brand {
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--btn-color) 82%, white) 0%,
+      var(--btn-color) 100%
+    );
+    color: var(--btn-foreground);
+    font-weight: 600;
+    border-radius: var(--radius-lg);
+    padding: 0.75rem 1.25rem;
+    min-height: 44px;
+    box-shadow:
+      0 6px 16px -8px color-mix(in oklab, var(--btn-color) 50%, transparent),
+      inset 0 1px 0 oklch(1 0 0 / 0.2);
+    transition:
+      transform 200ms cubic-bezier(0.34, 1.4, 0.64, 1),
+      filter 200ms ease,
+      box-shadow 200ms ease;
+  }
+  .btn-brand:hover {
+    filter: brightness(1.06);
+    box-shadow:
+      0 10px 22px -8px color-mix(in oklab, var(--btn-color) 55%, transparent),
+      inset 0 1px 0 oklch(1 0 0 / 0.25);
+  }
+  .btn-brand:active {
+    transform: scale(0.97);
+  }
+
+  .btn-outline-brand {
+    background: transparent;
+    color: var(--primary);
+    border: 1px solid var(--border);
+    font-weight: 600;
+    border-radius: var(--radius-lg);
+    padding: 0.65rem 1.1rem;
+    min-height: 44px;
+    transition:
+      background-color 200ms ease,
+      border-color 200ms ease,
+      transform 200ms cubic-bezier(0.34, 1.4, 0.64, 1);
+  }
+  .btn-outline-brand:hover {
+    background-color: var(--surface);
+    border-color: var(--primary);
+  }
+  .btn-outline-brand:active {
+    transform: scale(0.97);
+  }
+
+  .btn-gradient {
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--btn-color) 78%, white) 0%,
+      var(--btn-color) 100%
+    );
+    color: var(--btn-foreground);
+    font-weight: 600;
+    border-radius: 9999px;
+    padding: 0.95rem 1.6rem;
+    min-height: 52px;
+    box-shadow:
+      0 12px 28px -12px color-mix(in oklab, var(--btn-color) 60%, transparent),
+      inset 0 1px 0 oklch(1 0 0 / 0.28);
+    transition:
+      transform 220ms cubic-bezier(0.34, 1.4, 0.64, 1),
+      box-shadow 220ms ease,
+      filter 220ms ease;
+  }
+  .btn-gradient:hover {
+    filter: brightness(1.06);
+    box-shadow:
+      0 18px 34px -12px color-mix(in oklab, var(--btn-color) 70%, transparent),
+      inset 0 1px 0 oklch(1 0 0 / 0.32);
+    transform: translateY(-1px);
+  }
+  .btn-gradient:active {
+    transform: scale(0.97);
+  }
+
+  .btn-pill-outline {
+    background: var(--card);
+    color: var(--foreground);
+    border: 1px solid var(--border);
+    font-weight: 600;
+    border-radius: 9999px;
+    padding: 0.9rem 1.6rem;
+    min-height: 52px;
+    box-shadow: 0 1px 2px oklch(0 0 0 / 0.04);
+    transition:
+      background-color 200ms ease,
+      border-color 200ms ease,
+      color 200ms ease,
+      transform 200ms cubic-bezier(0.34, 1.4, 0.64, 1);
+  }
+  .btn-pill-outline:hover {
+    background: var(--muted);
+    border-color: var(--accent);
+    color: var(--foreground);
+  }
+  .btn-pill-outline:active {
+    transform: scale(0.97);
+  }
+
+  .btn-pill-solid {
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--btn-color) 78%, white) 0%,
+      var(--btn-color) 100%
+    );
+    color: var(--btn-foreground);
+    font-weight: 600;
+    border-radius: 9999px;
+    padding: 0.65rem 1.15rem;
+    min-height: 44px;
+    box-shadow:
+      0 8px 18px -8px color-mix(in oklab, var(--btn-color) 60%, transparent),
+      inset 0 1px 0 oklch(1 0 0 / 0.25);
+    transition:
+      filter 200ms ease,
+      transform 200ms cubic-bezier(0.34, 1.4, 0.64, 1),
+      box-shadow 200ms ease;
+  }
+  .btn-pill-solid:hover {
+    filter: brightness(1.06);
+    color: var(--btn-foreground);
+    box-shadow:
+      0 12px 24px -8px color-mix(in oklab, var(--btn-color) 70%, transparent),
+      inset 0 1px 0 oklch(1 0 0 / 0.3);
+    transform: translateY(-1px);
+  }
+  .btn-pill-solid:active {
+    transform: scale(0.97);
+  }
+
+  .badge-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.55rem 1rem;
+    border-radius: 9999px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    box-shadow: 0 6px 20px -12px oklch(0.55 0.18 250 / 0.25);
+    font-size: 0.875rem;
+    color: var(--foreground);
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0.5rem 0.9rem;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--foreground);
+    font-weight: 500;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: all 150ms ease;
+  }
+  .chip:hover:not(:disabled):not([data-selected="true"]) {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .chip[data-selected="true"] {
+    background: var(--accent);
+    color: var(--accent-foreground);
+    border-color: var(--accent);
+  }
+  .chip[data-selected="true"]:hover {
+    background: var(--accent);
+    color: var(--accent-foreground);
+    filter: brightness(1.05);
+  }
+  .chip:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .bg-page-gradient {
+    background-image: linear-gradient(
+      180deg,
+      oklch(0.97 0.02 250) 0%,
+      oklch(0.99 0.008 250) 55%,
+      #ffffff 100%
+    );
+  }
+  .dark .bg-page-gradient {
+    background-image: linear-gradient(
+      180deg,
+      oklch(0.2 0.03 258) 0%,
+      oklch(0.17 0.02 258) 55%,
+      oklch(0.16 0.02 258) 100%
+    );
+  }
+  /* Gradiente da pÃ¡gina de agendamento: usa as cores do tema (escopo da rota /p/:slug). */
+  .bg-booking-gradient {
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--background) 97%, var(--primary) 3%) 0%,
+      var(--background) 55%,
+      var(--background) 100%
+    );
+  }
+  .dark .bg-booking-gradient {
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--background) 94%, var(--primary) 6%) 0%,
+      var(--background) 55%,
+      var(--background) 100%
+    );
+  }
+  .bg-section-soft {
+    background-image: linear-gradient(180deg, #ffffff 0%, oklch(0.98 0.015 250) 100%);
+  }
+  .dark .bg-section-soft {
+    background-image: linear-gradient(180deg, var(--background) 0%, oklch(0.19 0.02 258) 100%);
+  }
+  .bg-section-soft-reverse {
+    background-image: linear-gradient(180deg, oklch(0.98 0.015 250) 0%, #ffffff 100%);
+  }
+  .dark .bg-section-soft-reverse {
+    background-image: linear-gradient(180deg, oklch(0.19 0.02 258) 0%, var(--background) 100%);
+  }
+
+  .skeleton {
+    background: linear-gradient(
+      90deg,
+      var(--muted) 0%,
+      oklch(0.94 0.008 240) 50%,
+      var(--muted) 100%
+    );
+    background-size: 200% 100%;
+    animation: skeleton-pulse 1.4s ease-in-out infinite;
+    border-radius: var(--radius-md);
+  }
+
+  /* ====================== UI Kit (100% tokenizado) ====================== */
+
+  .ui-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 1.25rem;
+    box-shadow:
+      0 1px 2px oklch(0 0 0 / 0.04),
+      0 18px 40px -30px oklch(0 0 0 / 0.45);
+  }
+
+  .ui-card-glass {
+    background: color-mix(in oklab, var(--card) 82%, transparent);
+    border: 1px solid color-mix(in oklab, var(--border) 80%, transparent);
+    border-radius: 1.5rem;
+    backdrop-filter: blur(22px) saturate(140%);
+    box-shadow:
+      0 30px 80px -40px oklch(0 0 0 / 0.7),
+      inset 0 1px 0 oklch(1 0 0 / 0.06);
+  }
+
+  .ui-icon-bubble {
+    background: color-mix(in oklab, var(--icon-color) 16%, transparent);
+    color: var(--icon-color);
+    border: 1px solid color-mix(in oklab, var(--icon-color) 26%, transparent);
+  }
+  .ui-icon-color {
+    color: var(--icon-color);
+  }
+  .ui-accent-text {
+    color: var(--accent);
+  }
+  .ui-link {
+    color: var(--link-color);
+    font-weight: 600;
+    transition: opacity 160ms ease;
+  }
+  .ui-link:hover {
+    opacity: 0.8;
+    text-decoration: underline;
+  }
+
+  .ui-btn-primary {
+    background-image: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--btn-color) 82%, white) 0%,
+      var(--btn-color) 100%
+    );
+    color: var(--btn-foreground);
+    box-shadow:
+      0 14px 30px -14px color-mix(in oklab, var(--btn-color) 75%, transparent),
+      inset 0 1px 0 oklch(1 0 0 / 0.28);
+  }
+  .ui-btn-primary:hover {
+    filter: brightness(1.07);
+    transform: translateY(-1px);
+  }
+  .ui-btn-primary:active {
+    transform: scale(0.98);
+  }
+
+  .ui-btn-outline {
+    background: var(--input-bg);
+    color: var(--foreground);
+    border: 1px solid var(--border);
+  }
+  .ui-btn-outline:hover {
+    background: var(--hover-color);
+    border-color: color-mix(in oklab, var(--accent) 55%, var(--border));
+  }
+  .ui-btn-outline:active {
+    transform: scale(0.98);
+  }
+
+  .ui-btn-ghost {
+    background: transparent;
+    color: var(--foreground);
+  }
+  .ui-btn-ghost:hover {
+    background: var(--hover-color);
+  }
+
+  .ui-ripple {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .ui-ripple::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at center, oklch(1 0 0 / 0.45) 10%, transparent 60%);
+    opacity: 0;
+    transform: scale(0.2);
+    pointer-events: none;
+  }
+  .ui-ripple:active::after {
+    animation: ui-ripple 550ms ease-out;
+  }
+
+  .ui-field {
+    position: relative;
+    display: block;
+  }
+  .ui-field-icon {
+    position: absolute;
+    left: 0.9rem;
+    top: 50%;
+    transform: translateY(-50%);
+    height: 1.15rem;
+    width: 1.15rem;
+    color: var(--icon-color);
+    pointer-events: none;
+    transition: opacity 180ms ease;
+  }
+  .ui-field-icon-top {
+    top: 1.35rem;
+    transform: none;
+  }
+  .ui-field-input {
+    width: 100%;
+    min-height: 52px;
+    padding: 0.75rem 1rem;
+    border-radius: 1rem;
+    background: var(--input-bg);
+    color: var(--foreground);
+    border: 1px solid var(--border);
+    transition:
+      border-color 180ms ease,
+      box-shadow 200ms ease,
+      background-color 180ms ease,
+      transform 180ms ease;
+  }
+  .ui-field-input::placeholder {
+    color: color-mix(in oklab, var(--muted-foreground) 90%, transparent);
+  }
+  .ui-field-input:hover {
+    border-color: color-mix(in oklab, var(--accent) 40%, var(--border));
+  }
+  .ui-field-input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent) 22%, transparent);
+  }
+  .ui-field-trailing {
+    position: absolute;
+    right: 0.65rem;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+
+  .ui-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.8rem;
+    border-radius: 9999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--badge-color);
+    background: color-mix(in oklab, var(--badge-color) 15%, transparent);
+    border: 1px solid color-mix(in oklab, var(--badge-color) 30%, transparent);
+  }
+
+  .ui-notice {
+    display: flex;
+    gap: 0.75rem;
+    padding: 1rem 1.1rem;
+    border-radius: 1rem;
+    background: color-mix(in oklab, var(--accent) 10%, var(--card));
+    border: 1px solid color-mix(in oklab, var(--accent) 25%, transparent);
+  }
+
+  .ui-header {
+    background: var(--header-color);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .ui-auth-bg {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    filter: blur(6px) saturate(115%);
+    transform: scale(1.08);
+  }
+  .ui-auth-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--background) 62%, transparent) 0%,
+      color-mix(in oklab, var(--background) 88%, transparent) 45%,
+      var(--background) 100%
+    );
+  }
+}
+
+@keyframes skeleton-pulse {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes agendai-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes agendai-check {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@utility animate-fade-in-up {
+  animation: agendai-fade-in 240ms ease-out both;
+}
+@utility animate-check-in {
+  animation: agendai-check 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes agendai-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes agendai-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+@utility animate-marquee {
+  animation: agendai-marquee 30s linear infinite;
+}
+@utility animate-float {
+  animation: agendai-float 6s ease-in-out infinite;
+}
+@utility animate-float-delay {
+  animation: agendai-float 6s ease-in-out 3s infinite;
+}
+
+#lovable-badge {
+  display: none !important;
+}
+
+@keyframes ui-ripple {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.2);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+@keyframes ui-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes ui-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes ui-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@utility animate-ui-slide-up {
+  animation: ui-slide-up 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@utility animate-ui-scale-in {
+  animation: ui-scale-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@utility ui-stagger {
+  animation: ui-slide-up 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+@utility ui-stagger-fade {
+  animation: ui-fade-in 420ms ease-out both;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+
+/* --- Efeitos: ShineBorder (borda com brilho que percorre) --- */
+.ui-shine-border {
+  padding: var(--border-width, 1px);
+  background-image: radial-gradient(
+    farthest-side,
+    color-mix(in oklab, var(--shine-color, var(--accent)) 55%, transparent),
+    transparent
+  );
+  background-size: 300% 300%;
+  background-position: 0% 0%;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: ui-shine var(--duration, 8s) linear infinite;
+}
+@keyframes ui-shine {
+  0% {
+    background-position: 0% 0%;
+  }
+  100% {
+    background-position: 100% 100%;
+  }
+}
+
+/* --- Efeitos: BorderBeam (ponto de luz que percorre a borda) --- */
+.ui-border-beam {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+  padding: var(--beam-width, 1px);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+.ui-border-beam__dot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--beam-size, 40px);
+  height: var(--beam-size, 40px);
+  background: linear-gradient(
+    to left,
+    var(--beam-from, var(--accent)),
+    var(--beam-to, var(--brand)),
+    transparent
+  );
+  offset-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
+  offset-rotate: 0deg;
+  offset-anchor: center;
+  animation: ui-beam-rotate var(--beam-duration, 6s) linear infinite;
+  animation-delay: var(--beam-delay, 0s);
+  animation-direction: var(--beam-direction, normal);
+}
+@keyframes ui-beam-rotate {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}
+
+/* --- Efeitos: RotatingText (reactbits.dev) â€” palavra que roda com slide --- */
+.ui-rotating {
+  position: relative;
+}
+.ui-rotating > .ui-text-out {
+  position: absolute;
+  inset: 0;
+  display: inline-block;
+  white-space: nowrap;
+  animation: ui-text-out 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.ui-rotating > .ui-text-in {
+  animation: ui-text-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes ui-text-in {
+  from {
+    transform: translateY(105%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+@keyframes ui-text-out {
+  from {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-105%);
+    opacity: 0;
+  }
+}
+
+/* --- Efeitos: SpotlightCard (kokonutui) â€” grid de pontos + brilho que segue o cursor --- */
+.ui-dot-grid {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in oklab, var(--spot-dot, var(--muted-foreground)) 24%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 22px 22px;
+}
+.ui-spotlight__glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 300ms ease;
+  background: radial-gradient(
+    380px circle at var(--spot-x, 50%) var(--spot-y, 0%),
+    color-mix(in oklab, var(--spot-glow, var(--brand)) 16%, transparent),
+    transparent 65%
+  );
+}
+.ui-spotlight:hover .ui-spotlight__glow,
+.ui-spotlight:focus-within .ui-spotlight__glow {
+  opacity: 1;
+}
+
+@utility scrollbar-slim {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--muted-foreground) 35%, transparent) transparent;
+  &::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    background-color: color-mix(in oklab, var(--muted-foreground) 35%, transparent);
+    border-radius: 9999px;
+    &:hover {
+      background-color: color-mix(in oklab, var(--muted-foreground) 60%, transparent);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+  .ui-shine-border {
+    animation: none;
+    background-position: 50% 50%;
+  }
+  .ui-border-beam__dot {
+    display: none;
+  }
+  .ui-spotlight__glow {
+    display: none;
+  }
+  .ui-rotating > .ui-text-in,
+  .ui-rotating > .ui-text-out {
+    animation: none;
+  }
+}
+
+/* Indicador de foco consistente para navegaÃ§Ã£o por teclado. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.subscription-progress {
+  appearance: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--muted);
+}
+.subscription-progress::-webkit-progress-bar {
+  background: var(--muted);
+}
+.subscription-progress::-webkit-progress-value {
+  background: var(--primary);
+}
+.subscription-progress::-moz-progress-bar {
+  background: var(--primary);
+}
+

@@ -1,4 +1,4 @@
-@import "@fontsource-variable/inter/index.css";
+﻿@import "@fontsource-variable/inter/index.css";
 @import "@fontsource-variable/fraunces/index.css";
 @import "tailwindcss" source(none);
 @source "../src";
@@ -7,7 +7,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Agendaí design system.
+ * AgendaÃ­ design system.
  * Palette: solid, no gradients. Warm-professional Brazilian identity.
  */
 
@@ -62,7 +62,7 @@
   --radius: 0.75rem;
   color-scheme: light;
 
-  /* Agendaí palette (exact hex → oklch) */
+  /* AgendaÃ­ palette (exact hex â†’ oklch) */
   --background: oklch(1 0 0); /* #FFFFFF */
   --foreground: oklch(0.19 0.04 258); /* #0F172A */
   --card: oklch(1 0 0);
@@ -96,7 +96,7 @@
   --input: oklch(0.92 0.01 240);
   --ring: oklch(0.56 0.13 240);
 
-  /* Tokens configuráveis pela Dashboard (Aparência) */
+  /* Tokens configurÃ¡veis pela Dashboard (AparÃªncia) */
   --accent-strong: var(--accent);
   --btn-color: var(--accent);
   --btn-foreground: #ffffff;
@@ -117,7 +117,7 @@
   --sidebar-ring: oklch(0.56 0.13 240);
 }
 
-/* Sidebar no modo escuro - aplicado quando .dark está no elemento <html> */
+/* Sidebar no modo escuro - aplicado quando .dark estÃ¡ no elemento <html> */
 .dark {
   --sidebar: oklch(0.18 0.02 258);
   --sidebar-foreground: oklch(0.98 0.005 240);
@@ -174,8 +174,8 @@
   --input-bg: oklch(0.24 0.025 258);
   --hover-color: oklch(0.27 0.025 258);
 
-  /* Sidebar mantém tema claro independentemente do modo escuro */
-  /* As definições abaixo garantem que a sidebar use cores claras */
+  /* Sidebar mantÃ©m tema claro independentemente do modo escuro */
+  /* As definiÃ§Ãµes abaixo garantem que a sidebar use cores claras */
   --sidebar: oklch(0.985 0.005 240);
   --sidebar-foreground: oklch(0.19 0.04 258);
   --sidebar-primary: oklch(0.36 0.09 240);
@@ -186,7 +186,7 @@
   --sidebar-ring: oklch(0.56 0.13 240);
 }
 
-/* Sidebar no modo escuro - aplicado quando .dark está no elemento <html> */
+/* Sidebar no modo escuro - aplicado quando .dark estÃ¡ no elemento <html> */
 .dark {
   --sidebar: oklch(0.18 0.02 258);
   --sidebar-foreground: oklch(0.98 0.005 240);
@@ -210,8 +210,8 @@
   textarea {
     accent-color: var(--accent);
   }
-  /* Android/iOS: evita o zoom automático ao focar campos no mobile
-     (o Chrome dá zoom em inputs com fonte < 16px). */
+  /* Android/iOS: evita o zoom automÃ¡tico ao focar campos no mobile
+     (o Chrome dÃ¡ zoom em inputs com fonte < 16px). */
   @media (max-width: 767px) {
     input,
     select,
@@ -240,11 +240,11 @@
 
 @layer components {
   /*
-   * Página pública de agendamento (/p/:slug).
-   * No tema claro, ícones pequenos na cor muted somem no fundo branco.
-   * Aplica uma sombra sutil externa (drop-shadow) só nos ícones SVG muted,
-   * e só no tema claro (a classe .dark fica no <html>, então o seletor
-   * escopa por ele). Texto e demais ícones não mudam.
+   * PÃ¡gina pÃºblica de agendamento (/p/:slug).
+   * No tema claro, Ã­cones pequenos na cor muted somem no fundo branco.
+   * Aplica uma sombra sutil externa (drop-shadow) sÃ³ nos Ã­cones SVG muted,
+   * e sÃ³ no tema claro (a classe .dark fica no <html>, entÃ£o o seletor
+   * escopa por ele). Texto e demais Ã­cones nÃ£o mudam.
    */
   html:not(.dark) .booking-page svg[class*="text-muted-foreground"],
   html:not(.dark) .booking-page .text-muted-foreground svg {
@@ -454,7 +454,7 @@
       oklch(0.16 0.02 258) 100%
     );
   }
-  /* Gradiente da página de agendamento: usa as cores do tema (escopo da rota /p/:slug). */
+  /* Gradiente da pÃ¡gina de agendamento: usa as cores do tema (escopo da rota /p/:slug). */
   .bg-booking-gradient {
     background-image: linear-gradient(
       180deg,
@@ -894,7 +894,7 @@
   }
 }
 
-/* --- Efeitos: RotatingText (reactbits.dev) — palavra que roda com slide --- */
+/* --- Efeitos: RotatingText (reactbits.dev) â€” palavra que roda com slide --- */
 .ui-rotating {
   position: relative;
 }
@@ -929,7 +929,7 @@
   }
 }
 
-/* --- Efeitos: SpotlightCard (kokonutui) — grid de pontos + brilho que segue o cursor --- */
+/* --- Efeitos: SpotlightCard (kokonutui) â€” grid de pontos + brilho que segue o cursor --- */
 .ui-dot-grid {
   background-image: radial-gradient(
     circle,
@@ -997,7 +997,7 @@
   }
 }
 
-/* Indicador de foco consistente para navegação por teclado. */
+/* Indicador de foco consistente para navegaÃ§Ã£o por teclado. */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
@@ -1019,3 +1019,4 @@
 .subscription-progress::-moz-progress-bar {
   background: var(--primary);
 }
+
