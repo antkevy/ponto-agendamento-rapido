@@ -2072,7 +2072,16 @@ async function syncSubscriptionFromStripe(
  * entregues (renovação/cancelamento). Nunca lança: falhar aqui não pode
  * impedir o agendamento ou a consulta de benefícios.
  */
+// Throttle em memória do isolate: consultar benefício/agendar não precisa
+// reconciliar o estabelecimento inteiro a cada chamada (webhooks cobrem o
+// caminho normal; isto é só a rede de segurança).
+const reconcileLastRun = new Map<string, number>();
+const RECONCILE_THROTTLE_MS = 60_000;
+
 export async function reconcileProfessionalSubscriptions(professionalId: string): Promise<void> {
+  const now = Date.now();
+  if (now - (reconcileLastRun.get(professionalId) ?? 0) < RECONCILE_THROTTLE_MS) return;
+  reconcileLastRun.set(professionalId, now);
   try {
     const account = await getAccountForPro(professionalId);
     if (!account?.charges_enabled) return;
@@ -2086,13 +2095,19 @@ export async function reconcileProfessionalSubscriptions(professionalId: string)
     });
     if (rows.length === 0) return;
     const stripe = await getStripe();
-    for (const row of rows) {
-      try {
-        await syncSubscriptionFromStripe(stripe, account.stripe_account_id, row);
-      } catch {
-        console.warn("[stripe] reconcile_subscription_skipped");
+    // Concorrência limitada em vez de série: até 20 assinaturas não podem
+    // custar 20 idas sequenciais ao Stripe no caminho do cliente.
+    const queue = [...rows];
+    const workers = Array.from({ length: Math.min(5, queue.length) }, async () => {
+      for (let row = queue.shift(); row; row = queue.shift()) {
+        try {
+          await syncSubscriptionFromStripe(stripe, account.stripe_account_id, row);
+        } catch {
+          console.warn("[stripe] reconcile_subscription_skipped");
+        }
       }
-    }
+    });
+    await Promise.all(workers);
   } catch {
     console.warn("[stripe] reconcile_subscriptions_skipped");
   }

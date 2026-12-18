@@ -292,6 +292,11 @@ function BookingPage() {
   const ssrBrand = ssrAppearance.primary;
 
   const [step, setStep] = useState<Step>("landing");
+  // Catálogo (serviços/planos/produtos/equipe) só é buscado quando o cliente
+  // demonstra intenção de agendar ou sai da landing: a abertura da página
+  // (link/QR) não compete com 6 consultas que ela nem exibe.
+  const [catalogIntent, setCatalogIntent] = useState(false);
+  const catalogEnabled = catalogIntent || step !== "landing";
   const [selectedServices, setSelectedServices] = useState<Service[]>([]);
   const [selectedProducts, setSelectedProducts] = useState<Produto[]>([]);
   const [selectedPlan, setSelectedPlan] = useState<Plano | null>(null);
@@ -374,7 +379,11 @@ function BookingPage() {
     refetchInterval: (query) => {
       const data = query.state.data;
       if (data && (data.paid || data.conflict || data.status === "expired")) return false;
-      return 3000;
+      // Teto de ~2min com backoff: sem isso, uma aba esquecida consulta o
+      // servidor a cada 3s para sempre.
+      const attempts = query.state.dataUpdateCount;
+      if (attempts > 40) return false;
+      return attempts > 10 ? 5000 : 3000;
     },
     retry: 2,
   });
@@ -403,10 +412,13 @@ function BookingPage() {
 
   const { data: planos, isLoading: loadingPlanos } = useQuery({
     queryKey: ["public-planos", pro.id],
+    // Retorno de checkout cancelado mostra "tentar de novo" já na landing.
+    enabled: catalogEnabled || returnNotice?.kind === "cancelled",
+    staleTime: 5 * 60 * 1000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from(db.planos)
-        .select("*")
+        .select("id,name,description,price_cents,image_url")
         .eq("professional_id", pro.id)
         .eq("is_active", true)
         .order("price_cents");
@@ -425,6 +437,7 @@ function BookingPage() {
   const { data: planoServicos } = useQuery({
     queryKey: ["public-plano-servicos", pro.id, activePlanIds.join(",")],
     enabled: activePlanIds.length > 0,
+    staleTime: 5 * 60 * 1000,
     queryFn: async () => {
       const { data, error } = await untypedFrom<
         { servico_id: string; plan_id: string; quantidade: number }[]
@@ -447,10 +460,12 @@ function BookingPage() {
 
   const { data: services, isLoading: loadingServices } = useQuery({
     queryKey: ["public-services", pro.id],
+    enabled: catalogEnabled,
+    staleTime: 5 * 60 * 1000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from(db.servicos)
-        .select("*")
+        .select("id,name,duration_minutes,price_cents,description,image_url,is_active")
         .eq("professional_id", pro.id)
         .eq("is_active", true)
         .order("created_at");
@@ -463,6 +478,7 @@ function BookingPage() {
   // aplicada o recurso fica desligado (nunca quebra o agendamento).
   const { data: depositConfig } = useQuery({
     queryKey: ["deposit-config", pro.id],
+    enabled: catalogEnabled,
     staleTime: 5 * 60 * 1000,
     queryFn: async (): Promise<DepositConfig> => {
       const { data, error } = await untypedFrom<Record<string, unknown>[]>("profissionais")
@@ -479,7 +495,7 @@ function BookingPage() {
   // servidor validar WhatsApp + código.
   const benefitsQuery = useQuery({
     queryKey: ["subscription-benefits", pro.slug, benefitPhone, benefitCode],
-    enabled: isValidPhoneBR(benefitPhone) && /^\d{6}$/.test(benefitCode),
+    enabled: step === "service" && isValidPhoneBR(benefitPhone) && /^\d{6}$/.test(benefitCode),
     queryFn: () =>
       getSubscriptionBenefits({ slug: pro.slug, contact: benefitPhone, code: benefitCode }),
     retry: 1,
@@ -535,10 +551,12 @@ function BookingPage() {
 
   const { data: produtos, isLoading: loadingProdutos } = useQuery({
     queryKey: ["public-produtos", pro.id],
+    enabled: catalogEnabled,
+    staleTime: 5 * 60 * 1000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from(db.produtos)
-        .select("*")
+        .select("id,name,description,price_cents,image_url")
         .eq("professional_id", pro.id)
         .eq("is_active", true)
         .order("created_at");
@@ -551,6 +569,8 @@ function BookingPage() {
   // step is shown and which employees can perform each service).
   const { data: employeesData } = useQuery({
     queryKey: ["public-employees", pro.id],
+    enabled: catalogEnabled,
+    staleTime: 5 * 60 * 1000,
     queryFn: async () => {
       const { data: emps, error } = await supabase
         .from(db.funcionarios)
@@ -878,6 +898,9 @@ function BookingPage() {
                     className="w-full sm:w-auto"
                     icon={CalendarCheck2}
                     onClick={() => setStep("service")}
+                    onPointerEnter={() => setCatalogIntent(true)}
+                    onPointerDown={() => setCatalogIntent(true)}
+                    onFocus={() => setCatalogIntent(true)}
                   >
                     Agendar agora <ArrowRight className="h-5 w-5" />
                   </UIButton>
@@ -967,7 +990,13 @@ function BookingPage() {
                 </p>
               </div>
               <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-                <UIButton onClick={() => setStep("service")} icon={ArrowRight}>
+                <UIButton
+                  onClick={() => setStep("service")}
+                  onPointerEnter={() => setCatalogIntent(true)}
+                  onPointerDown={() => setCatalogIntent(true)}
+                  onFocus={() => setCatalogIntent(true)}
+                  icon={ArrowRight}
+                >
                   Agendar
                 </UIButton>
                 <a
@@ -1249,7 +1278,7 @@ function BookingPage() {
                             <div className="relative">
                               {s.image_url ? (
                                 <img
-                                  src={optimizedImageUrl(s.image_url, 800) ?? s.image_url}
+                                  src={optimizedImageUrl(s.image_url, 512) ?? s.image_url}
                                   alt={s.name}
                                   loading="lazy"
                                   decoding="async"
@@ -1260,7 +1289,7 @@ function BookingPage() {
                                   <Tag className="h-8 w-8" />
                                 </span>
                               )}
-                              <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-background/90 backdrop-blur px-2.5 py-1 text-[11px] font-bold text-foreground border border-border">
+                              <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-background/95 px-2.5 py-1 text-[11px] font-bold text-foreground border border-border">
                                 <Clock className="h-3 w-3" /> {s.duration_minutes} min
                               </span>
                               {selected && (
@@ -1711,7 +1740,7 @@ function SelectableItemCard({
       <div className="relative">
         {image ? (
           <img
-            src={optimizedImageUrl(image, 800) ?? image}
+            src={optimizedImageUrl(image, 512) ?? image}
             alt={name}
             loading="lazy"
             decoding="async"
@@ -1722,7 +1751,7 @@ function SelectableItemCard({
             <Icon className="h-8 w-8" />
           </span>
         )}
-        <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-background/90 backdrop-blur px-2.5 py-1 text-[11px] font-bold text-foreground border border-border">
+        <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-background/95 px-2.5 py-1 text-[11px] font-bold text-foreground border border-border">
           {chip}
         </span>
         {selected && (
@@ -1902,10 +1931,11 @@ function WhenStep({
   // Professional-wide availability (fallback when employee has none).
   const { data: proAvail } = useQuery({
     queryKey: ["public-avail", pro.id],
+    staleTime: 5 * 60 * 1000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from(db.horarios)
-        .select("*")
+        .select("weekday,start_time,end_time")
         .eq("professional_id", pro.id);
       if (error) throw error;
       return data as AvailabilityRow[];
