@@ -42,7 +42,9 @@ export const getRouter = () => {
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
-    defaultPreloadStaleTime: 0,
+    // Alinhado ao staleTime das queries: sem isso o prefetch em idle/intent
+    // era considerado velho na hora e a aba refazia o trabalho ao abrir.
+    defaultPreloadStaleTime: 30_000,
   });
 
   return router;

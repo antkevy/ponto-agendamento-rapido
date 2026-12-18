@@ -875,6 +875,7 @@ function NewAppointmentForm({
   const { data: services, isLoading: servicesLoading } = useQuery({
     queryKey: ["appt-new-services", proId],
     enabled: !!proId,
+    staleTime: 5 * 60_000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from(db.servicos)
@@ -890,6 +891,7 @@ function NewAppointmentForm({
   const { data: employees } = useQuery({
     queryKey: ["appt-new-employees", proId],
     enabled: !!proId,
+    staleTime: 5 * 60_000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from(db.funcionarios)

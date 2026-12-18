@@ -3,9 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Reveal on scroll: elemento começa invisível (só no cliente) e aparece
- * suavemente quando entra no viewport. No SSR renderiza totalmente visível
- * (sem flash e sem esconder conteúdo do SEO).
+ * Reveal on scroll: elemento abaixo da dobra começa invisível (só no
+ * cliente) e aparece suavemente quando entra no viewport. No SSR e acima
+ * da dobra renderiza totalmente visível, sem flash, sem esconder conteúdo
+ * do SEO e sem re-render extra da subárvore: o estado só muda quando a
+ * classe visual realmente muda (antes eram 2 renders extras por montagem,
+ * o que pesava em listas/calendário a cada troca de visão).
  */
 export function Reveal({
   children,
@@ -17,18 +20,23 @@ export function Reveal({
   delay?: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [mounted, setMounted] = useState(false);
+  // "armed" = confirmado abaixo da dobra, aguardando entrar no viewport.
+  const [armed, setArmed] = useState(false);
   const [visible, setVisible] = useState(false);
+  const armedRef = useRef(false);
 
-  useEffect(() => setMounted(true), []);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const io = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
-          setVisible(true);
+          // Já visível na montagem: não arma nem força re-render.
+          if (armedRef.current) setVisible(true);
           io.disconnect();
+        } else {
+          armedRef.current = true;
+          setArmed(true);
         }
       },
       { threshold: 0.15, rootMargin: "0px 0px -40px 0px" },
@@ -43,7 +51,7 @@ export function Reveal({
       style={{ transitionDelay: `${delay}ms` }}
       className={cn(
         "transition-all duration-700 ease-out",
-        mounted && !visible && "opacity-0 translate-y-5",
+        armed && !visible && "opacity-0 translate-y-5",
         className,
       )}
     >
