@@ -96,7 +96,7 @@ function SignUp() {
           () => {},
           () => {},
         );
-      router.navigate({ to: "/app" });
+      router.navigate({ to: profileReady ? "/onboarding" : "/app" });
     } catch (err) {
       void supabase
         .rpc("log_auth_event", { p_kind: "signup_failed", p_contact: email.trim().toLowerCase() })

@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as CadastrarRouteImport } from './routes/cadastrar'
 import { Route as EntrarRouteImport } from './routes/entrar'
 import { Route as MeusAgendamentosRouteImport } from './routes/meus-agendamentos'
+import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AppIndexRouteImport } from './routes/app.index'
 import { Route as AppAgendamentosRouteImport } from './routes/app.agendamentos'
@@ -44,6 +45,11 @@ const EntrarRoute = EntrarRouteImport.update({
 const MeusAgendamentosRoute = MeusAgendamentosRouteImport.update({
   id: '/meus-agendamentos',
   path: '/meus-agendamentos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OnboardingRoute = OnboardingRouteImport.update({
+  id: '/onboarding',
+  path: '/onboarding',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
@@ -113,6 +119,7 @@ export interface FileRoutesByFullPath {
   '/cadastrar': typeof CadastrarRoute
   '/entrar': typeof EntrarRoute
   '/meus-agendamentos': typeof MeusAgendamentosRoute
+  '/onboarding': typeof OnboardingRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/app/agendamentos': typeof AppAgendamentosRoute
   '/app/assinantes': typeof AppAssinantesRoute
@@ -131,6 +138,7 @@ export interface FileRoutesByTo {
   '/cadastrar': typeof CadastrarRoute
   '/entrar': typeof EntrarRoute
   '/meus-agendamentos': typeof MeusAgendamentosRoute
+  '/onboarding': typeof OnboardingRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/app/agendamentos': typeof AppAgendamentosRoute
   '/app/assinantes': typeof AppAssinantesRoute
@@ -150,6 +158,7 @@ export interface FileRoutesById {
   '/cadastrar': typeof CadastrarRoute
   '/entrar': typeof EntrarRoute
   '/meus-agendamentos': typeof MeusAgendamentosRoute
+  '/onboarding': typeof OnboardingRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/app/agendamentos': typeof AppAgendamentosRoute
   '/app/assinantes': typeof AppAssinantesRoute
@@ -170,6 +179,7 @@ export interface FileRouteTypes {
     | '/cadastrar'
     | '/entrar'
     | '/meus-agendamentos'
+    | '/onboarding'
     | '/sitemap.xml'
     | '/app/agendamentos'
     | '/app/assinantes'
@@ -188,6 +198,7 @@ export interface FileRouteTypes {
     | '/cadastrar'
     | '/entrar'
     | '/meus-agendamentos'
+    | '/onboarding'
     | '/sitemap.xml'
     | '/app/agendamentos'
     | '/app/assinantes'
@@ -206,6 +217,7 @@ export interface FileRouteTypes {
     | '/cadastrar'
     | '/entrar'
     | '/meus-agendamentos'
+    | '/onboarding'
     | '/sitemap.xml'
     | '/app/agendamentos'
     | '/app/assinantes'
@@ -225,6 +237,7 @@ export interface RootRouteChildren {
   CadastrarRoute: typeof CadastrarRoute
   EntrarRoute: typeof EntrarRoute
   MeusAgendamentosRoute: typeof MeusAgendamentosRoute
+  OnboardingRoute: typeof OnboardingRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   AppAgendamentosRoute: typeof AppAgendamentosRoute
   AppAssinantesRoute: typeof AppAssinantesRoute
@@ -267,6 +280,13 @@ declare module '@tanstack/react-router' {
       path: '/meus-agendamentos'
       fullPath: '/meus-agendamentos'
       preLoaderRoute: typeof MeusAgendamentosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/onboarding': {
+      id: '/onboarding'
+      path: '/onboarding'
+      fullPath: '/onboarding'
+      preLoaderRoute: typeof OnboardingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap.xml': {
@@ -361,6 +381,7 @@ const rootRouteChildren: RootRouteChildren = {
   CadastrarRoute: CadastrarRoute,
   EntrarRoute: EntrarRoute,
   MeusAgendamentosRoute: MeusAgendamentosRoute,
+  OnboardingRoute: OnboardingRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   AppAgendamentosRoute: AppAgendamentosRoute,
   AppAssinantesRoute: AppAssinantesRoute,
