@@ -25,20 +25,44 @@ function timeToMinutes(t: string): number {
   return h * 60 + m;
 }
 
+// Cache de formatadores Intl: criar um DateTimeFormat é caro e estas funções
+// são chamadas por item em listas/calendários a cada render. A chave é
+// locale + opções serializadas; o número de combinações reais é pequeno.
+const formatterCache = new Map<string, Intl.DateTimeFormat>();
+function getFormatter(
+  locale: string,
+  options: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormat {
+  const key = `${locale}|${JSON.stringify(options)}`;
+  let formatter = formatterCache.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, options);
+    formatterCache.set(key, formatter);
+  }
+  return formatter;
+}
+
+const validTimeZoneCache = new Map<string, boolean>();
+
 /** Verifica se o valor é um fuso IANA válido (ex.: "America/Sao_Paulo"). */
 export function isValidTimeZone(value?: string | null): value is string {
   if (!value) return false;
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: value });
-    return true;
-  } catch {
-    return false;
+  let valid = validTimeZoneCache.get(value);
+  if (valid === undefined) {
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone: value });
+      valid = true;
+    } catch {
+      valid = false;
+    }
+    validTimeZoneCache.set(value, valid);
   }
+  return valid;
 }
 
 /** Deslocamento (ms) entre o horário civil em `timeZone` e o instante UTC. */
 function zonedOffsetMs(utc: Date, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
+  const parts = getFormatter("en-US", {
     timeZone,
     hourCycle: "h23",
     year: "numeric",
@@ -137,7 +161,7 @@ export function zonedDateKey(d: Date, timeZone?: string | null): string {
   if (!isValidTimeZone(timeZone)) {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   }
-  const parts = new Intl.DateTimeFormat("en-US", {
+  const parts = getFormatter("en-US", {
     timeZone,
     year: "numeric",
     month: "2-digit",
@@ -183,7 +207,7 @@ export function zonedTodayKey(timeZone?: string | null): string {
 /** Minuto (0–59) da hora civil em determinado fuso IANA. */
 export function minuteInTimeZone(d: Date, timeZone?: string | null): number {
   if (!isValidTimeZone(timeZone)) return d.getMinutes();
-  const parts = new Intl.DateTimeFormat("en-US", {
+  const parts = getFormatter("en-US", {
     timeZone,
     minute: "2-digit",
   }).formatToParts(d);
@@ -201,7 +225,7 @@ export function weekdayInTimeZone(d: Date, timeZone?: string | null): number {
 /** Hora civil (0–23) de um instante em determinado fuso IANA. */
 export function hourInTimeZone(d: Date, timeZone?: string | null): number {
   if (!isValidTimeZone(timeZone)) return d.getHours();
-  const parts = new Intl.DateTimeFormat("en-US", {
+  const parts = getFormatter("en-US", {
     timeZone,
     hour: "2-digit",
     hourCycle: "h23",
@@ -209,26 +233,28 @@ export function hourInTimeZone(d: Date, timeZone?: string | null): number {
   return Number(parts.find((p) => p.type === "hour")?.value ?? d.getHours());
 }
 
+const brlFormatter = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
 export function formatBRL(cents: number): string {
-  return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  return brlFormatter.format(cents / 100);
 }
 
 export function formatTime(d: Date, timeZone?: string | null): string {
-  return d.toLocaleTimeString("pt-BR", {
+  return getFormatter("pt-BR", {
     hour: "2-digit",
     minute: "2-digit",
     ...(isValidTimeZone(timeZone) ? { timeZone } : {}),
-  });
+  }).format(d);
 }
 
 export function formatLongDate(d: Date, timeZone?: string | null): string {
-  return d.toLocaleDateString("pt-BR", {
+  return getFormatter("pt-BR", {
     weekday: "long",
     day: "2-digit",
     month: "long",
     year: "numeric",
     ...(isValidTimeZone(timeZone) ? { timeZone } : {}),
-  });
+  }).format(d);
 }
 
 export function slugify(s: string): string {

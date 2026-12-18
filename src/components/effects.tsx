@@ -223,32 +223,34 @@ export function Magnet({
   strength?: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Transform direto no DOM: setState a cada mousemove re-renderizava o
+    // botão inteiro dezenas de vezes por segundo.
     const onMove = (e: MouseEvent) => {
       const r = el.getBoundingClientRect();
       const x = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
       const y = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
-      setOffset({ x, y });
+      el.style.transform = `translate(${x * strength}px, ${y * strength}px)`;
     };
-    const onLeave = () => setOffset({ x: 0, y: 0 });
+    const onLeave = () => {
+      el.style.transform = "";
+    };
     el.addEventListener("mousemove", onMove);
     el.addEventListener("mouseleave", onLeave);
     return () => {
       el.removeEventListener("mousemove", onMove);
       el.removeEventListener("mouseleave", onLeave);
     };
-  }, []);
+  }, [strength]);
 
   return (
     <div
       ref={ref}
       className={cn("inline-block transition-transform duration-300 ease-out", className)}
-      style={{ transform: `translate(${offset.x * strength}px, ${offset.y * strength}px)` }}
     >
       {children}
     </div>
@@ -277,6 +279,7 @@ export function RotatingText({
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const id = setInterval(() => {
+      if (document.hidden) return;
       setLeaving(texts[current]);
       setCurrent((c) => (c + 1) % texts.length);
     }, interval);

@@ -9,7 +9,7 @@ import { useMyProfessional } from "@/hooks/use-my-professional";
 import { useUserRole } from "@/hooks/use-user-role";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
-import { formatBRL, WEEKDAYS_PT } from "@/lib/booking";
+import { formatBRL, isValidTimeZone, WEEKDAYS_PT, zonedTimeToDate } from "@/lib/booking";
 import { publishStripePlans } from "@/lib/stripe-api";
 import { Button } from "@/components/ui/button";
 import { isMissingSchemaError, preparedRpc, untypedFrom } from "@/lib/untyped-db";
@@ -47,6 +47,30 @@ export const Route = createFileRoute("/app/servicos")({
 });
 
 type Pro = NonNullable<NonNullable<ReturnType<typeof useMyProfessional>>["data"]>;
+
+/**
+ * Delete que não apaga nenhuma linha (RLS/trigger) não gera erro no
+ * PostgREST sem retorno. Pedimos as linhas apagadas e tratamos 0 como
+ * falha, para nunca mostrar "Removido" sem ter removido.
+ */
+function assertDeleted(rows: unknown[] | null, label: string) {
+  if (!rows || rows.length === 0) {
+    throw new Error(`Não foi possível excluir ${label}. Recarregue a página e tente novamente.`);
+  }
+}
+
+/** Interpreta um datetime-local no fuso do estabelecimento, não no do navegador. */
+function zonedLocalToIso(value: string, timeZone?: string | null): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value);
+  if (!m || !isValidTimeZone(timeZone)) return new Date(value).toISOString();
+  return zonedTimeToDate(
+    Number(m[1]),
+    Number(m[2]),
+    Number(m[3]),
+    Number(m[4]) * 60 + Number(m[5]),
+    timeZone,
+  ).toISOString();
+}
 
 type Service = {
   id: string;
@@ -227,12 +251,14 @@ function ServicosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
         .eq("id", id)
         .eq("professional_id", pro.id)
         .maybeSingle();
-      const { error } = await supabase
+      const { data: deleted, error } = await supabase
         .from(db.servicos)
         .delete()
         .eq("id", id)
-        .eq("professional_id", pro.id);
+        .eq("professional_id", pro.id)
+        .select("id");
       if (error) throw error;
+      assertDeleted(deleted, "o serviço");
       const imgPath = storagePathFromUrl(row?.image_url);
       if (imgPath) await supabase.storage.from("brand-assets").remove([imgPath]);
     },
@@ -342,6 +368,8 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
       return { ready: true, rows: result.data ?? [] };
     },
     retry: false,
+    // Sem planos carregados não há o que consultar (evita .in([]) e refetch).
+    enabled: planIds.length > 0,
   });
   const { data: planServices = [] } = useQuery({
     queryKey: ["plan-services", pro.id],
@@ -431,12 +459,14 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
         .eq("id", id)
         .eq("professional_id", pro.id)
         .maybeSingle();
-      const { error } = await supabase
+      const { data: deleted, error } = await supabase
         .from(db.planos)
         .delete()
         .eq("id", id)
-        .eq("professional_id", pro.id);
+        .eq("professional_id", pro.id)
+        .select("id");
       if (error) throw error;
+      assertDeleted(deleted, "o plano");
       const imgPath = storagePathFromUrl(row?.image_url);
       if (imgPath) await supabase.storage.from("brand-assets").remove([imgPath]);
     },
@@ -639,12 +669,14 @@ function ProdutosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
         .eq("id", id)
         .eq("professional_id", pro.id)
         .maybeSingle();
-      const { error } = await supabase
+      const { data: deleted, error } = await supabase
         .from(db.produtos)
         .delete()
         .eq("id", id)
-        .eq("professional_id", pro.id);
+        .eq("professional_id", pro.id)
+        .select("id");
       if (error) throw error;
+      assertDeleted(deleted, "o produto");
       const imgPath = storagePathFromUrl(row?.image_url);
       if (imgPath) await supabase.storage.from("brand-assets").remove([imgPath]);
     },
@@ -978,12 +1010,14 @@ function BloqueiosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
 
   const remove = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase
+      const { data: deleted, error } = await supabase
         .from(db.bloqueios)
         .delete()
         .eq("id", id)
-        .eq("professional_id", pro.id);
+        .eq("professional_id", pro.id)
+        .select("id");
       if (error) throw error;
+      assertDeleted(deleted, "o bloqueio");
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["blocks"] }),
   });
@@ -1002,7 +1036,9 @@ function BloqueiosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
           <Plus className="h-4 w-4" /> Novo bloqueio
         </button>
       )}
-      {showForm && <BlockForm onSubmit={(v) => add.mutate(v)} saving={add.isPending} />}
+      {showForm && (
+          <BlockForm onSubmit={(v) => add.mutate(v)} saving={add.isPending} timeZone={pro.timezone} />
+        )}
       <ul className="space-y-2">
         {(blocks ?? []).length === 0 && (
           <li className="text-sm text-muted-foreground">Nenhum bloqueio ativo.</li>
@@ -1064,12 +1100,14 @@ function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
 
   const remove = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase
+      const { data: deleted, error } = await supabase
         .from(db.horarios)
         .delete()
         .eq("id", id)
-        .eq("professional_id", pro.id);
+        .eq("professional_id", pro.id)
+        .select("id");
       if (error) throw error;
+      assertDeleted(deleted, "o horário");
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["availability"] }),
   });
@@ -1214,12 +1252,14 @@ function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
 
   const remove = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase
+      const { data: deleted, error } = await supabase
         .from(db.funcionarios)
         .delete()
         .eq("id", id)
-        .eq("professional_id", pro.id);
+        .eq("professional_id", pro.id)
+        .select("id");
       if (error) throw error;
+      assertDeleted(deleted, "o funcionário");
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["employees"] });
@@ -1440,9 +1480,11 @@ function TimeRangeForm({
 function BlockForm({
   onSubmit,
   saving,
+  timeZone,
 }: {
   onSubmit: (v: { starts_at: string; ends_at: string; reason: string | null }) => void;
   saving: boolean;
+  timeZone?: string | null;
 }) {
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
@@ -1453,8 +1495,8 @@ function BlockForm({
         e.preventDefault();
         if (!start || !end) return;
         onSubmit({
-          starts_at: new Date(start).toISOString(),
-          ends_at: new Date(end).toISOString(),
+          starts_at: zonedLocalToIso(start, timeZone),
+          ends_at: zonedLocalToIso(end, timeZone),
           reason: reason || null,
         });
       }}
@@ -2183,17 +2225,23 @@ function EmployeeServicesTab({ employee }: { employee: Employee }) {
   const toggle = useMutation({
     mutationFn: async ({ serviceId, checked }: { serviceId: string; checked: boolean }) => {
       if (checked) {
+        // Upsert idempotente: vínculo já existente não é erro para o usuário.
         const { error } = await supabase
           .from(db.servicosFuncionario)
-          .insert({ employee_id: employee.id, service_id: serviceId });
-        if (error) throw error;
+          .upsert(
+            { employee_id: employee.id, service_id: serviceId },
+            { onConflict: "employee_id,service_id", ignoreDuplicates: true },
+          );
+        if (error) throw new Error("Não foi possível atribuir o serviço. Tente novamente.");
       } else {
-        const { error } = await supabase
+        const { data: deleted, error } = await supabase
           .from(db.servicosFuncionario)
           .delete()
           .eq("employee_id", employee.id)
-          .eq("service_id", serviceId);
-        if (error) throw error;
+          .eq("service_id", serviceId)
+          .select("service_id");
+        if (error) throw new Error("Não foi possível remover o serviço. Tente novamente.");
+        assertDeleted(deleted, "o vínculo do serviço");
       }
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["employee-services", employee.id] }),
@@ -2259,8 +2307,13 @@ function EmployeeHoursTab({ employee }: { employee: Employee }) {
   });
   const remove = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from(db.disponibilidadeFuncionario).delete().eq("id", id);
+      const { data: deleted, error } = await supabase
+        .from(db.disponibilidadeFuncionario)
+        .delete()
+        .eq("id", id)
+        .select("id");
       if (error) throw error;
+      assertDeleted(deleted, "o horário");
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["employee-availability", employee.id] }),
   });
@@ -2305,6 +2358,7 @@ function EmployeeHoursTab({ employee }: { employee: Employee }) {
 }
 
 function EmployeeBlocksTab({ employee }: { employee: Employee }) {
+  const { data: pro } = useMyProfessional();
   const qc = useQueryClient();
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
@@ -2328,8 +2382,8 @@ function EmployeeBlocksTab({ employee }: { employee: Employee }) {
       if (!start || !end) throw new Error("Preencha início e fim.");
       const { error } = await supabase.from(db.bloqueiosFuncionario).insert({
         employee_id: employee.id,
-        starts_at: new Date(start).toISOString(),
-        ends_at: new Date(end).toISOString(),
+        starts_at: zonedLocalToIso(start, pro?.timezone),
+        ends_at: zonedLocalToIso(end, pro?.timezone),
         reason: reason || null,
       });
       if (error) throw error;
@@ -2345,8 +2399,13 @@ function EmployeeBlocksTab({ employee }: { employee: Employee }) {
   });
   const remove = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from(db.bloqueiosFuncionario).delete().eq("id", id);
+      const { data: deleted, error } = await supabase
+        .from(db.bloqueiosFuncionario)
+        .delete()
+        .eq("id", id)
+        .select("id");
       if (error) throw error;
+      assertDeleted(deleted, "o bloqueio");
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["employee-blocks", employee.id] }),
   });

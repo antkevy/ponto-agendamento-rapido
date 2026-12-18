@@ -1,7 +1,7 @@
 import { privatePageMetadata } from "@/lib/page-metadata";
 import { createFileRoute } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useDeferredValue, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { OnboardingCard } from "@/components/onboarding-card";
@@ -62,7 +62,7 @@ import {
   type StatusFilter,
 } from "@/components/appointments";
 import { PhoneInput } from "@/components/phone-input";
-import { Modal } from "@/routes/app.servicos";
+import { Modal } from "@/components/modal";
 import { Reveal } from "@/components/reveal";
 import { StatCard } from "@/components/ui/stat-card";
 import { CardTable, DataTableHead, DataTableRow, DataTableCell } from "@/components/ui/data-table";
@@ -98,6 +98,9 @@ function Page() {
   const [range, setRange] = useState<Filter>("week");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [search, setSearch] = useState("");
+  // Filtragem/lista usam o valor adiado: digitar não re-renderiza a página
+  // inteira (lista + calendário) a cada tecla.
+  const deferredSearch = useDeferredValue(search);
   const [view, setView] = useState<ViewMode>("list");
   const [creating, setCreating] = useState(false);
   const [detail, setDetail] = useState<Appt | null>(null);
@@ -112,6 +115,8 @@ function Page() {
   } = useQuery({
     queryKey: ["appointments", pro?.id, range, timeZone],
     enabled: !!pro?.id,
+    // Trocar período mantém dados anteriores até os novos chegarem.
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const todayKey = zonedTodayKey(timeZone);
       const [year, month, day] = todayKey.split("-").map(Number);
@@ -149,7 +154,7 @@ function Page() {
 
   const filtered = useMemo(() => {
     const list = (appts ?? []).filter((a) => status === "all" || a.status === status);
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     if (!q) return list;
     return list.filter(
       (a) =>
@@ -158,29 +163,37 @@ function Page() {
         (a.client_phone ?? "").includes(q) ||
         (a.client_email ?? "").toLowerCase().includes(q),
     );
-  }, [appts, search, status]);
+  }, [appts, deferredSearch, status]);
 
-  const counts = useMemo(
-    () => ({
-      all: filtered.length,
-      confirmed: filtered.filter((a) => a.status === "confirmed").length,
-      completed: filtered.filter((a) => a.status === "completed").length,
-      cancelled: filtered.filter((a) => a.status === "cancelled").length,
-    }),
-    [filtered],
-  );
+  const counts = useMemo(() => {
+    const c = { all: filtered.length, confirmed: 0, completed: 0, cancelled: 0 };
+    for (const a of filtered) {
+      if (a.status === "confirmed") c.confirmed += 1;
+      else if (a.status === "completed") c.completed += 1;
+      else if (a.status === "cancelled") c.cancelled += 1;
+    }
+    return c;
+  }, [filtered]);
 
   const periodLabel = RANGES.find((r) => r.key === range)?.label ?? "Período";
 
   const summary = useMemo(() => {
     const list = appts ?? [];
-    const todayKey = zonedTodayKey(timeZone);
-    return {
-      today: list.filter((a) => zonedDateKey(new Date(a.starts_at), timeZone) === todayKey).length,
-      confirmed: list.filter((a) => a.status === "confirmed").length,
-      completed: list.filter((a) => a.status === "completed").length,
-      cancelled: list.filter((a) => a.status === "cancelled").length,
-    };
+    // Limites do dia uma vez + comparação numérica, em vez de zonedDateKey
+    // (Intl) por agendamento a cada mudança da lista.
+    const [y, m, d] = zonedTodayKey(timeZone).split("-").map(Number);
+    const { start, end } = zonedDayBounds(y, m, d, timeZone);
+    const from = start.getTime();
+    const until = end.getTime();
+    const s = { today: 0, confirmed: 0, completed: 0, cancelled: 0 };
+    for (const a of list) {
+      const ts = new Date(a.starts_at).getTime();
+      if (ts >= from && ts < until) s.today += 1;
+      if (a.status === "confirmed") s.confirmed += 1;
+      else if (a.status === "completed") s.completed += 1;
+      else if (a.status === "cancelled") s.cancelled += 1;
+    }
+    return s;
   }, [appts, timeZone]);
 
   const update = useMutation({
@@ -434,15 +447,15 @@ function Page() {
           </div>
 
           {view === "calendar" ? (
-            <Reveal delay={140}>
-              <WeekCalendar
-                proId={pro.id}
-                status={status}
-                search={search}
-                timeZone={timeZone}
-                onSelect={setDetail}
-              />
-            </Reveal>
+            // Sem Reveal: grade alta abaixo da dobra armava opacity-0 +
+            // transição de 700ms a cada troca para o calendário.
+            <WeekCalendar
+              proId={pro.id}
+              status={status}
+              search={deferredSearch}
+              timeZone={timeZone}
+              onSelect={setDetail}
+            />
           ) : filtered.length === 0 ? (
             <Reveal delay={140}>
               <div className="card-elevated p-10 sm:p-14 text-center">
@@ -872,6 +885,7 @@ function NewAppointmentForm({
   const { data: services, isLoading: servicesLoading } = useQuery({
     queryKey: ["appt-new-services", proId],
     enabled: !!proId,
+    staleTime: 5 * 60_000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from(db.servicos)
@@ -887,6 +901,7 @@ function NewAppointmentForm({
   const { data: employees } = useQuery({
     queryKey: ["appt-new-employees", proId],
     enabled: !!proId,
+    staleTime: 5 * 60_000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from(db.funcionarios)

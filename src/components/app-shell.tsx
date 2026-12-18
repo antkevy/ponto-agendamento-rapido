@@ -33,6 +33,8 @@ const links: Array<{ to: string; label: string; icon: typeof Calendar; exact?: b
   { to: "/app/configuracoes", label: "Configurações", icon: Settings },
 ];
 
+let prefetchedMenuRoutes = false;
+
 export function AppShell({ children, title }: { children: ReactNode; title?: string }) {
   const { user, loading } = useAuth();
   const router = useRouter();
@@ -44,11 +46,31 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
     if (!loading && !user) router.navigate({ to: "/entrar" });
   }, [loading, user, router]);
 
+  // Prefetch das abas do menu em idle: preload="intent" no mobile só
+  // dispara no toque, tarde demais. Uma vez por sessão, fora do caminho
+  // crítico, baixa os chunks das outras abas para a troca ser instantânea.
+  useEffect(() => {
+    if (!user || prefetchedMenuRoutes) return;
+    prefetchedMenuRoutes = true;
+    const idle =
+      typeof window !== "undefined" && "requestIdleCallback" in window
+        ? (cb: () => void) => window.requestIdleCallback(cb, { timeout: 3000 })
+        : (cb: () => void) => window.setTimeout(cb, 1500);
+    idle(() => {
+      for (const l of links) {
+        void router.preloadRoute({ to: l.to as never }).catch(() => undefined);
+      }
+    });
+  }, [user, router]);
+
   async function handleSignOut() {
     await supabase.auth.signOut();
     router.navigate({ to: "/entrar" });
   }
 
+  // Com a sessão em cache (use-auth), trocar de aba já chega aqui com
+  // user preenchido e loading=false: sem skeleton. O skeleton só aparece
+  // na primeira carga ou enquanto redireciona para /entrar sem sessão.
   if (loading || !user) {
     return (
       <div className="min-h-screen grid place-items-center bg-background">

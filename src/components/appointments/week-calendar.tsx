@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { memo, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
 import {
@@ -74,7 +74,65 @@ export function layEvents(events: Appt[]): LayeredEvent[] {
   return out;
 }
 
-export function WeekCalendar({
+type PositionedEvent = {
+  a: Appt;
+  topPx: number;
+  heightPx: number;
+  left: string;
+  width: string;
+  color: string;
+  timeLabel: string;
+  showService: boolean;
+};
+
+/**
+ * Card de evento memoizado com props primitivas pré-calculadas: re-render da
+ * grade (busca, modal, spinner) não recria os cards que não mudaram.
+ * DOM enxuto: button + 2 spans (antes 5 nós, com overlay, sombra e
+ * transition-transform por evento — paint caro em semanas cheias).
+ */
+const CalendarEvent = memo(function CalendarEvent({
+  ev,
+  onSelect,
+}: {
+  ev: PositionedEvent;
+  onSelect: (a: Appt) => void;
+}) {
+  const { a } = ev;
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(a)}
+      aria-label={`${a.client_name} · ${a.service_snapshot_name} · ${ev.timeLabel} · ${a.status}`}
+      className={cn(
+        "absolute z-10 overflow-hidden rounded-md border-l-[3px] text-left hover:z-20",
+        a.status === "cancelled" && "opacity-70",
+      )}
+      style={{
+        top: ev.topPx,
+        left: ev.left,
+        width: ev.width,
+        height: ev.heightPx,
+        borderLeftColor: ev.color,
+        background: `color-mix(in srgb, ${ev.color} 12%, var(--card))`,
+        contain: "layout paint style",
+      }}
+    >
+      <span className="flex h-full flex-col justify-center gap-0.5 px-1.5">
+        <span className="truncate text-[10px] font-bold leading-tight text-foreground">
+          {ev.timeLabel} · {a.client_name}
+        </span>
+        {ev.showService && (
+          <span className="truncate text-[10px] leading-tight text-muted-foreground">
+            {a.service_snapshot_name}
+          </span>
+        )}
+      </span>
+    </button>
+  );
+});
+
+function WeekCalendarInner({
   proId,
   status,
   search,
@@ -101,6 +159,10 @@ export function WeekCalendar({
 
   const { data, isError } = useQuery({
     queryKey: ["appt-calendar-week", proId, weekStart.toISOString(), timeZone],
+    // Trocar de semana mantém a grade anterior até a nova chegar: sem
+    // colapso de altura/estado vazio (layout thrash percebido como lag).
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
     queryFn: async () => {
       const { start: from } = zonedDayBounds(
         weekStart.getFullYear(),
@@ -167,6 +229,48 @@ export function WeekCalendar({
   }, [events, timeZone]);
 
   const todayKey = useMemo(() => zonedTodayKey(timeZone), [timeZone]);
+
+  // Agrupa uma vez por dia (1xN) em vez de filtrar todos os eventos para
+  // cada um dos 7 dias dentro do JSX a cada render (7xN + layEvents repetido).
+  const eventsByDay = useMemo(() => {
+    const byDay = new Map<string, Appt[]>();
+    for (const a of events) {
+      const key = zonedDateKey(new Date(a.starts_at), timeZone);
+      const list = byDay.get(key);
+      if (list) list.push(a);
+      else byDay.set(key, [a]);
+    }
+    const laid = new Map<string, PositionedEvent[]>();
+    const dayStartMin = hours[0] * 60;
+    for (const [key, list] of byDay) {
+      laid.set(
+        key,
+        layEvents(list).map(({ a, lane, lanes }) => {
+          const start = new Date(a.starts_at);
+          const end = new Date(a.ends_at);
+          const startMin =
+            hourInTimeZone(start, timeZone) * 60 + minuteInTimeZone(start, timeZone);
+          const durationMin = Math.max(
+            15,
+            Math.round((end.getTime() - start.getTime()) / 60000),
+          );
+          const heightPx = Math.max((durationMin / 60) * CAL_HOUR_PX, 28);
+          const laneW = 100 / lanes;
+          return {
+            a,
+            topPx: ((startMin - dayStartMin) / 60) * CAL_HOUR_PX,
+            heightPx,
+            left: `calc(${lane * laneW}% + 3px)`,
+            width: `calc(${laneW}% - 5px)`,
+            color: ROW_BORDER[a.status],
+            timeLabel: formatTime(start, timeZone),
+            showService: heightPx >= 34,
+          };
+        }),
+      );
+    }
+    return laid;
+  }, [events, timeZone, hours]);
 
   const weekRangeStr = useMemo(() => {
     const a = weekDays[0];
@@ -285,73 +389,21 @@ export function WeekCalendar({
               </div>
               {weekDays.map((d) => {
                 const dayKey = zonedDateKey(d, timeZone);
-                const dayEvents = layEvents(
-                  events.filter((a) => zonedDateKey(new Date(a.starts_at), timeZone) === dayKey),
-                );
+                const dayEvents = eventsByDay.get(dayKey) ?? [];
                 const isToday = dayKey === todayKey;
                 return (
                   <div
                     key={d.toISOString()}
                     className={cn("relative border-l border-border", isToday && "bg-accent/[0.04]")}
+                    style={{
+                      // Linhas de hora via gradiente: remove 7×N spans do DOM.
+                      backgroundImage:
+                        "repeating-linear-gradient(to bottom, transparent 0, transparent 55px, color-mix(in srgb, var(--border) 40%, transparent) 55px, color-mix(in srgb, var(--border) 40%, transparent) 56px)",
+                    }}
                   >
-                    {hours.map((h) => (
-                      <span
-                        key={h}
-                        aria-hidden="true"
-                        className="absolute inset-x-0 border-t border-border/40"
-                        style={{ top: (h - hours[0]) * CAL_HOUR_PX }}
-                      />
+                    {dayEvents.map((ev) => (
+                      <CalendarEvent key={ev.a.id} ev={ev} onSelect={onSelect} />
                     ))}
-                    {dayEvents.map(({ a, lane, lanes }) => {
-                      const start = new Date(a.starts_at);
-                      const end = new Date(a.ends_at);
-                      const startMin =
-                        hourInTimeZone(start, timeZone) * 60 + minuteInTimeZone(start, timeZone);
-                      const dayStartMin = hours[0] * 60;
-                      const durationMin = Math.max(
-                        15,
-                        Math.round((end.getTime() - start.getTime()) / 60000),
-                      );
-                      const topPx = ((startMin - dayStartMin) / 60) * CAL_HOUR_PX;
-                      const heightPx = Math.max((durationMin / 60) * CAL_HOUR_PX, 28);
-                      const color = ROW_BORDER[a.status];
-                      const laneW = 100 / lanes;
-                      return (
-                        <button
-                          key={a.id}
-                          type="button"
-                          onClick={() => onSelect(a)}
-                          aria-label={`${a.client_name} · ${a.service_snapshot_name} · ${formatTime(start, timeZone)} · ${a.status}`}
-                          className={cn(
-                            "absolute z-10 overflow-hidden rounded-md border-l-[3px] bg-card text-left shadow-sm transition-transform hover:z-20 hover:shadow-md hover:-translate-y-px",
-                            a.status === "cancelled" && "opacity-70",
-                          )}
-                          style={{
-                            top: topPx,
-                            left: `calc(${lane * laneW}% + 3px)`,
-                            width: `calc(${laneW}% - 5px)`,
-                            height: heightPx,
-                            borderLeftColor: color,
-                            background: "color-mix(in srgb, var(--card) 80%, transparent)",
-                          }}
-                        >
-                          <span
-                            className="pointer-events-none absolute inset-x-0 inset-y-0 opacity-[0.07]"
-                            style={{ background: color }}
-                          />
-                          <span className="relative flex h-full flex-col justify-center gap-0.5 px-1.5">
-                            <span className="truncate text-[10px] font-bold leading-tight text-foreground">
-                              {formatTime(start)} · {a.client_name}
-                            </span>
-                            {heightPx >= 34 && (
-                              <span className="truncate text-[10px] leading-tight text-muted-foreground">
-                                {a.service_snapshot_name}
-                              </span>
-                            )}
-                          </span>
-                        </button>
-                      );
-                    })}
                   </div>
                 );
               })}
@@ -362,3 +414,5 @@ export function WeekCalendar({
     </div>
   );
 }
+
+export const WeekCalendar = memo(WeekCalendarInner);

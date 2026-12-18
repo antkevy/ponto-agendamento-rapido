@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "./use-auth";
 
@@ -8,38 +8,31 @@ export type UserRole = "admin" | "editor" | "user";
  * Lê a role do usuário em `user_security` (definida pela migração
  * security_core). Falha fechada: sem registro ou em caso de erro, o usuário
  * fica como "user" (somente leitura) — nunca recebe poderes por padrão.
+ * Via React Query: cache compartilhado entre abas/componentes em vez de uma
+ * consulta nova a cada montagem.
  */
 export function useUserRole() {
   const { user } = useAuth();
-  const [role, setRole] = useState<UserRole>("user");
-  const [loading, setLoading] = useState(true);
-
   const userId = user?.id;
 
-  useEffect(() => {
-    if (!userId) {
-      setLoading(false);
-      return;
-    }
-    let cancelled = false;
-    (async () => {
+  const { data: role = "user", isPending } = useQuery({
+    queryKey: ["user-role", userId],
+    enabled: !!userId,
+    staleTime: 5 * 60 * 1000,
+    queryFn: async (): Promise<UserRole> => {
       const { data, error } = await supabase
         .from("user_security")
         .select("role")
-        .eq("user_id", userId)
+        .eq("user_id", userId!)
         .maybeSingle();
-      if (cancelled) return;
-      if (!error && data?.role) setRole(data.role as UserRole);
-      setLoading(false);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [userId]);
+      if (error || !data?.role) return "user";
+      return data.role as UserRole;
+    },
+  });
 
   return {
     role,
-    loading,
+    loading: !!userId && isPending,
     isAdmin: role === "admin",
     canEdit: role === "admin" || role === "editor",
   };
