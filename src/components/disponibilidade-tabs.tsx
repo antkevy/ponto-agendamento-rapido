@@ -7,6 +7,7 @@ import { WEEKDAYS_PT } from "@/lib/booking";
 import { Check, Plus, Trash2, X } from "lucide-react";
 import {
   assertDeleted,
+  inputCls,
   ReadOnlyNotice,
   zonedLocalToIso,
   type Pro,

@@ -9,6 +9,10 @@ import { isValidTimeZone, zonedTimeToDate } from "@/lib/booking";
 
 export type Pro = NonNullable<NonNullable<ReturnType<typeof useMyProfessional>>["data"]>;
 
+/** Classe padrão dos inputs dos formulários de Catálogo, Disponibilidade e Equipe. */
+export const inputCls =
+  "w-full min-h-[44px] px-3 py-2 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-ring mt-1";
+
 /**
  * Delete que não apaga nenhuma linha (RLS/trigger) não gera erro no
  * PostgREST sem retorno. Pedimos as linhas apagadas e tratamos 0 como

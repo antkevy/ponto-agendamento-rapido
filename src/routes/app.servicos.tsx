@@ -22,7 +22,7 @@ import { ViewToggle } from "@/components/view-toggle";
 import { CATALOG_VIEWS, type ViewMode } from "@/lib/view-modes";
 import { Modal } from "@/components/modal";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { assertDeleted, ReadOnlyNotice, type Pro } from "@/components/catalogo-shared";
+import { assertDeleted, inputCls, ReadOnlyNotice, type Pro } from "@/components/catalogo-shared";
 import { Clock, Pencil, Plus, Power, Sparkles, Tag, Trash2, Upload, X } from "lucide-react";
 
 const CATALOG_TABS = ["servicos", "planos", "produtos"] as const;

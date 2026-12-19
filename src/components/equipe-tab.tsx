@@ -10,8 +10,10 @@ import { CATALOG_VIEWS, type ViewMode } from "@/lib/view-modes";
 import { ImageUpload } from "@/components/image-upload";
 import { Modal } from "@/components/modal";
 import { Pencil, Plus, Power, Trash2, User } from "lucide-react";
+import { useMyProfessional } from "@/hooks/use-my-professional";
 import {
   assertDeleted,
+  inputCls,
   ReadOnlyNotice,
   zonedLocalToIso,
   type Pro,
@@ -694,8 +696,3 @@ function QuickAdd({ onAdd }: { onAdd: (s: string, e: string) => void }) {
     </div>
   );
 }
-
-const inputCls =
-  "w-full min-h-[44px] px-3 py-2 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-ring mt-1";
-
-// Reexportado para compatibilidade: appt-detail-modal.tsx importa daqui.
