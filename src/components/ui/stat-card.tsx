@@ -46,28 +46,13 @@ export function StatCard({
   const tickerValue = ticker && typeof value === "number" ? value : null;
   return (
     <div className={cn("stat-card min-w-0 overflow-hidden p-4 sm:p-5", className)}>
+      {/* Mobile-first: rótulo + ícone na primeira linha e o valor ocupando
+          a largura toda do card. Com o ícone ao lado do valor, um KPI de
+          meia tela (360px) sobrava ~86px para "R$ 1.234,56" e truncava. */}
       <div className="flex items-start justify-between gap-2 sm:gap-3">
-        <div className="min-w-0 flex-1">
-          <span className="block truncate text-xs font-medium text-muted-foreground sm:text-[13px]">
-            {label}
-          </span>
-          <p className="mt-1 truncate text-lg font-bold leading-tight tracking-tight text-foreground min-[420px]:text-xl sm:mt-1.5 sm:text-2xl lg:text-[28px]">
-            {tickerValue === null ? (
-              <span className="whitespace-nowrap tabular-nums">{value}</span>
-            ) : (
-              <NumberTicker
-                value={tickerValue}
-                format={formatTicker}
-                className="whitespace-nowrap tabular-nums"
-              />
-            )}
-          </p>
-          {hint && (
-            <p className="mt-0.5 truncate text-[11px] text-muted-foreground sm:mt-1 sm:text-xs">
-              {hint}
-            </p>
-          )}
-        </div>
+        <span className="min-w-0 flex-1 text-xs font-medium leading-snug text-muted-foreground sm:text-[13px]">
+          {label}
+        </span>
         <span
           className="grid h-8 w-8 shrink-0 place-items-center rounded-lg sm:h-9 sm:w-9"
           style={{
@@ -78,6 +63,22 @@ export function StatCard({
           <Icon className="h-[18px] w-[18px]" strokeWidth={2} />
         </span>
       </div>
+      <p className="mt-1 truncate text-base font-bold leading-tight tracking-tight text-foreground min-[420px]:text-xl sm:mt-1.5 sm:text-2xl lg:text-[28px]">
+        {tickerValue === null ? (
+          <span className="whitespace-nowrap tabular-nums">{value}</span>
+        ) : (
+          <NumberTicker
+            value={tickerValue}
+            format={formatTicker}
+            className="whitespace-nowrap tabular-nums"
+          />
+        )}
+      </p>
+      {hint && (
+        <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-muted-foreground sm:mt-1 sm:text-xs">
+          {hint}
+        </p>
+      )}
       {typeof trend === "number" && trend !== 0 && (
         <span
           className="mt-2 inline-flex items-center gap-1.5 text-xs sm:mt-3"

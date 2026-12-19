@@ -90,23 +90,23 @@ export function PeriodCalendar({
   ];
 
   return (
-    <div className="rounded-xl border border-border bg-background/60 p-3">
+    <div className="min-w-0 rounded-2xl border border-border bg-background/60 p-2.5 sm:p-3">
       <div className="mb-3 grid grid-cols-2 gap-2">
-        <div className="rounded-lg bg-muted/50 px-3 py-2">
+        <div className="min-w-0 rounded-lg bg-muted/50 px-3 py-2">
           <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
             De
           </p>
-          <p className="text-sm font-bold tabular-nums text-foreground">
+          <p className="truncate text-[13px] font-bold tabular-nums text-foreground sm:text-sm">
             {from ? shortDate(from) : "—"}
           </p>
         </div>
-        <div className="rounded-lg bg-muted/50 px-3 py-2 text-right">
+        <div className="min-w-0 rounded-lg bg-muted/50 px-3 py-2 text-right">
           <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
             Até
           </p>
           <p
             className={cn(
-              "text-sm font-bold tabular-nums",
+              "truncate text-[13px] font-bold tabular-nums sm:text-sm",
               to ? "text-foreground" : "text-muted-foreground",
             )}
           >
@@ -124,7 +124,7 @@ export function PeriodCalendar({
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
-        <span className="text-sm font-bold capitalize text-foreground">
+        <span className="min-w-0 truncate text-center text-sm font-bold capitalize text-foreground">
           {monthStart.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}
         </span>
         <button
@@ -138,14 +138,14 @@ export function PeriodCalendar({
         </button>
       </div>
 
-      <div className="mb-1 grid grid-cols-7 gap-1" aria-hidden>
+      <div className="mb-1 grid grid-cols-7 gap-0.5 sm:gap-1" aria-hidden>
         {WEEKDAYS_PT_SHORT.map((label) => (
           <span key={label} className="text-center text-[11px] font-semibold text-muted-foreground">
             {label}
           </span>
         ))}
       </div>
-      <div className="grid grid-cols-7 gap-1">
+      <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
         {daysGrid.map((day, index) => {
           if (!day) return <div key={index} />;
           const key = dateKeyOf(day);
@@ -163,12 +163,12 @@ export function PeriodCalendar({
               data-selected={isStart || isEnd || undefined}
               data-today={isToday || undefined}
               className={cn(
-                "h-11 w-full rounded-lg text-sm font-medium transition-colors",
-                "hover:bg-accent/10 hover:text-accent",
+                "h-11 w-full min-w-0 rounded-lg text-sm font-medium transition-colors",
+                "hover:bg-medal/10 hover:text-foreground",
                 "disabled:cursor-not-allowed disabled:opacity-30",
-                inRange && "!bg-accent/15 !text-accent",
-                (isStart || isEnd) && "!bg-accent !text-accent-foreground",
-                isToday && "ring-1 ring-accent/40",
+                inRange && "!bg-medal/15",
+                (isStart || isEnd) && "!bg-medal !text-medal-foreground",
+                isToday && "ring-1 ring-medal/50",
               )}
             >
               {day.getDate()}
@@ -184,7 +184,7 @@ export function PeriodCalendar({
             type="button"
             onClick={() => onChange(preset.from, preset.to)}
             data-selected={from === preset.from && to === preset.to}
-            className="min-h-[44px] rounded-lg border border-border px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted data-[selected=true]:border-accent data-[selected=true]:bg-accent/10 data-[selected=true]:text-accent"
+            className="min-h-[44px] rounded-full border border-border px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted data-[selected=true]:border-medal data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground"
           >
             {preset.label}
           </button>
@@ -192,13 +192,13 @@ export function PeriodCalendar({
         <button
           type="button"
           onClick={() => onChange("", "")}
-          className="min-h-[44px] rounded-lg px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted"
+          className="min-h-[44px] rounded-full px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted"
         >
           Limpar
         </button>
       </div>
       {from && !to && (
-        <p className="mt-2 text-xs font-semibold text-accent">
+        <p className="mt-2 text-xs font-semibold text-foreground">
           Agora toque na data final do intervalo.
         </p>
       )}

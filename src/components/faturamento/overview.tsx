@@ -48,11 +48,15 @@ export function OverviewBlock({
           aria-label="Carregando"
         />
       ) : (
-        <p className="mt-1 truncate text-lg font-bold leading-tight tracking-tight text-foreground tabular-nums min-[420px]:text-xl sm:text-2xl">
+        <p className="mt-1 truncate text-base font-bold leading-tight tracking-tight text-foreground tabular-nums min-[420px]:text-xl sm:text-2xl">
           {value}
         </p>
       )}
-      {hint && <p className="mt-1 truncate text-[11px] text-muted-foreground sm:text-xs">{hint}</p>}
+      {hint && (
+        <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-muted-foreground sm:text-xs">
+          {hint}
+        </p>
+      )}
     </div>
   );
 }
@@ -294,7 +298,7 @@ export function RevenueMedals({
           >
             Medalhas de faturamento
           </h2>
-          <p className="truncate text-xs text-muted-foreground">
+          <p className="text-xs leading-snug text-muted-foreground">
             Conquistas pelo valor acumulado em atendimentos concluídos.
           </p>
         </div>
@@ -306,7 +310,7 @@ export function RevenueMedals({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
             <p className="text-[11px] font-medium text-muted-foreground">Faturamento acumulado</p>
-            <p className="mt-1 truncate text-2xl font-bold tracking-tight text-foreground tabular-nums">
+            <p className="mt-1 truncate text-xl font-bold tracking-tight text-foreground tabular-nums min-[420px]:text-2xl">
               {formatBRL(total)}
             </p>
           </div>
@@ -316,7 +320,7 @@ export function RevenueMedals({
             </p>
             <p
               className={cn(
-                "mt-1 truncate text-lg font-bold tracking-tight tabular-nums",
+                "mt-1 truncate text-base font-bold tracking-tight tabular-nums min-[420px]:text-lg",
                 next ? "text-accent" : "text-success",
               )}
             >

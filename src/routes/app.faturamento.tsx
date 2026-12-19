@@ -228,14 +228,8 @@ function buildBuckets(
       const key = dateKey(cursor);
       buckets.set(key, {
         key,
-        label:
-          span > 14
-            ? cursor.toLocaleDateString("pt-BR", {
-                timeZone: "UTC",
-                day: "2-digit",
-                month: "2-digit",
-              })
-            : String(cursor.getUTCDate()),
+        // Só o dia: "dd/mm" em 31 buckets vira "0…" no celular.
+        label: String(cursor.getUTCDate()).padStart(2, "0"),
         receita: 0,
       });
       cursor = civilDate(
@@ -272,12 +266,12 @@ function LedgerRow({
   return (
     <div className="flex items-baseline justify-between gap-4">
       <dt
-        className={`text-sm text-muted-foreground ${strong ? "font-semibold text-foreground" : ""}`}
+        className={`min-w-0 text-sm text-muted-foreground ${strong ? "font-semibold text-foreground" : ""}`}
       >
         {label}
       </dt>
       <dd
-        className={`shrink-0 text-sm tabular-nums ${strong ? "text-lg font-bold text-foreground" : "font-semibold text-foreground"} ${danger ? "text-destructive" : ""}`}
+        className={`shrink-0 text-right text-sm tabular-nums ${strong ? "text-lg font-bold text-foreground" : "font-semibold text-foreground"} ${danger ? "text-destructive" : ""}`}
       >
         {value}
       </dd>
@@ -298,7 +292,7 @@ function RevenueChart({
   const max = Math.max(1, ...buckets.map((b) => b.receita));
   const total = buckets.reduce((sum, b) => sum + b.receita, 0);
   const active = buckets.find((b) => b.key === selected);
-  const step = Math.max(1, Math.ceil(buckets.length / (byMonth ? 12 : 8)));
+  const step = Math.max(1, Math.ceil(buckets.length / (byMonth ? 6 : 6)));
   const withRevenue = buckets.filter((b) => b.receita > 0);
   const best = withRevenue.reduce<Bucket | null>(
     (top, b) => (!top || b.receita > top.receita ? b : top),
@@ -357,7 +351,7 @@ function RevenueChart({
                   }}
                 />
                 <div
-                  className={`pointer-events-none absolute -top-1 z-10 -translate-y-full whitespace-nowrap rounded-md border border-border bg-background px-2 py-1 text-[11px] font-semibold shadow-lg transition-opacity ${
+                  className={`pointer-events-none absolute -top-1 z-10 hidden -translate-y-full whitespace-nowrap sm:block rounded-md border border-border bg-background px-2 py-1 text-[11px] font-semibold shadow-lg transition-opacity ${
                     index === 0
                       ? "left-0"
                       : index === buckets.length - 1
@@ -376,16 +370,20 @@ function RevenueChart({
           {buckets.map((bucket, index) => (
             <span
               key={bucket.key}
-              className={`min-w-0 flex-1 truncate text-center text-[10px] font-semibold tabular-nums leading-none sm:text-[11px] ${
-                selected === bucket.key ? "text-accent" : "text-muted-foreground"
-              }`}
+              className={`min-w-0 flex-1 overflow-visible whitespace-nowrap text-[10px] font-semibold tabular-nums leading-none sm:text-[11px] ${
+                index === 0
+                  ? "text-left"
+                  : index === buckets.length - 1
+                    ? "text-right"
+                    : "text-center"
+              } ${selected === bucket.key ? "text-accent" : "text-muted-foreground"}`}
             >
               {index % step === 0 || index === buckets.length - 1 ? bucket.label : ""}
             </span>
           ))}
         </div>
       </div>
-      <div className="mt-5 grid grid-cols-3 gap-3 border-t border-border/60 pt-4 sm:gap-4">
+      <div className="mt-5 grid grid-cols-1 gap-2.5 border-t border-border/60 pt-4 min-[420px]:grid-cols-3 min-[420px]:gap-3 sm:gap-4">
         <div className="min-w-0">
           <p className="truncate text-[11px] font-medium text-muted-foreground">Média por {unit}</p>
           <p className="mt-1 truncate text-sm font-bold tabular-nums text-foreground">
@@ -457,7 +455,7 @@ function CommissionEditor({
             if (event.key === "Escape") onCancel();
           }}
           aria-label={`Comissão da equipe de ${employee.name} (%)`}
-          className="h-11 w-[74px] rounded-lg border border-border bg-background px-2 text-right text-sm font-semibold tabular-nums"
+          className="h-11 w-20 rounded-lg border border-border bg-background px-2 text-right text-base font-semibold tabular-nums sm:text-sm"
         />
         <button
           type="button"
@@ -760,9 +758,9 @@ function Page() {
       )}
 
       {/* Seletor de período em pílula + navegação do período */}
-      <div className="mb-3 flex flex-wrap items-center gap-2 lg:mb-4 lg:gap-3">
+      <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center lg:mb-4 lg:gap-3">
         <div
-          className="flex min-w-0 flex-1 items-center gap-0.5 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:flex-none sm:gap-1"
+          className="flex w-full min-w-0 items-center gap-0.5 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:w-auto sm:flex-none sm:gap-1"
           role="tablist"
           aria-label="Período do faturamento"
         >
@@ -782,30 +780,30 @@ function Page() {
                 setOffset(0);
                 setEditing(null);
               }}
-              className="min-h-[44px] min-w-0 flex-1 truncate rounded-full px-3 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground sm:flex-none sm:px-4 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground data-[selected=true]:hover:text-medal-foreground"
+              className="min-h-[44px] min-w-0 flex-1 truncate rounded-full px-2 text-[13px] font-semibold min-[380px]:px-3 min-[380px]:text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground sm:flex-none sm:px-4 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground data-[selected=true]:hover:text-medal-foreground"
             >
               {item.label}
             </button>
           ))}
         </div>
         {period !== "custom" && (
-          <div className="flex min-w-0 items-center gap-1 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)]">
+          <div className="flex w-full min-w-0 items-center justify-between gap-1 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:w-auto sm:justify-start">
             <button
               type="button"
               aria-label="Período anterior"
               onClick={() => setOffset((value) => value - 1)}
-              className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <span className="min-w-0 truncate text-center text-xs font-semibold capitalize text-foreground sm:min-w-32 sm:text-sm">
+            <span className="min-w-0 flex-1 truncate px-1 text-center text-[13px] font-semibold capitalize text-foreground sm:min-w-32 sm:flex-none sm:text-sm">
               {periodLabel}
             </span>
             <button
               type="button"
               aria-label="Próximo período"
               onClick={() => setOffset((value) => value + 1)}
-              className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -815,7 +813,7 @@ function Page() {
 
       {period === "custom" && (
         <section
-          className="stat-card mb-3 min-w-0 rounded-3xl p-4 sm:p-5 lg:mb-4"
+          className="stat-card mb-3 min-w-0 rounded-3xl p-3 sm:p-5 lg:mb-4"
           aria-label="Intervalo personalizado"
         >
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -830,7 +828,7 @@ function Page() {
                 <h2 className="text-base font-semibold tracking-tight text-foreground">
                   Intervalo personalizado
                 </h2>
-                <p className="truncate text-xs text-muted-foreground">
+                <p className="text-xs leading-snug text-muted-foreground">
                   Toque em uma data para começar e em outra para terminar
                 </p>
               </div>
@@ -889,13 +887,13 @@ function Page() {
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="truncate text-[11px] font-semibold uppercase tracking-[0.08em] opacity-75">
+                  <p className="text-[11px] font-semibold uppercase leading-snug tracking-[0.08em] opacity-75">
                     Resultado líquido · {periodLabel}
                   </p>
-                  <p className="mt-1 truncate text-3xl font-bold leading-tight tracking-tight tabular-nums sm:text-4xl">
+                  <p className="mt-1 truncate text-[26px] font-bold leading-tight tracking-tight tabular-nums min-[420px]:text-3xl sm:text-4xl">
                     {formatBRL(summary.net)}
                   </p>
-                  <p className="mt-1 truncate text-xs opacity-80">
+                  <p className="mt-1 text-xs leading-snug opacity-80">
                     Entradas menos comissão da equipe e taxa do Agendaí
                   </p>
                 </div>
@@ -910,9 +908,10 @@ function Page() {
                 <span className="rounded-full bg-medal-foreground/15 px-2.5 py-1 text-[11px] font-semibold tabular-nums">
                   Entradas {formatBRL(summary.gross)}
                 </span>
-                <span className="rounded-full bg-medal-foreground/15 px-2.5 py-1 text-[11px] font-semibold tabular-nums">
-                  Comissão da equipe −{formatBRL(summary.commissions)} (
-                  {commissionRate.toFixed(1).replace(".", ",")}%)
+                <span className="max-w-full rounded-full bg-medal-foreground/15 px-2.5 py-1 text-[11px] font-semibold tabular-nums">
+                  <span className="hidden min-[420px]:inline">Comissão da equipe </span>
+                  <span className="min-[420px]:hidden">Comissão </span>−
+                  {formatBRL(summary.commissions)} ({commissionRate.toFixed(1).replace(".", ",")}%)
                 </span>
                 <span className="rounded-full bg-medal-foreground/15 px-2.5 py-1 text-[11px] font-semibold tabular-nums">
                   Taxa do Agendaí {formatBRL(0)}
@@ -963,7 +962,7 @@ function Page() {
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-base font-semibold tracking-tight text-foreground">Visão geral</h2>
-            <p className="truncate text-xs text-muted-foreground">
+            <p className="text-xs leading-snug text-muted-foreground">
               Hoje, semana, mês e histórico, independente do período selecionado
             </p>
           </div>
@@ -1039,7 +1038,7 @@ function Page() {
                 <h2 className="text-base font-semibold tracking-tight text-foreground">
                   Demonstrativo da equipe
                 </h2>
-                <p className="truncate text-xs text-muted-foreground">
+                <p className="text-xs leading-snug text-muted-foreground">
                   Toque no percentual para definir a comissão da equipe de cada profissional
                 </p>
               </div>
@@ -1108,7 +1107,7 @@ function Page() {
                           <p className="truncate text-sm font-semibold text-foreground">
                             {employee.name}
                           </p>
-                          <p className="truncate text-xs text-muted-foreground">
+                          <p className="text-xs leading-snug text-muted-foreground">
                             {employee.atendimentos} atendimento(s) · receita{" "}
                             <span className="font-semibold tabular-nums text-foreground">
                               {formatBRL(employee.receita)}
@@ -1122,8 +1121,10 @@ function Page() {
                           </p>
                         </div>
                       </div>
-                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 pl-[52px]">
-                        <span className="text-[11px] font-medium text-muted-foreground">
+                      <div className="mt-2 flex items-center justify-between gap-x-3 gap-y-1 pl-[52px] sm:justify-start">
+                        <span
+                          className={`text-[11px] font-medium text-muted-foreground ${editing === employee.id ? "hidden min-[420px]:inline" : ""}`}
+                        >
                           Comissão da equipe (%)
                         </span>
                         <CommissionEditor
@@ -1146,8 +1147,8 @@ function Page() {
                   );
                 })}
               </ul>
-              <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-muted/40 px-4 py-3">
-                <span className="min-w-0 truncate text-sm font-semibold text-foreground">
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl bg-muted/40 px-4 py-3">
+                <span className="min-w-0 text-sm font-semibold leading-snug text-foreground">
                   Total da equipe · {summary.employees.reduce((sum, e) => sum + e.atendimentos, 0)}{" "}
                   atendimento(s)
                 </span>
@@ -1182,7 +1183,9 @@ function Page() {
             </span>
             <div className="min-w-0">
               <h2 className="text-base font-semibold tracking-tight text-foreground">Fechamento</h2>
-              <p className="truncate text-xs text-muted-foreground">Resumo contábil do período</p>
+              <p className="text-xs leading-snug text-muted-foreground">
+                Resumo contábil do período
+              </p>
             </div>
           </div>
 
@@ -1253,7 +1256,7 @@ function Page() {
               <h2 className="text-base font-semibold tracking-tight text-foreground">
                 Evolução do faturamento
               </h2>
-              <p className="truncate text-xs text-muted-foreground">
+              <p className="text-xs leading-snug text-muted-foreground">
                 Barras sólidas: realizado · hachuradas: previsto · toque numa barra para destacar
               </p>
             </div>
@@ -1312,7 +1315,7 @@ function Page() {
 
       <div className="mt-4 flex items-center justify-center gap-2 text-xs text-muted-foreground">
         <CalendarDays className="h-3.5 w-3.5 shrink-0" />
-        <span className="min-w-0 truncate">
+        <span className="min-w-0 text-center leading-snug">
           Período: <span className="font-semibold capitalize text-foreground">{periodLabel}</span>
         </span>
       </div>
