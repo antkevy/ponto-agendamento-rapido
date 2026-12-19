@@ -52,7 +52,6 @@ import { ViewToggle } from "@/components/view-toggle";
 import { APPOINTMENT_VIEWS, type ViewMode } from "@/lib/view-modes";
 import {
   ApptDetailModal,
-  ROW_BORDER,
   STATUSES,
   StatusBadge,
   WeekCalendar,
@@ -63,9 +62,8 @@ import {
 } from "@/components/appointments";
 import { PhoneInput } from "@/components/phone-input";
 import { Modal } from "@/components/modal";
-import { Reveal } from "@/components/reveal";
+import { EmptyState } from "@/components/empty-state";
 import { StatCard } from "@/components/ui/stat-card";
-import { CardTable, DataTableHead, DataTableRow, DataTableCell } from "@/components/ui/data-table";
 import {
   UIButton,
   UIIconBubble,
@@ -111,6 +109,7 @@ function Page() {
     data: appts,
     refetch,
     isFetching,
+    isLoading: apptsLoading,
     isError,
   } = useQuery({
     queryKey: ["appointments", pro?.id, range, timeZone],
@@ -268,178 +267,194 @@ function Page() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const refresh = () => {
+    void refetch();
+    void qc.invalidateQueries({ queryKey: ["appointments"] });
+    void qc.invalidateQueries({ queryKey: ["appt-calendar-week"] });
+    void qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
+  };
+
   return (
-    <AppShell title="Agendamentos">
+    <AppShell
+      title="Agendamentos"
+      description="Agenda do período, próximos atendimentos e status de cada cliente."
+    >
       {isLoading ? (
-        <div className="skeleton h-32" role="status" aria-label="Carregando agendamentos" />
+        <AgendamentosSkeleton />
       ) : !pro ? (
         <OnboardingCard />
       ) : (
         <>
-          <div className="animate-ui-slide-up flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-5">
-            <p className="text-sm text-muted-foreground">
-              Gerencie os agendamentos do seu negócio.
-            </p>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => {
-                  void refetch();
-                  void qc.invalidateQueries({ queryKey: ["appointments"] });
-                  void qc.invalidateQueries({ queryKey: ["appt-calendar-week"] });
-                  void qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
-                }}
-                disabled={isFetching}
-                aria-busy={isFetching || undefined}
-                title="Atualizar"
-                className={cn(
-                  "p-2 min-h-[44px] min-w-[44px] grid place-items-center rounded-lg border transition-colors",
-                  isFetching
-                    ? "border-accent/40 bg-accent/10 text-accent disabled:opacity-100"
-                    : "border-border text-muted-foreground hover:bg-muted disabled:opacity-60",
-                )}
-              >
-                <RefreshCw
-                  className={cn(
-                    "h-4 w-4 transition-colors",
-                    isFetching ? "animate-spin text-accent" : "text-muted-foreground",
-                  )}
-                />
-              </button>
-              <button
-                onClick={() => setCreating(true)}
-                className="btn-brand inline-flex items-center justify-center gap-2 flex-1 sm:flex-none"
-              >
-                <Plus className="h-4 w-4" /> Novo agendamento
-              </button>
-            </div>
+          <div className="mb-3 flex items-center justify-end gap-2 lg:mb-4">
+            <button
+              type="button"
+              onClick={refresh}
+              disabled={isFetching}
+              aria-busy={isFetching || undefined}
+              aria-label="Atualizar agendamentos"
+              title="Atualizar"
+              className={cn(
+                "grid min-h-[44px] min-w-[44px] place-items-center rounded-full border bg-card transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                isFetching
+                  ? "border-border text-foreground disabled:opacity-100"
+                  : "border-border text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-60",
+              )}
+            >
+              <RefreshCw className={cn("h-4 w-4", isFetching && "animate-spin")} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setCreating(true)}
+              className="btn-brand inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 !rounded-full sm:flex-none"
+            >
+              <Plus className="h-4 w-4" /> Novo agendamento
+            </button>
           </div>
 
-          <div
-            className="animate-ui-slide-up grid grid-cols-2 gap-3 sm:grid-cols-4 mb-4"
-            style={{ animationDelay: "40ms" }}
-          >
-            <StatCard
-              icon={CalendarClock}
-              label="Hoje"
-              value={String(summary.today)}
-              hint="agendamentos hoje"
-              tone="accent"
-            />
+          {/* KPIs: "Hoje" é o único destaque (petróleo); os demais são
+              neutros, sem uma cor por status. */}
+          <div className="mb-3 grid grid-cols-2 gap-3 lg:mb-4 lg:grid-cols-4">
+            <div className="min-w-0 rounded-3xl bg-medal p-4 text-medal-foreground shadow-[var(--shadow-card)] sm:p-5">
+              <div className="flex items-start justify-between gap-2">
+                <span className="truncate text-xs font-medium text-medal-foreground/80 sm:text-[13px]">
+                  Hoje
+                </span>
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-medal-foreground/15 sm:h-9 sm:w-9">
+                  <CalendarClock className="h-[18px] w-[18px]" strokeWidth={2} />
+                </span>
+              </div>
+              <p className="mt-1 truncate text-lg font-bold leading-tight tracking-tight tabular-nums min-[420px]:text-xl sm:mt-1.5 sm:text-2xl lg:text-[28px]">
+                {summary.today}
+              </p>
+              <p className="mt-0.5 truncate text-[11px] text-medal-foreground/80 sm:mt-1 sm:text-xs">
+                agendamentos hoje
+              </p>
+            </div>
             <StatCard
               icon={CheckCheck}
               label="Agendados"
               value={String(summary.confirmed)}
               hint={`no período (${periodLabel})`}
-              tone="brand"
+              tone="accent"
+              className="rounded-3xl"
             />
             <StatCard
               icon={CircleCheck}
               label="Concluídos"
               value={String(summary.completed)}
               hint="atendimentos finalizados"
-              tone="success"
+              tone="accent"
+              className="rounded-3xl"
             />
             <StatCard
               icon={X}
               label="Cancelados"
               value={String(summary.cancelled)}
               hint={`no período (${periodLabel})`}
-              tone="destructive"
+              tone="accent"
+              className="rounded-3xl"
             />
           </div>
 
-          <div
-            className="animate-ui-slide-up card-elevated p-3 sm:p-4 mb-4"
-            style={{ animationDelay: "80ms" }}
-          >
-            <div className="space-y-2">
-              <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                Período
-              </p>
-              <div
-                className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-muted sm:max-w-md"
-                role="group"
-                aria-label="Período"
-              >
-                {RANGES.map((r) => (
-                  <button
-                    key={r.key}
-                    onClick={() => setRange(r.key)}
-                    data-selected={range === r.key || undefined}
-                    className="min-h-[44px] rounded-lg text-sm font-semibold transition-all text-muted-foreground hover:text-foreground data-[selected]:bg-card data-[selected]:text-foreground data-[selected]:shadow-sm"
-                  >
-                    {r.label}
-                  </button>
-                ))}
-              </div>
+          <div className="stat-card mb-3 min-w-0 rounded-3xl p-3 sm:p-4 lg:mb-4">
+            <div
+              className="flex min-w-0 items-center gap-0.5 rounded-full border border-border bg-card p-1 sm:max-w-md sm:gap-1"
+              role="group"
+              aria-label="Período"
+            >
+              {RANGES.map((r) => (
+                <button
+                  key={r.key}
+                  type="button"
+                  onClick={() => setRange(r.key)}
+                  aria-pressed={range === r.key}
+                  data-selected={range === r.key}
+                  className="min-h-[44px] min-w-0 flex-1 truncate rounded-full px-2 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground data-[selected=true]:hover:text-medal-foreground"
+                >
+                  {r.label}
+                </button>
+              ))}
             </div>
 
-            <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
-              <div className="relative flex-1 min-w-0">
-                <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+            <div className="mt-3 flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+              <div className="relative min-w-0 flex-1">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   aria-label="Buscar agendamentos"
                   placeholder="Buscar por cliente, serviço, telefone ou email..."
-                  className="w-full h-[44px] pl-9 pr-9 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="h-[44px] w-full min-w-0 rounded-full border border-border bg-background pl-10 pr-11 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                 />
                 {search && (
                   <button
                     type="button"
                     onClick={() => setSearch("")}
                     aria-label="Limpar busca"
-                    className="absolute right-1 top-1/2 -translate-y-1/2 grid min-h-[44px] min-w-[44px] place-items-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted"
+                    className="absolute right-0.5 top-1/2 grid min-h-[44px] min-w-[44px] -translate-y-1/2 place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground"
                   >
                     <X className="h-4 w-4" />
                   </button>
                 )}
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
-                <div className="relative">
+              <div className="flex min-w-0 items-center gap-2">
+                <div className="relative min-w-0 flex-1 sm:flex-none">
                   <span
-                    className={`absolute left-3 top-1/2 -translate-y-1/2 h-2.5 w-2.5 rounded-full pointer-events-none ${STATUSES.find((s) => s.key === status)?.dotCls}`}
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute left-3.5 top-1/2 h-2 w-2 -translate-y-1/2 rounded-full ${STATUSES.find((st) => st.key === status)?.dotCls}`}
                   />
                   <select
                     value={status}
                     onChange={(e) => setStatus(e.target.value as StatusFilter)}
                     aria-label="Filtrar por status"
-                    className="h-[44px] pl-9 pr-9 rounded-lg border border-border bg-background text-sm font-medium appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-ring"
+                    className="h-[44px] w-full min-w-0 cursor-pointer appearance-none truncate rounded-full border border-border bg-background pl-8 pr-9 text-sm font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:w-auto"
                   >
-                    {STATUSES.map((s) => (
-                      <option key={s.key} value={s.key}>
-                        {s.label} ({counts[s.key]})
+                    {STATUSES.map((st) => (
+                      <option key={st.key} value={st.key}>
+                        {st.label} ({counts[st.key]})
                       </option>
                     ))}
                   </select>
-                  <ChevronDown className="h-4 w-4 absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+                  <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 </div>
-                <span>
-                  <ViewToggle value={view} onChange={setView} availableViews={APPOINTMENT_VIEWS} />
-                </span>
+                <ViewToggle value={view} onChange={setView} availableViews={APPOINTMENT_VIEWS} />
               </div>
             </div>
           </div>
 
           {isError && (
-            <div role="alert" className="card-elevated p-4 mb-4 text-sm text-destructive">
-              Não foi possível carregar os agendamentos. Verifique sua conexão e tente novamente.
-            </div>
+            <EmptyState
+              variant="error"
+              icon={CalendarClock}
+              title="Não foi possível carregar os agendamentos"
+              description="Os dados não vieram do servidor. Isso não significa agenda vazia."
+              className="mb-3 rounded-3xl lg:mb-4"
+              action={
+                <button
+                  type="button"
+                  onClick={refresh}
+                  className="min-h-[44px] rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity duration-150 hover:opacity-90"
+                >
+                  Tentar novamente
+                </button>
+              }
+            />
           )}
 
-          <div
-            className="animate-ui-slide-up flex items-center justify-between gap-3 mb-3"
-            style={{ animationDelay: "120ms" }}
-          >
-            <p className="text-sm text-muted-foreground">
-              {isError ? "—" : `${filtered.length} resultado${filtered.length === 1 ? "" : "s"}`}
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <p className="min-w-0 truncate text-sm text-muted-foreground">
+              {isError
+                ? "—"
+                : apptsLoading && !appts
+                  ? "Carregando..."
+                  : `${filtered.length} resultado${filtered.length === 1 ? "" : "s"} · ${periodLabel}`}
             </p>
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch("")}
-                className="min-h-[44px] px-2 text-sm font-medium text-accent hover:underline"
+                className="min-h-[44px] shrink-0 px-2 text-sm font-medium text-foreground hover:underline"
               >
                 Limpar busca
               </button>
@@ -447,8 +462,8 @@ function Page() {
           </div>
 
           {view === "calendar" ? (
-            // Sem Reveal: grade alta abaixo da dobra armava opacity-0 +
-            // transição de 700ms a cada troca para o calendário.
+            // Sem Reveal/animação de entrada: grade alta abaixo da dobra
+            // armava opacity-0 + transição de 700ms a cada troca.
             <WeekCalendar
               proId={pro.id}
               status={status}
@@ -456,87 +471,79 @@ function Page() {
               timeZone={timeZone}
               onSelect={setDetail}
             />
+          ) : apptsLoading && !appts ? (
+            <ApptsListSkeleton />
           ) : filtered.length === 0 ? (
-            <Reveal delay={140}>
-              <div className="card-elevated p-10 sm:p-14 text-center">
-                <span className="ui-icon-bubble mx-auto grid h-14 w-14 place-items-center rounded-2xl mb-4">
-                  <CalendarClock className="h-7 w-7" />
-                </span>
-                <p className="text-lg font-bold">
-                  {isError ? "Erro ao carregar agendamentos" : "Nenhum agendamento encontrado"}
-                </p>
-                <p className="text-sm text-muted-foreground mt-1 max-w-sm mx-auto">
-                  {isError
-                    ? "Não foi possível consultar seus agendamentos. Tente novamente."
-                    : search || status !== "all"
-                      ? "Ajuste os filtros para ver mais resultados."
-                      : "Você ainda não tem agendamentos. Crie o primeiro em poucos segundos."}
-                </p>
-                <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-2">
-                  {search || status !== "all" ? (
+            <EmptyState
+              icon={CalendarClock}
+              title={isError ? "Erro ao carregar agendamentos" : "Nenhum agendamento encontrado"}
+              description={
+                isError
+                  ? "Não foi possível consultar seus agendamentos. Tente novamente."
+                  : search || status !== "all"
+                    ? "Nenhum resultado para a busca e os filtros atuais. Ajuste os filtros para ver mais."
+                    : "Você ainda não tem agendamentos neste período. Crie o primeiro em poucos segundos."
+              }
+              variant={isError ? "error" : "default"}
+              className="rounded-3xl"
+              action={
+                search || status !== "all" ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearch("");
+                      setStatus("all");
+                    }}
+                    className="btn-outline-brand inline-flex items-center gap-1 !rounded-full text-sm"
+                  >
+                    <X className="h-4 w-4" /> Limpar filtros
+                  </button>
+                ) : (
+                  <div className="flex flex-col items-center justify-center gap-2 sm:flex-row">
                     <button
-                      onClick={() => {
-                        setSearch("");
-                        setStatus("all");
-                      }}
-                      className="btn-outline-brand inline-flex items-center gap-1 text-sm"
+                      type="button"
+                      onClick={() => setCreating(true)}
+                      className="btn-brand inline-flex items-center gap-2 !rounded-full"
                     >
-                      <X className="h-4 w-4" /> Limpar filtros
+                      <Plus className="h-4 w-4" /> Criar agendamento
                     </button>
-                  ) : (
-                    <>
-                      <button
-                        onClick={() => setCreating(true)}
-                        className="btn-brand inline-flex items-center gap-2"
-                      >
-                        <Plus className="h-4 w-4" /> Criar agendamento
-                      </button>
-                      <button
-                        onClick={() => {
-                          void refetch();
-                          void qc.invalidateQueries({ queryKey: ["appointments"] });
-                          void qc.invalidateQueries({ queryKey: ["appt-calendar-week"] });
-                          void qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
-                        }}
-                        disabled={isFetching}
-                        className="btn-outline-brand inline-flex items-center gap-1 text-sm"
-                      >
-                        <RefreshCw className="h-4 w-4" /> Atualizar
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-            </Reveal>
-          ) : view === "list" ? (
-            <Reveal delay={140}>
-              <ApptsTable
-                appts={filtered}
-                businessName={pro.business_name}
-                timeZone={timeZone}
-                msgConfirmed={pro.msg_confirmed}
-                msgCancelled={pro.msg_cancelled}
-                onUpdateById={(id, s) => update.mutate({ id, status: s })}
-                onDetail={setDetail}
-              />
-            </Reveal>
-          ) : (
-            <Reveal delay={140}>
-              <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
-                {filtered.map((a, i) => (
-                  <div key={a.id} className="ui-stagger" style={{ ["--i" as string]: i }}>
-                    <ApptCard
-                      a={a}
-                      businessName={pro.business_name}
-                      msgConfirmed={pro.msg_confirmed}
-                      msgCancelled={pro.msg_cancelled}
-                      onUpdate={(s) => update.mutate({ id: a.id, status: s })}
-                      onDetail={() => setDetail(a)}
-                    />
+                    <button
+                      type="button"
+                      onClick={refresh}
+                      disabled={isFetching}
+                      className="btn-outline-brand inline-flex items-center gap-1 !rounded-full text-sm"
+                    >
+                      <RefreshCw className="h-4 w-4" /> Atualizar
+                    </button>
                   </div>
-                ))}
-              </div>
-            </Reveal>
+                )
+              }
+            />
+          ) : view === "list" ? (
+            <ApptsList
+              appts={filtered}
+              businessName={pro.business_name}
+              timeZone={timeZone}
+              msgConfirmed={pro.msg_confirmed}
+              msgCancelled={pro.msg_cancelled}
+              onUpdateById={(id, st) => update.mutate({ id, status: st })}
+              onDetail={setDetail}
+            />
+          ) : (
+            <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {filtered.map((a) => (
+                <ApptCard
+                  key={a.id}
+                  a={a}
+                  businessName={pro.business_name}
+                  timeZone={timeZone}
+                  msgConfirmed={pro.msg_confirmed}
+                  msgCancelled={pro.msg_cancelled}
+                  onUpdate={(st) => update.mutate({ id: a.id, status: st })}
+                  onDetail={() => setDetail(a)}
+                />
+              ))}
+            </div>
           )}
 
           {creating && (
@@ -559,8 +566,8 @@ function Page() {
               msgConfirmed={pro.msg_confirmed}
               msgCancelled={pro.msg_cancelled}
               onClose={() => setDetail(null)}
-              onUpdate={(s) => {
-                update.mutate({ id: detail.id, status: s });
+              onUpdate={(st) => {
+                update.mutate({ id: detail.id, status: st });
                 setDetail(null);
               }}
               onSaveNotes={(notes) => {
@@ -575,7 +582,49 @@ function Page() {
   );
 }
 
-function ApptsTable({
+function AgendamentosSkeleton() {
+  return (
+    <div role="status" aria-label="Carregando agendamentos" className="min-w-0">
+      <div className="mb-3 flex justify-end gap-2 lg:mb-4">
+        <div className="skeleton h-11 w-11 rounded-full" />
+        <div className="skeleton h-11 w-44 rounded-full" />
+      </div>
+      <div className="mb-3 grid grid-cols-2 gap-3 lg:mb-4 lg:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="stat-card min-w-0 rounded-3xl p-4 sm:p-5">
+            <div className="skeleton h-4 w-20" />
+            <div className="skeleton mt-2 h-7 w-16 sm:h-8" />
+            <div className="skeleton mt-2 h-3 w-24" />
+          </div>
+        ))}
+      </div>
+      <div className="stat-card mb-3 min-w-0 rounded-3xl p-3 sm:p-4 lg:mb-4">
+        <div className="skeleton h-11 w-full rounded-full sm:max-w-md" />
+        <div className="skeleton mt-3 h-11 w-full rounded-full" />
+      </div>
+      <ApptsListSkeleton />
+    </div>
+  );
+}
+
+function ApptsListSkeleton() {
+  return (
+    <div className="stat-card min-w-0 rounded-3xl p-3 sm:p-4" aria-hidden="true">
+      {Array.from({ length: 4 }).map((_, i) => (
+        <div key={i} className="flex items-center gap-3 py-3">
+          <div className="skeleton h-10 w-10 shrink-0 rounded-full" />
+          <div className="min-w-0 flex-1">
+            <div className="skeleton h-4 w-36 max-w-full" />
+            <div className="skeleton mt-2 h-3 w-48 max-w-full" />
+          </div>
+          <div className="skeleton h-6 w-16 shrink-0 rounded-full" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ApptsList({
   appts,
   businessName,
   timeZone,
@@ -592,139 +641,73 @@ function ApptsTable({
   onUpdateById: (id: string, s: Appt["status"]) => void;
   onDetail: (a: Appt) => void;
 }) {
+  // Agrupamento por dia no fuso do estabelecimento, uma passagem só.
+  const groups = useMemo(() => {
+    const todayKey = zonedTodayKey(timeZone);
+    const [y, m, d] = todayKey.split("-").map(Number);
+    const tomorrowKey = zonedDateKey(
+      new Date(zonedDayBounds(y, m, d, timeZone).end.getTime() + 12 * 3600000),
+      timeZone,
+    );
+    const byDay = new Map<string, Appt[]>();
+    for (const a of appts) {
+      const key = zonedDateKey(new Date(a.starts_at), timeZone);
+      const list = byDay.get(key);
+      if (list) list.push(a);
+      else byDay.set(key, [a]);
+    }
+    return [...byDay.entries()].map(([key, items]) => ({
+      key,
+      items,
+      label:
+        key === todayKey
+          ? "Hoje"
+          : key === tomorrowKey
+            ? "Amanhã"
+            : formatLongDate(new Date(items[0].starts_at), timeZone),
+    }));
+  }, [appts, timeZone]);
+
   return (
-    <CardTable tableClassName="min-w-[760px]">
-      <thead className="bg-muted/50 [&_tr]:border-b [&_tr]:border-border/60">
-        <tr>
-          <DataTableHead>Cliente</DataTableHead>
-          <DataTableHead>Serviço</DataTableHead>
-          <DataTableHead>Data</DataTableHead>
-          <DataTableHead>Valor</DataTableHead>
-          <DataTableHead>Status</DataTableHead>
-          <DataTableHead className="text-right">Ações</DataTableHead>
-        </tr>
-      </thead>
-      <tbody>
-        {appts.map((a, i) => (
-          <DataTableRow
-            key={a.id}
-            className="ui-stagger-fade"
-            style={{ ["--i" as string]: i, borderLeft: `2px solid ${ROW_BORDER[a.status]}` }}
-          >
-            <DataTableCell>
-              <button
-                type="button"
-                onClick={() => onDetail(a)}
-                className="flex items-center gap-2.5 min-w-0 text-left rounded-lg -m-1 p-1 hover:bg-accent/10 transition-colors cursor-pointer"
-                title="Ver detalhes"
-              >
-                <span className="ui-icon-bubble h-9 w-9 shrink-0 grid place-items-center rounded-full text-sm font-bold">
-                  {a.client_name ? a.client_name.charAt(0).toUpperCase() : "?"}
-                </span>
-                <span className="min-w-0">
-                  <span className="block font-semibold truncate max-w-[160px] hover:text-accent transition-colors">
-                    {a.client_name}
-                  </span>
-                  <span className="block text-xs text-muted-foreground truncate max-w-[160px]">
-                    {displayPhoneBR(a.client_phone)}
-                    {a.client_email ? ` · ${a.client_email}` : ""}
-                  </span>
-                </span>
-              </button>
-            </DataTableCell>
-            <DataTableCell>
-              <p className="font-medium truncate max-w-[200px]">{a.service_snapshot_name}</p>
-            </DataTableCell>
-            <DataTableCell className="whitespace-nowrap">
-              <div className="flex items-center gap-1.5">
-                <div>
-                  <p className="font-medium capitalize">
-                    {new Date(a.starts_at).toLocaleDateString("pt-BR", {
-                      weekday: "short",
-                      day: "2-digit",
-                      month: "short",
-                    })}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {formatTime(new Date(a.starts_at), timeZone)}
-                  </p>
-                </div>
-                {a.notes && (
-                  <StickyNote
-                    className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                )}
-              </div>
-            </DataTableCell>
-            <DataTableCell className="whitespace-nowrap">
-              <p className="font-black tracking-tight" style={{ color: "var(--brand)" }}>
-                {formatBRL(a.service_snapshot_price_cents)}
-              </p>
-            </DataTableCell>
-            <DataTableCell>
-              <StatusBadge status={a.status} />
-            </DataTableCell>
-            <DataTableCell>
-              <div className="flex items-center gap-1 justify-end">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const msg = whatsAppMsg(a, businessName, a.status, msgConfirmed, msgCancelled);
-                    window.open(
-                      `${whatsAppUrl(a.client_phone)}${msg ? `?text=${encodeURIComponent(msg)}` : ""}`,
-                      "_blank",
-                    );
-                  }}
-                  aria-label={`Enviar mensagem para ${a.client_name}`}
-                  className="inline-flex items-center gap-1.5 rounded-lg min-h-[44px] px-2.5 text-sm font-medium text-accent hover:bg-accent/10 transition-colors"
-                >
-                  <MessageSquare className="h-4 w-4" />
-                  Mensagem
-                </button>
-                {(() => {
-                  const starts = new Date(a.starts_at).getTime();
-                  const confirmed = a.status === "confirmed";
-                  return (
-                    <>
-                      {confirmed && starts <= Date.now() && (
-                        <button
-                          type="button"
-                          onClick={() => onUpdateById(a.id, "completed")}
-                          aria-label={`Concluir agendamento de ${a.client_name}`}
-                          className="grid min-h-[44px] min-w-[44px] place-items-center rounded-lg text-success hover:bg-success/10 transition-colors"
-                        >
-                          <CheckCheck className="h-4 w-4" />
-                        </button>
-                      )}
-                      {confirmed && starts > Date.now() && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (confirm("Cancelar este agendamento?"))
-                              onUpdateById(a.id, "cancelled");
-                          }}
-                          aria-label={`Cancelar agendamento de ${a.client_name}`}
-                          className="grid min-h-[44px] min-w-[44px] place-items-center rounded-lg text-destructive hover:bg-destructive/10 transition-colors"
-                        >
-                          <X className="h-4 w-4" />
-                        </button>
-                      )}
-                    </>
-                  );
-                })()}
-              </div>
-            </DataTableCell>
-          </DataTableRow>
-        ))}
-      </tbody>
-    </CardTable>
+    <div className="min-w-0 space-y-3 lg:space-y-4">
+      {groups.map((group) => (
+        <section
+          key={group.key}
+          aria-label={`Agendamentos de ${group.label}`}
+          className="stat-card min-w-0 overflow-hidden rounded-3xl"
+        >
+          <header className="flex items-center justify-between gap-3 px-3 pb-1 pt-3 sm:px-4 sm:pt-4">
+            <h2 className="min-w-0 truncate text-sm font-semibold capitalize text-foreground">
+              {group.label}
+            </h2>
+            <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold tabular-nums text-muted-foreground">
+              {group.items.length} {group.items.length === 1 ? "horário" : "horários"}
+            </span>
+          </header>
+          <ul className="divide-y divide-border">
+            {group.items.map((a) => (
+              <ApptRow
+                key={a.id}
+                a={a}
+                businessName={businessName}
+                timeZone={timeZone}
+                msgConfirmed={msgConfirmed}
+                msgCancelled={msgCancelled}
+                onUpdate={(st) => onUpdateById(a.id, st)}
+                onDetail={() => onDetail(a)}
+              />
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }
 
-function ApptCard({
+function ApptRow({
   a,
   businessName,
+  timeZone,
   msgConfirmed,
   msgCancelled,
   onUpdate,
@@ -732,6 +715,123 @@ function ApptCard({
 }: {
   a: Appt;
   businessName: string;
+  timeZone?: string | null;
+  msgConfirmed: string | null;
+  msgCancelled: string | null;
+  onUpdate: (s: Appt["status"]) => void;
+  onDetail: () => void;
+}) {
+  const starts = new Date(a.starts_at).getTime();
+  const confirmed = a.status === "confirmed";
+  return (
+    <li
+      className={cn(
+        "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 sm:flex-nowrap sm:px-4",
+        a.status === "cancelled" && "opacity-70",
+      )}
+    >
+      <button
+        type="button"
+        onClick={onDetail}
+        title="Ver detalhes"
+        className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 rounded-2xl text-left transition-colors duration-150 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span
+          aria-hidden="true"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-muted text-sm font-bold text-foreground"
+        >
+          {a.client_name ? a.client_name.charAt(0).toUpperCase() : "?"}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="truncate text-sm font-semibold text-foreground">{a.client_name}</span>
+            {a.notes && (
+              <StickyNote
+                className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                aria-label="Tem observação"
+              />
+            )}
+          </span>
+          <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+            {a.service_snapshot_name}
+            {a.client_phone ? ` · ${displayPhoneBR(a.client_phone)}` : ""}
+          </span>
+          <span className="mt-1.5 block sm:hidden">
+            <StatusBadge status={a.status} />
+          </span>
+        </span>
+      </button>
+
+      <div className="flex shrink-0 flex-col items-end gap-1">
+        <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold tabular-nums text-foreground">
+          {formatTime(new Date(a.starts_at), timeZone)}
+        </span>
+        <span className="text-sm font-semibold tabular-nums text-foreground">
+          {formatBRL(a.service_snapshot_price_cents)}
+        </span>
+      </div>
+
+      <span className="hidden shrink-0 sm:block">
+        <StatusBadge status={a.status} />
+      </span>
+
+      <div className="flex w-full shrink-0 items-center justify-end gap-1 sm:w-auto">
+        <button
+          type="button"
+          onClick={() => {
+            const msg = whatsAppMsg(a, businessName, a.status, msgConfirmed, msgCancelled);
+            window.open(
+              `${whatsAppUrl(a.client_phone)}${msg ? `?text=${encodeURIComponent(msg)}` : ""}`,
+              "_blank",
+            );
+          }}
+          aria-label={`Enviar mensagem para ${a.client_name}`}
+          title="Mensagem"
+          className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <MessageSquare className="h-4 w-4" />
+        </button>
+        {confirmed && starts <= Date.now() && (
+          <button
+            type="button"
+            onClick={() => onUpdate("completed")}
+            aria-label={`Concluir agendamento de ${a.client_name}`}
+            title="Concluir"
+            className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <CheckCheck className="h-4 w-4" />
+          </button>
+        )}
+        {confirmed && starts > Date.now() && (
+          <button
+            type="button"
+            onClick={() => {
+              if (confirm("Cancelar este agendamento?")) onUpdate("cancelled");
+            }}
+            aria-label={`Cancelar agendamento de ${a.client_name}`}
+            title="Cancelar"
+            className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function ApptCard({
+  a,
+  businessName,
+  timeZone,
+  msgConfirmed,
+  msgCancelled,
+  onUpdate,
+  onDetail,
+}: {
+  a: Appt;
+  businessName: string;
+  timeZone?: string | null;
   msgConfirmed: string | null;
   msgCancelled: string | null;
   onUpdate: (s: Appt["status"]) => void;
@@ -740,48 +840,67 @@ function ApptCard({
   return (
     <div
       className={cn(
-        "card-elevated p-3 sm:p-4 flex flex-col gap-1.5",
-        a.status === "completed" && "border-success/25 bg-success/[0.03]",
-        a.status === "cancelled" && "opacity-75",
+        "stat-card flex min-w-0 flex-col gap-2 rounded-3xl p-4",
+        a.status === "cancelled" && "opacity-70",
       )}
     >
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex min-w-0 items-start gap-3">
+        <span
+          aria-hidden="true"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-muted text-sm font-bold text-foreground"
+        >
+          {a.client_name ? a.client_name.charAt(0).toUpperCase() : "?"}
+        </span>
         <button
           type="button"
           onClick={onDetail}
-          className="font-semibold truncate text-sm sm:text-base text-left hover:text-accent transition-colors cursor-pointer"
           title="Ver detalhes"
+          className="min-w-0 flex-1 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {a.client_name}
+          <span className="block truncate text-sm font-semibold text-foreground sm:text-base">
+            {a.client_name}
+          </span>
+          <span className="mt-0.5 block truncate text-xs text-muted-foreground sm:text-sm">
+            {a.service_snapshot_name}
+          </span>
         </button>
         <StatusBadge status={a.status} />
       </div>
-      <p className="text-xs sm:text-sm text-muted-foreground truncate">{a.service_snapshot_name}</p>
-      <p className="text-sm sm:text-base font-medium">
-        {formatBRL(a.service_snapshot_price_cents)}
-      </p>
-      <p className="text-xs text-muted-foreground inline-flex items-center gap-1">
-        <CalendarClock className="h-3 w-3 shrink-0" />{" "}
-        {new Date(a.starts_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
-      </p>
-      <p className="text-xs text-muted-foreground inline-flex items-center gap-1 truncate">
+
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold tabular-nums text-foreground">
+          {new Date(a.starts_at).toLocaleDateString("pt-BR", {
+            weekday: "short",
+            day: "2-digit",
+            month: "short",
+          })}{" "}
+          · {formatTime(new Date(a.starts_at), timeZone)}
+        </span>
+        <span className="text-sm font-semibold tabular-nums text-foreground">
+          {formatBRL(a.service_snapshot_price_cents)}
+        </span>
+      </div>
+
+      <p className="inline-flex min-w-0 items-center gap-1 truncate text-xs text-muted-foreground">
         <Phone className="h-3 w-3 shrink-0" /> {displayPhoneBR(a.client_phone)}
       </p>
       {a.client_email && (
-        <p className="text-xs text-muted-foreground inline-flex items-center gap-1 truncate">
+        <p className="inline-flex min-w-0 items-center gap-1 truncate text-xs text-muted-foreground">
           <Mail className="h-3 w-3 shrink-0" /> {a.client_email}
         </p>
       )}
       {a.notes && (
         <p
-          className="text-xs text-muted-foreground inline-flex items-center gap-1 truncate"
+          className="inline-flex min-w-0 items-center gap-1 truncate text-xs text-muted-foreground"
           title={a.notes}
         >
           <StickyNote className="h-3 w-3 shrink-0" /> {a.notes}
         </p>
       )}
-      <div className="flex flex-wrap gap-2 mt-1 sm:mt-auto sm:pt-2">
+
+      <div className="mt-auto flex flex-wrap gap-2 pt-2">
         <button
+          type="button"
           onClick={() => {
             const msg = whatsAppMsg(a, businessName, a.status, msgConfirmed, msgCancelled);
             window.open(
@@ -789,11 +908,11 @@ function ApptCard({
               "_blank",
             );
           }}
-          className="btn-outline-brand inline-flex items-center gap-1 !py-2 text-sm flex-1 justify-center"
+          className="btn-outline-brand inline-flex flex-1 items-center justify-center gap-1 !rounded-full text-sm"
           title="Mensagem"
         >
           <MessageSquare className="h-4 w-4 shrink-0" />
-          <span className="max-sm:sr-only"> Mensagem</span>
+          <span className="max-sm:sr-only">Mensagem</span>
         </button>
         {a.status === "confirmed" && <Actions onUpdate={onUpdate} />}
       </div>
@@ -803,22 +922,24 @@ function ApptCard({
 
 function Actions({ onUpdate }: { onUpdate: (s: Appt["status"]) => void }) {
   return (
-    <div className="flex gap-2 shrink-0">
+    <div className="flex shrink-0 gap-2">
       <button
+        type="button"
         onClick={() => onUpdate("completed")}
-        className="btn-outline-brand inline-flex items-center gap-1 !py-2 text-sm"
+        className="btn-outline-brand inline-flex items-center gap-1 !rounded-full text-sm"
       >
         <CheckCheck className="h-4 w-4" />
-        <span className="max-sm:sr-only"> Concluir</span>
+        <span className="max-sm:sr-only">Concluir</span>
       </button>
       <button
+        type="button"
         onClick={() => {
           if (confirm("Cancelar este agendamento?")) onUpdate("cancelled");
         }}
-        className="btn-outline-brand inline-flex items-center gap-1 !py-2 text-sm text-destructive"
+        className="btn-outline-brand inline-flex items-center gap-1 !rounded-full text-sm text-destructive"
       >
         <X className="h-4 w-4" />
-        <span className="max-sm:sr-only"> Cancelar</span>
+        <span className="max-sm:sr-only">Cancelar</span>
       </button>
     </div>
   );
@@ -981,7 +1102,7 @@ function NewAppointmentForm({
 
   const summaryCard =
     selectedServices.length > 0 ? (
-      <div className="ui-card p-4 sm:p-5 space-y-3">
+      <div className="stat-card min-w-0 rounded-3xl p-4 sm:p-5 space-y-3">
         <div className="space-y-2">
           {selectedServices.map((s) => (
             <UISummaryRow
@@ -1006,7 +1127,7 @@ function NewAppointmentForm({
           <span className="text-sm font-semibold text-muted-foreground">
             Total · {totalDuration} min
           </span>
-          <span className="text-2xl font-black tracking-tight" style={{ color: "var(--brand)" }}>
+          <span className="text-2xl font-bold tracking-tight tabular-nums text-foreground">
             {formatBRL(totalPrice)}
           </span>
         </div>
@@ -1069,7 +1190,7 @@ function NewAppointmentForm({
         <div className="flex items-center gap-3 min-w-0">
           <UIIconBubble icon={CalendarPlus} />
           <div className="min-w-0">
-            <h2 className="text-xl font-black tracking-tight text-foreground">Novo agendamento</h2>
+            <h2 className="text-xl font-bold tracking-tight text-foreground">Novo agendamento</h2>
             <p className="text-sm text-muted-foreground">Marque um horário para um cliente.</p>
           </div>
         </div>
@@ -1097,10 +1218,10 @@ function NewAppointmentForm({
                     }}
                     aria-pressed={isSelected}
                     className={cn(
-                      "flex items-center justify-between gap-3 rounded-xl border p-3 text-left transition-all min-h-[56px]",
+                      "flex min-w-0 items-center justify-between gap-3 rounded-2xl border p-3 text-left transition-colors duration-150 min-h-[56px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       isSelected
-                        ? "border-accent bg-accent/10 ring-1 ring-inset ring-accent"
-                        : "border-border hover:border-accent/50 hover:bg-muted/40",
+                        ? "border-medal bg-medal/[0.06] ring-1 ring-inset ring-medal"
+                        : "border-border bg-card hover:bg-muted/60",
                     )}
                   >
                     <span className="min-w-0">
@@ -1113,7 +1234,7 @@ function NewAppointmentForm({
                       className={cn(
                         "grid h-6 w-6 shrink-0 place-items-center rounded-full border transition-colors",
                         isSelected
-                          ? "border-accent bg-accent text-accent-foreground"
+                          ? "border-medal bg-medal text-medal-foreground"
                           : "border-border text-transparent",
                       )}
                       aria-hidden="true"
@@ -1126,7 +1247,7 @@ function NewAppointmentForm({
             </div>
             {!servicesLoading && (services ?? []).length === 0 && (
               <UINotice icon={Info} title="Nenhum serviço ativo">
-                Crie um serviço na aba Serviços para poder agendar.
+                Crie um serviço no Catálogo para poder agendar.
               </UINotice>
             )}
           </section>
@@ -1156,7 +1277,7 @@ function NewAppointmentForm({
           <section className="space-y-3">
             <SectionLabel>Cliente</SectionLabel>
             <div
-              className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-muted"
+              className="grid grid-cols-2 gap-1 rounded-full border border-border bg-card p-1"
               role="group"
               aria-label="Tipo de cliente"
             >
@@ -1167,9 +1288,9 @@ function NewAppointmentForm({
                   setClientKey("");
                 }}
                 className={cn(
-                  "min-h-[44px] rounded-lg text-sm font-semibold transition-all",
+                  "min-h-[44px] rounded-full text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   clientMode === "new"
-                    ? "bg-card text-foreground shadow-sm"
+                    ? "bg-medal text-medal-foreground"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -1179,9 +1300,9 @@ function NewAppointmentForm({
                 type="button"
                 onClick={() => setClientMode("existing")}
                 className={cn(
-                  "min-h-[44px] rounded-lg text-sm font-semibold transition-all",
+                  "min-h-[44px] rounded-full text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   clientMode === "existing"
-                    ? "bg-card text-foreground shadow-sm"
+                    ? "bg-medal text-medal-foreground"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -1217,8 +1338,8 @@ function NewAppointmentForm({
                   </select>
                 </span>
                 {selectedClient && (
-                  <div className="flex items-center gap-3 p-2.5 rounded-xl border border-border bg-muted/50">
-                    <span className="ui-icon-bubble h-9 w-9 grid place-items-center rounded-full shrink-0 font-bold text-sm">
+                  <div className="flex min-w-0 items-center gap-3 rounded-2xl border border-border bg-muted/50 p-2.5">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-muted text-sm font-bold text-foreground">
                       {selectedClient.name ? selectedClient.name.charAt(0).toUpperCase() : "?"}
                     </span>
                     <div className="min-w-0 flex-1">
@@ -1311,10 +1432,20 @@ function NewAppointmentForm({
 
       <footer className="mt-5 sticky bottom-0 -mx-5 sm:-mx-6 px-5 sm:px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-background border-t border-border shrink-0">
         <div className="flex gap-3">
-          <UIButton type="button" variant="outline" className="flex-1" onClick={onClose}>
+          <UIButton
+            type="button"
+            variant="outline"
+            className="flex-1 !rounded-full"
+            onClick={onClose}
+          >
             Cancelar
           </UIButton>
-          <UIButton type="submit" className="flex-[1.6]" icon={CalendarPlus} disabled={saving}>
+          <UIButton
+            type="submit"
+            className="flex-[1.6] !rounded-full"
+            icon={CalendarPlus}
+            disabled={saving}
+          >
             {saving ? "Salvando..." : "Confirmar"}
           </UIButton>
         </div>
@@ -1453,11 +1584,11 @@ function AvailabilityPicker({
         <div className="skeleton h-40" />
       ) : !proAvail || proAvail.length === 0 ? (
         <UINotice icon={Info} title="Sem horários de funcionamento">
-          Defina os horários na aba Serviços → Horários para poder agendar.
+          Defina os horários em Disponibilidade para poder agendar.
         </UINotice>
       ) : (
         <>
-          <div className="card-elevated p-4">
+          <div className="stat-card min-w-0 rounded-3xl p-3 sm:p-4">
             <div className="flex items-center justify-between mb-3">
               <button
                 type="button"
@@ -1468,7 +1599,7 @@ function AvailabilityPicker({
                 }}
                 disabled={!canGoPrev}
                 aria-label="Mês anterior"
-                className="p-2 min-h-[44px] min-w-[44px] grid place-items-center rounded-md hover:bg-muted disabled:opacity-40"
+                className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -1483,7 +1614,7 @@ function AvailabilityPicker({
                   setMonthStart(d);
                 }}
                 aria-label="Próximo mês"
-                className="p-2 min-h-[44px] min-w-[44px] grid place-items-center rounded-md hover:bg-muted"
+                className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -1511,7 +1642,7 @@ function AvailabilityPicker({
                     }}
                     data-selected={selected || undefined}
                     data-today={isToday || undefined}
-                    className="h-11 w-full rounded-lg text-sm font-medium disabled:opacity-30 disabled:cursor-not-allowed hover:bg-accent/10 hover:text-accent transition-colors data-[today]:ring-1 data-[today]:ring-accent/40 data-[selected]:!bg-accent data-[selected]:!text-accent-foreground data-[selected]:ring-0"
+                    className="h-11 w-full min-w-0 rounded-full text-sm font-medium tabular-nums text-foreground transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-30 data-[today]:ring-1 data-[today]:ring-border data-[selected]:!bg-medal data-[selected]:!text-medal-foreground data-[selected]:ring-0"
                   >
                     {d.getDate()}
                   </button>
@@ -1566,7 +1697,7 @@ function AvailabilityPicker({
                               onPick(s);
                             }}
                             data-selected={selectedSlot?.getTime() === s.getTime()}
-                            className="chip"
+                            className="chip min-w-0 !rounded-full tabular-nums data-[selected=true]:!border-medal data-[selected=true]:!bg-medal data-[selected=true]:!text-medal-foreground"
                           >
                             {formatTime(s, timeZone)}
                           </button>

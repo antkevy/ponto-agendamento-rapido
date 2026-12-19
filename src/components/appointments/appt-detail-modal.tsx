@@ -13,7 +13,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { formatBRL, formatLongDate, formatTime } from "@/lib/booking";
 import { displayPhoneBR } from "@/lib/phone";
-import { Modal } from "@/routes/app.servicos";
+import { Modal } from "@/components/modal";
 import { UITextarea, UINotice } from "@/components/ui-kit";
 import { ROW_BORDER, type Appt } from "./types";
 import { StatusBadge } from "./status-badge";
@@ -46,7 +46,7 @@ function InfoRow({
       {href ? (
         <a
           href={href}
-          className="flex items-center gap-2.5 min-w-0 text-accent hover:underline underline-offset-2"
+          className="flex min-w-0 items-center gap-2.5 rounded-xl text-foreground hover:underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {content}
         </a>
@@ -96,18 +96,18 @@ export function ApptDetailModal({
           <button
             onClick={onClose}
             aria-label="Fechar"
-            className="p-1.5 -m-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            className="-m-1 grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         <div className="flex items-center gap-4">
-          <span className="ui-icon-bubble h-14 w-14 sm:h-16 sm:w-16 shrink-0 grid place-items-center rounded-2xl text-xl sm:text-2xl font-black">
+          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-muted text-xl font-bold text-foreground sm:h-16 sm:w-16 sm:text-2xl">
             {initials || a.client_name.charAt(0).toUpperCase()}
           </span>
           <div className="min-w-0">
-            <h3 className="text-xl sm:text-2xl font-black tracking-tight leading-tight truncate">
+            <h3 className="truncate text-xl font-bold leading-tight tracking-tight text-foreground sm:text-2xl">
               {a.client_name}
             </h3>
             <div className="mt-1.5">
@@ -116,7 +116,7 @@ export function ApptDetailModal({
           </div>
         </div>
 
-        <div className="relative overflow-hidden rounded-2xl border border-border bg-muted/40">
+        <div className="relative min-w-0 overflow-hidden rounded-3xl border border-border bg-card">
           <span
             aria-hidden="true"
             className="absolute inset-y-0 left-0 w-1"
@@ -124,7 +124,7 @@ export function ApptDetailModal({
           />
           <div className="p-4 sm:p-5 space-y-4">
             <div className="flex items-start gap-3">
-              <span className="ui-icon-bubble h-10 w-10 shrink-0 grid place-items-center rounded-xl">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
                 <Tag className="h-5 w-5" />
               </span>
               <span className="min-w-0 flex-1">
@@ -137,10 +137,7 @@ export function ApptDetailModal({
                 <span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                   Valor
                 </span>
-                <span
-                  className="block text-xl font-black tracking-tight"
-                  style={{ color: "var(--brand)" }}
-                >
+                <span className="block text-xl font-bold tracking-tight tabular-nums text-foreground">
                   {formatBRL(a.service_snapshot_price_cents)}
                 </span>
               </span>
@@ -187,7 +184,7 @@ export function ApptDetailModal({
             <button
               type="button"
               onClick={() => onSaveNotes(notesDraft.trim() || null)}
-              className="btn-brand w-full inline-flex items-center justify-center gap-2"
+              className="btn-brand inline-flex w-full items-center justify-center gap-2 !rounded-full"
             >
               <CheckCheck className="h-4 w-4 shrink-0" /> Salvar observações
             </button>
@@ -208,7 +205,7 @@ export function ApptDetailModal({
                 "_blank",
               );
             }}
-            className="btn-brand w-full inline-flex items-center justify-center gap-2"
+            className="btn-brand inline-flex w-full items-center justify-center gap-2 !rounded-full"
           >
             <MessageSquare className="h-5 w-5 shrink-0" />
             Enviar mensagem no WhatsApp
@@ -217,7 +214,7 @@ export function ApptDetailModal({
             <div className="grid grid-cols-2 gap-2">
               <button
                 onClick={() => onUpdate("completed")}
-                className="btn-outline-brand inline-flex items-center justify-center gap-2 !text-success"
+                className="btn-outline-brand inline-flex items-center justify-center gap-2 !rounded-full"
               >
                 <CheckCheck className="h-5 w-5 shrink-0" />
                 Concluir
@@ -226,7 +223,7 @@ export function ApptDetailModal({
                 onClick={() => {
                   if (confirm("Cancelar este agendamento?")) onUpdate("cancelled");
                 }}
-                className="btn-outline-brand inline-flex items-center justify-center gap-2 !text-destructive"
+                className="btn-outline-brand inline-flex items-center justify-center gap-2 !rounded-full text-destructive"
               >
                 <X className="h-5 w-5 shrink-0" />
                 Cancelar

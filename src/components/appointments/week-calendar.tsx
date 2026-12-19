@@ -105,7 +105,7 @@ const CalendarEvent = memo(function CalendarEvent({
       onClick={() => onSelect(a)}
       aria-label={`${a.client_name} · ${a.service_snapshot_name} · ${ev.timeLabel} · ${a.status}`}
       className={cn(
-        "absolute z-10 overflow-hidden rounded-md border-l-[3px] text-left hover:z-20",
+        "absolute z-10 overflow-hidden rounded-lg border-l-[3px] text-left hover:z-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         a.status === "cancelled" && "opacity-70",
       )}
       style={{
@@ -114,12 +114,12 @@ const CalendarEvent = memo(function CalendarEvent({
         width: ev.width,
         height: ev.heightPx,
         borderLeftColor: ev.color,
-        background: `color-mix(in srgb, ${ev.color} 12%, var(--card))`,
+        background: `color-mix(in srgb, ${ev.color} 10%, var(--card))`,
         contain: "layout paint style",
       }}
     >
       <span className="flex h-full flex-col justify-center gap-0.5 px-1.5">
-        <span className="truncate text-[10px] font-bold leading-tight text-foreground">
+        <span className="truncate text-[11px] font-semibold leading-tight tabular-nums text-foreground">
           {ev.timeLabel} · {a.client_name}
         </span>
         {ev.showService && (
@@ -278,10 +278,10 @@ function WeekCalendarInner({
   }, [weekDays]);
 
   const navBtn =
-    "min-h-[44px] min-w-[44px] grid place-items-center rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors";
+    "grid min-h-[44px] min-w-[44px] place-items-center rounded-full border border-border bg-card text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
   return (
-    <div className="card-elevated p-3 sm:p-4 overflow-hidden">
+    <div className="stat-card min-w-0 max-w-full overflow-hidden rounded-3xl p-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div className="flex items-center gap-1.5">
           <button
@@ -299,7 +299,7 @@ function WeekCalendarInner({
           <button
             type="button"
             onClick={() => setWeekStart(calStartOfWeek(new Date()))}
-            className="btn-outline-brand inline-flex items-center !py-2 text-sm"
+            className="btn-outline-brand inline-flex min-h-[44px] items-center !rounded-full text-sm"
           >
             Hoje
           </button>
@@ -316,7 +316,9 @@ function WeekCalendarInner({
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>
-        <p className="text-sm font-bold text-foreground capitalize truncate">{weekRangeStr}</p>
+        <p className="min-w-0 truncate text-sm font-semibold capitalize text-foreground">
+          {weekRangeStr}
+        </p>
       </div>
 
       {isError ? (
@@ -324,8 +326,10 @@ function WeekCalendarInner({
           Não foi possível carregar a semana. Tente novamente.
         </div>
       ) : events.length === 0 ? (
-        <div className="py-10 text-center">
-          <CalendarRange className="h-8 w-8 mx-auto text-muted-foreground/50 mb-2" />
+        <div className="px-4 py-10 text-center">
+          <span className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-full bg-muted text-muted-foreground">
+            <CalendarRange className="h-5 w-5" strokeWidth={2} />
+          </span>
           <p className="text-sm font-semibold text-foreground">Nenhum agendamento nesta semana</p>
           <p className="text-xs text-muted-foreground mt-1">
             {search || status !== "all"
@@ -334,7 +338,7 @@ function WeekCalendarInner({
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto scrollbar-slim">
+        <div className="max-w-full overflow-x-auto overscroll-x-contain scrollbar-slim">
           <div className="min-w-[760px]">
             <div className="grid grid-cols-[64px_repeat(7,minmax(0,1fr))]">
               <div className="h-10" />
@@ -345,13 +349,13 @@ function WeekCalendarInner({
                     key={d.toISOString()}
                     className={cn(
                       "flex flex-col items-center justify-center gap-0.5 border-l border-border text-center",
-                      isToday && "bg-accent/[0.06]",
+                      isToday && "bg-muted/60",
                     )}
                   >
                     <span
                       className={cn(
                         "text-[11px] font-semibold uppercase tracking-wide",
-                        isToday ? "text-accent" : "text-muted-foreground",
+                        isToday ? "text-foreground" : "text-muted-foreground",
                       )}
                     >
                       {WEEKDAYS_PT_SHORT[weekdayInTimeZone(d, timeZone)]}
@@ -359,7 +363,7 @@ function WeekCalendarInner({
                     <span
                       className={cn(
                         "grid h-7 w-7 place-items-center rounded-full text-sm font-bold",
-                        isToday && "bg-accent text-accent-foreground shadow-sm",
+                        isToday && "bg-medal text-medal-foreground",
                       )}
                     >
                       {d.getDate()}
@@ -390,7 +394,10 @@ function WeekCalendarInner({
                 return (
                   <div
                     key={d.toISOString()}
-                    className={cn("relative border-l border-border", isToday && "bg-accent/[0.04]")}
+                    className={cn(
+                      "relative min-w-0 border-l border-border",
+                      isToday && "bg-muted/40",
+                    )}
                     style={{
                       // Linhas de hora via gradiente: remove 7×N spans do DOM.
                       backgroundImage:

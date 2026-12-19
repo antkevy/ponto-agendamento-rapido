@@ -74,7 +74,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-foreground/40 backdrop-blur-sm dark:bg-black/60 dark:backdrop-blur-md grid sm:place-items-center animate-fade-in-up"
+      className="fixed inset-0 z-50 grid bg-foreground/40 dark:bg-black/60 sm:place-items-center"
       onClick={onClose}
     >
       <div
@@ -86,7 +86,7 @@ export function Modal({
         className={cn(
           // Mobile: tela cheia com scroll interno. Desktop: limita à viewport
           // (menos as margens) para o grid centralizado nunca cortar o topo.
-          "bg-background w-full sm:rounded-2xl p-5 sm:p-6 h-[100dvh] sm:h-auto sm:max-h-[calc(100dvh-4rem)] sm:my-8 overflow-y-auto focus:outline-none",
+          "h-[100dvh] w-full min-w-0 overflow-y-auto bg-card p-5 text-card-foreground focus:outline-none sm:my-8 sm:h-auto sm:max-h-[calc(100dvh-4rem)] sm:rounded-3xl sm:border sm:border-border sm:p-6 sm:shadow-[var(--shadow-card)]",
           size === "md" && "sm:max-w-md",
           size === "lg" && "sm:max-w-xl",
           size === "xl" && "sm:max-w-3xl lg:max-w-4xl lg:h-[min(88vh,760px)] lg:overflow-hidden",
@@ -96,7 +96,7 @@ export function Modal({
       >
         {children}
         {!hideFooter && (
-          <button onClick={onClose} className="btn-outline-brand w-full mt-3">
+          <button onClick={onClose} className="btn-outline-brand mt-3 w-full !rounded-full">
             Cancelar
           </button>
         )}

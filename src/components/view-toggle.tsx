@@ -29,18 +29,20 @@ export function ViewToggle({
   const active = availableViews.includes(value) ? value : fallback;
 
   return (
-    <div className="inline-flex rounded-lg border border-border bg-background overflow-hidden">
-      {buttons.map((b, i) => (
+    <div className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)]">
+      {buttons.map((b) => (
         <button
           key={b.mode}
           type="button"
           onClick={() => onChange(b.mode)}
           aria-label={`Visualizar em ${b.label}`}
+          title={b.label}
           aria-pressed={active === b.mode}
           data-selected={active === b.mode || undefined}
-          className={`min-h-[44px] min-w-[44px] px-3 text-sm inline-flex items-center justify-center gap-1 text-muted-foreground data-[selected]:bg-secondary data-[selected]:text-foreground${i > 0 ? " border-l border-border" : ""}`}
+          className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-full px-2.5 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[selected]:bg-medal data-[selected]:text-medal-foreground data-[selected]:hover:text-medal-foreground sm:px-3"
         >
           {b.icon}
+          <span className="hidden min-[420px]:inline">{b.label}</span>
         </button>
       ))}
     </div>
