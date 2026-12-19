@@ -126,7 +126,11 @@ function Page() {
   // componentes, então o botão global antigo (que não salvava essas
   // abas) saiu e cada aba do formulário tem o seu.
   const saveButton = (
-    <button type="submit" disabled={save.isPending} className="btn-brand disabled:opacity-60">
+    <button
+      type="submit"
+      disabled={save.isPending}
+      className="btn-brand inline-flex min-h-[44px] items-center justify-center rounded-full px-6 disabled:opacity-60"
+    >
       {save.isPending ? "Salvando..." : "Salvar alterações"}
     </button>
   );
@@ -137,7 +141,11 @@ function Page() {
       description="Negócio: perfil, localização, mensagens, aparência e pagamentos. Conta: segurança."
     >
       {isLoading ? (
-        <div className="skeleton h-32" role="status" aria-label="Carregando configurações" />
+        <div role="status" aria-label="Carregando configurações" className="max-w-2xl space-y-3">
+          <div className="skeleton h-[104px] !rounded-3xl" aria-hidden />
+          <div className="skeleton h-[52px] w-full !rounded-full" aria-hidden />
+          <div className="skeleton h-72 !rounded-3xl" aria-hidden />
+        </div>
       ) : !pro ? (
         <OnboardingCard />
       ) : (
@@ -148,23 +156,19 @@ function Page() {
           }}
           className="max-w-2xl space-y-6"
         >
-          <div
-            className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-5 rounded-2xl text-white shadow-[0_20px_60px_-30px_oklch(0.55_0.18_250_/_0.4)]"
-            style={{
-              backgroundImage:
-                "linear-gradient(135deg, oklch(0.55 0.18 250) 0%, oklch(0.45 0.14 245) 100%)",
-            }}
-          >
+          <div className="flex min-w-0 flex-col gap-3 rounded-3xl bg-medal p-5 text-medal-foreground shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:justify-between sm:p-6">
             <div className="min-w-0">
-              <p className="text-xs opacity-80">Sua página pública</p>
-              <p className="font-mono text-sm break-all">/p/{form.slug || pro.slug}</p>
+              <p className="text-xs font-medium text-medal-foreground/80">Sua página pública</p>
+              <p className="mt-1 break-all font-mono text-sm font-semibold">
+                /p/{form.slug || pro.slug}
+              </p>
             </div>
-            <div className="flex gap-2 shrink-0">
+            <div className="flex shrink-0 flex-wrap gap-2">
               <a
                 href={`/p/${form.slug || pro.slug}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 bg-white text-[#0F172A] font-semibold rounded-full px-5 py-2.5 min-h-[44px] hover:bg-white/90 hover:text-[#0F172A] transition"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-medal-foreground px-5 py-2.5 text-sm font-semibold text-medal transition-opacity duration-150 hover:opacity-90"
               >
                 <ExternalLink className="h-4 w-4" /> Ver página
               </a>
@@ -176,7 +180,7 @@ function Page() {
                   );
                   toast.success("Link copiado!");
                 }}
-                className="inline-flex items-center gap-2 bg-white text-[#0F172A] font-semibold rounded-full px-5 py-2.5 min-h-[44px] hover:bg-white/90 hover:text-[#0F172A] transition border border-border"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-medal-foreground/15 px-5 py-2.5 text-sm font-semibold text-medal-foreground transition-colors duration-150 hover:bg-medal-foreground/25"
               >
                 <CopyCheck className="h-4 w-4" /> Copiar link
               </button>
@@ -199,26 +203,38 @@ function Page() {
                 <span className="w-16 shrink-0 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
                   Negócio
                 </span>
-                <TabsList className="min-w-0 flex-1 justify-start">
-                  <TabsTrigger value="perfil">Perfil</TabsTrigger>
-                  <TabsTrigger value="localizacao">Localização & Contato</TabsTrigger>
-                  <TabsTrigger value="mensagens">Mensagens</TabsTrigger>
-                  <TabsTrigger value="aparencia">Aparência</TabsTrigger>
-                  <TabsTrigger value="pagamentos">Pagamentos</TabsTrigger>
+                <TabsList className={pillListCls}>
+                  <TabsTrigger value="perfil" className={pillTriggerCls}>
+                    Perfil
+                  </TabsTrigger>
+                  <TabsTrigger value="localizacao" className={pillTriggerCls}>
+                    Localização & Contato
+                  </TabsTrigger>
+                  <TabsTrigger value="mensagens" className={pillTriggerCls}>
+                    Mensagens
+                  </TabsTrigger>
+                  <TabsTrigger value="aparencia" className={pillTriggerCls}>
+                    Aparência
+                  </TabsTrigger>
+                  <TabsTrigger value="pagamentos" className={pillTriggerCls}>
+                    Pagamentos
+                  </TabsTrigger>
                 </TabsList>
               </div>
               <div className="flex items-center gap-2">
                 <span className="w-16 shrink-0 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
                   Conta
                 </span>
-                <TabsList className="min-w-0 flex-1 justify-start">
-                  <TabsTrigger value="seguranca">Segurança</TabsTrigger>
+                <TabsList className={pillListCls}>
+                  <TabsTrigger value="seguranca" className={pillTriggerCls}>
+                    Segurança
+                  </TabsTrigger>
                 </TabsList>
               </div>
             </div>
 
             <TabsContent value="perfil" className="space-y-6">
-              <div className="card-elevated p-6 space-y-5">
+              <div className="card-elevated space-y-5 p-5 sm:p-6">
                 <h3 className="text-lg font-bold tracking-tight">Perfil do negócio</h3>
                 <F label="Nome do negócio">
                   <input
@@ -247,7 +263,7 @@ function Page() {
                 />
               </div>
 
-              <div className="card-elevated p-6 space-y-5">
+              <div className="card-elevated space-y-5 p-5 sm:p-6">
                 <h3 className="text-lg font-bold tracking-tight">Endereço público</h3>
                 <p className="text-xs text-muted-foreground -mt-3">
                   URL que seus clientes usam para agendar.
@@ -266,7 +282,7 @@ function Page() {
             </TabsContent>
 
             <TabsContent value="localizacao" className="space-y-6">
-              <div className="card-elevated p-6 space-y-5">
+              <div className="card-elevated space-y-5 p-5 sm:p-6">
                 <h3 className="text-lg font-bold tracking-tight">Localização</h3>
                 <F label="Endereço físico">
                   <input
@@ -278,7 +294,7 @@ function Page() {
                 </F>
               </div>
 
-              <div className="card-elevated p-6 space-y-5">
+              <div className="card-elevated space-y-5 p-5 sm:p-6">
                 <h3 className="text-lg font-bold tracking-tight">Contato</h3>
                 <F label="Telefone de contato">
                   <PhoneInput
@@ -292,7 +308,7 @@ function Page() {
             </TabsContent>
 
             <TabsContent value="mensagens" className="space-y-6">
-              <div className="card-elevated p-6 space-y-5">
+              <div className="card-elevated space-y-5 p-5 sm:p-6">
                 <h3 className="text-lg font-bold tracking-tight">Mensagens do WhatsApp</h3>
                 <p className="text-xs text-muted-foreground -mt-3">
                   Use <code className="text-accent">{"{nome}"}</code>,{" "}
@@ -361,8 +377,15 @@ function Page() {
   );
 }
 
+/* Abas em pílula na linguagem do Catálogo; a lista rola na horizontal
+   dentro dela mesma no mobile, sem empurrar a página. */
+const pillListCls =
+  "h-auto min-w-0 flex-1 justify-start gap-0.5 overflow-x-auto rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:gap-1";
+const pillTriggerCls =
+  "min-h-[44px] shrink-0 rounded-full px-3 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground sm:px-4 data-[state=active]:bg-medal data-[state=active]:text-medal-foreground data-[state=active]:shadow-none data-[state=active]:hover:text-medal-foreground";
+
 const cls =
-  "w-full min-h-[44px] px-3 py-2 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-ring mt-1";
+  "mt-1 min-h-[44px] w-full min-w-0 rounded-2xl border border-border bg-background px-4 py-2.5 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring";
 function F({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <label className="block">

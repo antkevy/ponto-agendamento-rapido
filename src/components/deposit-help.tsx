@@ -55,7 +55,7 @@ const TEST_STEPS = [
 function Step({ n, children }: { n: number; children: ReactNode }) {
   return (
     <li className="flex gap-3">
-      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent/10 text-xs font-black text-accent">
+      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent/10 text-xs font-bold text-accent">
         {n}
       </span>
       <span className="text-sm leading-relaxed text-muted-foreground">{children}</span>
@@ -94,7 +94,7 @@ export function DepositHelp() {
           <BookOpen className="h-5 w-5" />
         </span>
         <div className="min-w-0">
-          <h3 id="deposit-help-title" className="font-black tracking-tight">
+          <h3 id="deposit-help-title" className="font-bold tracking-tight">
             Pagamento antecipado
           </h3>
           <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
@@ -116,7 +116,7 @@ export function DepositHelp() {
             <BookOpen className="h-4 w-4" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-black">Antes de usar, leia isto</span>
+            <span className="block text-sm font-bold">Antes de usar, leia isto</span>
             <span className="block text-xs leading-relaxed text-muted-foreground">
               Uns 3 minutos para entender como funciona o sinal via Pix. Toque em cada tópico para
               abrir.
@@ -128,7 +128,7 @@ export function DepositHelp() {
         <div className="mt-4">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-sm font-black">Antes de usar, leia isto</p>
+              <p className="text-sm font-bold">Antes de usar, leia isto</p>
               <p className="text-xs text-muted-foreground">
                 Uns 3 minutos para entender como funciona o sinal via Pix.
               </p>
@@ -180,7 +180,7 @@ export function DepositHelp() {
                   ))}
                 </ol>
                 <div className="mt-4 rounded-2xl border border-border bg-muted/50 p-3.5">
-                  <p className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-muted-foreground">
+                  <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">
                     <ListChecks className="h-3.5 w-3.5" /> Tenha em mãos
                   </p>
                   <ul className="mt-2 space-y-1.5">
@@ -213,21 +213,21 @@ export function DepositHelp() {
                   maquininha.
                 </p>
                 <div className="mt-3 overflow-hidden rounded-2xl border border-border">
-                  <p className="border-b border-border bg-muted/50 px-3.5 py-2.5 text-xs font-black uppercase tracking-widest text-muted-foreground">
+                  <p className="border-b border-border bg-muted/50 px-3.5 py-2.5 text-xs font-bold uppercase tracking-widest text-muted-foreground">
                     Serviço de R$ 100,00 com sinal de 30%
                   </p>
                   <dl className="divide-y divide-border">
                     <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
                       <dt className="text-sm text-muted-foreground">Cliente paga no Pix</dt>
-                      <dd className="text-sm font-black tabular-nums">R$ 30,00</dd>
+                      <dd className="text-sm font-bold tabular-nums">R$ 30,00</dd>
                     </div>
                     <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
                       <dt className="text-sm text-muted-foreground">Cliente paga no atendimento</dt>
-                      <dd className="text-sm font-black tabular-nums">R$ 70,00</dd>
+                      <dd className="text-sm font-bold tabular-nums">R$ 70,00</dd>
                     </div>
                     <div className="flex items-center justify-between gap-3 bg-[var(--success)]/5 px-3.5 py-2.5">
                       <dt className="text-sm text-muted-foreground">Você recebe pelo Pix</dt>
-                      <dd className="text-sm font-black tabular-nums text-[var(--success)]">
+                      <dd className="text-sm font-bold tabular-nums text-[var(--success)]">
                         R$ 30,00
                       </dd>
                     </div>
@@ -317,7 +317,7 @@ export function DepositHelp() {
           <button
             type="button"
             onClick={goToConfig}
-            className="btn-brand mt-4 inline-flex min-h-[44px] w-full items-center justify-center gap-2"
+            className="btn-brand mt-4 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full px-6"
           >
             Entendi, mostrar a configuração
             <ChevronDown className="h-4 w-4" />

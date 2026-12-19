@@ -109,7 +109,7 @@ export function DepositSettings() {
   );
 
   return (
-    <div id="config-sinal" className="card-elevated space-y-4 p-5 scroll-mt-24">
+    <div id="config-sinal" className="card-elevated scroll-mt-24 space-y-4 p-5 sm:p-6">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="inline-flex items-center gap-2 font-bold">
@@ -139,7 +139,7 @@ export function DepositSettings() {
         <>
           <div>
             <p className="mb-1.5 text-sm font-semibold">Como calcular o sinal</p>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex w-fit max-w-full flex-wrap items-center gap-0.5 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:gap-1">
               {TYPE_OPTIONS.map((option) => (
                 <button
                   key={option.value}
@@ -152,7 +152,7 @@ export function DepositSettings() {
                     );
                   }}
                   disabled={option.value === "full" && false}
-                  className="chip text-sm"
+                  className="min-h-[44px] shrink-0 rounded-full px-3 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground sm:px-4 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground data-[selected=true]:hover:text-medal-foreground"
                 >
                   {option.label}
                 </button>
@@ -191,7 +191,7 @@ export function DepositSettings() {
 
           <p className="text-xs text-muted-foreground">
             Exemplo: em um atendimento de {formatBRL(10_000)}, o sinal será de{" "}
-            <strong>{formatBRL(previewCents)}</strong>.
+            <strong className="tabular-nums text-foreground">{formatBRL(previewCents)}</strong>.
           </p>
         </>
       )}
@@ -201,7 +201,7 @@ export function DepositSettings() {
         onClick={save}
         disabled={saving || disabled}
         className={cn(
-          "btn-brand inline-flex min-h-[44px] items-center justify-center gap-2",
+          "btn-brand inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-6",
           (saving || disabled) && "opacity-60",
         )}
       >

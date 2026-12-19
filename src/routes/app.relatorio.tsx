@@ -2,23 +2,16 @@ import { privatePageMetadata } from "@/lib/page-metadata";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import {
-  ChevronLeft,
-  ChevronRight,
-  TrendingUp,
-  ShoppingBag,
-  Users,
-  DollarSign,
-  CheckCircle2,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, TrendingUp, ShoppingBag, Users } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
+import { EmptyState } from "@/components/empty-state";
 import { OnboardingCard } from "@/components/onboarding-card";
+import { Button } from "@/components/ui/button";
 import { useMyProfessional } from "@/hooks/use-my-professional";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
 import { formatBRL, zonedDateKey, zonedMonthBounds, zonedTodayKey } from "@/lib/booking";
 import { optimizedImageUrl } from "@/lib/image";
-import { CardTable, DataTableHead, DataTableRow, DataTableCell } from "@/components/ui/data-table";
 
 export const Route = createFileRoute("/app/relatorio")({
   head: () =>
@@ -69,7 +62,12 @@ function Page() {
     year: "numeric",
   });
 
-  const { data: raw, isError } = useQuery({
+  const {
+    data: raw,
+    isError,
+    isPending,
+    refetch,
+  } = useQuery({
     queryKey: ["relatorio", pro?.id, offset, timeZone],
     enabled: !!pro?.id,
     queryFn: async () => {
@@ -221,193 +219,244 @@ function Page() {
       .sort((a, b) => b.receita - a.receita);
   }, [raw]);
 
+  const maxClient = clients[0]?.total ?? 0;
+  const maxService = services[0]?.receita ?? 0;
+  const maxEmployee = employees[0]?.receita ?? 0;
+
   return (
-    <AppShell title="Relatório">
+    <AppShell
+      title="Relatório"
+      description="Rankings do mês: clientes, serviços e equipe. O fechamento do dinheiro fica no Faturamento."
+    >
       {isLoading ? (
-        <div className="skeleton h-32" role="status" aria-label="Carregando relatório" />
+        <div role="status" aria-label="Carregando relatório" className="space-y-3 sm:space-y-4">
+          <div className="skeleton h-[52px] w-full !rounded-full sm:w-96" aria-hidden />
+          <div className="grid min-w-0 gap-3 lg:grid-cols-2">
+            <div className="skeleton h-72 !rounded-3xl" aria-hidden />
+            <div className="skeleton h-72 !rounded-3xl" aria-hidden />
+          </div>
+          <div className="skeleton h-72 !rounded-3xl" aria-hidden />
+        </div>
       ) : !pro ? (
         <OnboardingCard />
       ) : (
-        <>
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center gap-2">
+        <div className="min-w-0 space-y-3 sm:space-y-4">
+          {/* Seletor de mês em pílula, igual ao Painel */}
+          <div className="flex min-w-0 items-center gap-0.5 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:w-fit sm:gap-1">
+            <button
+              type="button"
+              onClick={() => setOffset((p) => p - 1)}
+              aria-label="Mês anterior"
+              className="grid min-h-[40px] min-w-[40px] shrink-0 place-items-center rounded-full transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <span className="min-w-0 flex-1 truncate text-center text-sm font-semibold capitalize sm:min-w-36 sm:flex-none sm:text-base">
+              {monthLabel}
+            </span>
+            <button
+              type="button"
+              onClick={() => setOffset((p) => p + 1)}
+              aria-label="Próximo mês"
+              className="grid min-h-[40px] min-w-[40px] shrink-0 place-items-center rounded-full transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+            {offset !== 0 && (
               <button
                 type="button"
-                onClick={() => setOffset((p) => p - 1)}
-                aria-label="Mês anterior"
-                className="p-2 min-h-[44px] min-w-[44px] grid place-items-center rounded-lg hover:bg-muted border border-border"
+                onClick={() => setOffset(0)}
+                className="min-h-[40px] shrink-0 rounded-full px-3 text-xs font-semibold text-accent transition-colors duration-150 hover:bg-accent/10"
               >
-                <ChevronLeft className="h-4 w-4" />
+                Mês atual
               </button>
-              <span className="font-bold capitalize text-lg">{monthLabel}</span>
-              <button
-                type="button"
-                onClick={() => setOffset((p) => p + 1)}
-                aria-label="Próximo mês"
-                className="p-2 min-h-[44px] min-w-[44px] grid place-items-center rounded-lg hover:bg-muted border border-border"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-              {offset !== 0 && (
-                <button
-                  type="button"
-                  onClick={() => setOffset(0)}
-                  className="min-h-[44px] px-2 text-xs text-accent hover:underline ml-2"
-                >
-                  Mês atual
-                </button>
-              )}
-            </div>
+            )}
           </div>
 
-          {isError && (
-            <div role="alert" className="card-elevated p-4 mb-6 text-sm text-destructive">
-              Não foi possível carregar o relatório. Verifique sua conexão e tente novamente.
+          {isError ? (
+            <EmptyState
+              variant="error"
+              icon={TrendingUp}
+              title="Não foi possível carregar o relatório"
+              description="Verifique sua conexão e tente novamente."
+              action={
+                <Button
+                  variant="outline"
+                  className="min-h-11 rounded-full px-5"
+                  onClick={() => void refetch()}
+                >
+                  Tentar novamente
+                </Button>
+              }
+            />
+          ) : isPending ? (
+            <div role="status" aria-label="Carregando rankings" className="space-y-3 sm:space-y-4">
+              <div className="grid min-w-0 gap-3 lg:grid-cols-2">
+                <div className="skeleton h-72 !rounded-3xl" aria-hidden />
+                <div className="skeleton h-72 !rounded-3xl" aria-hidden />
+              </div>
+              <div className="skeleton h-72 !rounded-3xl" aria-hidden />
             </div>
+          ) : (
+            <>
+              <div className="grid min-w-0 gap-3 lg:grid-cols-2">
+                <Section
+                  icon={Users}
+                  title="Top clientes"
+                  subtitle="Quem mais gerou receita no mês"
+                >
+                  {clients.length === 0 ? (
+                    <EmptyState
+                      icon={Users}
+                      title="Nenhum cliente no período"
+                      description="Agendamentos não cancelados do mês entram neste ranking."
+                      className="py-6"
+                    />
+                  ) : (
+                    <ol className="space-y-1">
+                      {clients.map((c, i) => (
+                        <RankRow
+                          key={`${c.name}|${c.phone}`}
+                          rank={i + 1}
+                          name={c.name}
+                          detail={`${Math.round(c.visits)}x visitas`}
+                          value={formatBRL(Math.round(c.total))}
+                          ratio={maxClient > 0 ? c.total / maxClient : 0}
+                        />
+                      ))}
+                    </ol>
+                  )}
+                </Section>
+
+                <Section
+                  icon={ShoppingBag}
+                  title="Serviços mais vendidos"
+                  subtitle="Ranking por receita; quantidade ao lado do nome"
+                >
+                  {services.length === 0 ? (
+                    <EmptyState
+                      icon={ShoppingBag}
+                      title="Nenhum serviço vendido no período"
+                      description="Serviços de agendamentos não cancelados do mês entram neste ranking."
+                      className="py-6"
+                    />
+                  ) : (
+                    <ol className="space-y-1">
+                      {services.map((svc, i) => (
+                        <RankRow
+                          key={svc.name}
+                          rank={i + 1}
+                          name={svc.name}
+                          detail={`${svc.qtd}x vendidos`}
+                          value={formatBRL(Math.round(svc.receita))}
+                          ratio={maxService > 0 ? svc.receita / maxService : 0}
+                        />
+                      ))}
+                    </ol>
+                  )}
+                </Section>
+              </div>
+
+              <Section
+                icon={TrendingUp}
+                title="Desempenho da equipe"
+                subtitle="Ranking por receita de agendamentos não cancelados. Comissão a pagar fica no Faturamento."
+              >
+                {employees.length === 0 ? (
+                  <EmptyState
+                    icon={TrendingUp}
+                    title="Nenhum funcionário ativo"
+                    description="Cadastre a equipe para comparar o desempenho de cada um."
+                    className="py-6"
+                  />
+                ) : (
+                  <ol className="space-y-1">
+                    {employees.map((e, i) => (
+                      <RankRow
+                        key={e.id}
+                        rank={i + 1}
+                        name={e.name}
+                        detail={`${e.especialidade} · ${e.servicos} atendimentos`}
+                        value={formatBRL(Math.round(e.receita))}
+                        ratio={maxEmployee > 0 ? e.receita / maxEmployee : 0}
+                        photo={e.photo}
+                      />
+                    ))}
+                  </ol>
+                )}
+              </Section>
+            </>
           )}
-
-          <Section icon={Users} title="Top clientes" subtitle="Clientes que mais geraram receita">
-            {isError ? (
-              <p className="text-sm text-muted-foreground py-6 text-center">
-                Dados indisponíveis no momento.
-              </p>
-            ) : clients.length === 0 ? (
-              <p className="text-sm text-muted-foreground py-6 text-center">
-                Nenhum dado no período.
-              </p>
-            ) : (
-              <CardTable>
-                <thead className="bg-muted/50 [&_tr]:border-b [&_tr]:border-border/60">
-                  <tr>
-                    <DataTableHead className="w-8">#</DataTableHead>
-                    <DataTableHead>Cliente</DataTableHead>
-                    <DataTableHead className="text-right">Visitas</DataTableHead>
-                    <DataTableHead className="text-right">Total</DataTableHead>
-                  </tr>
-                </thead>
-                <tbody>
-                  {clients.map((c, i) => (
-                    <DataTableRow key={`${c.name}|${c.phone}`}>
-                      <DataTableCell className="text-muted-foreground w-8">{i + 1}</DataTableCell>
-                      <DataTableCell className="font-medium truncate max-w-[200px]">
-                        {c.name}
-                      </DataTableCell>
-                      <DataTableCell className="text-right">
-                        {`${Math.round(c.visits)}x`}
-                      </DataTableCell>
-                      <DataTableCell className="text-right font-semibold">
-                        {formatBRL(Math.round(c.total))}
-                      </DataTableCell>
-                    </DataTableRow>
-                  ))}
-                </tbody>
-              </CardTable>
-            )}
-          </Section>
-
-          <Section
-            icon={ShoppingBag}
-            title="Serviços mais vendidos"
-            subtitle="Desempenho por serviço"
-          >
-            {isError ? (
-              <p className="text-sm text-muted-foreground py-6 text-center">
-                Dados indisponíveis no momento.
-              </p>
-            ) : services.length === 0 ? (
-              <p className="text-sm text-muted-foreground py-6 text-center">
-                Nenhum dado no período.
-              </p>
-            ) : (
-              <CardTable>
-                <thead className="bg-muted/50 [&_tr]:border-b [&_tr]:border-border/60">
-                  <tr>
-                    <DataTableHead className="w-8">#</DataTableHead>
-                    <DataTableHead>Serviço</DataTableHead>
-                    <DataTableHead className="text-right">Qtd</DataTableHead>
-                    <DataTableHead className="text-right">Receita</DataTableHead>
-                  </tr>
-                </thead>
-                <tbody>
-                  {services.map((s, i) => (
-                    <DataTableRow key={s.name}>
-                      <DataTableCell className="text-muted-foreground w-8">{i + 1}</DataTableCell>
-                      <DataTableCell className="font-medium truncate max-w-[200px]">
-                        {s.name}
-                      </DataTableCell>
-                      <DataTableCell className="text-right">{s.qtd}</DataTableCell>
-                      <DataTableCell className="text-right font-semibold">
-                        {formatBRL(Math.round(s.receita))}
-                      </DataTableCell>
-                    </DataTableRow>
-                  ))}
-                </tbody>
-              </CardTable>
-            )}
-          </Section>
-
-          <Section
-            icon={TrendingUp}
-            title="Desempenho da equipe"
-            subtitle="Agendamentos não cancelados por funcionário"
-          >
-            {isError ? (
-              <p className="text-sm text-muted-foreground py-6 text-center">
-                Dados indisponíveis no momento.
-              </p>
-            ) : employees.length === 0 ? (
-              <p className="text-sm text-muted-foreground py-6 text-center">
-                Nenhum dado no período.
-              </p>
-            ) : (
-              <CardTable>
-                <thead className="bg-muted/50 [&_tr]:border-b [&_tr]:border-border/60">
-                  <tr>
-                    <DataTableHead>Funcionário</DataTableHead>
-                    <DataTableHead>Especialidade</DataTableHead>
-                    <DataTableHead className="text-right">Concluídos</DataTableHead>
-                    <DataTableHead className="text-right">Receita</DataTableHead>
-                  </tr>
-                </thead>
-                <tbody>
-                  {employees.map((e) => (
-                    <DataTableRow key={e.id}>
-                      <DataTableCell>
-                        <div className="flex items-center gap-2">
-                          {e.photo ? (
-                            <img
-                              src={optimizedImageUrl(e.photo, 64) ?? e.photo}
-                              alt=""
-                              width={32}
-                              height={32}
-                              loading="lazy"
-                              decoding="async"
-                              className="h-8 w-8 rounded-full object-cover border border-border"
-                            />
-                          ) : (
-                            <div className="h-8 w-8 rounded-full bg-secondary grid place-items-center text-xs font-semibold text-muted-foreground">
-                              {e.name.charAt(0)}
-                            </div>
-                          )}
-                          <span className="font-medium truncate max-w-[150px]">{e.name}</span>
-                        </div>
-                      </DataTableCell>
-                      <DataTableCell className="text-muted-foreground truncate max-w-[150px]">
-                        {e.especialidade}
-                      </DataTableCell>
-                      <DataTableCell className="text-right">{e.servicos}</DataTableCell>
-                      <DataTableCell className="text-right font-semibold">
-                        {formatBRL(Math.round(e.receita))}
-                      </DataTableCell>
-                    </DataTableRow>
-                  ))}
-                </tbody>
-              </CardTable>
-            )}
-          </Section>
-        </>
+        </div>
       )}
     </AppShell>
+  );
+}
+
+/**
+ * Linha de ranking: posição, inicial/foto, nome e detalhe truncados,
+ * valor em pill tabular e barra pílula proporcional ao líder. O 1º
+ * lugar ganha a barra em petróleo; os demais, accent suave. A barra
+ * divide a largura da linha, sem largura mínima que estoure o mobile.
+ */
+function RankRow({
+  rank,
+  name,
+  detail,
+  value,
+  ratio,
+  photo,
+}: {
+  rank: number;
+  name: string;
+  detail: string;
+  value: string;
+  ratio: number;
+  photo?: string | null;
+}) {
+  return (
+    <li className="min-w-0 rounded-2xl px-2 py-2 transition-colors duration-150 hover:bg-muted/60">
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="w-5 shrink-0 text-center text-xs font-semibold tabular-nums text-muted-foreground">
+          {rank}
+        </span>
+        {photo ? (
+          <img
+            src={optimizedImageUrl(photo, 64) ?? photo}
+            alt=""
+            width={40}
+            height={40}
+            loading="lazy"
+            decoding="async"
+            className="h-10 w-10 shrink-0 rounded-full border border-border object-cover"
+          />
+        ) : (
+          <span
+            aria-hidden
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent/10 text-xs font-bold text-accent"
+          >
+            {name.trim().charAt(0).toUpperCase() || "?"}
+          </span>
+        )}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold" title={name}>
+            {name}
+          </p>
+          <p className="truncate text-xs tabular-nums text-muted-foreground">{detail}</p>
+        </div>
+        <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs font-semibold tabular-nums">
+          {value}
+        </span>
+      </div>
+      <div aria-hidden className="ml-8 mt-2 h-2 overflow-hidden rounded-full bg-muted">
+        <div
+          className={`h-full rounded-full transition-[width] duration-500 ${
+            rank === 1 ? "bg-medal" : "bg-accent/50"
+          }`}
+          style={{ width: `${Math.max(0, Math.min(100, ratio * 100))}%` }}
+        />
+      </div>
+    </li>
   );
 }
 
@@ -423,13 +472,17 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="card-elevated p-5 mb-6 animate-fade-in-up">
-      <div className="flex items-center gap-3 mb-1">
-        <Icon className="h-5 w-5 text-accent" />
-        <h2 className="text-xl font-bold tracking-tight text-foreground">{title}</h2>
+    <section className="stat-card min-w-0 rounded-3xl p-4 sm:p-5">
+      <div className="flex min-w-0 items-start gap-3">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent/10 text-accent">
+          <Icon className="h-[18px] w-[18px]" strokeWidth={2} />
+        </span>
+        <div className="min-w-0">
+          <h2 className="truncate text-base font-bold tracking-tight sm:text-lg">{title}</h2>
+          <p className="text-xs text-muted-foreground sm:text-sm">{subtitle}</p>
+        </div>
       </div>
-      <p className="text-sm text-muted-foreground mb-4">{subtitle}</p>
-      {children}
+      <div className="mt-4 min-w-0">{children}</div>
     </section>
   );
 }

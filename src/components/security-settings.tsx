@@ -151,9 +151,9 @@ export function SecuritySettings() {
 
   return (
     <div className="space-y-6">
-      <div className="card-elevated p-6 space-y-5">
+      <div className="card-elevated space-y-5 p-5 sm:p-6">
         <div className="flex items-center gap-3">
-          <span className="ui-icon-bubble h-10 w-10 grid place-items-center rounded-xl">
+          <span className="ui-icon-bubble grid h-10 w-10 shrink-0 place-items-center rounded-full">
             <UserCog className="h-5 w-5" />
           </span>
           <div>
@@ -180,9 +180,9 @@ export function SecuritySettings() {
 
       {role === "admin" && <TeamRoles />}
 
-      <div className="card-elevated p-6 space-y-5">
+      <div className="card-elevated space-y-5 p-5 sm:p-6">
         <div className="flex items-center gap-3">
-          <span className="ui-icon-bubble h-10 w-10 grid place-items-center rounded-xl">
+          <span className="ui-icon-bubble grid h-10 w-10 shrink-0 place-items-center rounded-full">
             <ShieldCheck className="h-5 w-5" />
           </span>
           <div>
@@ -202,7 +202,7 @@ export function SecuritySettings() {
               type="button"
               onClick={() => disable.mutate()}
               disabled={disable.isPending}
-              className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--destructive)] hover:opacity-80 disabled:opacity-60"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full px-3 text-sm font-semibold text-[var(--destructive)] transition-colors duration-150 hover:bg-destructive/10 disabled:opacity-60"
             >
               <ShieldOff className="h-4 w-4" />
               {disable.isPending ? "Desativando..." : "Desativar"}
@@ -227,13 +227,13 @@ export function SecuritySettings() {
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 placeholder="000000"
-                className="w-full sm:w-40 min-h-[44px] px-3 py-2 rounded-lg border border-border text-center font-mono text-lg tracking-[0.3em] focus:outline-none focus:ring-2 focus:ring-ring"
+                className="min-h-[44px] w-full rounded-2xl border border-border bg-background px-3 py-2 text-center font-mono text-lg tracking-[0.3em] outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-40"
               />
               <button
                 type="button"
                 disabled={mfaCode.length !== 6 || verifyEnroll.isPending}
                 onClick={() => verifyEnroll.mutate()}
-                className="btn-brand inline-flex items-center justify-center gap-2 disabled:opacity-60"
+                className="btn-brand inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-6 disabled:opacity-60"
               >
                 {verifyEnroll.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                 Confirmar
@@ -242,7 +242,7 @@ export function SecuritySettings() {
                 type="button"
                 disabled={verifyEnroll.isPending}
                 onClick={() => setPending(null)}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-border px-4 min-h-[44px] text-sm font-semibold hover:bg-muted disabled:opacity-60"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-border px-5 text-sm font-semibold transition-colors duration-150 hover:bg-muted disabled:opacity-60"
               >
                 Cancelar
               </button>
@@ -253,7 +253,7 @@ export function SecuritySettings() {
             type="button"
             onClick={() => enable.mutate()}
             disabled={enable.isPending}
-            className="btn-brand inline-flex items-center gap-2 disabled:opacity-60"
+            className="btn-brand inline-flex min-h-[44px] items-center gap-2 rounded-full px-6 disabled:opacity-60"
           >
             <ShieldCheck className="h-4 w-4" />
             {enable.isPending ? "Preparando..." : "Ativar 2FA"}
@@ -261,9 +261,9 @@ export function SecuritySettings() {
         )}
       </div>
 
-      <div className="card-elevated p-6 space-y-5">
+      <div className="card-elevated space-y-5 p-5 sm:p-6">
         <div className="flex items-center gap-3">
-          <span className="ui-icon-bubble h-10 w-10 grid place-items-center rounded-xl">
+          <span className="ui-icon-bubble grid h-10 w-10 shrink-0 place-items-center rounded-full">
             <KeyRound className="h-5 w-5" />
           </span>
           <div>
@@ -283,7 +283,7 @@ export function SecuritySettings() {
             placeholder="Senha atual"
             value={pw.current}
             onChange={(e) => setPw({ ...pw, current: e.target.value })}
-            className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-ring"
+            className="min-h-[44px] w-full min-w-0 rounded-2xl border border-border bg-background px-4 py-2.5 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
           />
           <input
             aria-label="Nova senha"
@@ -292,7 +292,7 @@ export function SecuritySettings() {
             placeholder="Nova senha"
             value={pw.next}
             onChange={(e) => setPw({ ...pw, next: e.target.value })}
-            className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-ring"
+            className="min-h-[44px] w-full min-w-0 rounded-2xl border border-border bg-background px-4 py-2.5 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
           />
           <input
             aria-label="Confirmar nova senha"
@@ -301,7 +301,7 @@ export function SecuritySettings() {
             placeholder="Confirmar nova senha"
             value={pw.confirm}
             onChange={(e) => setPw({ ...pw, confirm: e.target.value })}
-            className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-border focus:outline-none focus:ring-2 focus:ring-ring"
+            className="min-h-[44px] w-full min-w-0 rounded-2xl border border-border bg-background px-4 py-2.5 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
           />
           {nextLabel && (
             <p
@@ -318,7 +318,7 @@ export function SecuritySettings() {
             type="button"
             disabled={changePassword.isPending || !pw.current || !pw.next || !pw.confirm}
             onClick={() => changePassword.mutate()}
-            className="btn-brand inline-flex items-center justify-center gap-2 disabled:opacity-60"
+            className="btn-brand inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-6 disabled:opacity-60"
           >
             {changePassword.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             Atualizar senha

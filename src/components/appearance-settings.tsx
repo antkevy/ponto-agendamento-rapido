@@ -37,7 +37,7 @@ function AppearancePreview({ colors }: { colors: Appearance }) {
           className="rounded-[28px] p-3"
           style={{ ...appearanceCssVars(colors), background: "var(--background)" }}
         >
-          <div className="rounded-3xl border border-[var(--border)] bg-[var(--card)] shadow-2xl">
+          <div className="rounded-3xl border border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-card)]">
             {/* Cabeçalho */}
             <div
               className="px-4 pt-4 pb-2 rounded-t-3xl"
@@ -78,7 +78,10 @@ function AppearancePreview({ colors }: { colors: Appearance }) {
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="h-2.5 w-24 rounded bg-muted-foreground/30"></div>
-                  <div className="text-base font-black" style={{ color: "var(--brand)" }}>
+                  <div
+                    className="text-base font-bold tabular-nums"
+                    style={{ color: "var(--brand)" }}
+                  >
                     R$ 59,90
                   </div>
                 </div>
@@ -248,14 +251,15 @@ export function AppearanceSettings({
         agendamento, para o tema selecionado. O painel e o resto do sistema não mudam.
       </p>
 
-      <div className="grid grid-cols-2 gap-2 mb-6 max-w-xs">
+      <div className="mb-6 flex w-fit max-w-full items-center gap-0.5 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:gap-1">
         {(["light", "dark"] as const).map((m) => (
           <button
             key={m}
             type="button"
             onClick={() => setMode(m)}
             data-selected={mode === m || undefined}
-            className="chip"
+            aria-pressed={mode === m}
+            className="min-h-[44px] shrink-0 rounded-full px-4 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground data-[selected]:bg-medal data-[selected]:text-medal-foreground data-[selected]:hover:text-medal-foreground"
           >
             {m === "light" ? "Tema claro" : "Tema escuro"}
           </button>
@@ -283,7 +287,7 @@ export function AppearanceSettings({
                   type="button"
                   onClick={() => applyPreset(p.color)}
                   data-selected={selected || undefined}
-                  className="flex items-center gap-3 rounded-xl border border-border p-2.5 min-h-[56px] hover:bg-[var(--hover-color)] transition-colors data-[selected]:border-accent data-[selected]:ring-2 data-[selected]:ring-accent/30"
+                  className="flex min-h-[56px] min-w-0 items-center gap-3 rounded-2xl border border-border p-2.5 transition-colors duration-150 hover:bg-[var(--hover-color)] data-[selected]:border-accent data-[selected]:ring-2 data-[selected]:ring-accent/30"
                 >
                   <span
                     className="h-9 w-9 shrink-0 rounded-lg border border-border grid place-items-center"
@@ -293,7 +297,7 @@ export function AppearanceSettings({
                       <Check className="h-4 w-4" style={{ color: foregroundFor(p.color) }} />
                     )}
                   </span>
-                  <span className="text-sm font-medium">{p.name}</span>
+                  <span className="min-w-0 truncate text-sm font-medium">{p.name}</span>
                   {selected && <Check className="ml-auto h-4 w-4 ui-accent-text" />}
                 </button>
               );

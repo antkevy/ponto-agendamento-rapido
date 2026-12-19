@@ -13,7 +13,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
+import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
+import { StatCard } from "@/components/ui/stat-card";
 import { SubscriptionCard } from "@/components/subscription-card";
 import { supabase } from "@/integrations/supabase/client";
 import { useMyProfessional } from "@/hooks/use-my-professional";
@@ -111,52 +113,99 @@ function Page() {
   });
 
   return (
-    <AppShell title="Assinantes">
-      <div className="space-y-5">
+    <AppShell
+      title="Assinantes"
+      description="Planos vendidos pelo seu app: quem está ativo, quem está devendo e quanto já entrou."
+    >
+      <div className="min-w-0 space-y-3 sm:space-y-4">
         {loadingProfessional || (pro && query.isPending) ? (
-          <div
-            className="skeleton h-32 rounded-lg"
-            role="status"
-            aria-label="Carregando assinantes"
-          />
+          <div role="status" aria-label="Carregando assinantes" className="space-y-3 sm:space-y-4">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <div className="skeleton col-span-2 h-[132px] !rounded-3xl" aria-hidden />
+              <div className="skeleton h-[132px] !rounded-3xl" aria-hidden />
+              <div className="skeleton h-[132px] !rounded-3xl" aria-hidden />
+            </div>
+            <div className="skeleton h-11 w-full !rounded-full sm:w-96" aria-hidden />
+            <div className="grid gap-3 lg:grid-cols-2">
+              <div className="skeleton h-56 !rounded-3xl" aria-hidden />
+              <div className="skeleton h-56 !rounded-3xl" aria-hidden />
+            </div>
+          </div>
         ) : !pro ? (
-          <p className="text-sm text-muted-foreground">
-            Cadastre seu estabelecimento para acompanhar assinantes.
-          </p>
+          <EmptyState
+            icon={Users}
+            title="Cadastre seu estabelecimento"
+            description="Depois do cadastro, os assinantes dos seus planos aparecem aqui."
+          />
         ) : query.isError ? (
-          <div role="alert" className="space-y-3">
-            <p className="text-sm text-destructive">{query.error.message}</p>
-            <Button variant="outline" className="min-h-11" onClick={() => query.refetch()}>
-              Tentar novamente
-            </Button>
-          </div>
+          <EmptyState
+            variant="error"
+            icon={Users}
+            title="Não foi possível carregar os assinantes"
+            description={query.error.message}
+            action={
+              <Button
+                variant="outline"
+                className="min-h-11 rounded-full px-5"
+                onClick={() => query.refetch()}
+              >
+                Tentar novamente
+              </Button>
+            }
+          />
         ) : query.data?.missing ? (
-          <div role="status" className="py-8 border-y border-border">
-            <h2 className="font-semibold">Assinaturas ainda não estão ativas</h2>
-            <p className="text-sm text-muted-foreground mt-2">
-              A configuração de assinaturas está pendente. Seus assinantes aparecerão aqui após a
-              instalação.
-            </p>
-          </div>
+          <EmptyState
+            icon={CreditCard}
+            title="Assinaturas ainda não estão ativas"
+            description="A configuração de assinaturas está pendente. Seus assinantes aparecerão aqui após a instalação."
+          />
         ) : (
           dashboard && (
             <>
-              <div className="grid grid-cols-1 min-[360px]:grid-cols-3 gap-3">
-                <Stat icon={Users} label="Ativas" value={String(dashboard.active)} />
-                <Stat
+              {/* Bento: destaque único em petróleo (o dinheiro que entrou
+                  via Stripe, na linguagem Halden); contadores neutros. */}
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <div className="col-span-2 min-w-0 rounded-3xl bg-medal p-5 text-medal-foreground shadow-[var(--shadow-card)] sm:p-6">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-medium text-medal-foreground/80">
+                        Recebido via Stripe
+                      </p>
+                      <p className="mt-1 truncate text-2xl font-bold leading-tight tracking-tight tabular-nums sm:text-[28px]">
+                        {formatBRL(dashboard.received_cents)}
+                      </p>
+                    </div>
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-medal-foreground/15">
+                      <CreditCard className="h-5 w-5" strokeWidth={2} />
+                    </span>
+                  </div>
+                  <div className="mt-4 flex flex-wrap gap-1.5">
+                    <span className="rounded-full bg-medal-foreground/15 px-2.5 py-1 text-[11px] font-semibold tabular-nums">
+                      {dashboard.active} ativas
+                    </span>
+                    <span className="rounded-full bg-medal-foreground/15 px-2.5 py-1 text-[11px] font-semibold tabular-nums">
+                      {dashboard.overdue} inadimplentes
+                    </span>
+                  </div>
+                </div>
+                <StatCard
+                  icon={Users}
+                  label="Assinaturas ativas"
+                  value={dashboard.active}
+                  hint="planos vigentes"
+                />
+                <StatCard
                   icon={CalendarClock}
                   label="Inadimplentes"
-                  value={String(dashboard.overdue)}
-                />
-                <Stat
-                  icon={CreditCard}
-                  label="Recebido via Stripe"
-                  value={formatBRL(dashboard.received_cents)}
+                  value={dashboard.overdue}
+                  hint="pagamento pendente"
+                  tone={dashboard.overdue > 0 ? "warning" : "accent"}
                 />
               </div>
-              <div className="flex flex-col gap-3">
-                <label className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+
+              <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
+                <label className="relative min-w-0 flex-1 sm:max-w-sm">
+                  <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <input
                     aria-label="Buscar assinantes"
                     value={search}
@@ -166,37 +215,62 @@ function Page() {
                       setPage(0);
                     }}
                     placeholder="Cliente, telefone ou plano"
-                    className="w-full min-h-11 rounded-md border border-input bg-background pl-9 pr-3 text-sm"
+                    className="min-h-[44px] w-full min-w-0 rounded-full border border-border bg-card pl-11 pr-4 text-sm shadow-[var(--shadow-card)] outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
                   />
                 </label>
                 <div
-                  className="flex flex-wrap gap-2"
+                  className="flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:gap-1"
                   role="group"
                   aria-label="Status das assinaturas"
                 >
                   {filters.map((item) => (
-                    <Button
+                    <button
                       key={item.id}
-                      variant={filter === item.id ? "default" : "outline"}
+                      type="button"
+                      data-selected={filter === item.id}
                       aria-pressed={filter === item.id}
-                      className="min-h-11"
                       onClick={() => {
                         setFilter(item.id);
                         setPage(0);
                       }}
+                      className="min-h-[44px] shrink-0 truncate rounded-full px-3 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground sm:px-4 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground data-[selected=true]:hover:text-medal-foreground"
                     >
                       {item.label}
-                    </Button>
+                    </button>
                   ))}
                 </div>
               </div>
-              <p className="text-xs text-muted-foreground">
+
+              <p className="text-xs tabular-nums text-muted-foreground">
                 {dashboard.total} assinaturas encontradas
               </p>
               {dashboard.items.length === 0 ? (
-                <p className="text-sm text-muted-foreground py-8">Nenhum assinante encontrado.</p>
+                <EmptyState
+                  icon={Users}
+                  title="Nenhum assinante encontrado"
+                  description={
+                    search || filter !== "all"
+                      ? "Nada bate com essa busca e filtro. Limpe para ver todos os assinantes."
+                      : "Quando alguém assinar um plano pelo seu app, aparece aqui."
+                  }
+                  action={
+                    search || filter !== "all" ? (
+                      <Button
+                        variant="outline"
+                        className="min-h-11 rounded-full px-5"
+                        onClick={() => {
+                          setSearch("");
+                          setFilter("all");
+                          setPage(0);
+                        }}
+                      >
+                        Limpar filtros
+                      </Button>
+                    ) : undefined
+                  }
+                />
               ) : (
-                <div className="grid gap-4 lg:grid-cols-2">
+                <div className="grid min-w-0 gap-3 lg:grid-cols-2">
                   {dashboard.items.map((sub) => (
                     <SubscriptionCard
                       key={sub.id}
@@ -224,17 +298,19 @@ function Page() {
               <div className="flex items-center justify-between gap-2">
                 <Button
                   variant="outline"
-                  className="min-h-11"
+                  className="min-h-11 rounded-full px-4"
                   disabled={page === 0}
                   onClick={() => setPage(page - 1)}
                 >
                   <ChevronLeft />
                   Anterior
                 </Button>
-                <span className="text-xs text-muted-foreground">Página {page + 1}</span>
+                <span className="text-xs tabular-nums text-muted-foreground">
+                  Página {page + 1}
+                </span>
                 <Button
                   variant="outline"
-                  className="min-h-11"
+                  className="min-h-11 rounded-full px-4"
                   disabled={(page + 1) * 20 >= dashboard.total}
                   onClick={() => setPage(page + 1)}
                 >
@@ -270,12 +346,14 @@ function SubscriptionActions({
 
   return (
     <div className="border-t border-border pt-3 space-y-2">
-      <p className="text-xs">
-        Código de acesso do cliente:{" "}
-        <strong className="font-mono tracking-widest">{accessCode ?? "não cadastrado"}</strong>
+      <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        Código de acesso do cliente
+        <strong className="rounded-full bg-muted px-2.5 py-1 font-mono font-semibold tracking-widest text-foreground">
+          {accessCode ?? "não cadastrado"}
+        </strong>
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button asChild variant="outline" className="min-h-11">
+        <Button asChild variant="outline" className="min-h-11 rounded-full px-4">
           <a
             href={`https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`}
             target="_blank"
@@ -286,7 +364,7 @@ function SubscriptionActions({
         </Button>
         <Button
           variant="outline"
-          className="min-h-11 text-destructive"
+          className="min-h-11 rounded-full px-4 text-destructive"
           disabled={alreadyScheduled || cancelPending}
           onClick={onCancel}
         >
@@ -294,16 +372,6 @@ function SubscriptionActions({
           {subscription.cancel_at ? "Cancelamento agendado" : "Cancelar plano"}
         </Button>
       </div>
-    </div>
-  );
-}
-
-function Stat({ icon: Icon, label, value }: { icon: typeof Users; label: string; value: string }) {
-  return (
-    <div className="border border-border rounded-lg bg-card p-3 sm:p-4 min-w-0">
-      <Icon className="h-4 w-4 text-primary" />
-      <p className="text-base sm:text-xl font-bold mt-2 break-words">{value}</p>
-      <p className="text-xs text-muted-foreground mt-1">{label}</p>
     </div>
   );
 }

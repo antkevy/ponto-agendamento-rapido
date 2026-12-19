@@ -35,26 +35,39 @@ export function SubscriptionCard({
   const current = sub.periods.find(
     (p) => Date.parse(p.period_start) <= now && Date.parse(p.period_end) > now,
   );
+  const title = customer ? sub.plan_name : sub.client_name;
   return (
-    <article className="rounded-lg border border-border bg-card p-4 sm:p-5 space-y-4 min-w-0">
-      <div className="flex flex-wrap justify-between gap-2">
-        <div className="min-w-0 flex-1 basis-40">
-          <h2 className="font-bold break-words">{customer ? sub.plan_name : sub.client_name}</h2>
-          <p className="text-xs text-muted-foreground break-words mt-1">
+    <article className="min-w-0 space-y-4 rounded-3xl border border-border bg-card p-4 text-card-foreground shadow-[var(--shadow-card)] sm:p-5">
+      <div className="flex min-w-0 items-start gap-3">
+        <span
+          aria-hidden
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent/10 text-xs font-bold text-accent"
+        >
+          {title.trim().charAt(0).toUpperCase() || "?"}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate font-bold tracking-tight" title={title}>
+            {title}
+          </h2>
+          <p className="mt-0.5 truncate text-xs text-muted-foreground">
             {customer
               ? sub.professional_business_name
               : `${displayPhoneBR(sub.client_phone)} · ${sub.plan_name}`}
           </p>
         </div>
         <span
-          className={cn("text-xs font-semibold px-2.5 py-1 rounded-md self-start", status.tone)}
+          className={cn(
+            "inline-flex shrink-0 items-center gap-1.5 self-start rounded-full px-2.5 py-1 text-[11px] font-semibold",
+            status.tone,
+          )}
         >
+          <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />
           {status.label}
         </span>
       </div>
-      <div className="text-xs flex items-center gap-2 text-muted-foreground">
-        <CalendarClock className="h-4 w-4 shrink-0" />
-        <span>
+      <p className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold tabular-nums text-muted-foreground">
+        <CalendarClock className="h-3.5 w-3.5 shrink-0" />
+        <span className="truncate">
           {sub.cancel_at
             ? "Encerra em"
             : sub.status === "canceled"
@@ -63,7 +76,7 @@ export function SubscriptionCard({
           : {date(sub.cancel_at ?? sub.current_period_end)} ·{" "}
           {sub.plan_periodicity === "annually" ? "Anual" : "Mensal"}
         </span>
-      </div>
+      </p>
       <div className="space-y-2">
         <p className="text-xs font-semibold">Benefícios do ciclo atual</p>
         {!current ? (
@@ -74,17 +87,30 @@ export function SubscriptionCard({
               <li key={benefit.service_id} className="text-xs space-y-1.5">
                 <div className="flex flex-wrap justify-between gap-x-2 gap-y-1">
                   <span className="font-medium break-words">{benefit.name}</span>
-                  <span className="text-muted-foreground">
+                  <span className="tabular-nums text-muted-foreground">
                     {benefit.used}/{benefit.quantity} usados ·{" "}
                     {remainingAllowance(benefit.quantity, benefit.used)} restantes
                   </span>
                 </div>
-                <progress
+                <div
+                  role="progressbar"
                   aria-label={`Consumo de ${benefit.name}`}
-                  className="subscription-progress w-full h-1.5"
-                  value={Math.min(benefit.quantity, benefit.used)}
-                  max={benefit.quantity}
-                />
+                  aria-valuemin={0}
+                  aria-valuemax={benefit.quantity}
+                  aria-valuenow={Math.min(benefit.quantity, benefit.used)}
+                  className="h-2 overflow-hidden rounded-full bg-muted"
+                >
+                  <div
+                    className="h-full rounded-full bg-accent transition-[width] duration-500"
+                    style={{
+                      width: `${
+                        benefit.quantity > 0
+                          ? Math.min(100, (benefit.used / benefit.quantity) * 100)
+                          : 0
+                      }%`,
+                    }}
+                  />
+                </div>
               </li>
             ))}
           </ul>
@@ -105,8 +131,8 @@ export function SubscriptionCard({
           <ul className="divide-y divide-border">
             {sub.payments.map((payment) => (
               <li key={payment.id} className="py-2 flex flex-wrap justify-between gap-2">
-                <span>{date(payment.created_at)}</span>
-                <span>
+                <span className="tabular-nums">{date(payment.created_at)}</span>
+                <span className="tabular-nums">
                   {formatBRL(payment.amount_cents)} ·{" "}
                   {paymentLabels[payment.status] ?? "Em atualização"}
                 </span>
