@@ -6,6 +6,7 @@ import { useMyProfessional } from "@/hooks/use-my-professional";
 import { useUserRole } from "@/hooks/use-user-role";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BloqueiosTab, HorariosTab } from "@/components/disponibilidade-tabs";
+import { ListSkeleton, pillTabsListCls, pillTabsTriggerCls } from "@/components/catalogo-shared";
 
 const DISPONIBILIDADE_TABS = ["horarios", "bloqueios"] as const;
 type DisponibilidadeTab = (typeof DISPONIBILIDADE_TABS)[number];
@@ -45,7 +46,10 @@ function Page() {
       description="Quando você atende: horários de funcionamento e bloqueios."
     >
       {isLoading ? (
-        <div className="skeleton h-32" role="status" aria-label="Carregando disponibilidade" />
+        <div className="space-y-4">
+          <div className="skeleton h-[52px] w-full !rounded-full sm:w-80" aria-hidden />
+          <ListSkeleton label="Carregando disponibilidade" />
+        </div>
       ) : !pro ? (
         <OnboardingCard />
       ) : (
@@ -60,9 +64,13 @@ function Page() {
           }
           className="w-full"
         >
-          <TabsList className="w-full justify-start">
-            <TabsTrigger value="horarios">Horários</TabsTrigger>
-            <TabsTrigger value="bloqueios">Bloqueios</TabsTrigger>
+          <TabsList className={pillTabsListCls}>
+            <TabsTrigger value="horarios" className={pillTabsTriggerCls}>
+              Horários
+            </TabsTrigger>
+            <TabsTrigger value="bloqueios" className={pillTabsTriggerCls}>
+              Bloqueios
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="horarios" className="space-y-4">

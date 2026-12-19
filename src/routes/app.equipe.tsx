@@ -5,6 +5,7 @@ import { OnboardingCard } from "@/components/onboarding-card";
 import { useMyProfessional } from "@/hooks/use-my-professional";
 import { useUserRole } from "@/hooks/use-user-role";
 import { FuncionariosTab } from "@/components/equipe-tab";
+import { ListSkeleton } from "@/components/catalogo-shared";
 
 /*
  * Equipe é quem atende: funcionários e, por funcionário, dados, serviços
@@ -30,7 +31,7 @@ function Page() {
       description="Quem atende: funcionários, serviços, horários e bloqueios de cada um."
     >
       {isLoading ? (
-        <div className="skeleton h-32" role="status" aria-label="Carregando equipe" />
+        <ListSkeleton label="Carregando equipe" />
       ) : !pro ? (
         <OnboardingCard />
       ) : (

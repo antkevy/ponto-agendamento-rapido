@@ -9,12 +9,32 @@ import { ViewToggle } from "@/components/view-toggle";
 import { CATALOG_VIEWS, type ViewMode } from "@/lib/view-modes";
 import { ImageUpload } from "@/components/image-upload";
 import { Modal } from "@/components/modal";
-import { Pencil, Plus, Power, Trash2, User } from "lucide-react";
+import {
+  AlertTriangle,
+  CalendarOff,
+  Check,
+  Pencil,
+  Plus,
+  Power,
+  SearchX,
+  Trash2,
+  Users,
+  X,
+} from "lucide-react";
 import { useMyProfessional } from "@/hooks/use-my-professional";
+import { EmptyState } from "@/components/empty-state";
+import { cn } from "@/lib/utils";
 import {
   assertDeleted,
+  InitialBadge,
   inputCls,
+  ListSkeleton,
+  MetaPill,
+  outlinePillCls,
   ReadOnlyNotice,
+  SearchPill,
+  solidPillCls,
+  surfaceCls,
   zonedLocalToIso,
   type Pro,
 } from "@/components/catalogo-shared";
@@ -29,8 +49,14 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
   const [editing, setEditing] = useState<Employee | null>(null);
   const [creating, setCreating] = useState(false);
   const [view, setView] = useState<ViewMode>("list");
+  const [search, setSearch] = useState("");
 
-  const { data: employees } = useQuery({
+  const {
+    data: employees,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["employees", pro.id],
     enabled: !!pro.id,
     queryFn: async () => {
@@ -90,72 +116,140 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const visible = (employees ?? []).filter((e) =>
+    e.name.toLowerCase().includes(search.trim().toLowerCase()),
+  );
+  const activeCount = (employees ?? []).filter((e) => e.is_active).length;
+
   return (
     <>
       {readOnly && <ReadOnlyNotice />}
-      <p className="text-sm text-muted-foreground">
-        Cadastre as pessoas que atendem no seu negócio. Cada funcionário tem seus próprios serviços,
-        horários e bloqueios de agenda.
-      </p>
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        {!readOnly && (
-          <button
-            onClick={() => setCreating(true)}
-            className="btn-brand inline-flex items-center gap-2"
-          >
-            <Plus className="h-4 w-4" /> Novo funcionário
-          </button>
-        )}
-        <ViewToggle value={view} onChange={setView} availableViews={CATALOG_VIEWS} />
+      <div className="flex flex-col gap-3">
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          Cadastre as pessoas que atendem no seu negócio. Cada funcionário tem seus próprios
+          serviços, horários e bloqueios de agenda.
+        </p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <SearchPill
+            value={search}
+            onChange={setSearch}
+            placeholder="Buscar funcionário..."
+            label="Buscar funcionário"
+            className="w-full sm:w-auto"
+          />
+          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:ml-auto">
+            <MetaPill className="px-3 py-1.5 text-xs">
+              {(employees ?? []).length}{" "}
+              {(employees ?? []).length === 1 ? "funcionário" : "funcionários"} · {activeCount}{" "}
+              {activeCount === 1 ? "ativo" : "ativos"}
+            </MetaPill>
+            <ViewToggle value={view} onChange={setView} availableViews={CATALOG_VIEWS} />
+            {!readOnly && (
+              <button
+                type="button"
+                onClick={() => setCreating(true)}
+                className={cn(solidPillCls, "shrink-0")}
+              >
+                <Plus className="h-4 w-4" /> Novo funcionário
+              </button>
+            )}
+          </div>
+        </div>
       </div>
 
-      {view === "list" ? (
+      {isLoading ? (
+        <ListSkeleton label="Carregando funcionários" />
+      ) : isError ? (
+        <EmptyState
+          icon={AlertTriangle}
+          variant="error"
+          title="Algo deu errado"
+          description="Não foi possível carregar a equipe."
+          className="!rounded-3xl py-12"
+          action={
+            <button type="button" onClick={() => refetch()} className={outlinePillCls}>
+              Tentar novamente
+            </button>
+          }
+        />
+      ) : (employees ?? []).length === 0 ? (
+        <EmptyState
+          icon={Users}
+          title="Nenhum funcionário ainda"
+          description="Cadastre a primeira pessoa da equipe para vincular serviços, horários e bloqueios."
+          className="!rounded-3xl py-12"
+          action={
+            !readOnly ? (
+              <button type="button" onClick={() => setCreating(true)} className={solidPillCls}>
+                <Plus className="h-4 w-4" /> Novo funcionário
+              </button>
+            ) : undefined
+          }
+        />
+      ) : visible.length === 0 ? (
+        <EmptyState
+          icon={SearchX}
+          title="Nada encontrado"
+          description={`Nenhum funcionário corresponde a "${search.trim()}".`}
+          className="!rounded-3xl py-12"
+          action={
+            <button type="button" onClick={() => setSearch("")} className={outlinePillCls}>
+              Limpar busca
+            </button>
+          }
+        />
+      ) : view === "list" ? (
         <div className="grid gap-3">
-          {(employees ?? []).length === 0 && (
-            <p className="text-muted-foreground text-sm">Nenhum funcionário ainda.</p>
-          )}
-          {(employees ?? []).map((e) => (
+          {visible.map((e) => (
             <div
               key={e.id}
-              className={`card-elevated p-4 flex flex-col sm:flex-row sm:items-center gap-3 ${!e.is_active ? "opacity-60" : ""}`}
+              className={cn(
+                surfaceCls,
+                "flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:p-4",
+                !e.is_active && "opacity-70",
+              )}
             >
-              <div className="flex items-center gap-3 min-w-0 flex-1">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
                 {e.photo_url ? (
                   <img
                     src={optimizedImageUrl(e.photo_url, 128) ?? e.photo_url}
                     alt=""
                     loading="lazy"
                     decoding="async"
-                    className="h-12 w-12 rounded-full object-cover border border-border shrink-0"
+                    className="h-12 w-12 shrink-0 rounded-full border border-border object-cover"
                   />
                 ) : (
-                  <div className="h-12 w-12 rounded-full grid place-items-center bg-secondary shrink-0">
-                    <User className="h-5 w-5 text-muted-foreground" />
-                  </div>
+                  <InitialBadge name={e.name} className="h-12 w-12 rounded-full" />
                 )}
                 <div className="min-w-0">
-                  <p className="font-semibold truncate">{e.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {e.is_active ? "Ativo" : "Inativo"}
-                  </p>
+                  <p className="truncate font-semibold text-foreground">{e.name}</p>
+                  <div className="mt-1">
+                    <MetaPill tone={e.is_active ? "active" : "inactive"}>
+                      {e.is_active ? "Ativo" : "Inativo"}
+                    </MetaPill>
+                  </div>
                 </div>
               </div>
               {!readOnly && (
-                <div className="flex gap-2 shrink-0">
+                <div className="flex shrink-0 flex-wrap gap-2">
                   <button
+                    type="button"
                     onClick={() => setEditing(e)}
-                    className="btn-outline-brand inline-flex items-center gap-1 text-sm !py-2"
+                    className={cn(outlinePillCls, "flex-1 sm:flex-none")}
                   >
                     <Pencil className="h-4 w-4" /> Editar
                   </button>
                   <button
+                    type="button"
                     onClick={() => toggle.mutate(e)}
-                    className="btn-outline-brand inline-flex items-center gap-1 text-sm !py-2"
+                    aria-label={e.is_active ? `Desativar ${e.name}` : `Ativar ${e.name}`}
                     title={e.is_active ? "Desativar" : "Ativar"}
+                    className={cn(outlinePillCls, "min-w-[44px] px-0")}
                   >
                     <Power className="h-4 w-4" />
                   </button>
                   <button
+                    type="button"
                     onClick={() => {
                       if (
                         confirm(
@@ -164,7 +258,11 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
                       )
                         remove.mutate(e.id);
                     }}
-                    className="btn-outline-brand inline-flex items-center gap-1 text-sm !py-2 text-destructive"
+                    aria-label={`Excluir ${e.name}`}
+                    className={cn(
+                      outlinePillCls,
+                      "min-w-[44px] px-0 text-destructive hover:bg-destructive/10",
+                    )}
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -174,14 +272,15 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
           ))}
         </div>
       ) : (
-        <div className="grid gap-4 grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-          {(employees ?? []).length === 0 && (
-            <p className="text-muted-foreground text-sm col-span-full">Nenhum funcionário ainda.</p>
-          )}
-          {(employees ?? []).map((e) => (
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+          {visible.map((e) => (
             <div
               key={e.id}
-              className={`card-elevated p-4 flex flex-col items-center text-center gap-2 ${!e.is_active ? "opacity-60" : ""}`}
+              className={cn(
+                surfaceCls,
+                "flex min-w-0 flex-col items-center gap-2 p-4 text-center",
+                !e.is_active && "opacity-70",
+              )}
             >
               {e.photo_url ? (
                 <img
@@ -189,32 +288,36 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
                   alt=""
                   loading="lazy"
                   decoding="async"
-                  className="h-20 w-20 rounded-full object-cover border border-border"
+                  className="h-20 w-20 rounded-full border border-border object-cover"
                 />
               ) : (
-                <div className="h-20 w-20 rounded-full grid place-items-center bg-secondary">
-                  <User className="h-8 w-8 text-muted-foreground" />
-                </div>
+                <InitialBadge
+                  name={e.name}
+                  className="h-20 w-20 rounded-full"
+                  textClassName="text-2xl"
+                />
               )}
-              <p className="font-semibold truncate w-full">{e.name}</p>
-              <p className="text-xs text-muted-foreground">{e.is_active ? "Ativo" : "Inativo"}</p>
+              <p className="w-full truncate font-semibold text-foreground">{e.name}</p>
+              <MetaPill tone={e.is_active ? "active" : "inactive"}>
+                {e.is_active ? "Ativo" : "Inativo"}
+              </MetaPill>
               {!readOnly && (
-                <div className="flex gap-1 mt-1 flex-wrap justify-center">
+                <div className="mt-1 flex flex-wrap justify-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => setEditing(e)}
                     aria-label={`Editar ${e.name}`}
-                    className="btn-outline-brand !min-h-[44px] !min-w-[44px] !px-2 text-xs"
+                    className={cn(outlinePillCls, "min-w-[44px] px-0")}
                   >
-                    <Pencil className="h-3 w-3" />
+                    <Pencil className="h-4 w-4" />
                   </button>
                   <button
                     type="button"
                     onClick={() => toggle.mutate(e)}
                     aria-label={e.is_active ? `Desativar ${e.name}` : `Ativar ${e.name}`}
-                    className="btn-outline-brand !min-h-[44px] !min-w-[44px] !px-2 text-xs"
+                    className={cn(outlinePillCls, "min-w-[44px] px-0")}
                   >
-                    <Power className="h-3 w-3" />
+                    <Power className="h-4 w-4" />
                   </button>
                   <button
                     type="button"
@@ -222,9 +325,12 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
                       if (confirm(`Excluir ${e.name}?`)) remove.mutate(e.id);
                     }}
                     aria-label={`Excluir ${e.name}`}
-                    className="btn-outline-brand !min-h-[44px] !min-w-[44px] !px-2 text-xs text-destructive"
+                    className={cn(
+                      outlinePillCls,
+                      "min-w-[44px] px-0 text-destructive hover:bg-destructive/10",
+                    )}
                   >
-                    <Trash2 className="h-3 w-3" />
+                    <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
               )}
@@ -264,7 +370,7 @@ function NewEmployeeForm({
       }}
       className="space-y-4"
     >
-      <h2 className="text-2xl font-black tracking-tight text-foreground">Novo funcionário</h2>
+      <h2 className="text-xl font-bold tracking-tight text-foreground">Novo funcionário</h2>
       <label className="block">
         <span className="text-sm font-medium">Nome</span>
         <input
@@ -282,7 +388,7 @@ function NewEmployeeForm({
         shape="circle"
         folder="employees"
       />
-      <button disabled={saving} className="btn-brand w-full disabled:opacity-60">
+      <button disabled={saving} className={cn(solidPillCls, "w-full")}>
         {saving ? "Salvando..." : "Adicionar"}
       </button>
     </form>
@@ -292,20 +398,51 @@ function NewEmployeeForm({
 function EmployeeEditor({ employee, onClose }: { employee: Employee; onClose: () => void }) {
   const [tab, setTab] = useState<"data" | "services" | "hours" | "blocks">("data");
   return (
-    <div className="space-y-4">
-      <h2 className="text-2xl font-black tracking-tight text-foreground">{employee.name}</h2>
-      <div className="flex gap-1 border-b border-border overflow-x-auto -mx-1 px-1">
-        {[
-          ["data", "Dados"],
-          ["services", "Serviços"],
-          ["hours", "Horários"],
-          ["blocks", "Bloqueios"],
-        ].map(([k, l]) => (
+    <div className="min-w-0 space-y-4">
+      <div className="flex min-w-0 items-center gap-3">
+        {employee.photo_url ? (
+          <img
+            src={optimizedImageUrl(employee.photo_url, 128) ?? employee.photo_url}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="h-12 w-12 shrink-0 rounded-full border border-border object-cover"
+          />
+        ) : (
+          <InitialBadge name={employee.name} className="h-12 w-12 rounded-full" />
+        )}
+        <div className="min-w-0">
+          <h2 className="truncate text-xl font-bold tracking-tight text-foreground">
+            {employee.name}
+          </h2>
+          <div className="mt-1">
+            <MetaPill tone={employee.is_active ? "active" : "inactive"}>
+              {employee.is_active ? "Ativo" : "Inativo"}
+            </MetaPill>
+          </div>
+        </div>
+      </div>
+      <div
+        role="tablist"
+        aria-label="Seções do funcionário"
+        className="flex gap-0.5 overflow-x-auto rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)]"
+      >
+        {(
+          [
+            ["data", "Dados"],
+            ["services", "Serviços"],
+            ["hours", "Horários"],
+            ["blocks", "Bloqueios"],
+          ] as const
+        ).map(([k, l]) => (
           <button
             key={k}
-            onClick={() => setTab(k as typeof tab)}
+            type="button"
+            role="tab"
+            aria-selected={tab === k}
+            onClick={() => setTab(k)}
             data-selected={tab === k || undefined}
-            className="px-3 py-2 text-sm font-medium text-muted-foreground data-[selected]:text-primary data-[selected]:border-b-2 data-[selected]:border-accent -mb-px"
+            className="min-h-[44px] min-w-0 flex-1 truncate rounded-full px-3 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[selected]:bg-medal data-[selected]:text-medal-foreground data-[selected]:hover:text-medal-foreground"
           >
             {l}
           </button>
@@ -364,7 +501,7 @@ function DataTab({ employee, onSaved }: { employee: Employee; onSaved: () => voi
         folder="employees"
       />
 
-      <button disabled={save.isPending} className="btn-brand w-full disabled:opacity-60">
+      <button disabled={save.isPending} className={cn(solidPillCls, "w-full")}>
         {save.isPending ? "Salvando..." : "Salvar"}
       </button>
     </form>
@@ -374,7 +511,12 @@ function DataTab({ employee, onSaved }: { employee: Employee; onSaved: () => voi
 function EmployeeServicesTab({ employee }: { employee: Employee }) {
   const { data: pro } = useMyProfessional();
   const qc = useQueryClient();
-  const { data: services } = useQuery({
+  const {
+    data: services,
+    isLoading: servicesLoading,
+    isError: servicesError,
+    refetch: refetchServices,
+  } = useQuery({
     queryKey: ["services-for-emp", pro?.id],
     enabled: !!pro?.id,
     queryFn: async () => {
@@ -388,7 +530,12 @@ function EmployeeServicesTab({ employee }: { employee: Employee }) {
       return data as EmployeeService[];
     },
   });
-  const { data: linked } = useQuery({
+  const {
+    data: linked,
+    isLoading: linkedLoading,
+    isError: linkedError,
+    refetch: refetchLinked,
+  } = useQuery({
     queryKey: ["employee-services", employee.id],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -426,27 +573,77 @@ function EmployeeServicesTab({ employee }: { employee: Employee }) {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const linkedCount = (services ?? []).filter((svc) => linked?.has(svc.id)).length;
+
   return (
-    <div>
-      <p className="text-sm text-muted-foreground mb-3">
-        Selecione quais serviços {employee.name} realiza.
-      </p>
-      {(services ?? []).length === 0 ? (
-        <p className="text-sm text-muted-foreground">Cadastre serviços primeiro em Serviços.</p>
+    <div className="min-w-0">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="min-w-0 text-sm leading-relaxed text-muted-foreground">
+          Selecione quais serviços {employee.name} realiza.
+        </p>
+        {(services ?? []).length > 0 && (
+          <MetaPill className="px-3 py-1.5 text-xs">
+            {linkedCount} de {(services ?? []).length} vinculados
+          </MetaPill>
+        )}
+      </div>
+      {servicesLoading || linkedLoading ? (
+        <ListSkeleton rows={4} label="Carregando serviços do funcionário" />
+      ) : servicesError || linkedError ? (
+        <EmptyState
+          icon={AlertTriangle}
+          variant="error"
+          title="Algo deu errado"
+          description="Não foi possível carregar os serviços vinculados."
+          className="!rounded-3xl py-10"
+          action={
+            <button
+              type="button"
+              onClick={() => {
+                void refetchServices();
+                void refetchLinked();
+              }}
+              className={outlinePillCls}
+            >
+              Tentar novamente
+            </button>
+          }
+        />
+      ) : (services ?? []).length === 0 ? (
+        <EmptyState
+          icon={Users}
+          title="Nenhum serviço cadastrado"
+          description="Cadastre serviços primeiro no Catálogo para poder vincular à equipe."
+          className="!rounded-3xl py-10"
+        />
       ) : (
-        <ul className="space-y-2">
-          {services!.map((s) => {
-            const checked = linked?.has(s.id) ?? false;
+        <ul className="grid gap-2">
+          {services!.map((svc) => {
+            const checked = linked?.has(svc.id) ?? false;
             return (
-              <li key={s.id}>
-                <label className="flex items-center gap-3 p-3 rounded-lg border border-border hover:bg-muted cursor-pointer">
+              <li key={svc.id} className="min-w-0">
+                <label
+                  className={cn(
+                    "flex min-h-[52px] cursor-pointer items-center gap-3 rounded-2xl border border-border bg-card px-3.5 py-2 transition-colors duration-150 hover:bg-muted",
+                    checked && "border-medal bg-medal/[0.06] hover:bg-medal/[0.06]",
+                  )}
+                >
                   <input
                     type="checkbox"
                     checked={checked}
-                    onChange={(e) => toggle.mutate({ serviceId: s.id, checked: e.target.checked })}
-                    className="h-4 w-4 accent-accent"
+                    onChange={(e) =>
+                      toggle.mutate({ serviceId: svc.id, checked: e.target.checked })
+                    }
+                    className="h-5 w-5 shrink-0 accent-medal"
                   />
-                  <span className="text-sm">{s.name}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+                    {svc.name}
+                  </span>
+                  {checked && (
+                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-medal text-medal-foreground">
+                      <Check aria-hidden className="h-3.5 w-3.5" />
+                    </span>
+                  )}
                 </label>
               </li>
             );
@@ -459,7 +656,12 @@ function EmployeeServicesTab({ employee }: { employee: Employee }) {
 
 function EmployeeHoursTab({ employee }: { employee: Employee }) {
   const qc = useQueryClient();
-  const { data: rows } = useQuery({
+  const {
+    data: rows,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["employee-availability", employee.id],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -496,33 +698,68 @@ function EmployeeHoursTab({ employee }: { employee: Employee }) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["employee-availability", employee.id] }),
   });
 
+  if (isLoading) return <ListSkeleton rows={4} label="Carregando horários do funcionário" />;
+  if (isError) {
+    return (
+      <EmptyState
+        icon={AlertTriangle}
+        variant="error"
+        title="Algo deu errado"
+        description="Não foi possível carregar os horários do funcionário."
+        className="!rounded-3xl py-10"
+        action={
+          <button type="button" onClick={() => refetch()} className={outlinePillCls}>
+            Tentar novamente
+          </button>
+        }
+      />
+    );
+  }
+
   return (
-    <div className="space-y-3 max-h-[60vh] overflow-y-auto">
-      <p className="text-sm text-muted-foreground">
+    <div className="max-h-[60vh] min-w-0 space-y-3 overflow-y-auto pr-0.5">
+      <p className="text-sm leading-relaxed text-muted-foreground">
         Se deixar vazio, será usado o horário geral do negócio.
       </p>
       {WEEKDAYS_PT.map((label, wd) => {
         const day = (rows ?? []).filter((r) => r.weekday === wd);
         return (
-          <div key={wd} className="border border-border rounded-lg p-3">
-            <div className="flex items-center justify-between mb-2">
-              <h4 className="font-semibold text-sm">{label}</h4>
-              <QuickAdd onAdd={(s, e) => add.mutate({ weekday: wd, start_time: s, end_time: e })} />
+          <div
+            key={wd}
+            className={cn(surfaceCls, "p-3.5 sm:p-4", day.length === 0 && "bg-muted/40")}
+          >
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <h4 className="text-sm font-semibold text-foreground">{label}</h4>
+                <MetaPill tone={day.length > 0 ? "active" : "inactive"}>
+                  {day.length > 0 ? "Aberto" : "Fechado"}
+                </MetaPill>
+              </div>
+              <QuickAdd
+                onAdd={(start, end) =>
+                  add.mutate({ weekday: wd, start_time: start, end_time: end })
+                }
+              />
             </div>
             {day.length === 0 ? (
-              <p className="text-xs text-muted-foreground">—</p>
+              <p className="text-xs text-muted-foreground">Sem horário próprio neste dia.</p>
             ) : (
               <ul className="flex flex-wrap gap-2">
                 {day.map((r) => (
                   <li
                     key={r.id}
-                    className="inline-flex items-center gap-2 bg-secondary rounded-lg px-2 py-1 text-xs"
+                    className="inline-flex max-w-full items-center gap-1 rounded-full bg-muted py-1 pl-3.5 pr-1 text-sm"
                   >
-                    <span className="font-mono">
-                      {r.start_time.slice(0, 5)} – {r.end_time.slice(0, 5)}
+                    <span className="truncate font-semibold tabular-nums text-foreground">
+                      {r.start_time.slice(0, 5)}–{r.end_time.slice(0, 5)}
                     </span>
-                    <button onClick={() => remove.mutate(r.id)} className="text-destructive">
-                      <Trash2 className="h-3 w-3" />
+                    <button
+                      type="button"
+                      onClick={() => remove.mutate(r.id)}
+                      aria-label={`Remover faixa das ${r.start_time.slice(0, 5)}`}
+                      className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <X className="h-3.5 w-3.5" />
                     </button>
                   </li>
                 ))}
@@ -542,7 +779,12 @@ function EmployeeBlocksTab({ employee }: { employee: Employee }) {
   const [end, setEnd] = useState("");
   const [reason, setReason] = useState("");
 
-  const { data: blocks } = useQuery({
+  const {
+    data: blocks,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["employee-blocks", employee.id],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -589,69 +831,100 @@ function EmployeeBlocksTab({ employee }: { employee: Employee }) {
   });
 
   return (
-    <div className="space-y-3 max-h-[60vh] overflow-y-auto">
+    <div className="max-h-[60vh] min-w-0 space-y-3 overflow-y-auto pr-0.5">
       <form
         onSubmit={(e) => {
           e.preventDefault();
           add.mutate();
         }}
-        className="grid grid-cols-2 gap-2 p-3 border border-border rounded-lg"
+        className={cn(surfaceCls, "grid grid-cols-1 gap-3 p-4 min-[420px]:grid-cols-2")}
       >
-        <label className="block col-span-1">
-          <span className="text-xs font-medium">Início</span>
+        <label className="block min-w-0">
+          <span className="text-sm font-medium">Início</span>
           <input
             type="datetime-local"
             value={start}
             onChange={(e) => setStart(e.target.value)}
             placeholder="Data e hora de início"
-            className={inputCls + " !min-h-[38px] text-sm"}
+            className={inputCls}
           />
         </label>
-        <label className="block col-span-1">
-          <span className="text-xs font-medium">Fim</span>
+        <label className="block min-w-0">
+          <span className="text-sm font-medium">Fim</span>
           <input
             type="datetime-local"
             value={end}
             onChange={(e) => setEnd(e.target.value)}
             placeholder="Data e hora de fim"
-            className={inputCls + " !min-h-[38px] text-sm"}
+            className={inputCls}
           />
         </label>
-        <label className="block col-span-2">
-          <span className="text-xs font-medium">Motivo (opcional)</span>
+        <label className="block min-w-0 min-[420px]:col-span-2">
+          <span className="text-sm font-medium">Motivo (opcional)</span>
           <input
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder="Férias, feriado..."
-            className={inputCls + " !min-h-[38px] text-sm"}
+            className={inputCls}
           />
         </label>
-        <button disabled={add.isPending} className="btn-brand col-span-2 text-sm">
-          {add.isPending ? "..." : "Adicionar bloqueio"}
+        <button
+          disabled={add.isPending}
+          className={cn(solidPillCls, "w-full min-[420px]:col-span-2")}
+        >
+          {add.isPending ? "Salvando..." : "Adicionar bloqueio"}
         </button>
       </form>
-      <ul className="space-y-2">
-        {(blocks ?? []).length === 0 && (
-          <li className="text-sm text-muted-foreground">Nenhum bloqueio.</li>
-        )}
-        {(blocks ?? []).map((b) => (
-          <li
-            key={b.id}
-            className="border border-border rounded-lg p-3 flex items-center justify-between gap-3"
-          >
-            <div className="min-w-0">
-              <p className="text-sm font-medium">
-                {new Date(b.starts_at).toLocaleString("pt-BR")} →{" "}
-                {new Date(b.ends_at).toLocaleString("pt-BR")}
-              </p>
-              {b.reason && <p className="text-xs text-muted-foreground truncate">{b.reason}</p>}
-            </div>
-            <button onClick={() => remove.mutate(b.id)} className="text-destructive shrink-0">
-              <Trash2 className="h-4 w-4" />
+      {isLoading ? (
+        <ListSkeleton rows={2} label="Carregando bloqueios do funcionário" />
+      ) : isError ? (
+        <EmptyState
+          icon={AlertTriangle}
+          variant="error"
+          title="Algo deu errado"
+          description="Não foi possível carregar os bloqueios do funcionário."
+          className="!rounded-3xl py-10"
+          action={
+            <button type="button" onClick={() => refetch()} className={outlinePillCls}>
+              Tentar novamente
             </button>
-          </li>
-        ))}
-      </ul>
+          }
+        />
+      ) : (blocks ?? []).length === 0 ? (
+        <EmptyState
+          icon={CalendarOff}
+          title="Nenhum bloqueio"
+          description="Bloqueios próprios deste funcionário aparecem aqui."
+          className="!rounded-3xl py-10"
+        />
+      ) : (
+        <ul className="grid gap-2">
+          {(blocks ?? []).map((b) => (
+            <li key={b.id} className={cn(surfaceCls, "flex items-center gap-3 p-3 sm:p-4")}>
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+                <CalendarOff aria-hidden className="h-5 w-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold tabular-nums text-foreground">
+                  {new Date(b.starts_at).toLocaleString("pt-BR")} →{" "}
+                  {new Date(b.ends_at).toLocaleString("pt-BR")}
+                </p>
+                {b.reason && (
+                  <p className="mt-0.5 truncate text-xs text-muted-foreground">{b.reason}</p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => remove.mutate(b.id)}
+                aria-label="Excluir bloqueio"
+                className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -662,36 +935,50 @@ function QuickAdd({ onAdd }: { onAdd: (s: string, e: string) => void }) {
   const [end, setEnd] = useState("18:00");
   if (!open)
     return (
-      <button onClick={() => setOpen(true)} className="text-accent text-xs font-semibold">
-        + Adicionar
+      <button type="button" onClick={() => setOpen(true)} className={outlinePillCls}>
+        <Plus className="h-4 w-4" /> Adicionar
       </button>
     );
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
       <input
         type="time"
         value={start}
         onChange={(e) => setStart(e.target.value)}
-        className="border border-border rounded px-1 py-0.5 text-xs"
+        aria-label="Início"
+        className="min-h-[44px] min-w-0 flex-1 rounded-full border border-border bg-card px-3 text-sm tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:flex-none"
       />
-      <span className="text-xs">–</span>
+      <span aria-hidden className="text-muted-foreground">
+        –
+      </span>
       <input
         type="time"
         value={end}
         onChange={(e) => setEnd(e.target.value)}
-        className="border border-border rounded px-1 py-0.5 text-xs"
+        aria-label="Fim"
+        className="min-h-[44px] min-w-0 flex-1 rounded-full border border-border bg-card px-3 text-sm tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:flex-none"
       />
       <button
+        type="button"
         onClick={() => {
+          if (!start || !end || end <= start) {
+            toast.error("O horário final deve ser depois do inicial.");
+            return;
+          }
           onAdd(start + ":00", end + ":00");
           setOpen(false);
         }}
-        className="btn-brand !py-0.5 !px-2 text-xs !min-h-0"
+        className={cn(solidPillCls, "px-4")}
       >
-        OK
+        <Check className="h-4 w-4" /> Salvar
       </button>
-      <button onClick={() => setOpen(false)} className="text-muted-foreground text-xs">
-        ×
+      <button
+        type="button"
+        onClick={() => setOpen(false)}
+        aria-label="Cancelar"
+        className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <X className="h-4 w-4" />
       </button>
     </div>
   );

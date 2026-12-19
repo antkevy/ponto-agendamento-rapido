@@ -22,8 +22,35 @@ import { ViewToggle } from "@/components/view-toggle";
 import { CATALOG_VIEWS, type ViewMode } from "@/lib/view-modes";
 import { Modal } from "@/components/modal";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { assertDeleted, inputCls, ReadOnlyNotice, type Pro } from "@/components/catalogo-shared";
-import { Clock, Pencil, Plus, Power, Sparkles, Tag, Trash2, Upload, X } from "lucide-react";
+import { EmptyState } from "@/components/empty-state";
+import {
+  assertDeleted,
+  InitialBadge,
+  inputCls,
+  ListSkeleton,
+  MetaPill,
+  outlinePillCls,
+  pillTabsListCls,
+  pillTabsTriggerCls,
+  ReadOnlyNotice,
+  SearchPill,
+  solidPillCls,
+  surfaceCls,
+  type Pro,
+} from "@/components/catalogo-shared";
+import {
+  AlertTriangle,
+  CalendarSync,
+  Clock,
+  Package,
+  Pencil,
+  Plus,
+  SearchX,
+  Sparkles,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
 
 const CATALOG_TABS = ["servicos", "planos", "produtos"] as const;
 type CatalogTab = (typeof CATALOG_TABS)[number];
@@ -92,6 +119,13 @@ function parsePriceBR(value: string): number | null {
   return Math.round(Number(clean.replace(",", ".")) * 100);
 }
 
+/** Busca local por nome/descrição, sem nova query. */
+function matchesSearch(item: { name: string; description: string | null }, search: string) {
+  const term = search.trim().toLowerCase();
+  if (!term) return true;
+  return `${item.name} ${item.description ?? ""}`.toLowerCase().includes(term);
+}
+
 function Page() {
   const { data: pro, isLoading } = useMyProfessional();
   const { canEdit } = useUserRole();
@@ -107,7 +141,10 @@ function Page() {
       description="O que você vende: serviços, planos de assinatura e produtos."
     >
       {isLoading ? (
-        <div className="skeleton h-32" role="status" aria-label="Carregando catálogo" />
+        <div className="space-y-4">
+          <div className="skeleton h-[52px] w-full !rounded-full sm:w-96" aria-hidden />
+          <ListSkeleton label="Carregando catálogo" />
+        </div>
       ) : !pro ? (
         <OnboardingCard />
       ) : (
@@ -122,10 +159,16 @@ function Page() {
           }
           className="w-full"
         >
-          <TabsList className="w-full justify-start">
-            <TabsTrigger value="servicos">Serviços</TabsTrigger>
-            <TabsTrigger value="planos">Planos</TabsTrigger>
-            <TabsTrigger value="produtos">Produtos</TabsTrigger>
+          <TabsList className={pillTabsListCls}>
+            <TabsTrigger value="servicos" className={pillTabsTriggerCls}>
+              Serviços
+            </TabsTrigger>
+            <TabsTrigger value="planos" className={pillTabsTriggerCls}>
+              Planos
+            </TabsTrigger>
+            <TabsTrigger value="produtos" className={pillTabsTriggerCls}>
+              Produtos
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="servicos" className="space-y-4">
@@ -147,8 +190,14 @@ function ServicosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
   const qc = useQueryClient();
   const [editing, setEditing] = useState<Partial<Service> | null>(null);
   const [view, setView] = useState<ViewMode>("list");
+  const [search, setSearch] = useState("");
 
-  const { data: services } = useQuery({
+  const {
+    data: services,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["services", pro.id],
     enabled: !!pro.id,
     queryFn: async () => {
@@ -252,6 +301,8 @@ function ServicosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const visible = (services ?? []).filter((s) => matchesSearch(s, search));
+
   return (
     <>
       {readOnly && <ReadOnlyNotice />}
@@ -262,17 +313,29 @@ function ServicosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
         view={view}
         onViewChange={setView}
         readOnly={readOnly}
+        search={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Buscar serviço..."
+        searchLabel="Buscar serviço"
       />
-      {(services ?? []).length === 0 ? (
+      {isLoading ? (
+        <ListSkeleton label="Carregando serviços" />
+      ) : isError ? (
+        <CatalogError message="Não foi possível carregar os serviços." onRetry={() => refetch()} />
+      ) : (services ?? []).length === 0 ? (
         <CatalogEmpty
+          icon={Sparkles}
+          title="Nenhum serviço ainda"
           message="Crie o primeiro serviço para começar a receber agendamentos."
           actionLabel="Criar serviço"
           onAction={() => setEditing({ duration_minutes: 30 })}
           readOnly={readOnly}
         />
+      ) : visible.length === 0 ? (
+        <CatalogNoResults search={search} onClear={() => setSearch("")} />
       ) : view === "list" ? (
         <div className="grid gap-3">
-          {(services ?? []).map((s) => (
+          {visible.map((s) => (
             <CatalogRow
               key={s.id}
               item={s}
@@ -285,8 +348,8 @@ function ServicosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
           ))}
         </div>
       ) : (
-        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-          {(services ?? []).map((s) => (
+        <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+          {visible.map((s) => (
             <CatalogCard
               key={s.id}
               item={s}
@@ -313,8 +376,14 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
   const qc = useQueryClient();
   const [editing, setEditing] = useState<Partial<Plano> | null>(null);
   const [view, setView] = useState<ViewMode>("list");
+  const [search, setSearch] = useState("");
 
-  const { data: planos, error: plansError } = useQuery({
+  const {
+    data: planos,
+    error: plansError,
+    isLoading: plansLoading,
+    refetch: refetchPlans,
+  } = useQuery({
     queryKey: ["planos", pro.id],
     enabled: !!pro.id,
     queryFn: async () => {
@@ -473,33 +542,62 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const serviceNameById = new Map(planServices.map((s) => [s.id, s.name]));
+  const planItems = (planos ?? []).map((p) => {
+    const included = (inclusion?.rows ?? []).filter((row) => row.plan_id === p.id);
+    const totalUses = included.reduce((sum, row) => sum + row.quantidade, 0);
+    const names = included
+      .map((row) => serviceNameById.get(row.servico_id))
+      .filter((name): name is string => !!name);
+    return {
+      ...p,
+      meta: [
+        p.periodicity === "annually" ? "Anual" : "Mensal",
+        ...(included.length > 0
+          ? [`${totalUses} ${totalUses === 1 ? "uso" : "usos"} por ciclo`]
+          : []),
+      ],
+      detail: names.length > 0 ? `Inclui: ${names.join(", ")}` : undefined,
+      priceSuffix: p.periodicity === "annually" ? "/ano" : "/mês",
+    };
+  });
+  const visiblePlans = planItems.filter((p) => matchesSearch(p, search));
+
   return (
     <>
       {readOnly && <ReadOnlyNotice />}
-      {(plansError || schemaError) && (
-        <p role="alert" className="text-sm text-destructive">
-          Não foi possível carregar os planos. Tente novamente.
-        </p>
-      )}
       {inclusion && !inclusion.ready && (
-        <p role="status" className="text-sm text-muted-foreground">
+        <p
+          role="status"
+          className="rounded-3xl border border-border bg-muted px-4 py-3 text-sm text-muted-foreground"
+        >
           A configuração de assinaturas está pendente. A criação e edição de benefícios estarão
           disponíveis após a instalação.
         </p>
       )}
-      <div className="card-elevated p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <p className="font-semibold">Assinaturas com Stripe</p>
-          <p className="text-xs text-muted-foreground">
-            Cria/atualiza produtos e preços e configura o portal do cliente. Exige conta Connect
-            ativa.
-          </p>
+      <div
+        className={cn(
+          surfaceCls,
+          "flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5",
+        )}
+      >
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+            <CalendarSync className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="font-semibold text-foreground">Assinaturas com Stripe</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+              Cria/atualiza produtos e preços e configura o portal do cliente. Exige conta Connect
+              ativa.
+            </p>
+          </div>
         </div>
         <button
           type="button"
           disabled={planReadOnly || publish.isPending}
           onClick={() => publish.mutate()}
-          className="btn-pill-outline inline-flex items-center gap-2 min-h-[44px] disabled:opacity-60"
+          className={cn(outlinePillCls, "shrink-0")}
         >
           <Sparkles className="h-4 w-4" />
           {publish.isPending ? "Publicando..." : "Publicar planos"}
@@ -512,17 +610,32 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
         view={view}
         onViewChange={setView}
         readOnly={planReadOnly}
+        search={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Buscar plano..."
+        searchLabel="Buscar plano"
       />
-      {(planos ?? []).length === 0 ? (
+      {plansLoading ? (
+        <ListSkeleton label="Carregando planos" />
+      ) : plansError || schemaError ? (
+        <CatalogError
+          message="Não foi possível carregar os planos."
+          onRetry={() => refetchPlans()}
+        />
+      ) : (planos ?? []).length === 0 ? (
         <CatalogEmpty
+          icon={CalendarSync}
+          title="Nenhum plano ainda"
           message="Crie o primeiro plano para oferecer assinaturas ou pacotes."
           actionLabel="Criar plano"
           onAction={() => setEditing({})}
           readOnly={planReadOnly}
         />
+      ) : visiblePlans.length === 0 ? (
+        <CatalogNoResults search={search} onClear={() => setSearch("")} />
       ) : view === "list" ? (
         <div className="grid gap-3">
-          {(planos ?? []).map((p) => (
+          {visiblePlans.map((p) => (
             <CatalogRow
               key={p.id}
               item={p}
@@ -535,8 +648,8 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
           ))}
         </div>
       ) : (
-        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-          {(planos ?? []).map((p) => (
+        <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+          {visiblePlans.map((p) => (
             <CatalogCard
               key={p.id}
               item={p}
@@ -568,8 +681,14 @@ function ProdutosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
   const qc = useQueryClient();
   const [editing, setEditing] = useState<Partial<Produto> | null>(null);
   const [view, setView] = useState<ViewMode>("list");
+  const [search, setSearch] = useState("");
 
-  const { data: produtos } = useQuery({
+  const {
+    data: produtos,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["produtos", pro.id],
     enabled: !!pro.id,
     queryFn: async () => {
@@ -670,6 +789,8 @@ function ProdutosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const visible = (produtos ?? []).filter((p) => matchesSearch(p, search));
+
   return (
     <>
       {readOnly && <ReadOnlyNotice />}
@@ -680,17 +801,29 @@ function ProdutosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
         view={view}
         onViewChange={setView}
         readOnly={readOnly}
+        search={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Buscar produto..."
+        searchLabel="Buscar produto"
       />
-      {(produtos ?? []).length === 0 ? (
+      {isLoading ? (
+        <ListSkeleton label="Carregando produtos" />
+      ) : isError ? (
+        <CatalogError message="Não foi possível carregar os produtos." onRetry={() => refetch()} />
+      ) : (produtos ?? []).length === 0 ? (
         <CatalogEmpty
+          icon={Package}
+          title="Nenhum produto ainda"
           message="Cadastre itens para vender no seu estabelecimento."
           actionLabel="Criar produto"
           onAction={() => setEditing({})}
           readOnly={readOnly}
         />
+      ) : visible.length === 0 ? (
+        <CatalogNoResults search={search} onClear={() => setSearch("")} />
       ) : view === "list" ? (
         <div className="grid gap-3">
-          {(produtos ?? []).map((p) => (
+          {visible.map((p) => (
             <CatalogRow
               key={p.id}
               item={p}
@@ -703,8 +836,8 @@ function ProdutosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
           ))}
         </div>
       ) : (
-        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-          {(produtos ?? []).map((p) => (
+        <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+          {visible.map((p) => (
             <CatalogCard
               key={p.id}
               item={p}
@@ -735,6 +868,12 @@ type CatalogItem = {
   image_url: string | null;
   duration_minutes?: number | null;
   is_active: boolean;
+  /** Pills extras de meta (periodicidade do plano, usos por ciclo). */
+  meta?: string[];
+  /** Linha de detalhe (ex.: serviços incluídos no plano). */
+  detail?: string;
+  /** Sufixo do preço (ex.: "/mês" no plano). */
+  priceSuffix?: string;
 };
 
 function CatalogHeader({
@@ -744,6 +883,10 @@ function CatalogHeader({
   view,
   onViewChange,
   readOnly,
+  search,
+  onSearchChange,
+  searchPlaceholder,
+  searchLabel,
 }: {
   countLabel: string;
   onCreateLabel: string;
@@ -751,14 +894,25 @@ function CatalogHeader({
   view: ViewMode;
   onViewChange: (v: ViewMode) => void;
   readOnly?: boolean;
+  search: string;
+  onSearchChange: (value: string) => void;
+  searchPlaceholder: string;
+  searchLabel: string;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <span className="ui-badge">{countLabel}</span>
-      <div className="flex items-center gap-2">
+    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+      <SearchPill
+        value={search}
+        onChange={onSearchChange}
+        placeholder={searchPlaceholder}
+        label={searchLabel}
+        className="w-full sm:w-auto"
+      />
+      <div className="flex min-w-0 flex-wrap items-center gap-2 sm:ml-auto">
+        <MetaPill className="px-3 py-1.5 text-xs">{countLabel}</MetaPill>
         <ViewToggle value={view} onChange={onViewChange} availableViews={CATALOG_VIEWS} />
         {!readOnly && (
-          <button onClick={onCreate} className="btn-brand inline-flex items-center gap-2">
+          <button type="button" onClick={onCreate} className={cn(solidPillCls, "shrink-0")}>
             <Plus className="h-4 w-4" /> {onCreateLabel}
           </button>
         )}
@@ -768,30 +922,100 @@ function CatalogHeader({
 }
 
 function CatalogEmpty({
+  icon,
+  title,
   message,
   actionLabel,
   onAction,
   readOnly,
 }: {
+  icon: typeof Sparkles;
+  title: string;
   message: string;
   actionLabel: string;
   onAction: () => void;
   readOnly?: boolean;
 }) {
   return (
-    <div className="card-elevated py-14 px-6 text-center">
-      <span className="ui-icon-bubble h-14 w-14 mx-auto grid place-items-center rounded-2xl">
-        <Sparkles className="h-6 w-6" />
-      </span>
-      <p className="font-bold mt-4 text-foreground">Comece por aqui</p>
-      <p className="text-sm text-muted-foreground mt-1 max-w-xs mx-auto leading-relaxed">
-        {message}
-      </p>
-      {!readOnly && (
-        <button onClick={onAction} className="btn-brand inline-flex items-center gap-2 mt-5">
-          <Plus className="h-4 w-4" /> {actionLabel}
+    <EmptyState
+      icon={icon}
+      title={title}
+      description={message}
+      className="!rounded-3xl py-12"
+      action={
+        !readOnly ? (
+          <button type="button" onClick={onAction} className={solidPillCls}>
+            <Plus className="h-4 w-4" /> {actionLabel}
+          </button>
+        ) : undefined
+      }
+    />
+  );
+}
+
+function CatalogNoResults({ search, onClear }: { search: string; onClear: () => void }) {
+  return (
+    <EmptyState
+      icon={SearchX}
+      title="Nada encontrado"
+      description={`Nenhum item corresponde a "${search.trim()}".`}
+      className="!rounded-3xl py-12"
+      action={
+        <button type="button" onClick={onClear} className={outlinePillCls}>
+          Limpar busca
         </button>
+      }
+    />
+  );
+}
+
+function CatalogError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <EmptyState
+      icon={AlertTriangle}
+      variant="error"
+      title="Algo deu errado"
+      description={message}
+      className="!rounded-3xl py-12"
+      action={
+        <button type="button" onClick={onRetry} className={outlinePillCls}>
+          Tentar novamente
+        </button>
+      }
+    />
+  );
+}
+
+function PricePill({ item, className }: { item: CatalogItem; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-baseline gap-0.5 rounded-full bg-muted px-3 py-1.5 text-sm font-bold tabular-nums text-foreground",
+        className,
       )}
+    >
+      {formatBRL(Math.round(item.price_cents))}
+      {item.priceSuffix && (
+        <span className="text-[11px] font-semibold text-muted-foreground">{item.priceSuffix}</span>
+      )}
+    </span>
+  );
+}
+
+function ItemMeta({ item }: { item: CatalogItem }) {
+  return (
+    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+      {item.duration_minutes != null && (
+        <MetaPill>
+          <Clock aria-hidden className="h-3 w-3 shrink-0" /> {item.duration_minutes} min
+        </MetaPill>
+      )}
+      {(item.meta ?? []).map((label) => (
+        <MetaPill key={label}>{label}</MetaPill>
+      ))}
+      <MetaPill tone={item.is_active ? "active" : "inactive"}>
+        {item.is_active ? "Ativo" : "Inativo"}
+      </MetaPill>
     </div>
   );
 }
@@ -808,12 +1032,7 @@ function CatalogRow({
   readOnly?: boolean;
 }) {
   return (
-    <div
-      className={cn(
-        "card-elevated p-3 sm:p-4 transition-shadow hover:shadow-md",
-        !item.is_active && "opacity-70",
-      )}
-    >
+    <div className={cn(surfaceCls, "p-3 sm:p-4", !item.is_active && "opacity-70")}>
       <div className="flex items-center gap-3 sm:gap-4">
         {item.image_url ? (
           <img
@@ -821,59 +1040,51 @@ function CatalogRow({
             alt={item.name}
             loading="lazy"
             decoding="async"
-            className="h-14 w-14 rounded-xl object-cover shrink-0 aspect-square border border-border"
+            className="aspect-square h-14 w-14 shrink-0 rounded-2xl border border-border object-cover"
           />
         ) : (
-          <span className="h-14 w-14 rounded-xl grid place-items-center shrink-0 bg-secondary text-muted-foreground border border-border">
-            <Tag className="h-5 w-5" />
-          </span>
+          <InitialBadge
+            name={item.name}
+            className="h-14 w-14 rounded-2xl"
+            textClassName="text-lg"
+          />
         )}
         <div className="min-w-0 flex-1">
-          <p className="font-bold truncate text-foreground">{item.name}</p>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5 text-sm text-muted-foreground">
-            {item.duration_minutes != null && (
-              <span className="inline-flex items-center gap-1">
-                <Clock className="h-3.5 w-3.5 shrink-0" /> {item.duration_minutes} min
-              </span>
-            )}
-            {!item.is_active && (
-              <span className="inline-flex items-center gap-1">
-                <Power className="h-3.5 w-3.5 shrink-0" /> Inativo
-              </span>
-            )}
-          </div>
+          <p className="truncate font-semibold text-foreground">{item.name}</p>
+          <ItemMeta item={item} />
+          {item.detail && (
+            <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+              {item.detail}
+            </p>
+          )}
           {item.description && (
-            <p className="text-sm text-muted-foreground mt-1 line-clamp-2 leading-relaxed">
+            <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
               {item.description}
             </p>
           )}
         </div>
-        <div className="shrink-0 flex flex-col items-end gap-1.5">
-          <span className="text-lg font-black tracking-tight ui-accent-text">
-            {formatBRL(Math.round(item.price_cents))}
-          </span>
-          <div className="flex gap-1">
-            {!readOnly && (
-              <>
-                <button
-                  type="button"
-                  onClick={onEdit}
-                  aria-label="Editar"
-                  className="grid min-h-[44px] min-w-[44px] place-items-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                >
-                  <Pencil className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={onDelete}
-                  aria-label="Excluir"
-                  className="grid min-h-[44px] min-w-[44px] place-items-center rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </>
-            )}
-          </div>
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          <PricePill item={item} />
+          {!readOnly && (
+            <div className="flex">
+              <button
+                type="button"
+                onClick={onEdit}
+                aria-label={`Editar ${item.name}`}
+                className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Pencil className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={onDelete}
+                aria-label={`Excluir ${item.name}`}
+                className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -892,7 +1103,9 @@ function CatalogCard({
   readOnly?: boolean;
 }) {
   return (
-    <div className="card-elevated overflow-hidden flex flex-col group">
+    <div
+      className={cn(surfaceCls, "flex flex-col overflow-hidden", !item.is_active && "opacity-70")}
+    >
       <div className="relative overflow-hidden">
         {item.image_url ? (
           <img
@@ -900,48 +1113,64 @@ function CatalogCard({
             alt={item.name}
             loading="lazy"
             decoding="async"
-            className="w-full aspect-[4/3] object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+            className="aspect-[4/3] w-full object-cover"
           />
         ) : (
-          <span className="w-full aspect-[4/3] grid place-items-center bg-secondary text-muted-foreground">
-            <Tag className="h-8 w-8" />
-          </span>
+          <InitialBadge
+            name={item.name}
+            className="aspect-[4/3] w-full border-0"
+            textClassName="text-4xl"
+          />
         )}
         {item.duration_minutes != null && (
-          <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-background/90 backdrop-blur px-2.5 py-1 text-[11px] font-bold text-foreground border border-border">
-            <Clock className="h-3 w-3" /> {item.duration_minutes} min
+          <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full border border-border bg-card/90 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-foreground">
+            <Clock aria-hidden className="h-3 w-3" /> {item.duration_minutes} min
           </span>
         )}
         {!item.is_active && (
-          <span className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-full bg-background/90 backdrop-blur px-2.5 py-1 text-[11px] font-bold text-muted-foreground border border-border">
-            <Power className="h-3 w-3" /> Inativo
+          <span className="absolute right-3 top-3">
+            <MetaPill tone="inactive" className="border border-border bg-card/90">
+              Inativo
+            </MetaPill>
           </span>
         )}
       </div>
-      <div className="p-3.5 sm:p-4 flex flex-col gap-1.5 flex-1">
-        <p className="font-bold truncate text-sm sm:text-base text-foreground">{item.name}</p>
-        <p className="text-lg font-black tracking-tight ui-accent-text">
-          {formatBRL(Math.round(item.price_cents))}
-        </p>
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-4">
+        <div className="flex min-w-0 items-start justify-between gap-2">
+          <p className="min-w-0 truncate font-semibold text-foreground">{item.name}</p>
+          <PricePill item={item} />
+        </div>
+        {(item.meta ?? []).length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(item.meta ?? []).map((label) => (
+              <MetaPill key={label}>{label}</MetaPill>
+            ))}
+          </div>
+        )}
+        {item.detail && (
+          <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+            {item.detail}
+          </p>
+        )}
         {item.description && (
-          <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+          <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
             {item.description}
           </p>
         )}
         {!readOnly && (
-          <div className="flex gap-2 mt-auto pt-3">
-            <button
-              onClick={onEdit}
-              className="btn-outline-brand inline-flex items-center justify-center gap-1.5 text-sm !py-2 flex-1"
-            >
+          <div className="mt-auto flex gap-2 pt-3">
+            <button type="button" onClick={onEdit} className={cn(outlinePillCls, "flex-1")}>
               <Pencil className="h-4 w-4 shrink-0" />
-              <span className="max-sm:sr-only">Editar</span>
+              Editar
             </button>
             <button
               type="button"
               onClick={onDelete}
-              aria-label="Excluir"
-              className="btn-outline-brand inline-flex min-h-[44px] min-w-[44px] items-center justify-center !py-2 px-3 text-destructive"
+              aria-label={`Excluir ${item.name}`}
+              className={cn(
+                outlinePillCls,
+                "min-w-[44px] px-0 text-destructive hover:bg-destructive/10",
+              )}
             >
               <Trash2 className="h-4 w-4" />
             </button>
@@ -1005,14 +1234,14 @@ function ServiceForm({
       }}
       className="space-y-4"
     >
-      <h2 className="text-2xl font-black tracking-tight text-foreground">
+      <h2 className="text-xl font-bold tracking-tight text-foreground">
         {initial.id ? "Editar" : "Novo"} serviço
       </h2>
 
       <div>
         <span className="text-sm font-medium">Foto (opcional)</span>
         {preview ? (
-          <div className="relative mt-1 w-full h-36 rounded-lg overflow-hidden border border-border">
+          <div className="relative mt-1.5 h-36 w-full overflow-hidden rounded-3xl border border-border">
             <img src={preview} alt="Preview" className="w-full h-full object-cover" />
             <button
               type="button"
@@ -1027,7 +1256,7 @@ function ServiceForm({
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className="w-full mt-1 min-h-[44px] rounded-lg border-2 border-dashed border-border flex items-center justify-center gap-2 text-sm text-muted-foreground hover:bg-muted transition-colors"
+            className="mt-1.5 flex min-h-[56px] w-full items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-border text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Upload className="h-4 w-4" /> Escolher foto
           </button>
@@ -1088,7 +1317,7 @@ function ServiceForm({
           className={inputCls}
         />
       </label>
-      <button disabled={saving} className="btn-brand w-full disabled:opacity-60">
+      <button disabled={saving} className={cn(solidPillCls, "w-full")}>
         {saving ? "Salvando..." : "Salvar"}
       </button>
     </form>
@@ -1191,12 +1420,12 @@ function PlanoForm({
       }}
       className="space-y-4"
     >
-      <h2 className="text-2xl font-black tracking-tight text-foreground">
+      <h2 className="text-xl font-bold tracking-tight text-foreground">
         {initial.id ? "Editar" : "Novo"} plano
       </h2>
 
       {draftRestored && (
-        <p className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
+        <p className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-muted px-3.5 py-2.5 text-xs text-muted-foreground">
           <span>Rascunho do plano recuperado.</span>
           <button
             type="button"
@@ -1211,7 +1440,7 @@ function PlanoForm({
       <div>
         <span className="text-sm font-medium">Imagem (opcional)</span>
         {preview ? (
-          <div className="relative mt-1 w-full h-36 rounded-lg overflow-hidden border border-border">
+          <div className="relative mt-1.5 h-36 w-full overflow-hidden rounded-3xl border border-border">
             <img src={preview} alt="Preview" className="w-full h-full object-cover" />
             <button
               type="button"
@@ -1226,7 +1455,7 @@ function PlanoForm({
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className="w-full mt-1 min-h-[44px] rounded-lg border-2 border-dashed border-border flex items-center justify-center gap-2 text-sm text-muted-foreground hover:bg-muted transition-colors"
+            className="mt-1.5 flex min-h-[56px] w-full items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-border text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Upload className="h-4 w-4" /> Escolher imagem
           </button>
@@ -1287,7 +1516,7 @@ function PlanoForm({
           type="checkbox"
           checked={isActive}
           onChange={(e) => setIsActive(e.target.checked)}
-          className="h-4 w-4 accent-primary"
+          className="h-5 w-5 shrink-0 accent-medal"
         />
         Plano ativo
       </label>
@@ -1306,7 +1535,13 @@ function PlanoForm({
           .map((service) => {
             const item = included.find((benefit) => benefit.servico_id === service.id);
             return (
-              <div key={service.id} className="flex items-center gap-3 py-2 border-b border-border">
+              <div
+                key={service.id}
+                className={cn(
+                  "flex items-center gap-3 rounded-2xl border border-border bg-card px-3 py-1.5",
+                  item && "border-medal bg-medal/[0.06]",
+                )}
+              >
                 <label className="flex flex-1 items-center gap-2 min-h-11 min-w-0 text-sm">
                   <input
                     type="checkbox"
@@ -1318,7 +1553,7 @@ function PlanoForm({
                           : included.filter((benefit) => benefit.servico_id !== service.id),
                       )
                     }
-                    className="h-4 w-4 shrink-0 accent-primary"
+                    className="h-5 w-5 shrink-0 accent-medal"
                   />
                   <span className="break-words">
                     {service.name}
@@ -1342,14 +1577,14 @@ function PlanoForm({
                         ),
                       )
                     }
-                    className="w-20 min-h-11 rounded-md border border-input bg-background px-2 text-sm"
+                    className="min-h-[44px] w-20 shrink-0 rounded-full border border-border bg-card px-2 text-center text-sm tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                   />
                 )}
               </div>
             );
           })}
       </fieldset>
-      <Button disabled={saving} className="btn-brand w-full min-h-11 disabled:opacity-60">
+      <Button disabled={saving} className={cn(solidPillCls, "w-full")}>
         {saving ? "Salvando..." : "Salvar"}
       </Button>
     </form>
@@ -1407,14 +1642,14 @@ function ProdutoForm({
       }}
       className="space-y-4"
     >
-      <h2 className="text-2xl font-black tracking-tight text-foreground">
+      <h2 className="text-xl font-bold tracking-tight text-foreground">
         {initial.id ? "Editar" : "Novo"} produto
       </h2>
 
       <div>
         <span className="text-sm font-medium">Foto (opcional)</span>
         {preview ? (
-          <div className="relative mt-1 w-full h-36 rounded-lg overflow-hidden border border-border">
+          <div className="relative mt-1.5 h-36 w-full overflow-hidden rounded-3xl border border-border">
             <img src={preview} alt="Preview" className="w-full h-full object-cover" />
             <button
               type="button"
@@ -1429,7 +1664,7 @@ function ProdutoForm({
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className="w-full mt-1 min-h-[44px] rounded-lg border-2 border-dashed border-border flex items-center justify-center gap-2 text-sm text-muted-foreground hover:bg-muted transition-colors"
+            className="mt-1.5 flex min-h-[56px] w-full items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-border text-sm font-medium text-muted-foreground transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Upload className="h-4 w-4" /> Escolher foto
           </button>
@@ -1474,7 +1709,7 @@ function ProdutoForm({
           className={inputCls}
         />
       </label>
-      <button disabled={saving} className="btn-brand w-full disabled:opacity-60">
+      <button disabled={saving} className={cn(solidPillCls, "w-full")}>
         {saving ? "Salvando..." : "Salvar"}
       </button>
     </form>

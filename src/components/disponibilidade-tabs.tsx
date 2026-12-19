@@ -4,11 +4,18 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
 import { WEEKDAYS_PT } from "@/lib/booking";
-import { Check, Plus, Trash2, X } from "lucide-react";
+import { AlertTriangle, CalendarOff, Check, Plus, Trash2, X } from "lucide-react";
+import { EmptyState } from "@/components/empty-state";
+import { cn } from "@/lib/utils";
 import {
   assertDeleted,
   inputCls,
+  ListSkeleton,
+  MetaPill,
+  outlinePillCls,
   ReadOnlyNotice,
+  solidPillCls,
+  surfaceCls,
   zonedLocalToIso,
   type Pro,
 } from "@/components/catalogo-shared";
@@ -20,7 +27,12 @@ export function BloqueiosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }
   const qc = useQueryClient();
   const [showForm, setShowForm] = useState(false);
 
-  const { data: blocks } = useQuery({
+  const {
+    data: blocks,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["blocks", pro.id],
     enabled: !!pro.id,
     queryFn: async () => {
@@ -64,44 +76,88 @@ export function BloqueiosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }
   return (
     <>
       {readOnly && <ReadOnlyNotice />}
-      <p className="text-sm text-muted-foreground">
-        Bloqueie períodos em que você não estará disponível (férias, feriados, imprevistos).
-      </p>
-      {!readOnly && (
-        <button
-          onClick={() => setShowForm((v) => !v)}
-          className="btn-brand inline-flex items-center gap-2"
-        >
-          <Plus className="h-4 w-4" /> Novo bloqueio
-        </button>
-      )}
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+        <p className="min-w-0 flex-1 text-sm leading-relaxed text-muted-foreground">
+          Bloqueie períodos em que você não estará disponível (férias, feriados, imprevistos).
+        </p>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <MetaPill className="px-3 py-1.5 text-xs">
+            {(blocks ?? []).length} {(blocks ?? []).length === 1 ? "bloqueio" : "bloqueios"}
+          </MetaPill>
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={() => setShowForm((v) => !v)}
+              aria-expanded={showForm}
+              className={solidPillCls}
+            >
+              <Plus className="h-4 w-4" /> Novo bloqueio
+            </button>
+          )}
+        </div>
+      </div>
       {showForm && (
         <BlockForm onSubmit={(v) => add.mutate(v)} saving={add.isPending} timeZone={pro.timezone} />
       )}
-      <ul className="space-y-2">
-        {(blocks ?? []).length === 0 && (
-          <li className="text-sm text-muted-foreground">Nenhum bloqueio ativo.</li>
-        )}
-        {(blocks ?? []).map((b) => (
-          <li key={b.id} className="card-elevated p-4 flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="font-medium">
-                {new Date(b.starts_at).toLocaleString("pt-BR")} →{" "}
-                {new Date(b.ends_at).toLocaleString("pt-BR")}
-              </p>
-              {b.reason && <p className="text-sm text-muted-foreground truncate">{b.reason}</p>}
-            </div>
-            {!readOnly && (
-              <button
-                onClick={() => remove.mutate(b.id)}
-                className="text-destructive shrink-0 p-2 min-h-[44px] min-w-[44px] grid place-items-center"
-              >
-                <Trash2 className="h-4 w-4" />
+      {isLoading ? (
+        <ListSkeleton label="Carregando bloqueios" />
+      ) : isError ? (
+        <EmptyState
+          icon={AlertTriangle}
+          variant="error"
+          title="Algo deu errado"
+          description="Não foi possível carregar os bloqueios."
+          className="!rounded-3xl py-12"
+          action={
+            <button type="button" onClick={() => refetch()} className={outlinePillCls}>
+              Tentar novamente
+            </button>
+          }
+        />
+      ) : (blocks ?? []).length === 0 ? (
+        <EmptyState
+          icon={CalendarOff}
+          title="Nenhum bloqueio ativo"
+          description="Quando você bloquear um período, ele aparece aqui e os horários somem da página pública."
+          className="!rounded-3xl py-12"
+          action={
+            !readOnly ? (
+              <button type="button" onClick={() => setShowForm(true)} className={solidPillCls}>
+                <Plus className="h-4 w-4" /> Novo bloqueio
               </button>
-            )}
-          </li>
-        ))}
-      </ul>
+            ) : undefined
+          }
+        />
+      ) : (
+        <ul className="grid gap-3">
+          {(blocks ?? []).map((b) => (
+            <li key={b.id} className={cn(surfaceCls, "flex items-center gap-3 p-3 sm:p-4")}>
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+                <CalendarOff aria-hidden className="h-5 w-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold tabular-nums text-foreground">
+                  {new Date(b.starts_at).toLocaleString("pt-BR")} →{" "}
+                  {new Date(b.ends_at).toLocaleString("pt-BR")}
+                </p>
+                {b.reason && (
+                  <p className="mt-0.5 truncate text-sm text-muted-foreground">{b.reason}</p>
+                )}
+              </div>
+              {!readOnly && (
+                <button
+                  type="button"
+                  onClick={() => remove.mutate(b.id)}
+                  aria-label="Excluir bloqueio"
+                  className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   );
 }
@@ -110,7 +166,12 @@ export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean })
   const qc = useQueryClient();
   const [addingWeekday, setAddingWeekday] = useState<number | null>(null);
 
-  const { data: rows } = useQuery({
+  const {
+    data: rows,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["availability", pro.id],
     enabled: !!pro.id,
     queryFn: async () => {
@@ -153,35 +214,55 @@ export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean })
 
   const openDays = new Set((rows ?? []).map((r) => r.weekday)).size;
 
+  if (isLoading) return <ListSkeleton rows={5} label="Carregando horários" />;
+  if (isError) {
+    return (
+      <EmptyState
+        icon={AlertTriangle}
+        variant="error"
+        title="Algo deu errado"
+        description="Não foi possível carregar os horários de funcionamento."
+        className="!rounded-3xl py-12"
+        action={
+          <button type="button" onClick={() => refetch()} className={outlinePillCls}>
+            Tentar novamente
+          </button>
+        }
+      />
+    );
+  }
+
   return (
     <div className="space-y-4">
+      {readOnly && <ReadOnlyNotice />}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground max-w-xl">
+        <p className="min-w-0 max-w-xl flex-1 text-sm leading-relaxed text-muted-foreground">
           Defina os horários de funcionamento por dia. Você pode adicionar mais de uma faixa por dia
           (ex: manhã e tarde).
         </p>
-        <span className="badge-pill">
-          <span
-            className={`h-2 w-2 rounded-full ${openDays > 0 ? "bg-success" : "bg-muted-foreground"}`}
-          />
+        <MetaPill tone={openDays > 0 ? "active" : "inactive"} className="px-3 py-1.5 text-xs">
           {openDays} de 7 dias com horários
-        </span>
+        </MetaPill>
       </div>
 
-      <div className="card-elevated divide-y divide-border overflow-hidden">
+      <div className={cn(surfaceCls, "divide-y divide-border overflow-hidden")}>
         {WEEKDAYS_PT.map((label, wd) => {
           const dayRows = (rows ?? []).filter((r) => r.weekday === wd);
           const adding = addingWeekday === wd;
           return (
-            <div key={wd} className="p-4 sm:px-5">
-              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                <div className="flex items-center justify-between gap-2 sm:w-36 sm:shrink-0">
-                  <h4 className="text-sm font-bold tracking-tight">{label}</h4>
-                  {dayRows.length === 0 && !adding && (
-                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                      <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/60" />
-                      Fechado
-                    </span>
+            <div
+              key={wd}
+              className={cn("p-4 sm:px-5", dayRows.length === 0 && !adding && "bg-muted/40")}
+            >
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div className="flex items-center justify-between gap-2 sm:w-40 sm:shrink-0">
+                  <h4 className="text-sm font-semibold tracking-tight text-foreground">{label}</h4>
+                  {dayRows.length === 0 && !adding ? (
+                    <MetaPill tone="inactive">Fechado</MetaPill>
+                  ) : (
+                    <MetaPill tone="active" className="sm:hidden">
+                      Aberto
+                    </MetaPill>
                   )}
                 </div>
 
@@ -189,16 +270,16 @@ export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean })
                   {dayRows.map((r) => (
                     <span
                       key={r.id}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/60 pl-3 pr-1.5 py-1.5 text-sm shadow-sm"
+                      className="inline-flex max-w-full items-center gap-1 rounded-full bg-muted py-1 pl-3.5 pr-1 text-sm"
                     >
-                      <span className="font-mono font-semibold tracking-tight">
+                      <span className="truncate font-semibold tabular-nums tracking-tight text-foreground">
                         {r.start_time.slice(0, 5)}–{r.end_time.slice(0, 5)}
                       </span>
                       {!readOnly && (
                         <button
                           onClick={() => remove.mutate(r.id)}
                           aria-label={`Remover faixa das ${r.start_time.slice(0, 5)}`}
-                          className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                          className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <X className="h-3.5 w-3.5" />
                         </button>
@@ -206,17 +287,16 @@ export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean })
                     </span>
                   ))}
                   {dayRows.length === 0 && !adding && (
-                    <span className="text-xs italic text-muted-foreground">
-                      Sem horário definido
-                    </span>
+                    <span className="text-xs text-muted-foreground">Sem horário definido</span>
                   )}
                 </div>
 
                 <div className="sm:shrink-0">
                   {!adding && !readOnly && (
                     <button
+                      type="button"
                       onClick={() => setAddingWeekday(wd)}
-                      className="btn-outline-brand inline-flex items-center justify-center gap-1 text-sm !py-2 !min-h-[40px] w-full sm:w-auto"
+                      className={cn(outlinePillCls, "w-full sm:w-auto")}
                     >
                       <Plus className="h-4 w-4" /> Adicionar
                     </button>
@@ -252,13 +332,13 @@ function TimeRangeForm({
   const [end, setEnd] = useState("18:00");
 
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface/60 p-2.5">
+    <div className="mt-3 flex flex-wrap items-center gap-2 rounded-3xl border border-border bg-muted/50 p-3">
       <input
         type="time"
         value={start}
         onChange={(e) => setStart(e.target.value)}
         aria-label="Início"
-        className="min-h-[44px] rounded-lg border border-border bg-background px-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
+        className="min-h-[44px] min-w-0 flex-1 rounded-full border border-border bg-card px-3.5 text-sm tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:flex-none"
       />
       <span className="text-muted-foreground">–</span>
       <input
@@ -266,7 +346,7 @@ function TimeRangeForm({
         value={end}
         onChange={(e) => setEnd(e.target.value)}
         aria-label="Fim"
-        className="min-h-[44px] rounded-lg border border-border bg-background px-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent/40"
+        className="min-h-[44px] min-w-0 flex-1 rounded-full border border-border bg-card px-3.5 text-sm tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:flex-none"
       />
       <button
         type="button"
@@ -279,14 +359,11 @@ function TimeRangeForm({
           setStart("08:00");
           setEnd("18:00");
         }}
-        className="btn-brand inline-flex items-center gap-1.5 !py-2 !px-4 text-sm !min-h-[44px]"
+        className={cn(solidPillCls, "px-4")}
       >
         <Check className="h-4 w-4" /> Salvar
       </button>
-      <button
-        onClick={onCancel}
-        className="text-sm text-muted-foreground min-h-[40px] px-2 hover:text-foreground"
-      >
+      <button type="button" onClick={onCancel} className={outlinePillCls}>
         Cancelar
       </button>
     </div>
@@ -316,7 +393,7 @@ function BlockForm({
           reason: reason || null,
         });
       }}
-      className="card-elevated p-4 grid gap-3 sm:grid-cols-2"
+      className={cn(surfaceCls, "grid gap-3 p-4 sm:grid-cols-2 sm:p-5")}
     >
       <label className="block">
         <span className="text-sm font-medium">Início</span>
@@ -349,7 +426,7 @@ function BlockForm({
           className={inputCls}
         />
       </label>
-      <button disabled={saving} className="btn-brand sm:col-span-2 disabled:opacity-60">
+      <button disabled={saving} className={cn(solidPillCls, "w-full sm:col-span-2")}>
         {saving ? "Salvando..." : "Adicionar bloqueio"}
       </button>
     </form>
