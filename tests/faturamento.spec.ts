@@ -152,8 +152,13 @@ test("filtro Mensal mostra período e entradas", async ({ page }) => {
   await page.getByRole("tab", { name: "Mensal" }).click();
   await expect(page.getByRole("tab", { name: "Mensal" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("Fechamento do período")).toBeVisible();
-  await expect(page.getByText("Entradas").first()).toBeVisible();
-  await expect(page.getByText(/R\$/).first()).toBeVisible();
+  // Escopo no card de resultado: um getByText(/R\$/) global resolve para a
+  // pill de medalha da topbar mobile (lg:hidden, primeira no DOM), oculta
+  // no viewport desktop do teste. Aqui a asserção é sobre o conteúdo do
+  // Faturamento: período no rótulo e pill de entradas com valor.
+  const resultado = page.getByRole("region", { name: "Resultado líquido do período" });
+  await expect(resultado.getByText(/Resultado líquido ·/)).toBeVisible();
+  await expect(resultado.getByText(/Entradas R\$/)).toBeVisible();
   await page.screenshot({ path: "test-results/faturamento-mensal.png", fullPage: true });
 });
 
