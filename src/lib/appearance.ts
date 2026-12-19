@@ -54,45 +54,46 @@ export const APPEARANCE_FIELDS: Array<{ key: AppearanceKey; label: string; hint:
   { key: "textMuted", label: "Cor do Texto Secundário", hint: "Legendas e apoios" },
 ];
 
-/** Preset claro — Preto & Ciano gelo, branco predominante. */
+/** Preset claro — Preto & Branco puro, branco predominante. */
 export const LIGHT_PRESET: Appearance = {
-  primary: "#070D12",
-  secondary: "#ECFEFF",
-  accent: "#0E7490",
-  button: "#070D12",
-  icon: "#0E7490",
-  link: "#0E7490",
-  badge: "#0E7490",
+  primary: "#0A0A0A",
+  secondary: "#F5F5F5",
+  accent: "#0A0A0A",
+  button: "#0A0A0A",
+  icon: "#262626",
+  link: "#0A0A0A",
+  badge: "#262626",
   card: "#FFFFFF",
-  border: "#DCE8EE",
+  border: "#E5E5E5",
   background: "#FFFFFF",
   header: "#FFFFFF",
   input: "#FFFFFF",
-  hover: "#F2F8FA",
-  text: "#070D12",
-  textMuted: "#47606E",
+  hover: "#F5F5F5",
+  text: "#0A0A0A",
+  textMuted: "#737373",
 };
 
-/** Preset escuro — Preto & Ciano gelo, preto azulado dominante. */
+/** Preset escuro — Preto & Branco puro, preto dominante. */
 export const DARK_PRESET: Appearance = {
-  primary: "#22D3EE",
-  secondary: "#122A38",
-  accent: "#22D3EE",
-  button: "#22D3EE",
-  icon: "#22D3EE",
-  link: "#22D3EE",
-  badge: "#22D3EE",
-  card: "#0F1E28",
-  border: "#1E3646",
-  background: "#070D12",
-  header: "#0F1E28",
-  input: "#122A38",
-  hover: "#16303F",
-  text: "#EAF6FA",
-  textMuted: "#9DB8C4",
+  primary: "#FFFFFF",
+  secondary: "#262626",
+  accent: "#FFFFFF",
+  button: "#FFFFFF",
+  icon: "#FFFFFF",
+  link: "#FFFFFF",
+  badge: "#FFFFFF",
+  card: "#171717",
+  border: "#2E2E2E",
+  background: "#0A0A0A",
+  header: "#171717",
+  input: "#262626",
+  hover: "#262626",
+  text: "#F5F5F5",
+  textMuted: "#A3A3A3",
 };
 
 export const COLOR_PRESETS: Array<{ name: string; color: string }> = [
+  { name: "Preto & Branco", color: "#0A0A0A" },
   { name: "Preto & Ciano", color: "#22D3EE" },
   { name: "Azul", color: "#0284C7" },
   { name: "Dourado", color: "#EAB308" },
@@ -136,7 +137,7 @@ export function saveAppearance(mode: "light" | "dark", value: Appearance) {
 
 /**
  * Escolhe o texto com melhor contraste para uma cor de fundo (hex).
- * Retorna o tom escuro do design system (#070D12) para cores claras e branco
+ * Retorna o tom escuro do design system (#0A0A0A) para cores claras e branco
  * para cores escuras, seguindo a luminância relativa (WCAG).
  */
 export function foregroundFor(color: string): string {
@@ -150,7 +151,7 @@ export function foregroundFor(color: string): string {
     0.2126 * toLin(parseInt(hex.slice(0, 2), 16)) +
     0.7152 * toLin(parseInt(hex.slice(2, 4), 16)) +
     0.0722 * toLin(parseInt(hex.slice(4, 6), 16));
-  return L > 0.35 ? "#070D12" : "#FFFFFF";
+  return L > 0.35 ? "#0A0A0A" : "#FFFFFF";
 }
 
 /**
