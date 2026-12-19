@@ -105,8 +105,10 @@ export function AppShell({
   const isMobile = useIsMobile();
   const [open, setOpen] = useState(false);
 
-  // Meta/medalha compacta da topbar mobile, visível em todas as telas da
-  // dashboard. Mesma queryKey do Painel/Faturamento (cache compartilhado,
+  // Meta/medalha compacta, visível em todas as telas da dashboard: pill
+  // na topbar mobile e, no desktop, a mesma pill pequenininha no canto
+  // superior direito da linha do título. Mesma queryKey do
+  // Painel/Faturamento (cache compartilhado,
   // staleTime de 5 min) e defer para não competir com o primeiro paint:
   // nenhuma busca pesada nova por tela.
   const { data: pro, isLoading: proLoading } = useMyProfessional();
@@ -198,8 +200,9 @@ export function AppShell({
   return (
     <div className="min-h-screen overflow-x-clip bg-background">
       {/* Mobile top bar: logo, meta/medalha compacta no espaço central e
-          tema/menu à direita. No desktop a meta é o card de destaque do
-          Painel, então a pill só existe aqui (lg:hidden no header). */}
+          tema/menu à direita. No desktop a mesma pill fica no canto
+          superior direito da linha do título (abaixo), então aqui o
+          header inteiro é lg:hidden e não há pill duplicada visível. */}
       <header className="sticky top-0 z-40 flex h-14 items-center gap-1.5 border-b border-border bg-background/95 px-3 backdrop-blur lg:hidden">
         <BrandLogo to="/app" size="sm" className="shrink-0" />
         <div className="flex min-w-0 flex-1 items-center justify-center">
@@ -297,7 +300,24 @@ export function AppShell({
                     <p className="mt-1 text-sm text-muted-foreground">{description}</p>
                   )}
                 </div>
-                {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+                <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                  {/* Desktop: meta/medalha pequenininha igual à do mobile,
+                      bem no canto superior direito, antes das ações da tela.
+                      No mobile ela vive na topbar, por isso hidden lg:flex. */}
+                  {pro && !overviewQuery.isError ? (
+                    <RevenueMedalTopbarPill
+                      totalCents={overviewQuery.data?.total}
+                      loading={!overviewQuery.data && !overviewQuery.isError}
+                      className="hidden w-52 shrink-0 lg:flex"
+                    />
+                  ) : proLoading ? (
+                    <div
+                      aria-hidden
+                      className="skeleton hidden h-11 w-52 shrink-0 rounded-full lg:block"
+                    />
+                  ) : null}
+                  {actions}
+                </div>
               </div>
             )}
             {children}

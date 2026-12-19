@@ -81,104 +81,6 @@ function formatGoal(cents: number): string {
 }
 
 /**
- * Meta/medalha do topo do Painel, canto superior direito: é o card de
- * destaque colorido da tela (um por tela, linguagem Halden/Fernly),
- * sólido no primary do projeto, com acumulado vs. próxima meta,
- * percentual e quanto falta. Clique leva para a aba Faturamento.
- */
-export function RevenueMedalsPill({
-  totalCents,
-  loading = false,
-  className,
-}: {
-  totalCents?: number;
-  loading?: boolean;
-  className?: string;
-}) {
-  const total = totalCents ?? 0;
-  const next = MEDALS.find((m) => total < m.cents);
-  const current = [...MEDALS].reverse().find((m) => total >= m.cents);
-  const progress = next ? Math.min(100, (total / next.cents) * 100) : 100;
-  const tier = TIERS[(current ?? MEDALS[0]).key];
-
-  if (loading && totalCents === undefined) {
-    return (
-      <div
-        className={cn("skeleton h-[104px] w-full rounded-3xl sm:w-80", className)}
-        role="status"
-        aria-label="Carregando medalhas"
-      />
-    );
-  }
-
-  const label = next
-    ? `Faturamento acumulado ${formatBRL(total)}. Faltam ${formatBRL(next.cents - total)} para ${next.label}.`
-    : `Faturamento acumulado ${formatBRL(total)}. Todas as medalhas atingidas.`;
-
-  // Card de destaque único da tela (mistura Halden/Fernly): sólido no
-  // accent do projeto (primary), texto em primary-foreground nos dois
-  // temas. A cor do nível da medalha aparece só no ícone e no ponto.
-  return (
-    <Link
-      to="/app/faturamento"
-      aria-label={label}
-      className={cn(
-        "block w-full min-w-0 rounded-3xl bg-medal px-5 py-4 text-left text-medal-foreground shadow-[var(--shadow-card)] transition-transform duration-150 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:w-80",
-        className,
-      )}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="flex items-center gap-1.5 truncate text-[11px] font-semibold uppercase tracking-[0.08em] opacity-75">
-            <span
-              aria-hidden
-              className="h-2 w-2 shrink-0 rounded-full"
-              style={{ backgroundColor: tier.color }}
-            />
-            {next ? `Meta ${next.label}` : "Todas as medalhas"}
-          </p>
-          <p className="mt-1 truncate text-2xl font-bold leading-tight tracking-tight tabular-nums">
-            {formatBRL(total)}
-            {next && (
-              <span className="text-sm font-medium opacity-70"> / {formatGoal(next.cents)}</span>
-            )}
-          </p>
-        </div>
-        <span
-          aria-hidden
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-medal-foreground/15"
-        >
-          <Medal className="h-5 w-5" />
-        </span>
-      </div>
-      <div className="mt-3 flex items-center gap-2.5">
-        <div
-          className="h-2 flex-1 overflow-hidden rounded-full bg-medal-foreground/25"
-          role="progressbar"
-          aria-valuenow={Math.round(progress)}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-label="Progresso para a próxima medalha"
-        >
-          <div
-            className="h-full rounded-full bg-medal-foreground transition-[width] duration-500"
-            style={{ width: `${progress}%` }}
-          />
-        </div>
-        <span className="shrink-0 rounded-full bg-medal-foreground/15 px-2 py-0.5 text-[11px] font-bold tabular-nums">
-          {Math.round(progress)}%
-        </span>
-      </div>
-      <p className="mt-2 truncate text-xs leading-tight opacity-80">
-        {next
-          ? `Faltam ${formatBRL(next.cents - total)}${current ? ` · você é ${current.label}` : ""}`
-          : "Você atingiu o nível máximo"}
-      </p>
-    </Link>
-  );
-}
-
-/**
  * Valor curto para a pill da topbar: "R$ 210", "R$ 9,8 mil", "R$ 1,2 mi".
  */
 function formatCompactBRL(cents: number): string {
@@ -191,14 +93,14 @@ function formatCompactBRL(cents: number): string {
 }
 
 /**
- * Meta/medalha compacta da barra superior mobile: pill entre a logo e os
- * ícones de tema/menu, sempre visível nas telas da dashboard, ocupando o
- * espaço central disponível. Duas linhas miúdas: percentual + próxima
+ * Meta/medalha compacta, a mesma pill no mobile e no desktop: na barra
+ * superior mobile fica entre a logo e os ícones de tema/menu; no desktop
+ * fica pequenininha no canto superior direito da linha do título, em
+ * todas as telas da dashboard. Duas linhas miúdas: percentual + próxima
  * medalha em cima, valor acumulado de meta embaixo (ex.: "2% · Bronze" /
  * "R$ 210 de R$ 10 mil"). Em telas bem estreitas (~360px) o texto trunca
  * com elegância sem apertar logo nem ícones. Clique leva para
- * Faturamento. No desktop quem aparece é o card de destaque
- * (RevenueMedalsPill) no topo direito do Painel.
+ * Faturamento, onde fica o bloco completo de medalhas.
  */
 export function RevenueMedalTopbarPill({
   totalCents,
@@ -263,7 +165,7 @@ export function RevenueMedalTopbarPill({
 /**
  * Medalhas de faturamento: conquistas pelo valor acumulado em
  * atendimentos concluídos. Bloco completo e neutro (a vitrine colorida
- * é a pill/card do Painel e da topbar); a cor do nível aparece só no
+ * é a pill compacta do topo); a cor do nível aparece só no
  * ícone de cada medalha.
  */
 export function RevenueMedals({

@@ -29,8 +29,6 @@ import {
 import { EmptyState } from "@/components/empty-state";
 import { OnboardingCard } from "@/components/onboarding-card";
 import { StatCard } from "@/components/ui/stat-card";
-import { RevenueMedalsPill } from "@/components/faturamento/overview";
-import { useFaturamentoOverview } from "@/hooks/use-faturamento-overview";
 
 export const Route = createFileRoute("/app/")({
   head: () =>
@@ -45,10 +43,6 @@ function Dashboard() {
   const { data: pro, isLoading } = useMyProfessional();
   const timeZone = pro?.timezone ?? null;
   const [monthOffset, setMonthOffset] = useState(0);
-
-  // Metas de faturamento acumulado (mesma query da aba Faturamento).
-  // defer: busca só quando o navegador fica ocioso, sem atrapalhar o 1º paint.
-  const overviewQuery = useFaturamentoOverview(pro?.id, timeZone, { defer: true });
 
   // Datas civis sempre no fuso do profissional, nunca no do navegador.
   const todayKey = useMemo(() => zonedTodayKey(timeZone), [timeZone]);
@@ -204,15 +198,6 @@ function Dashboard() {
     <AppShell
       title="Painel"
       description={`Resumo de ${monthLabel} · agenda, receita e próximos atendimentos`}
-      actions={
-        pro && !overviewQuery.isError ? (
-          <RevenueMedalsPill
-            totalCents={overviewQuery.data?.total}
-            loading={!overviewQuery.data && !overviewQuery.isError}
-            className="hidden w-80 lg:block"
-          />
-        ) : undefined
-      }
     >
       {isLoading ? (
         <div className="space-y-3 lg:space-y-4" role="status" aria-label="Carregando painel">
