@@ -4,44 +4,18 @@ import { formatBRL } from "@/lib/booking";
 import { MEDALS } from "@/components/faturamento/medals";
 import { cn } from "@/lib/utils";
 
-type OverviewTone = "success" | "accent" | "warning" | "primary";
-
-const TONES: Record<OverviewTone, { gradient: string; icon: string; badge: string; hint: string }> =
-  {
-    success: {
-      gradient: "from-success/40 via-success/10 to-transparent",
-      icon: "bg-success/10 text-success border-success/20",
-      badge: "border-success/20 bg-success/10 text-success",
-      hint: "text-success",
-    },
-    accent: {
-      gradient: "from-accent/40 via-accent/10 to-transparent",
-      icon: "bg-accent/10 text-accent border-accent/20",
-      badge: "border-accent/20 bg-accent/10 text-accent",
-      hint: "text-accent",
-    },
-    warning: {
-      gradient: "from-warning/40 via-warning/10 to-transparent",
-      icon: "bg-warning/10 text-warning border-warning/20",
-      badge: "border-warning/20 bg-warning/10 text-warning",
-      hint: "text-warning",
-    },
-    primary: {
-      gradient: "from-primary/40 via-primary/10 to-transparent",
-      icon: "bg-primary/10 text-primary border-primary/20",
-      badge: "border-primary/20 bg-primary/10 text-primary",
-      hint: "text-primary",
-    },
-  };
-
-/** Bloco de indicador fixo (hoje / semana / mês / histórico) no estilo do TTime. */
+/**
+ * Indicador fixo da Visão Geral do Faturamento (hoje / semana / mês /
+ * histórico): card neutro arredondado na linguagem do Painel, ícone
+ * pequeno num accent só e selo do período em pill. O único card
+ * colorido da tela é o Resultado líquido; aqui nada de gradiente.
+ */
 export function OverviewBlock({
   icon: Icon,
   label,
   badge,
   value,
   hint,
-  tone,
   loading = false,
 }: {
   icon: LucideIcon;
@@ -49,49 +23,36 @@ export function OverviewBlock({
   badge: string;
   value: string;
   hint?: string;
-  tone: OverviewTone;
   loading?: boolean;
 }) {
-  const t = TONES[tone];
   return (
-    <div className="group relative overflow-hidden rounded-3xl border border-border bg-card p-[1px] transition-all hover:scale-[1.02] hover:shadow-2xl active:scale-[0.98]">
-      <div
-        aria-hidden
-        className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${t.gradient} opacity-0 transition-opacity duration-300 group-hover:opacity-100`}
-      />
-      <div className="relative h-full rounded-[29px] bg-card p-5 sm:p-6">
-        <div className="mb-4 flex items-center justify-between gap-2">
-          <span className={cn("grid h-12 w-12 place-items-center rounded-2xl border", t.icon)}>
-            <Icon className="h-6 w-6" />
-          </span>
-          <span
-            className={cn(
-              "rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-widest",
-              t.badge,
-            )}
-          >
-            {badge}
-          </span>
-        </div>
-        <p className="text-sm font-medium text-muted-foreground">{label}</p>
-        {loading ? (
-          <div
-            className="skeleton mt-2 h-9 w-32 rounded-lg"
-            role="status"
-            aria-label="Carregando"
-          />
-        ) : (
-          <p className="mt-1 truncate bg-gradient-to-r from-foreground to-foreground/50 bg-clip-text text-3xl font-black tracking-tight text-transparent tabular-nums">
-            {value}
-          </p>
-        )}
-        {hint && (
-          <p className={cn("mt-2 flex items-center gap-1.5 text-xs font-semibold", t.hint)}>
-            <span className="h-1 w-1 shrink-0 rounded-full bg-current animate-pulse" />
-            {hint}
-          </p>
-        )}
+    <div className="stat-card min-w-0 overflow-hidden rounded-3xl p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-2">
+        <span
+          aria-hidden
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent/10 text-accent"
+        >
+          <Icon className="h-[18px] w-[18px]" strokeWidth={2} />
+        </span>
+        <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          {badge}
+        </span>
       </div>
+      <p className="mt-3 truncate text-xs font-medium text-muted-foreground sm:text-[13px]">
+        {label}
+      </p>
+      {loading ? (
+        <div
+          className="skeleton mt-2 h-7 w-24 rounded-lg sm:h-8"
+          role="status"
+          aria-label="Carregando"
+        />
+      ) : (
+        <p className="mt-1 truncate text-lg font-bold leading-tight tracking-tight text-foreground tabular-nums min-[420px]:text-xl sm:text-2xl">
+          {value}
+        </p>
+      )}
+      {hint && <p className="mt-1 truncate text-[11px] text-muted-foreground sm:text-xs">{hint}</p>}
     </div>
   );
 }
@@ -297,7 +258,9 @@ export function RevenueMedalTopbarPill({
 
 /**
  * Medalhas de faturamento: conquistas pelo valor acumulado em
- * atendimentos concluídos (mesmas metas do TTime).
+ * atendimentos concluídos. Bloco completo e neutro (a vitrine colorida
+ * é a pill/card do Painel e da topbar); a cor do nível aparece só no
+ * ícone de cada medalha.
  */
 export function RevenueMedals({
   totalCents,
@@ -315,17 +278,23 @@ export function RevenueMedals({
   return (
     <section
       aria-labelledby="revenue-medals-title"
-      className="card-elevated animate-fade-in-up rounded-3xl p-5 sm:p-6"
+      className="stat-card min-w-0 rounded-3xl p-4 sm:p-5"
     >
       <div className="flex items-center gap-3">
-        <span className="ui-icon-bubble grid h-10 w-10 place-items-center rounded-xl">
-          <Medal className="h-5 w-5" />
+        <span
+          aria-hidden
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent/10 text-accent"
+        >
+          <Medal className="h-[18px] w-[18px]" strokeWidth={2} />
         </span>
-        <div>
-          <h2 id="revenue-medals-title" className="text-lg font-black tracking-tight">
+        <div className="min-w-0">
+          <h2
+            id="revenue-medals-title"
+            className="text-base font-semibold tracking-tight text-foreground"
+          >
             Medalhas de faturamento
           </h2>
-          <p className="text-xs text-muted-foreground">
+          <p className="truncate text-xs text-muted-foreground">
             Conquistas pelo valor acumulado em atendimentos concluídos.
           </p>
         </div>
@@ -333,43 +302,53 @@ export function RevenueMedals({
 
       {/* Card do total: sempre renderizado (inclusive carregando), para o
           valor nunca sumir em nenhuma resolução. */}
-      <div className="mt-5 rounded-2xl border border-border bg-muted/30 p-4">
+      <div className="mt-4 rounded-2xl bg-muted/40 p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-              Faturamento acumulado
-            </p>
-            <p className="mt-1 text-2xl font-black tracking-tight text-foreground tabular-nums">
+            <p className="text-[11px] font-medium text-muted-foreground">Faturamento acumulado</p>
+            <p className="mt-1 truncate text-2xl font-bold tracking-tight text-foreground tabular-nums">
               {formatBRL(total)}
             </p>
           </div>
           <div className="min-w-0 sm:text-right">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+            <p className="text-[11px] font-medium text-muted-foreground">
               {next ? "Próxima meta" : "Conquistas"}
             </p>
             <p
               className={cn(
-                "mt-1 text-lg font-black tracking-tight tabular-nums",
-                next ? "text-accent" : "text-[var(--success)]",
+                "mt-1 truncate text-lg font-bold tracking-tight tabular-nums",
+                next ? "text-accent" : "text-success",
               )}
             >
-              {next ? formatBRL(next.cents) : "Todas atingidas 🎉"}
+              {next ? formatBRL(next.cents) : "Todas atingidas"}
             </p>
           </div>
         </div>
-        <div
-          className="mt-3 h-2 overflow-hidden rounded-full bg-muted"
-          role="progressbar"
-          aria-valuenow={Math.round(progress)}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-label="Progresso para a próxima medalha"
-        >
+        <div className="mt-3 flex items-center gap-2.5">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-accent to-[var(--success)] transition-[width] duration-700"
-            style={{ width: `${progress}%` }}
-          />
+            className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-muted"
+            role="progressbar"
+            aria-valuenow={Math.round(progress)}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label="Progresso para a próxima medalha"
+          >
+            <div
+              className="h-full rounded-full bg-accent transition-[width] duration-500"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+          <span className="shrink-0 rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-bold tabular-nums text-accent">
+            {Math.round(progress)}%
+          </span>
         </div>
+        {next && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            Faltam{" "}
+            <span className="font-semibold text-foreground">{formatBRL(next.cents - total)}</span>{" "}
+            para a medalha {next.label}.
+          </p>
+        )}
       </div>
 
       {loading && totalCents === undefined ? (
@@ -389,40 +368,35 @@ export function RevenueMedals({
               <li
                 key={medal.key}
                 className={cn(
-                  "flex flex-col rounded-2xl border p-4 transition-all",
+                  "min-w-0 rounded-2xl border p-4",
                   achieved
-                    ? "border-[var(--success)]/40 bg-[var(--success)]/5"
+                    ? "border-success/40 bg-success/5"
                     : isNext
                       ? "border-accent/40 bg-accent/5"
-                      : "border-border bg-card opacity-90",
+                      : "border-border bg-card",
                 )}
               >
-                {/* Valor sempre na largura total do card (sem espremer no desktop). */}
                 <div className="flex items-center gap-3">
                   <span
                     aria-hidden
-                    className="grid h-11 w-11 shrink-0 place-items-center rounded-full border"
-                    style={{
-                      color: tier.color,
-                      borderColor: tier.ring,
-                      background: `radial-gradient(circle at 32% 28%, ${tier.glow}, transparent 72%)`,
-                    }}
+                    className="grid h-11 w-11 shrink-0 place-items-center rounded-full border bg-card"
+                    style={{ color: tier.color, borderColor: tier.ring }}
                   >
                     <Medal className="h-6 w-6" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="break-words text-sm font-black text-foreground tabular-nums">
+                    <p className="truncate text-sm font-bold text-foreground tabular-nums">
                       {formatBRL(medal.cents)}
                     </p>
-                    <p className="text-xs text-muted-foreground">{medal.label}</p>
+                    <p className="truncate text-xs text-muted-foreground">{medal.label}</p>
                   </div>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-border/60 pt-3">
                   <span
                     className={cn(
-                      "shrink-0 rounded-full px-2 py-1 text-[10px] font-bold",
+                      "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold",
                       achieved
-                        ? "bg-[var(--success)]/10 text-[var(--success)]"
+                        ? "bg-success/10 text-success"
                         : isNext
                           ? "bg-accent/10 text-accent"
                           : "bg-muted text-muted-foreground",

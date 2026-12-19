@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
+  AlertTriangle,
   CalendarCheck,
   CalendarDays,
   CalendarRange,
@@ -11,6 +12,7 @@ import {
   ChevronRight,
   CircleDollarSign,
   Coins,
+  Inbox,
   Info,
   Pencil,
   Receipt,
@@ -18,7 +20,6 @@ import {
   Users,
   Wallet,
   X,
-  type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
@@ -35,7 +36,8 @@ import {
   zonedMonthBounds,
   zonedTodayKey,
 } from "@/lib/booking";
-import { CardTable, DataTableCell, DataTableHead, DataTableRow } from "@/components/ui/data-table";
+import { EmptyState } from "@/components/empty-state";
+import { StatCard } from "@/components/ui/stat-card";
 import {
   civilDate,
   dateKey,
@@ -256,42 +258,6 @@ function buildBuckets(
   return { buckets: [...buckets.values()], byMonth };
 }
 
-function Metric({
-  icon: Icon,
-  label,
-  value,
-  hint,
-  tone,
-}: {
-  icon: LucideIcon;
-  label: string;
-  value: string;
-  hint?: string;
-  tone: "accent" | "success" | "warning";
-}) {
-  const bubble = {
-    accent: "bg-accent/15 text-accent",
-    success: "bg-success/15 text-success",
-    warning: "bg-warning/15 text-warning",
-  }[tone];
-  return (
-    <div className="flex items-center gap-3">
-      <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${bubble}`}>
-        <Icon className="h-5 w-5" />
-      </span>
-      <div className="min-w-0">
-        <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-          {label}
-        </p>
-        <p className="truncate text-xl font-black tabular-nums tracking-tight text-foreground sm:text-2xl">
-          {value}
-        </p>
-        {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
-      </div>
-    </div>
-  );
-}
-
 function LedgerRow({
   label,
   value,
@@ -311,7 +277,7 @@ function LedgerRow({
         {label}
       </dt>
       <dd
-        className={`shrink-0 text-sm tabular-nums ${strong ? "text-lg font-black text-foreground" : "font-semibold text-foreground"} ${danger ? "text-destructive" : ""}`}
+        className={`shrink-0 text-sm tabular-nums ${strong ? "text-lg font-bold text-foreground" : "font-semibold text-foreground"} ${danger ? "text-destructive" : ""}`}
       >
         {value}
       </dd>
@@ -319,12 +285,20 @@ function LedgerRow({
   );
 }
 
-function RevenueChart({ buckets, byMonth }: { buckets: Bucket[]; byMonth: boolean }) {
+function RevenueChart({
+  buckets,
+  byMonth,
+  todayKey,
+}: {
+  buckets: Bucket[];
+  byMonth: boolean;
+  todayKey: string;
+}) {
   const [selected, setSelected] = useState<string | null>(null);
   const max = Math.max(1, ...buckets.map((b) => b.receita));
   const total = buckets.reduce((sum, b) => sum + b.receita, 0);
   const active = buckets.find((b) => b.key === selected);
-  const step = Math.max(1, Math.ceil(buckets.length / (byMonth ? 12 : 14)));
+  const step = Math.max(1, Math.ceil(buckets.length / (byMonth ? 12 : 8)));
   const withRevenue = buckets.filter((b) => b.receita > 0);
   const best = withRevenue.reduce<Bucket | null>(
     (top, b) => (!top || b.receita > top.receita ? b : top),
@@ -336,29 +310,51 @@ function RevenueChart({ buckets, byMonth }: { buckets: Bucket[]; byMonth: boolea
   );
   const average = buckets.length ? Math.round(total / buckets.length) : 0;
   const unit = byMonth ? "mês" : "dia";
+  // Previsto = bucket depois de hoje (dia ou mês corrente): a receita de
+  // agendamentos futuros aparece hachurada, como no Painel.
+  const isForecast = (bucket: Bucket) =>
+    byMonth ? bucket.key > todayKey.slice(0, 7) : bucket.key > todayKey;
 
   return (
     <>
-      <div className="overflow-x-auto scrollbar-slim touch-pan-x">
-        <div className="flex h-40 min-w-max items-end gap-1 pt-8">
+      {/* Sem largura mínima por barra: os buckets dividem a largura do
+          card, então nada estica a página no mobile (antes eram 26px por
+          dia dentro de min-w-max, com scroll horizontal). */}
+      <div className="w-full min-w-0 max-w-full overflow-hidden">
+        <div className="flex h-36 w-full min-w-0 items-end gap-px pt-8 sm:h-44">
           {buckets.map((bucket, index) => {
             const isSelected = selected === bucket.key;
-            const height = bucket.receita === 0 ? 2 : Math.max((bucket.receita / max) * 100, 6);
+            const forecast = isForecast(bucket);
+            const isZero = bucket.receita === 0;
+            const height = isZero ? 3 : Math.max((bucket.receita / max) * 100, 8);
+            const isPeak = !isZero && bucket.receita === max;
             return (
               <button
                 key={bucket.key}
                 type="button"
                 onClick={() => setSelected(isSelected ? null : bucket.key)}
-                aria-label={`${bucket.label} — ${formatBRL(Math.round(bucket.receita))}`}
-                className="group relative flex h-full min-w-[26px] flex-1 items-end"
+                aria-label={`${bucket.label} — ${formatBRL(Math.round(bucket.receita))}${forecast ? " (previsto)" : ""}`}
+                className="group relative flex h-full min-h-[24px] min-w-0 flex-1 items-end"
               >
                 <div
-                  className={`w-full rounded-t-[4px] bg-gradient-to-t transition-opacity ${
-                    isSelected
-                      ? "from-accent to-primary opacity-100"
-                      : "from-accent/20 to-accent/70 opacity-80 group-hover:opacity-100"
+                  className={`mx-auto w-full max-w-4 rounded-full transition-colors ${
+                    isZero
+                      ? "bg-muted-foreground/15"
+                      : forecast
+                        ? ""
+                        : isPeak || isSelected
+                          ? "bg-accent"
+                          : "bg-accent/55 group-hover:bg-accent/85 group-active:bg-accent/85"
                   }`}
-                  style={{ height: `${height}%` }}
+                  style={{
+                    height: `${height}%`,
+                    ...(forecast && !isZero
+                      ? {
+                          backgroundImage:
+                            "repeating-linear-gradient(45deg, color-mix(in oklab, var(--accent) 55%, transparent) 0 3px, color-mix(in oklab, var(--accent) 15%, transparent) 3px 6px)",
+                        }
+                      : {}),
+                  }}
                 />
                 <div
                   className={`pointer-events-none absolute -top-1 z-10 -translate-y-full whitespace-nowrap rounded-md border border-border bg-background px-2 py-1 text-[11px] font-semibold shadow-lg transition-opacity ${
@@ -370,16 +366,17 @@ function RevenueChart({ buckets, byMonth }: { buckets: Bucket[]; byMonth: boolea
                   } ${isSelected ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"}`}
                 >
                   {formatBRL(Math.round(bucket.receita))}
+                  {forecast ? " · previsto" : ""}
                 </div>
               </button>
             );
           })}
         </div>
-        <div className="mt-2 flex min-w-max gap-1" aria-hidden>
+        <div className="mt-2 flex w-full min-w-0 gap-px" aria-hidden>
           {buckets.map((bucket, index) => (
             <span
               key={bucket.key}
-              className={`min-w-[26px] flex-1 truncate text-center text-[10px] font-semibold tabular-nums leading-none ${
+              className={`min-w-0 flex-1 truncate text-center text-[10px] font-semibold tabular-nums leading-none sm:text-[11px] ${
                 selected === bucket.key ? "text-accent" : "text-muted-foreground"
               }`}
             >
@@ -388,28 +385,24 @@ function RevenueChart({ buckets, byMonth }: { buckets: Bucket[]; byMonth: boolea
           ))}
         </div>
       </div>
-      <div className="mt-5 grid gap-4 border-t border-border/60 pt-4 sm:grid-cols-3">
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-            Média por {unit}
-          </p>
-          <p className="mt-1 text-sm font-bold tabular-nums text-foreground">
+      <div className="mt-5 grid grid-cols-3 gap-3 border-t border-border/60 pt-4 sm:gap-4">
+        <div className="min-w-0">
+          <p className="truncate text-[11px] font-medium text-muted-foreground">Média por {unit}</p>
+          <p className="mt-1 truncate text-sm font-bold tabular-nums text-foreground">
             {formatBRL(average)}
           </p>
         </div>
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-            Melhor {unit}
-          </p>
-          <p className="mt-1 text-sm font-bold tabular-nums text-foreground">
+        <div className="min-w-0">
+          <p className="truncate text-[11px] font-medium text-muted-foreground">Melhor {unit}</p>
+          <p className="mt-1 truncate text-sm font-bold tabular-nums text-foreground">
             {best ? `${best.label} · ${formatBRL(Math.round(best.receita))}` : "—"}
           </p>
         </div>
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+        <div className="min-w-0">
+          <p className="truncate text-[11px] font-medium text-muted-foreground">
             Menor {unit} com receita
           </p>
-          <p className="mt-1 text-sm font-bold tabular-nums text-foreground">
+          <p className="mt-1 truncate text-sm font-bold tabular-nums text-foreground">
             {worst ? `${worst.label} · ${formatBRL(Math.round(worst.receita))}` : "—"}
           </p>
         </div>
@@ -418,6 +411,7 @@ function RevenueChart({ buckets, byMonth }: { buckets: Bucket[]; byMonth: boolea
         <p className="mt-3 text-xs text-muted-foreground">
           {active.label} selecionado:{" "}
           <span className="font-bold text-accent">{formatBRL(Math.round(active.receita))}</span>
+          {isForecast(active) ? " (previsto)" : ""}
         </p>
       )}
     </>
@@ -462,12 +456,12 @@ function CommissionEditor({
             if (event.key === "Enter") onCommit();
             if (event.key === "Escape") onCancel();
           }}
-          aria-label={`Comissão de ${employee.name}`}
+          aria-label={`Comissão da equipe de ${employee.name} (%)`}
           className="h-11 w-[74px] rounded-lg border border-border bg-background px-2 text-right text-sm font-semibold tabular-nums"
         />
         <button
           type="button"
-          aria-label="Salvar comissão"
+          aria-label="Salvar comissão da equipe"
           onClick={onCommit}
           disabled={pending}
           className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-accent/15 text-accent transition-colors hover:bg-accent/25 disabled:opacity-50"
@@ -491,7 +485,7 @@ function CommissionEditor({
       type="button"
       disabled={!canEdit || !ready}
       onClick={onStart}
-      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 font-semibold tabular-nums text-foreground transition-colors hover:bg-accent/10 disabled:cursor-default disabled:hover:bg-transparent"
+      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-muted px-3 font-semibold tabular-nums text-foreground transition-colors hover:bg-accent/10 disabled:cursor-default disabled:hover:bg-muted"
     >
       {employee.commission.toFixed(2).replace(".", ",")}%
       {canEdit && ready && <Pencil className="h-3.5 w-3.5 text-accent" />}
@@ -526,6 +520,7 @@ function Page() {
     data: raw,
     isLoading,
     isError,
+    refetch,
   } = useQuery({
     queryKey: ["faturamento", pro?.id, bounds.start.toISOString(), bounds.end.toISOString()],
     // No período personalizado, só busca com o intervalo fechado: tocar na
@@ -649,11 +644,11 @@ function Page() {
     },
     onSuccess: () => {
       setEditing(null);
-      toast.success("Comissão atualizada.");
+      toast.success("Comissão da equipe atualizada.");
       void queryClient.invalidateQueries({ queryKey: ["faturamento"] });
     },
     onError: (error) => {
-      toast.error(`Não foi possível salvar a comissão. ${error.message}`);
+      toast.error(`Não foi possível salvar a comissão da equipe. ${error.message}`);
     },
   });
 
@@ -698,17 +693,6 @@ function Page() {
       (sum, e) => sum + Math.round((e.receita * e.commission) / 100),
       0,
     );
-    const byService = new Map<string, { name: string; quantidade: number; receita: number }>();
-    for (const appt of active) {
-      const entry = byService.get(appt.service_snapshot_name) ?? {
-        name: appt.service_snapshot_name,
-        quantidade: 0,
-        receita: 0,
-      };
-      entry.quantidade += 1;
-      entry.receita += appt.service_snapshot_price_cents;
-      byService.set(appt.service_snapshot_name, entry);
-    }
     return {
       gross,
       commissions,
@@ -723,7 +707,6 @@ function Page() {
       employees,
       unassignedCount,
       unassignedRevenue,
-      services: [...byService.values()].sort((a, b) => b.receita - a.receita).slice(0, 6),
     };
   }, [raw]);
 
@@ -753,203 +736,268 @@ function Page() {
   const periodLabel = formatRange(bounds.start, bounds.end, timeZone);
 
   return (
-    <AppShell title="Faturamento">
+    <AppShell
+      title="Faturamento"
+      description="Fechamento do período, comissões da equipe, medalhas e evolução do negócio."
+    >
       {isError && (
-        <div role="alert" className="card-elevated mb-4 p-4 text-sm text-destructive">
-          Não foi possível carregar o faturamento. Tente novamente.
-        </div>
+        <EmptyState
+          variant="error"
+          icon={AlertTriangle}
+          title="Não foi possível carregar o faturamento"
+          description="Os dados não vieram do servidor. Isso não significa faturamento zerado."
+          className="mb-3 rounded-3xl lg:mb-4"
+          action={
+            <button
+              type="button"
+              onClick={() => void refetch()}
+              className="min-h-[44px] rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity duration-150 hover:opacity-90"
+            >
+              Tentar novamente
+            </button>
+          }
+        />
       )}
 
-      <section className="ui-card-glass relative animate-fade-in-up overflow-hidden p-4 sm:p-6">
-        <span className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-accent/10 blur-3xl" />
-        <div className="relative flex flex-wrap items-start justify-between gap-6">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="ui-badge text-[10px] uppercase tracking-widest">Financeiro</span>
-              <span className="text-xs font-semibold capitalize text-muted-foreground">
-                {periodLabel}
-              </span>
-            </div>
-            <h2 className="mt-3 text-2xl font-black tracking-tight text-foreground sm:text-3xl">
-              Fechamento do período
-            </h2>
-            <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-              Entradas, comissões da equipe e o resultado do negócio em um só lugar.
-            </p>
-          </div>
-
-          <div className="flex w-full flex-col items-stretch gap-3 sm:w-auto sm:items-end">
-            <div
-              className="flex w-full gap-1 overflow-x-auto scrollbar-slim touch-pan-x rounded-xl border border-border bg-background/70 p-1 sm:w-auto"
-              role="tablist"
-              aria-label="Período do faturamento"
-            >
-              {PERIODS.map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={period === item.key}
-                  data-selected={period === item.key}
-                  onClick={() => {
-                    if (item.key === "custom" && !from) {
-                      setFrom(shiftKey(todayKey, -29));
-                      setTo(todayKey);
-                    }
-                    setPeriod(item.key);
-                    setOffset(0);
-                    setEditing(null);
-                  }}
-                  className="min-h-[44px] shrink-0 rounded-lg px-3.5 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground sm:min-h-[40px] sm:px-4 data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground"
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-            {period !== "custom" && (
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  aria-label="Período anterior"
-                  onClick={() => setOffset((value) => value - 1)}
-                  className="grid h-11 w-11 place-items-center rounded-lg border border-border bg-background/70 transition-colors hover:bg-muted sm:h-9 sm:w-9"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <span className="min-w-[130px] text-center text-xs font-semibold capitalize text-foreground">
-                  {periodLabel}
-                </span>
-                <button
-                  type="button"
-                  aria-label="Próximo período"
-                  onClick={() => setOffset((value) => value + 1)}
-                  className="grid h-11 w-11 place-items-center rounded-lg border border-border bg-background/70 transition-colors hover:bg-muted sm:h-9 sm:w-9"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {period === "custom" && (
-          <div className="relative mt-5 border-t border-border/60 pt-5">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <span className="ui-icon-bubble grid h-10 w-10 place-items-center rounded-xl">
-                  <CalendarRange className="h-5 w-5" />
-                </span>
-                <div>
-                  <h3 className="text-sm font-bold tracking-tight text-foreground">
-                    Intervalo personalizado
-                  </h3>
-                  <p className="text-xs text-muted-foreground">
-                    Toque em uma data para começar e em outra para terminar
-                  </p>
-                </div>
-              </div>
-              <span className="ui-badge text-[11px]">Toque para selecionar</span>
-            </div>
-            <PeriodCalendar
-              from={from}
-              to={to}
-              todayKey={todayKey}
-              timeZone={timeZone}
-              onChange={(nextFrom, nextTo) => {
-                setFrom(nextFrom);
-                setTo(nextTo);
+      {/* Seletor de período em pílula + navegação do período */}
+      <div className="mb-3 flex flex-wrap items-center gap-2 lg:mb-4 lg:gap-3">
+        <div
+          className="flex min-w-0 flex-1 items-center gap-0.5 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:flex-none sm:gap-1"
+          role="tablist"
+          aria-label="Período do faturamento"
+        >
+          {PERIODS.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              role="tab"
+              aria-selected={period === item.key}
+              data-selected={period === item.key}
+              onClick={() => {
+                if (item.key === "custom" && !from) {
+                  setFrom(shiftKey(todayKey, -29));
+                  setTo(todayKey);
+                }
+                setPeriod(item.key);
+                setOffset(0);
                 setEditing(null);
               }}
-            />
+              className="min-h-[44px] min-w-0 flex-1 truncate rounded-full px-3 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground sm:flex-none sm:px-4 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground data-[selected=true]:hover:text-medal-foreground"
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        {period !== "custom" && (
+          <div className="flex min-w-0 items-center gap-1 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)]">
+            <button
+              type="button"
+              aria-label="Período anterior"
+              onClick={() => setOffset((value) => value - 1)}
+              className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <span className="min-w-0 truncate text-center text-xs font-semibold capitalize text-foreground sm:min-w-32 sm:text-sm">
+              {periodLabel}
+            </span>
+            <button
+              type="button"
+              aria-label="Próximo período"
+              onClick={() => setOffset((value) => value + 1)}
+              className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
           </div>
         )}
+      </div>
 
-        <div className="relative mt-6 grid gap-5 border-t border-border/60 pt-5 sm:grid-cols-3">
-          {isLoading || proLoading || !summary ? (
-            Array.from({ length: 3 }).map((_, index) => (
-              <div key={index} className="flex items-center gap-3">
-                <div className="skeleton h-11 w-11 rounded-xl" />
-                <div>
-                  <div className="skeleton h-3 w-24" />
-                  <div className="skeleton mt-2 h-6 w-28" />
-                </div>
+      {period === "custom" && (
+        <section
+          className="stat-card mb-3 min-w-0 rounded-3xl p-4 sm:p-5 lg:mb-4"
+          aria-label="Intervalo personalizado"
+        >
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <span
+                aria-hidden
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent/10 text-accent"
+              >
+                <CalendarRange className="h-[18px] w-[18px]" strokeWidth={2} />
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-base font-semibold tracking-tight text-foreground">
+                  Intervalo personalizado
+                </h2>
+                <p className="truncate text-xs text-muted-foreground">
+                  Toque em uma data para começar e em outra para terminar
+                </p>
               </div>
-            ))
-          ) : (
-            <>
-              <Metric
-                icon={Wallet}
-                label="Entradas"
-                value={formatBRL(summary.gross)}
-                hint={`${summary.atendimentos} atendimento(s)${
-                  summary.subscriptionVisits
-                    ? ` · ${summary.subscriptionVisits} por plano (não somam)`
-                    : ""
-                }`}
-                tone="accent"
-              />
-              <Metric
-                icon={Coins}
-                label="Comissões"
-                value={formatBRL(summary.commissions)}
-                hint={`${commissionRate.toFixed(1).replace(".", ",")}% do bruto`}
-                tone="warning"
-              />
-              <Metric
-                icon={CircleDollarSign}
-                label="Resultado"
-                value={formatBRL(summary.net)}
-                hint="bruto menos comissões"
-                tone="success"
-              />
-            </>
-          )}
-        </div>
-      </section>
-
-      <section className="mt-6" aria-label="Visão geral do faturamento">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="ui-icon-bubble grid h-10 w-10 place-items-center rounded-xl">
-              <TrendingUp className="h-5 w-5" />
-            </span>
-            <div>
-              <h2 className="text-lg font-black tracking-tight">Visão Geral</h2>
-              <p className="text-xs text-muted-foreground">
-                Acompanhe a evolução do seu faturamento
-              </p>
             </div>
+            <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
+              {periodLabel}
+            </span>
           </div>
-          {overviewError && <span className="ui-badge text-[11px]">Visão geral indisponível</span>}
+          <PeriodCalendar
+            from={from}
+            to={to}
+            todayKey={todayKey}
+            timeZone={timeZone}
+            onChange={(nextFrom, nextTo) => {
+              setFrom(nextFrom);
+              setTo(nextTo);
+              setEditing(null);
+            }}
+          />
+        </section>
+      )}
+
+      {/* Bento do fechamento: o único card colorido da tela é o Resultado
+          líquido (a medalha já é o destaque do Painel e da topbar; aqui o
+          herói é o dinheiro que sobra no período). KPIs neutros ao lado. */}
+      <div className="mb-3 grid grid-cols-2 gap-3 lg:mb-4 lg:grid-cols-4 lg:gap-4">
+        {isLoading || proLoading || !summary ? (
+          <>
+            <div
+              className="stat-card col-span-2 min-w-0 rounded-3xl p-5"
+              role="status"
+              aria-label="Carregando resultado do período"
+            >
+              <div className="skeleton h-4 w-36" />
+              <div className="skeleton mt-3 h-10 w-44" />
+              <div className="skeleton mt-4 h-6 w-56 rounded-full" />
+            </div>
+            {Array.from({ length: 4 }).map((_, index) => (
+              <div
+                key={index}
+                className="stat-card min-w-0 rounded-3xl p-4 sm:p-5"
+                role="status"
+                aria-label="Carregando indicadores"
+              >
+                <div className="skeleton h-4 w-20" />
+                <div className="skeleton mt-2 h-7 w-24 sm:h-8" />
+                <div className="skeleton mt-2 h-3 w-24" />
+              </div>
+            ))}
+          </>
+        ) : (
+          <>
+            <section
+              aria-label="Resultado líquido do período"
+              className="col-span-2 min-w-0 rounded-3xl bg-medal p-5 text-medal-foreground shadow-[var(--shadow-card)] sm:p-6"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate text-[11px] font-semibold uppercase tracking-[0.08em] opacity-75">
+                    Resultado líquido · {periodLabel}
+                  </p>
+                  <p className="mt-1 truncate text-3xl font-bold leading-tight tracking-tight tabular-nums sm:text-4xl">
+                    {formatBRL(summary.net)}
+                  </p>
+                  <p className="mt-1 truncate text-xs opacity-80">
+                    Entradas menos comissão da equipe e taxa do Agendaí
+                  </p>
+                </div>
+                <span
+                  aria-hidden
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-medal-foreground/15"
+                >
+                  <CircleDollarSign className="h-5 w-5" />
+                </span>
+              </div>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <span className="rounded-full bg-medal-foreground/15 px-2.5 py-1 text-[11px] font-semibold tabular-nums">
+                  Entradas {formatBRL(summary.gross)}
+                </span>
+                <span className="rounded-full bg-medal-foreground/15 px-2.5 py-1 text-[11px] font-semibold tabular-nums">
+                  Comissão da equipe −{formatBRL(summary.commissions)} (
+                  {commissionRate.toFixed(1).replace(".", ",")}%)
+                </span>
+                <span className="rounded-full bg-medal-foreground/15 px-2.5 py-1 text-[11px] font-semibold tabular-nums">
+                  Taxa do Agendaí {formatBRL(0)}
+                </span>
+              </div>
+            </section>
+            <StatCard
+              icon={Wallet}
+              label="Entradas"
+              value={formatBRL(summary.gross)}
+              hint={
+                summary.subscriptionVisits
+                  ? `${summary.subscriptionVisits} por plano (não somam)`
+                  : "atendimentos do período"
+              }
+              tone="accent"
+              className="min-w-0 rounded-3xl"
+            />
+            <StatCard
+              icon={Coins}
+              label="Comissão da equipe"
+              value={formatBRL(summary.commissions)}
+              hint={`${commissionRate.toFixed(1).replace(".", ",")}% do bruto`}
+              tone="accent"
+              className="min-w-0 rounded-3xl"
+            />
+            <StatCard
+              icon={CalendarCheck}
+              label="Atendimentos"
+              value={summary.atendimentos}
+              hint="confirmados e concluídos"
+              tone="accent"
+              className="min-w-0 rounded-3xl"
+            />
+            <StatCard
+              icon={Receipt}
+              label="Ticket médio"
+              value={formatBRL(summary.ticket)}
+              hint="por atendimento"
+              tone="accent"
+              className="min-w-0 rounded-3xl"
+            />
+          </>
+        )}
+      </div>
+
+      <section className="mb-3 lg:mb-4" aria-label="Visão geral do faturamento">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold tracking-tight text-foreground">Visão geral</h2>
+            <p className="truncate text-xs text-muted-foreground">
+              Hoje, semana, mês e histórico, independente do período selecionado
+            </p>
+          </div>
+          {overviewError && (
+            <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
+              Visão geral indisponível
+            </span>
+          )}
         </div>
 
         {!overviewError && (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
             <OverviewBlock
               icon={CalendarCheck}
               label="Hoje"
               badge="Hoje"
               value={formatBRL(overview?.day ?? 0)}
               hint={`${overview?.todayCount ?? 0} agendamento(s) hoje`}
-              tone="success"
               loading={!overview}
             />
             <OverviewBlock
               icon={TrendingUp}
-              label="Esta Semana"
+              label="Esta semana"
               badge="7 dias"
               value={formatBRL(overview?.week ?? 0)}
-              hint="Acumulado dos últimos 7 dias"
-              tone="accent"
+              hint="Últimos 7 dias"
               loading={!overview}
             />
             <OverviewBlock
               icon={Wallet}
-              label="Total do Mês"
+              label="Total do mês"
               badge="Mês"
               value={formatBRL(overview?.month ?? 0)}
               hint="Atendimentos concluídos no mês"
-              tone="warning"
               loading={!overview}
             />
             <OverviewBlock
@@ -958,7 +1006,6 @@ function Page() {
               badge="Histórico"
               value={formatBRL(overview?.total ?? 0)}
               hint="Todos os atendimentos concluídos"
-              tone="primary"
               loading={!overview}
             />
           </div>
@@ -966,7 +1013,7 @@ function Page() {
       </section>
 
       {!overviewError && (
-        <div className="mt-6">
+        <div className="mb-3 lg:mb-4">
           <RevenueMedals
             totalCents={overview?.total}
             achievedOn={overview?.achievedOn}
@@ -975,127 +1022,76 @@ function Page() {
         </div>
       )}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(290px,0.85fr)]">
-        <section className="card-elevated animate-fade-in-up p-5">
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="ui-icon-bubble grid h-10 w-10 place-items-center rounded-xl">
-                <Users className="h-5 w-5" />
+      <div className="mb-3 grid gap-3 lg:mb-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(290px,0.85fr)] lg:gap-4">
+        <section
+          className="stat-card min-w-0 rounded-3xl p-4 sm:p-5"
+          aria-label="Demonstrativo da equipe"
+        >
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <span
+                aria-hidden
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent/10 text-accent"
+              >
+                <Users className="h-[18px] w-[18px]" strokeWidth={2} />
               </span>
-              <div>
-                <h2 className="text-lg font-bold tracking-tight">Demonstrativo da equipe</h2>
-                <p className="text-xs text-muted-foreground">
-                  Toque no percentual para definir a comissão de cada profissional
+              <div className="min-w-0">
+                <h2 className="text-base font-semibold tracking-tight text-foreground">
+                  Demonstrativo da equipe
+                </h2>
+                <p className="truncate text-xs text-muted-foreground">
+                  Toque no percentual para definir a comissão da equipe de cada profissional
                 </p>
               </div>
             </div>
             {raw && !raw.commissionReady && (
-              <span className="ui-badge text-[11px]">Migração de comissão pendente</span>
+              <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
+                Migração de comissão pendente
+              </span>
             )}
             {raw?.commissionReady && !canEdit && (
-              <span className="ui-badge text-[11px]">Somente leitura</span>
+              <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
+                Somente leitura
+              </span>
             )}
           </div>
 
-          {!summary || summary.employees.length === 0 ? (
-            <p className="py-10 text-center text-sm text-muted-foreground">
-              Nenhum atendimento com funcionário no período.
-            </p>
+          {!summary ? (
+            <div
+              className="space-y-2"
+              role="status"
+              aria-label="Carregando demonstrativo da equipe"
+            >
+              {Array.from({ length: 3 }).map((_, index) => (
+                <div key={index} className="flex items-center gap-3 rounded-2xl px-2 py-2.5">
+                  <div className="skeleton h-10 w-10 shrink-0 rounded-full" />
+                  <div className="min-w-0 flex-1">
+                    <div className="skeleton h-4 w-32" />
+                    <div className="skeleton mt-2 h-3 w-44" />
+                  </div>
+                  <div className="skeleton h-6 w-20 shrink-0 rounded-full" />
+                </div>
+              ))}
+            </div>
+          ) : summary.employees.length === 0 ? (
+            <EmptyState
+              icon={Users}
+              title="Nenhum atendimento com funcionário no período"
+              description="Quando houver atendimentos atribuídos à equipe neste período, o demonstrativo e as comissões aparecem aqui."
+              className="border-0 py-5 sm:py-8"
+            />
           ) : (
             <>
-              <div className="hidden lg:block">
-                <CardTable className="border-0 bg-transparent shadow-none">
-                  <thead className="bg-muted/50">
-                    <tr>
-                      <DataTableHead>Profissional</DataTableHead>
-                      <DataTableHead>Atend.</DataTableHead>
-                      <DataTableHead>Receita</DataTableHead>
-                      <DataTableHead className="text-right">Comissão</DataTableHead>
-                      <DataTableHead className="text-right">A pagar</DataTableHead>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {summary.employees.map((employee) => {
-                      const due = Math.round((employee.receita * employee.commission) / 100);
-                      const isEditing = editing === employee.id;
-                      return (
-                        <DataTableRow key={employee.id}>
-                          <DataTableCell>
-                            <div className="flex items-center gap-3">
-                              <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-accent/15 text-xs font-bold text-accent">
-                                {employee.photo ? (
-                                  <img
-                                    src={employee.photo}
-                                    alt=""
-                                    loading="lazy"
-                                    decoding="async"
-                                    className="h-full w-full object-cover"
-                                  />
-                                ) : (
-                                  employee.name.slice(0, 2).toUpperCase()
-                                )}
-                              </span>
-                              <span className="font-semibold text-foreground">{employee.name}</span>
-                            </div>
-                          </DataTableCell>
-                          <DataTableCell className="tabular-nums">
-                            {employee.atendimentos}
-                          </DataTableCell>
-                          <DataTableCell className="font-semibold tabular-nums">
-                            {formatBRL(employee.receita)}
-                          </DataTableCell>
-                          <DataTableCell className="text-right">
-                            <CommissionEditor
-                              employee={employee}
-                              editing={isEditing}
-                              draft={draft}
-                              canEdit={canEdit}
-                              ready={!!raw?.commissionReady}
-                              pending={saveCommission.isPending}
-                              onStart={() => {
-                                setEditing(employee.id);
-                                setDraft(String(employee.commission).replace(".", ","));
-                              }}
-                              onDraft={setDraft}
-                              onCommit={() => commitCommission(employee)}
-                              onCancel={() => setEditing(null)}
-                            />
-                          </DataTableCell>
-                          <DataTableCell className="text-right font-bold tabular-nums text-success">
-                            {formatBRL(due)}
-                          </DataTableCell>
-                        </DataTableRow>
-                      );
-                    })}
-                  </tbody>
-                  <tfoot className="bg-muted/40">
-                    <tr>
-                      <DataTableCell className="font-bold">Total</DataTableCell>
-                      <DataTableCell className="font-bold tabular-nums">
-                        {summary.employees.reduce((sum, e) => sum + e.atendimentos, 0)}
-                      </DataTableCell>
-                      <DataTableCell className="font-bold tabular-nums">
-                        {formatBRL(summary.employees.reduce((sum, e) => sum + e.receita, 0))}
-                      </DataTableCell>
-                      <DataTableCell />
-                      <DataTableCell className="text-right font-bold tabular-nums text-success">
-                        {formatBRL(summary.commissions)}
-                      </DataTableCell>
-                    </tr>
-                  </tfoot>
-                </CardTable>
-              </div>
-
-              <div className="space-y-3 lg:hidden">
+              <ul className="divide-y divide-border/60">
                 {summary.employees.map((employee) => {
                   const due = Math.round((employee.receita * employee.commission) / 100);
                   return (
-                    <div
-                      key={employee.id}
-                      className="rounded-xl border border-border bg-background/50 p-4"
-                    >
-                      <div className="flex items-center gap-3">
-                        <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-accent/15 text-xs font-bold text-accent">
+                    <li key={employee.id} className="min-w-0 py-3 first:pt-0 last:pb-0">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span
+                          aria-hidden
+                          className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-accent/10 text-xs font-bold text-accent"
+                        >
                           {employee.photo ? (
                             <img
                               src={employee.photo}
@@ -1105,58 +1101,59 @@ function Page() {
                               className="h-full w-full object-cover"
                             />
                           ) : (
-                            employee.name.slice(0, 2).toUpperCase()
+                            employee.name.trim().charAt(0).toUpperCase() || "?"
                           )}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate font-bold text-foreground">{employee.name}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {employee.atendimentos} atendimento(s) ·{" "}
-                            <span className="font-semibold text-foreground">
+                          <p className="truncate text-sm font-semibold text-foreground">
+                            {employee.name}
+                          </p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {employee.atendimentos} atendimento(s) · receita{" "}
+                            <span className="font-semibold tabular-nums text-foreground">
                               {formatBRL(employee.receita)}
                             </span>
                           </p>
                         </div>
-                      </div>
-                      <div className="mt-3 grid grid-cols-2 gap-3 border-t border-border/60 pt-3">
-                        <div>
-                          <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-                            Comissão
-                          </p>
-                          <CommissionEditor
-                            employee={employee}
-                            editing={editing === employee.id}
-                            draft={draft}
-                            canEdit={canEdit}
-                            ready={!!raw?.commissionReady}
-                            pending={saveCommission.isPending}
-                            onStart={() => {
-                              setEditing(employee.id);
-                              setDraft(String(employee.commission).replace(".", ","));
-                            }}
-                            onDraft={setDraft}
-                            onCommit={() => commitCommission(employee)}
-                            onCancel={() => setEditing(null)}
-                          />
-                        </div>
-                        <div className="text-right">
-                          <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-                            A pagar
-                          </p>
-                          <p className="pt-2.5 text-base font-black tabular-nums text-success">
+                        <div className="shrink-0 text-right">
+                          <p className="text-[11px] font-medium text-muted-foreground">A pagar</p>
+                          <p className="truncate text-sm font-bold tabular-nums text-foreground">
                             {formatBRL(due)}
                           </p>
                         </div>
                       </div>
-                    </div>
+                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 pl-[52px]">
+                        <span className="text-[11px] font-medium text-muted-foreground">
+                          Comissão da equipe (%)
+                        </span>
+                        <CommissionEditor
+                          employee={employee}
+                          editing={editing === employee.id}
+                          draft={draft}
+                          canEdit={canEdit}
+                          ready={!!raw?.commissionReady}
+                          pending={saveCommission.isPending}
+                          onStart={() => {
+                            setEditing(employee.id);
+                            setDraft(String(employee.commission).replace(".", ","));
+                          }}
+                          onDraft={setDraft}
+                          onCommit={() => commitCommission(employee)}
+                          onCancel={() => setEditing(null)}
+                        />
+                      </div>
+                    </li>
                   );
                 })}
-                <div className="flex items-center justify-between rounded-xl bg-muted/40 px-4 py-3">
-                  <span className="text-sm font-bold text-foreground">Total da equipe</span>
-                  <span className="text-sm font-black tabular-nums text-success">
-                    {formatBRL(summary.commissions)}
-                  </span>
-                </div>
+              </ul>
+              <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-muted/40 px-4 py-3">
+                <span className="min-w-0 truncate text-sm font-semibold text-foreground">
+                  Total da equipe · {summary.employees.reduce((sum, e) => sum + e.atendimentos, 0)}{" "}
+                  atendimento(s)
+                </span>
+                <span className="shrink-0 text-sm font-bold tabular-nums text-foreground">
+                  {formatBRL(summary.commissions)}
+                </span>
               </div>
             </>
           )}
@@ -1164,156 +1161,160 @@ function Page() {
           {summary && summary.unassignedCount > 0 && (
             <p className="mt-4 text-xs text-muted-foreground">
               {summary.unassignedCount} atendimento(s) sem responsável:{" "}
-              <span className="font-semibold text-foreground">
+              <span className="font-semibold tabular-nums text-foreground">
                 {formatBRL(summary.unassignedRevenue)}
               </span>
-              . Contam no bruto, mas não geram comissão.
+              . Contam no bruto, mas não geram comissão da equipe.
             </p>
           )}
         </section>
 
-        <aside className="card-elevated animate-fade-in-up p-5">
-          <div className="flex items-center gap-3">
-            <span className="ui-icon-bubble grid h-10 w-10 place-items-center rounded-xl">
-              <Receipt className="h-5 w-5" />
+        <aside
+          className="stat-card min-w-0 rounded-3xl p-4 sm:p-5"
+          aria-label="Fechamento do período"
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <span
+              aria-hidden
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent/10 text-accent"
+            >
+              <Receipt className="h-[18px] w-[18px]" strokeWidth={2} />
             </span>
-            <div>
-              <h2 className="text-lg font-bold tracking-tight">Fechamento</h2>
-              <p className="text-xs text-muted-foreground">Resumo contábil do período</p>
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold tracking-tight text-foreground">Fechamento</h2>
+              <p className="truncate text-xs text-muted-foreground">Resumo contábil do período</p>
             </div>
           </div>
 
           {!summary ? (
-            <div className="skeleton mt-5 h-52" role="status" aria-label="Carregando fechamento" />
+            <div className="mt-5 space-y-4" role="status" aria-label="Carregando fechamento">
+              {Array.from({ length: 5 }).map((_, index) => (
+                <div key={index} className="flex items-center justify-between gap-4">
+                  <div className="skeleton h-4 w-32" />
+                  <div className="skeleton h-4 w-20" />
+                </div>
+              ))}
+            </div>
           ) : (
             <>
-              <dl className="mt-6 space-y-4">
+              <dl className="mt-5 space-y-3.5">
                 <LedgerRow label="Receita bruta" value={formatBRL(summary.gross)} />
                 <LedgerRow
-                  label="Comissões da equipe"
+                  label="Comissão da equipe"
                   value={`− ${formatBRL(summary.commissions)}`}
                   danger
                 />
-                <div className="border-t border-border/60 pt-4">
+                <LedgerRow label="Taxa do Agendaí" value={`− ${formatBRL(0)}`} />
+                <div className="border-t border-border/60 pt-3.5">
                   <LedgerRow label="Resultado líquido" value={formatBRL(summary.net)} strong />
                 </div>
                 <LedgerRow label="Atendimentos" value={String(summary.atendimentos)} />
                 <LedgerRow label="Ticket médio" value={formatBRL(summary.ticket)} />
+                {summary.coveredByPlans > 0 && (
+                  <LedgerRow
+                    label="Coberto por planos (informativo)"
+                    value={formatBRL(summary.coveredByPlans)}
+                  />
+                )}
               </dl>
-              <div className="mt-6">
-                <div className="mb-2 flex justify-between text-xs font-semibold">
-                  <span className="text-muted-foreground">Comissões sobre o bruto</span>
-                  <span className="tabular-nums text-foreground">
+              <div className="mt-5">
+                <div className="mb-2 flex justify-between gap-3 text-xs font-medium">
+                  <span className="min-w-0 truncate text-muted-foreground">
+                    Comissão da equipe sobre o bruto
+                  </span>
+                  <span className="shrink-0 font-semibold tabular-nums text-foreground">
                     {commissionRate.toFixed(1).replace(".", ",")}%
                   </span>
                 </div>
                 <div className="h-2 overflow-hidden rounded-full bg-muted">
                   <div
-                    className="h-full rounded-full bg-warning transition-[width] duration-500"
+                    className="h-full rounded-full bg-accent transition-[width] duration-500"
                     style={{ width: `${Math.min(commissionRate, 100)}%` }}
                   />
                 </div>
               </div>
+              <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+                O Agendaí não cobra comissão sobre as vendas. As taxas da Stripe, quando há cobrança
+                por assinatura ou sinal, são descontadas direto pela Stripe do estabelecimento e não
+                entram neste fechamento avulso.
+              </p>
             </>
           )}
         </aside>
       </div>
 
       {buckets && buckets.buckets.length > 0 && (
-        <section className="card-elevated mt-6 animate-fade-in-up p-5">
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <span className="ui-icon-bubble grid h-10 w-10 place-items-center rounded-xl">
-                <TrendingUp className="h-5 w-5" />
-              </span>
-              <div>
-                <h2 className="text-lg font-bold tracking-tight">Evolução do faturamento</h2>
-                <p className="text-xs text-muted-foreground">
-                  {buckets.byMonth ? "Visão mensal" : "Visão diária"} · clique numa barra para
-                  destacar
-                </p>
-              </div>
-            </div>
-            <div className="text-right">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-                Total no período
-              </p>
-              <p className="text-2xl font-black tabular-nums tracking-tight text-foreground">
-                {formatBRL(Math.round(buckets.buckets.reduce((sum, b) => sum + b.receita, 0)))}
+        <section
+          className="stat-card mb-3 min-w-0 rounded-3xl p-4 sm:p-5 lg:mb-4"
+          aria-label="Evolução do faturamento"
+        >
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold tracking-tight text-foreground">
+                Evolução do faturamento
+              </h2>
+              <p className="truncate text-xs text-muted-foreground">
+                Barras sólidas: realizado · hachuradas: previsto · toque numa barra para destacar
               </p>
             </div>
+            <p className="shrink-0 text-sm font-bold tabular-nums text-foreground">
+              {formatBRL(Math.round(buckets.buckets.reduce((sum, b) => sum + b.receita, 0)))}
+            </p>
           </div>
-          <RevenueChart buckets={buckets.buckets} byMonth={buckets.byMonth} />
+          {buckets.buckets.every((b) => b.receita === 0) ? (
+            <EmptyState
+              icon={Inbox}
+              title="Nenhuma receita no período"
+              description="Quando houver atendimentos neste período, a evolução do faturamento aparece aqui."
+              className="border-0 py-5 sm:py-8"
+            />
+          ) : (
+            <RevenueChart buckets={buckets.buckets} byMonth={buckets.byMonth} todayKey={todayKey} />
+          )}
         </section>
       )}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <section className="card-elevated animate-fade-in-up p-5">
-          <div className="flex items-center gap-3">
-            <span className="ui-icon-bubble grid h-10 w-10 place-items-center rounded-xl">
-              <Receipt className="h-5 w-5" />
-            </span>
-            <h2 className="text-lg font-bold tracking-tight">Receita por serviço</h2>
-          </div>
-          {!summary || summary.services.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">Sem dados no período.</p>
-          ) : (
-            <div className="mt-5 space-y-4">
-              {summary.services.map((service) => {
-                const percent = summary.gross ? (service.receita / summary.gross) * 100 : 0;
-                return (
-                  <div key={service.name}>
-                    <div className="mb-1 flex items-baseline justify-between gap-3">
-                      <span className="truncate text-sm font-medium text-foreground">
-                        {service.name}
-                      </span>
-                      <span className="shrink-0 text-xs font-semibold tabular-nums text-muted-foreground">
-                        {formatBRL(service.receita)} · {percent.toFixed(1).replace(".", ",")}%
-                      </span>
-                    </div>
-                    <div className="h-2 overflow-hidden rounded-full bg-muted">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-accent/50 to-accent transition-[width] duration-500"
-                        style={{ width: `${Math.max(percent, 2)}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
+      {/* Receita por serviço saiu daqui: o ranking vive no Relatório
+          ("Serviços mais vendidos"), sem repetir o mesmo dado em 3 telas. */}
+      <section className="stat-card min-w-0 rounded-3xl p-4 sm:p-5" aria-label="Regras do cálculo">
+        <div className="flex min-w-0 items-center gap-3">
+          <span
+            aria-hidden
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent/10 text-accent"
+          >
+            <Info className="h-[18px] w-[18px]" strokeWidth={2} />
+          </span>
+          <h2 className="text-base font-semibold tracking-tight text-foreground">
+            Regras do cálculo
+          </h2>
+        </div>
+        <div className="mt-4 grid gap-4 text-sm leading-relaxed text-muted-foreground sm:grid-cols-2">
+          <p>
+            <span className="font-semibold text-foreground">Entradas:</span> soma dos agendamentos
+            confirmados e concluídos no período, no fuso do negócio. Atendimentos cobertos por plano
+            não somam receita avulsa.
+          </p>
+          <p>
+            <span className="font-semibold text-foreground">Comissão da equipe:</span> percentual
+            definido para cada profissional, aplicado à receita dos atendimentos atribuídos a ele.
+          </p>
+          <p>
+            <span className="font-semibold text-foreground">Taxa do Agendaí:</span> R$ 0,00. O
+            Agendaí não cobra comissão sobre as vendas; a monetização é pelos planos da plataforma.
+          </p>
+          <p>
+            <span className="font-semibold text-foreground">Cancelamentos</span> não entram em
+            nenhum cálculo. Alterar o percentual da equipe exige papel de admin ou editor; a
+            gravação é protegida por RLS.
+          </p>
+        </div>
+      </section>
 
-        <section className="card-elevated animate-fade-in-up p-5">
-          <div className="flex items-center gap-3">
-            <span className="ui-icon-bubble grid h-10 w-10 place-items-center rounded-xl">
-              <Info className="h-5 w-5" />
-            </span>
-            <h2 className="text-lg font-bold tracking-tight">Regras do cálculo</h2>
-          </div>
-          <div className="mt-5 space-y-4 text-sm leading-relaxed text-muted-foreground">
-            <p>
-              <span className="font-semibold text-foreground">Entradas:</span> soma dos agendamentos
-              confirmados e concluídos no período, no fuso do negócio.
-            </p>
-            <p>
-              <span className="font-semibold text-foreground">Comissão:</span> percentual definido
-              para cada profissional, aplicado à receita dos atendimentos atribuídos a ele.
-            </p>
-            <p>
-              <span className="font-semibold text-foreground">Cancelamentos</span> não entram em
-              nenhum cálculo.
-            </p>
-            <p>
-              Alterar o percentual exige papel de admin ou editor; a gravação é protegida por RLS.
-            </p>
-          </div>
-        </section>
-      </div>
-
-      <div className="mt-6 flex items-center justify-center gap-2 text-xs text-muted-foreground">
-        <CalendarDays className="h-3.5 w-3.5" />
-        Período: <span className="font-semibold capitalize text-foreground">{periodLabel}</span>
+      <div className="mt-4 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+        <CalendarDays className="h-3.5 w-3.5 shrink-0" />
+        <span className="min-w-0 truncate">
+          Período: <span className="font-semibold capitalize text-foreground">{periodLabel}</span>
+        </span>
       </div>
     </AppShell>
   );
