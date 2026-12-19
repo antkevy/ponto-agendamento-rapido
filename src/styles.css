@@ -1,4 +1,4 @@
-﻿@import "@fontsource-variable/inter/index.css";
+@import "@fontsource-variable/inter/index.css";
 @import "@fontsource-variable/fraunces/index.css";
 @import "tailwindcss" source(none);
 @source "../src";
@@ -477,9 +477,10 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 44px;
+    min-height: 48px;
     padding: 0.5rem 0.9rem;
-    border-radius: var(--radius-lg);
+    border-radius: 9999px;
+    font-variant-numeric: tabular-nums;
     border: 1px solid var(--border);
     background: var(--card);
     color: var(--foreground);
@@ -525,20 +526,7 @@
   }
   /* Gradiente da pÃ¡gina de agendamento: usa as cores do tema (escopo da rota /p/:slug). */
   .bg-booking-gradient {
-    background-image: linear-gradient(
-      180deg,
-      color-mix(in oklab, var(--background) 97%, var(--primary) 3%) 0%,
-      var(--background) 55%,
-      var(--background) 100%
-    );
-  }
-  .dark .bg-booking-gradient {
-    background-image: linear-gradient(
-      180deg,
-      color-mix(in oklab, var(--background) 94%, var(--primary) 6%) 0%,
-      var(--background) 55%,
-      var(--background) 100%
-    );
+    background-color: var(--background);
   }
   .bg-section-soft {
     background-image: linear-gradient(180deg, #ffffff 0%, oklch(0.985 0 0) 100%);
@@ -571,7 +559,7 @@
     background: var(--card);
     color: var(--card-foreground);
     border: 1px solid var(--border);
-    border-radius: var(--radius-xl);
+    border-radius: 1.75rem;
     box-shadow: var(--shadow-card);
   }
 
@@ -691,6 +679,7 @@
   .ui-field-input {
     width: 100%;
     min-height: 52px;
+    font-size: 1rem; /* 16px: evita zoom automático no iOS ao focar */
     padding: 0.75rem 1rem;
     border-radius: 1rem;
     background: var(--input-bg);

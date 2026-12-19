@@ -31,7 +31,7 @@ export function UIButton({
       type={rest.type ?? "button"}
       {...rest}
       className={cn(
-        "inline-flex items-center justify-center gap-2 font-semibold rounded-xl transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "inline-flex items-center justify-center gap-2 font-semibold rounded-full transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         size === "lg" ? "min-h-[52px] px-6 text-base" : "min-h-[44px] px-5 text-sm",
         variant === "primary" && "ui-btn-primary",
         variant === "outline" && "ui-btn-outline",

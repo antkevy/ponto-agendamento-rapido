@@ -86,6 +86,9 @@ import {
   ShoppingBag,
   CreditCard,
   Gift,
+  Phone,
+  Users,
+  Share2,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -101,14 +104,7 @@ import {
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ViewToggle } from "@/components/view-toggle";
 import { CATALOG_VIEWS, type ViewMode } from "@/lib/view-modes";
-import {
-  BorderBeam,
-  Magnet,
-  RotatingText,
-  ShineBorder,
-  SpotlightCard,
-  TextReveal,
-} from "@/components/effects";
+import { EmptyState } from "@/components/empty-state";
 
 /** Diferenciais genéricos exibidos na página pública (sem tema de segmento). */
 const BENEFITS: Array<{ icon: LucideIcon; title: string; text: string }> = [
@@ -309,7 +305,7 @@ function BookingPage() {
   const [benefitPhone, setBenefitPhone] = useState(savedAccess?.phone ?? "");
   const [benefitCode, setBenefitCode] = useState(savedAccess?.code ?? "");
   const [selectedBenefitKey, setSelectedBenefitKey] = useState<string | null>(null);
-  const [serviceView, setServiceView] = useState<ViewMode>("grid");
+  const [serviceView, setServiceView] = useState<ViewMode>("list");
   const [detailService, setDetailService] = useState<Service | null>(null);
   const [employee, setEmployee] = useState<Employee | null>(null);
   const [when, setWhen] = useState<Date | null>(null);
@@ -317,9 +313,27 @@ function BookingPage() {
   const [confirmedCode, setConfirmedCode] = useState<string | null>(null);
   const [confirmedBenefit, setConfirmedBenefit] = useState<string | null>(null);
 
+  const pendingSectionRef = useRef<string | null>(null);
+
   useEffect(() => {
+    if (step === "service" && pendingSectionRef.current) {
+      const id = pendingSectionRef.current;
+      pendingSectionRef.current = null;
+      // Espera a etapa montar; se a seção ainda estiver carregando, fica no topo.
+      const t = window.setTimeout(() => {
+        document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 350);
+      return () => window.clearTimeout(t);
+    }
     window.scrollTo(0, 0);
   }, [step]);
+
+  /** Entrada rápida da landing: dispara a intenção (catálogo) e abre a seção. */
+  function goToCatalog(sectionId?: string) {
+    setCatalogIntent(true);
+    pendingSectionRef.current = sectionId ?? null;
+    setStep("service");
+  }
 
   // Retorno do Checkout hospedado / portal do Stripe. O parâmetro da URL é
   // apenas um sinal de retorno: o estado real é consultado no Stripe.
@@ -669,38 +683,34 @@ function BookingPage() {
       }
     >
       <header
-        className="sticky top-0 z-30 border-b"
-        style={{
-          backgroundColor: "color-mix(in oklab, var(--header-color) 88%, transparent)",
-          borderColor: "color-mix(in oklab, var(--border) 70%, transparent)",
-          backdropFilter: "blur(18px) saturate(140%)",
-        }}
+        className="sticky top-0 z-30 border-b border-border"
+        style={{ backgroundColor: "var(--header-color)" }}
       >
-        <div className="max-w-4xl mx-auto px-4 py-4 flex items-center gap-3.5">
+        <div className="max-w-4xl mx-auto px-4 py-3 flex items-center gap-3">
           {pro.logo_url ? (
             <img
               src={optimizedImageUrl(pro.logo_url, 192) ?? pro.logo_url}
               alt={`Logo de ${pro.business_name}`}
               decoding="async"
               fetchPriority="high"
-              className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl object-cover border border-border shrink-0"
+              className="h-11 w-11 sm:h-12 sm:w-12 rounded-2xl object-cover border border-border shrink-0"
             />
           ) : (
             <div
-              className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl grid place-items-center text-xl font-black text-brand-foreground shrink-0 shadow-md"
+              className="h-11 w-11 sm:h-12 sm:w-12 rounded-2xl grid place-items-center text-lg font-bold text-brand-foreground shrink-0"
               style={{ backgroundColor: "var(--brand)" }}
             >
               {pro.business_name.charAt(0).toUpperCase()}
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <h1 className="text-lg sm:text-2xl font-black tracking-tight text-foreground truncate leading-tight">
+            <h1 className="text-base sm:text-xl font-bold tracking-tight text-foreground truncate leading-tight">
               {pro.business_name}
             </h1>
             {pro.description && (
               <p className="text-xs sm:text-sm mt-0.5 line-clamp-1 flex items-center gap-1.5">
                 <BadgeCheck className="h-3.5 w-3.5 shrink-0 ui-icon-color" />
-                <span className="ui-accent-text font-medium truncate">{pro.description}</span>
+                <span className="text-muted-foreground truncate">{pro.description}</span>
               </p>
             )}
             {pro.address && (
@@ -719,11 +729,21 @@ function BookingPage() {
               </a>
             )}
           </div>
+          {pro.phone && (
+            <a
+              href={`tel:${pro.phone.replace(/[^+\d]/g, "")}`}
+              className="shrink-0 min-h-[44px] min-w-[44px] grid place-items-center rounded-full border border-border text-foreground hover:bg-muted transition-colors"
+              aria-label={`Ligar para ${pro.business_name}`}
+              title="Ligar"
+            >
+              <Phone className="h-5 w-5" />
+            </a>
+          )}
           <ThemeToggle className="shrink-0" />
           <button
             type="button"
             onClick={() => setStep("landing")}
-            className="shrink-0 p-2 min-h-[44px] min-w-[44px] grid place-items-center rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+            className="shrink-0 min-h-[44px] min-w-[44px] grid place-items-center rounded-full border border-border hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
             title="Voltar ao início"
           >
             <Home className="h-5 w-5" />
@@ -731,7 +751,9 @@ function BookingPage() {
         </div>
       </header>
 
-      <main className="max-w-4xl mx-auto px-4 py-6 sm:py-8">
+      <main
+        className={`max-w-4xl mx-auto px-4 py-5 sm:py-8 ${step === "landing" ? "pb-28 sm:pb-8" : ""}`}
+      >
         {returnNotice && (
           <div
             role="status"
@@ -851,10 +873,11 @@ function BookingPage() {
             )}
           </div>
         )}
-        {step !== "landing" && step !== "service" && step !== "done" && (
+        {step !== "landing" && step !== "done" && (
           <button
+            type="button"
             onClick={goBack}
-            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-4"
+            className="mb-4 inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
           >
             <ArrowLeft className="h-4 w-4" /> Voltar
           </button>
@@ -863,149 +886,172 @@ function BookingPage() {
         {step !== "landing" && <BookingStepper step={step} hasEmployees={hasAnyEmployees} />}
 
         {step === "landing" && (
-          <section className="space-y-8 sm:space-y-10">
-            {/* Hero */}
-            <SpotlightCard
-              className="ui-card animate-ui-scale-in"
-              style={{ borderRadius: "1.75rem" }}
-              glow="var(--accent)"
-              dotColor="var(--border)"
-            >
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-0"
-                style={{
-                  backgroundImage:
-                    "radial-gradient(120% 90% at 100% 0%, color-mix(in oklab, var(--accent) 22%, transparent) 0%, transparent 60%)",
-                }}
-              />
-              <div className="relative p-6 sm:p-10">
-                <UIBadge icon={CalendarCheck2}>
-                  Agendamento <RotatingText texts={["fácil", "rápido", "seguro"]} accent />
-                </UIBadge>
-                <h2 className="mt-5 text-3xl sm:text-5xl font-black tracking-tight leading-[1.05] text-foreground">
-                  <TextReveal text="Seu tempo é importante." accentWords={["importante."]} />
+          <section className="space-y-6 sm:space-y-8">
+            {/* Identidade + CTA: o que é, onde fica e agendar sem rolar. */}
+            <div className="overflow-hidden rounded-[1.75rem] bg-foreground text-background">
+              <div className="p-5 sm:p-8">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-background/30 px-3 py-1 text-xs font-semibold">
+                  <CalendarCheck2 className="h-3.5 w-3.5" /> Agendamento online · 24h
+                </span>
+                <h2 className="mt-4 text-3xl sm:text-4xl font-bold tracking-tight leading-[1.08]">
+                  Agende seu horário
                   <br />
-                  <TextReveal text={`Na ${pro.business_name}, cuidamos dele.`} delay={220} />
+                  na {pro.business_name}
                 </h2>
-                <p className="mt-4 text-sm sm:text-base text-muted-foreground leading-relaxed max-w-lg">
-                  Escolha o serviço, o horário e pronto: seu agendamento fica agendado em poucos
-                  cliques, com toda praticidade e segurança.
+                <p className="mt-3 max-w-lg text-sm sm:text-base leading-relaxed opacity-80">
+                  {pro.description ||
+                    "Escolha o serviço, o profissional e o horário. Confirmação na hora, sem precisar ligar."}
                 </p>
-                <Magnet className="mt-7 w-full sm:w-auto">
-                  <UIButton
-                    size="lg"
-                    className="w-full sm:w-auto"
-                    icon={CalendarCheck2}
-                    onClick={() => setStep("service")}
+                <div className="mt-5 space-y-2 text-sm">
+                  {pro.address && (
+                    <a
+                      href={
+                        pro.lat && pro.lng
+                          ? `https://www.google.com/maps?q=${pro.lat},${pro.lng}`
+                          : `https://www.google.com/maps/search/${encodeURIComponent(pro.address)}`
+                      }
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex min-h-[44px] items-center gap-2.5 rounded-2xl bg-background/10 px-4 py-2.5 font-medium"
+                    >
+                      <MapPin className="h-4 w-4 shrink-0" />
+                      <span className="min-w-0 flex-1">{pro.address}</span>
+                      <ChevronRight className="h-4 w-4 shrink-0 opacity-70" />
+                    </a>
+                  )}
+                  {pro.phone && (
+                    <a
+                      href={`https://wa.me/${pro.phone.replace(/\D/g, "").startsWith("55") ? pro.phone.replace(/\D/g, "") : `55${pro.phone.replace(/\D/g, "")}`}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex min-h-[44px] items-center gap-2.5 rounded-2xl bg-background/10 px-4 py-2.5 font-medium"
+                    >
+                      <MessageCircle className="h-4 w-4 shrink-0" />
+                      <span className="min-w-0 flex-1 tabular-nums">{pro.phone}</span>
+                      <span className="text-xs font-semibold opacity-70">WhatsApp</span>
+                    </a>
+                  )}
+                </div>
+                <div className="mt-6 flex flex-col gap-2 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={() => goToCatalog()}
                     onPointerEnter={() => setCatalogIntent(true)}
-                    onPointerDown={() => setCatalogIntent(true)}
                     onFocus={() => setCatalogIntent(true)}
+                    className="inline-flex min-h-[56px] flex-1 items-center justify-center gap-2 rounded-full bg-background px-6 text-base font-bold text-foreground transition-transform active:scale-[0.98]"
                   >
-                    Agendar agora <ArrowRight className="h-5 w-5" />
-                  </UIButton>
-                </Magnet>
-                <p className="mt-4 sm:mt-10 text-xs sm:text-sm text-muted-foreground inline-flex items-center gap-2">
-                  <ShieldCheck className="h-4 w-4 ui-icon-color" /> Ambiente seguro e atendimento de
-                  qualidade
+                    <CalendarCheck2 className="h-5 w-5" /> Agendar agora
+                    <ArrowRight className="h-5 w-5" />
+                  </button>
+                  <a
+                    href={`/meus-agendamentos?pro=${encodeURIComponent(pro.slug)}`}
+                    className="inline-flex min-h-[56px] items-center justify-center gap-2 rounded-full border border-background/40 px-6 text-base font-semibold"
+                  >
+                    Meus agendamentos
+                  </a>
+                </div>
+                <p className="mt-4 inline-flex items-center gap-2 text-xs opacity-75">
+                  <ShieldCheck className="h-4 w-4" /> Horários reais, confirmação imediata e dados
+                  usados só no contato.
                 </p>
               </div>
-              <BorderBeam
-                duration={9}
-                delay={0.5}
-                size={48}
-                borderWidth={1}
-                colorFrom="var(--accent)"
-                colorTo="var(--brand)"
-              />
-              <ShineBorder duration={11} borderWidth={1} shineColor="var(--accent)" />
-            </SpotlightCard>
+            </div>
 
-            {/* Diferenciais */}
+            {/* Entradas rápidas: cada uma abre a seção certa do catálogo. */}
             <div>
-              <h3 className="text-center text-lg sm:text-2xl font-black tracking-tight text-foreground">
-                Por que agendar com a gente?
+              <h3 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">
+                O que você procura?
               </h3>
-              <div className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                {BENEFITS.map((b, i) => (
-                  <div
-                    key={b.title}
-                    className="ui-card p-4 sm:p-5 text-center ui-stagger"
-                    style={{ ["--i" as string]: i }}
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                {[
+                  {
+                    icon: Tag,
+                    title: "Serviços",
+                    text: "Preços e durações",
+                    section: "catalogo-servicos",
+                  },
+                  {
+                    icon: Sparkles,
+                    title: "Planos",
+                    text: "Assine e economize",
+                    section: "catalogo-planos",
+                  },
+                  {
+                    icon: ShoppingBag,
+                    title: "Produtos",
+                    text: "Adicione ao pedido",
+                    section: "catalogo-produtos",
+                  },
+                  {
+                    icon: Users,
+                    title: "Equipe",
+                    text: "Escolha o profissional",
+                    section: "catalogo-servicos",
+                  },
+                ].map((item) => (
+                  <button
+                    key={item.title}
+                    type="button"
+                    onClick={() => goToCatalog(item.section)}
+                    onPointerEnter={() => setCatalogIntent(true)}
+                    onFocus={() => setCatalogIntent(true)}
+                    className="ui-card flex min-h-[104px] flex-col items-start gap-2 rounded-[1.75rem] p-4 text-left transition-colors hover:bg-muted/60 active:scale-[0.99]"
                   >
-                    <span className="ui-icon-bubble mx-auto h-11 w-11 grid place-items-center rounded-full">
-                      <b.icon className="h-5 w-5" />
+                    <span className="grid h-11 w-11 place-items-center rounded-full bg-foreground text-background">
+                      <item.icon className="h-5 w-5" />
                     </span>
-                    <p className="mt-3 font-bold text-sm text-foreground">{b.title}</p>
-                    <p className="mt-1 text-xs text-muted-foreground leading-relaxed">{b.text}</p>
-                  </div>
+                    <span className="font-bold text-foreground">{item.title}</span>
+                    <span className="text-xs leading-snug text-muted-foreground">{item.text}</span>
+                  </button>
                 ))}
               </div>
             </div>
 
-            {/* Como funciona */}
-            <div>
-              <h3 className="flex items-center gap-2 text-lg sm:text-2xl font-black tracking-tight text-foreground mb-5">
-                <MousePointerClick className="h-5 w-5 ui-icon-color" /> Como funciona
+            {/* Como funciona, em três linhas numeradas. */}
+            <div className="ui-card rounded-[1.75rem] p-5 sm:p-6">
+              <h3 className="flex items-center gap-2 text-lg sm:text-xl font-bold tracking-tight text-foreground">
+                <MousePointerClick className="h-5 w-5" /> Como funciona
               </h3>
-              <div className="relative grid gap-4 sm:grid-cols-3">
-                <div
-                  aria-hidden
-                  className="hidden sm:block absolute top-7 left-[16%] right-[16%] border-t-2 border-dashed border-border"
-                />
+              <ol className="mt-4 space-y-4">
                 {HOW_IT_WORKS.map((s, i) => (
-                  <SpotlightCard
-                    key={s.title}
-                    className="ui-card p-5 ui-stagger"
-                    style={{ ["--i" as string]: i }}
-                    glow="var(--accent)"
-                    dotColor="var(--border)"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="ui-icon-bubble h-12 w-12 grid place-items-center rounded-2xl">
-                        <s.icon className="h-6 w-6" />
-                      </span>
-                      <span className="text-xs font-black tracking-wider ui-accent-text">
-                        ETAPA {i + 1}
-                      </span>
+                  <li key={s.title} className="flex items-start gap-3.5">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-foreground text-sm font-bold tabular-nums text-background">
+                      {i + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-bold text-foreground">{s.title}</p>
+                      <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
+                        {s.text}
+                      </p>
                     </div>
-                    <h4 className="mt-4 text-lg font-bold tracking-tight text-foreground">
-                      {s.title}
-                    </h4>
-                    <p className="mt-1 text-sm text-muted-foreground leading-relaxed">{s.text}</p>
-                  </SpotlightCard>
+                  </li>
                 ))}
-              </div>
+              </ol>
             </div>
 
-            {/* CTA final */}
-            <div className="ui-card p-5 sm:p-6 flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
-              <span className="ui-icon-bubble h-14 w-14 grid place-items-center rounded-2xl shrink-0">
-                <CalendarCheck2 className="h-6 w-6" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="font-bold text-foreground">Garanta o melhor horário</p>
-                <p className="text-sm text-muted-foreground mt-0.5">
-                  Agende online 24h por dia, sem precisar ligar ou esperar resposta.
-                </p>
-              </div>
-              <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-                <UIButton
-                  onClick={() => setStep("service")}
-                  onPointerEnter={() => setCatalogIntent(true)}
-                  onPointerDown={() => setCatalogIntent(true)}
-                  onFocus={() => setCatalogIntent(true)}
-                  icon={ArrowRight}
-                >
-                  Agendar
-                </UIButton>
-                <a
-                  href={`/meus-agendamentos?pro=${encodeURIComponent(pro.slug)}`}
-                  className="ui-btn-outline ui-ripple inline-flex items-center justify-center gap-2 font-semibold rounded-2xl min-h-[48px] px-5 text-sm transition-all"
-                >
-                  <CalendarCheck2 className="h-4 w-4" /> Meus agendamentos
-                </a>
-              </div>
+            {/* Diferenciais compactos. */}
+            <div className="grid grid-cols-2 gap-3">
+              {BENEFITS.map((b) => (
+                <div key={b.title} className="ui-card rounded-[1.75rem] p-4">
+                  <span className="grid h-10 w-10 place-items-center rounded-full bg-muted text-foreground">
+                    <b.icon className="h-5 w-5" />
+                  </span>
+                  <p className="mt-3 text-sm font-bold text-foreground">{b.title}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{b.text}</p>
+                </div>
+              ))}
+            </div>
+
+            {/* CTA fixo no mobile: agendar sempre ao alcance do polegar. */}
+            <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:hidden">
+              <button
+                type="button"
+                onClick={() => goToCatalog()}
+                onPointerDown={() => setCatalogIntent(true)}
+                className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-full bg-foreground text-base font-bold text-background transition-transform active:scale-[0.98]"
+              >
+                <CalendarCheck2 className="h-5 w-5" /> Agendar agora
+              </button>
             </div>
           </section>
         )}
@@ -1013,7 +1059,7 @@ function BookingPage() {
         {step === "service" && (
           <section className="animate-ui-slide-up space-y-4">
             {/* Assinante: identifica antes de escolher o serviço. */}
-            <div className="ui-card p-4">
+            <div className="ui-card rounded-[1.75rem] p-4">
               <button
                 type="button"
                 onClick={() => setBenefitsOpen((open) => !open)}
@@ -1088,15 +1134,15 @@ function BookingPage() {
                             }
                             className={`w-full min-h-[44px] text-left rounded-xl border p-3 transition-colors disabled:opacity-50 ${
                               active
-                                ? "border-accent bg-accent/10"
-                                : "border-border hover:border-accent"
+                                ? "border-foreground bg-foreground text-background"
+                                : "border-border hover:border-foreground"
                             }`}
                           >
                             <span className="flex items-center justify-between gap-2">
                               <span className="text-sm font-semibold truncate">
                                 {benefit.serviceName}
                               </span>
-                              <span className="text-xs font-bold ui-accent-text shrink-0">
+                              <span className="text-xs font-bold tabular-nums shrink-0">
                                 {exhausted
                                   ? "Esgotado"
                                   : `${benefit.remaining}/${benefit.quantity}`}
@@ -1146,10 +1192,13 @@ function BookingPage() {
                 </div>
               )}
             </div>
-            <div className="ui-card p-5 sm:p-6">
+            <div
+              id="catalogo-servicos"
+              className="ui-card scroll-mt-24 rounded-[1.75rem] p-5 sm:p-6"
+            >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <h2 className="text-xl sm:text-2xl font-black tracking-tight text-foreground">
+                  <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
                     Escolha os serviços
                   </h2>
                   <p className="text-sm text-muted-foreground mt-1">
@@ -1175,9 +1224,11 @@ function BookingPage() {
                 ))}
               </div>
             ) : (services ?? []).length === 0 ? (
-              <div className="ui-card p-6 text-sm text-muted-foreground text-center">
-                Este profissional ainda não cadastrou serviços.
-              </div>
+              <EmptyState
+                icon={Tag}
+                title="Nenhum serviço disponível"
+                description="Este profissional ainda não cadastrou serviços para agendamento online."
+              />
             ) : (
               <>
                 {serviceView === "list" ? (
@@ -1196,7 +1247,7 @@ function BookingPage() {
                             aria-pressed={selected}
                             aria-label={`${selected ? "Remover" : "Adicionar"} ${s.name}`}
                             data-selected={selected || undefined}
-                            className="ui-card ui-ripple w-full text-left cursor-pointer p-4 pr-32 transition-all hover:-translate-y-0.5 active:scale-[0.99] data-[selected]:border-accent data-[selected]:ring-2 data-[selected]:ring-accent/30"
+                            className="ui-card w-full rounded-[1.75rem] text-left cursor-pointer p-4 pb-12 transition-colors active:scale-[0.99] data-[selected]:border-foreground data-[selected]:ring-2 data-[selected]:ring-foreground"
                           >
                             <div className="flex items-center gap-3.5">
                               <div className="relative shrink-0">
@@ -1214,10 +1265,7 @@ function BookingPage() {
                                   </span>
                                 )}
                                 {selected && (
-                                  <span
-                                    className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full grid place-items-center text-white shadow"
-                                    style={{ backgroundColor: "var(--accent)" }}
-                                  >
+                                  <span className="absolute -top-1.5 -right-1.5 h-6 w-6 rounded-full grid place-items-center bg-foreground text-background">
                                     <Check className="h-3 w-3" />
                                   </span>
                                 )}
@@ -1229,17 +1277,17 @@ function BookingPage() {
                                     {s.description}
                                   </p>
                                 )}
-                                <p className="text-xs text-muted-foreground inline-flex items-center gap-1 mt-2">
+                                <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs font-semibold tabular-nums text-foreground">
                                   <Clock className="h-3.5 w-3.5" /> {s.duration_minutes} min
                                 </p>
                                 {eligibleServiceIds.has(s.id) && (
-                                  <p className="mt-1 text-[11px] font-semibold ui-accent-text inline-flex items-center gap-1">
+                                  <p className="mt-1.5 text-[11px] font-semibold text-foreground inline-flex items-center gap-1">
                                     <Gift className="h-3 w-3" /> Incluído em plano
                                   </p>
                                 )}
                               </div>
                               <div className="shrink-0 text-right">
-                                <p className="text-base font-black tracking-tight ui-accent-text">
+                                <p className="rounded-full bg-foreground px-3 py-1.5 text-sm font-bold tabular-nums text-background">
                                   {formatBRL(s.price_cents)}
                                 </p>
                               </div>
@@ -1249,7 +1297,7 @@ function BookingPage() {
                             type="button"
                             onClick={() => setDetailService(s)}
                             aria-label={`Ver detalhes de ${s.name}`}
-                            className="absolute bottom-4 right-4 min-h-[44px] inline-flex items-center gap-0.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
+                            className="absolute bottom-2 right-3 min-h-[44px] inline-flex items-center gap-0.5 rounded-full px-2 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
                           >
                             Ver detalhes <ChevronRight className="h-3.5 w-3.5" />
                           </button>
@@ -1273,7 +1321,7 @@ function BookingPage() {
                             aria-pressed={selected}
                             aria-label={`${selected ? "Remover" : "Adicionar"} ${s.name}`}
                             data-selected={selected || undefined}
-                            className="ui-card ui-ripple w-full h-full text-left cursor-pointer overflow-hidden transition-all hover:-translate-y-1 active:scale-[0.99] flex flex-col pb-12 data-[selected]:border-accent data-[selected]:ring-2 data-[selected]:ring-accent/30"
+                            className="ui-card w-full h-full rounded-[1.75rem] text-left cursor-pointer overflow-hidden transition-colors active:scale-[0.99] flex flex-col pb-12 data-[selected]:border-foreground data-[selected]:ring-2 data-[selected]:ring-foreground"
                           >
                             <div className="relative">
                               {s.image_url ? (
@@ -1293,17 +1341,14 @@ function BookingPage() {
                                 <Clock className="h-3 w-3" /> {s.duration_minutes} min
                               </span>
                               {selected && (
-                                <span
-                                  className="absolute top-2 right-2 h-7 w-7 rounded-full grid place-items-center text-white shadow-lg animate-check-in"
-                                  style={{ backgroundColor: "var(--accent)" }}
-                                >
+                                <span className="absolute top-2 right-2 h-7 w-7 rounded-full grid place-items-center bg-foreground text-background animate-check-in">
                                   <Check className="h-4 w-4" />
                                 </span>
                               )}
                             </div>
                             <div className="p-3.5 flex flex-col gap-1.5 flex-1">
                               <p className="font-bold truncate text-sm text-foreground">{s.name}</p>
-                              <p className="text-lg font-black tracking-tight ui-accent-text">
+                              <p className="text-lg font-bold tabular-nums tracking-tight text-foreground">
                                 {formatBRL(s.price_cents)}
                               </p>
                               {s.description && (
@@ -1312,7 +1357,7 @@ function BookingPage() {
                                 </p>
                               )}
                               {eligibleServiceIds.has(s.id) && (
-                                <p className="text-[11px] font-semibold ui-accent-text inline-flex items-center gap-1">
+                                <p className="text-[11px] font-semibold text-foreground inline-flex items-center gap-1">
                                   <Gift className="h-3 w-3" /> Incluído em plano
                                 </p>
                               )}
@@ -1332,7 +1377,7 @@ function BookingPage() {
                   </ul>
                 )}
 
-                <div className="ui-card p-4 sm:p-5 space-y-3 sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20">
+                <div className="ui-card rounded-[1.75rem] p-4 sm:p-5 space-y-3 sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20">
                   {selectedServices.length === 0 && !selectedPlan ? (
                     <div
                       className="rounded-2xl border border-dashed p-4 text-center"
@@ -1369,7 +1414,7 @@ function BookingPage() {
                           </>
                         )}
                       </span>
-                      <span className="text-lg font-black tracking-tight ui-accent-text">
+                      <span className="text-lg font-bold tabular-nums tracking-tight text-foreground">
                         {formatBRL(
                           selectedServices.reduce((a, s) => a + s.price_cents, 0) +
                             selectedProducts.reduce((a, p) => a + p.price_cents, 0) +
@@ -1414,13 +1459,13 @@ function BookingPage() {
                     ))}
                   </div>
                 ) : planos && planos.length > 0 ? (
-                  <div>
-                    <h3 className="text-lg sm:text-2xl font-black tracking-tight text-foreground mb-5 flex items-center gap-2">
-                      <Sparkles className="h-5 w-5 ui-icon-color" /> Planos mensais
-                      <span className="text-xs font-semibold ui-accent-text">
-                        · toque para assinar
-                      </span>
+                  <div id="catalogo-planos" className="scroll-mt-24">
+                    <h3 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground mb-1 flex items-center gap-2">
+                      <Sparkles className="h-5 w-5" /> Planos mensais
                     </h3>
+                    <p className="mb-4 text-sm text-muted-foreground">
+                      Toque em um plano para assinar pelo Stripe.
+                    </p>
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                       {planos.map((p, i) => {
                         const selected = selectedPlan?.id === p.id;
@@ -1464,13 +1509,13 @@ function BookingPage() {
                     ))}
                   </div>
                 ) : produtos && produtos.length > 0 ? (
-                  <div>
-                    <h3 className="text-lg sm:text-2xl font-black tracking-tight text-foreground mb-5 flex items-center gap-2">
-                      <ShoppingBag className="h-5 w-5 ui-icon-color" /> Produtos
-                      <span className="text-xs font-semibold ui-accent-text">
-                        · toque para adicionar
-                      </span>
+                  <div id="catalogo-produtos" className="scroll-mt-24">
+                    <h3 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground mb-1 flex items-center gap-2">
+                      <ShoppingBag className="h-5 w-5" /> Produtos
                     </h3>
+                    <p className="mb-4 text-sm text-muted-foreground">
+                      Toque para adicionar ao seu pedido.
+                    </p>
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                       {produtos.map((p, i) => {
                         const selected = selectedProducts.some((x) => x.id === p.id);
@@ -1494,18 +1539,6 @@ function BookingPage() {
                     </div>
                   </div>
                 ) : null}
-
-                <div className="ui-card grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-border overflow-hidden">
-                  {BENEFITS.map((b) => (
-                    <div key={b.title} className="p-4 text-center">
-                      <b.icon className="h-5 w-5 mx-auto ui-icon-color" />
-                      <p className="mt-2 text-xs font-bold text-foreground">{b.title}</p>
-                      <p className="mt-1 text-[11px] text-muted-foreground leading-snug">
-                        {b.text}
-                      </p>
-                    </div>
-                  ))}
-                </div>
               </>
             )}
           </section>
@@ -1513,17 +1546,21 @@ function BookingPage() {
 
         {step === "employee" && selectedServices.length > 0 && (
           <section className="animate-fade-in-up">
-            <h2 className="text-xl font-bold tracking-tight text-foreground mb-4">
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground mb-2">
               Escolha o profissional
             </h2>
-            <p className="text-sm text-muted-foreground mb-4">
-              {selectedServices.map((s) => s.name).join(" + ")} ·{" "}
-              {selectedServices.reduce((a, s) => a + s.duration_minutes, 0)} min
+            <p className="mb-4 inline-flex max-w-full items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-xs font-semibold text-foreground">
+              <span className="truncate">{selectedServices.map((s) => s.name).join(" + ")}</span>
+              <span className="shrink-0 tabular-nums">
+                · {selectedServices.reduce((a, s) => a + s.duration_minutes, 0)} min
+              </span>
             </p>
             {eligibleEmployees.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Nenhum profissional disponível para esses serviços no momento.
-              </p>
+              <EmptyState
+                icon={Users}
+                title="Nenhum profissional disponível"
+                description="Ninguém da equipe atende esses serviços no momento. Volte e escolha outro serviço."
+              />
             ) : (
               <ul className="grid gap-3 sm:grid-cols-2">
                 {eligibleEmployees.map((emp) => (
@@ -1533,7 +1570,7 @@ function BookingPage() {
                         setEmployee(emp);
                         setStep("when");
                       }}
-                      className="w-full text-left card-elevated p-4 hover:border-accent transition-all hover:-translate-y-0.5 flex items-center gap-3"
+                      className="ui-card flex min-h-[72px] w-full items-center gap-3 rounded-[1.75rem] p-4 text-left transition-colors hover:bg-muted/60 active:scale-[0.99]"
                     >
                       {emp.photo_url ? (
                         <img
@@ -1544,11 +1581,17 @@ function BookingPage() {
                           className="h-12 w-12 rounded-full object-cover border border-border shrink-0"
                         />
                       ) : (
-                        <div className="h-12 w-12 rounded-full grid place-items-center bg-secondary shrink-0">
-                          <User className="h-5 w-5 text-muted-foreground" />
+                        <div className="h-12 w-12 rounded-full grid place-items-center bg-foreground text-base font-bold text-background shrink-0">
+                          {emp.name.charAt(0).toUpperCase()}
                         </div>
                       )}
-                      <span className="font-semibold truncate">{emp.name}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-bold text-foreground">{emp.name}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          Toque para ver os horários
+                        </span>
+                      </span>
+                      <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
                     </button>
                   </li>
                 ))}
@@ -1623,7 +1666,7 @@ function BookingPage() {
             onClose={() => setDetailService(null)}
             hideFooter
             ariaLabel={`Detalhes de ${detailService.name}`}
-            contentClassName="max-w-sm rounded-2xl overflow-hidden shadow-2xl p-0"
+            contentClassName="max-w-sm rounded-[1.75rem] overflow-hidden p-0"
           >
             {detailService.image_url && (
               <img
@@ -1648,7 +1691,7 @@ function BookingPage() {
                 <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                   <Clock className="h-4 w-4" /> {detailService.duration_minutes} minutos
                 </span>
-                <span className="text-xl font-black text-primary">
+                <span className="rounded-full bg-foreground px-3 py-1.5 text-base font-bold tabular-nums text-background">
                   {formatBRL(detailService.price_cents)}
                 </span>
               </div>
@@ -1662,7 +1705,7 @@ function BookingPage() {
                   toggleService(detailService);
                   setDetailService(null);
                 }}
-                className="btn-gradient w-full"
+                className="btn-gradient w-full rounded-full"
               >
                 {selectedServices.some((x) => x.id === detailService.id)
                   ? "Remover serviço"
@@ -1688,7 +1731,9 @@ function BookingPage() {
         </a>
       </footer>
 
-      {pro.phone && <WhatsAppFloat phone={pro.phone} />}
+      {pro.phone && step !== "done" && (
+        <WhatsAppFloat phone={pro.phone} raised={step === "landing"} />
+      )}
     </div>
   );
 }
@@ -1732,7 +1777,7 @@ function SelectableItemCard({
       }}
       data-selected={selected || undefined}
       className={cn(
-        "ui-card ui-ripple w-full h-full text-left cursor-pointer overflow-hidden transition-all hover:-translate-y-1 active:scale-[0.99] flex flex-col data-[selected]:border-accent data-[selected]:ring-2 data-[selected]:ring-accent/30",
+        "ui-card w-full h-full rounded-[1.75rem] text-left cursor-pointer overflow-hidden transition-colors active:scale-[0.99] flex flex-col data-[selected]:border-foreground data-[selected]:ring-2 data-[selected]:ring-foreground",
         className,
       )}
       style={style}
@@ -1755,10 +1800,7 @@ function SelectableItemCard({
           {chip}
         </span>
         {selected && (
-          <span
-            className="absolute top-2 right-2 h-7 w-7 rounded-full grid place-items-center text-white shadow-lg animate-check-in"
-            style={{ backgroundColor: "var(--accent)" }}
-          >
+          <span className="absolute top-2 right-2 h-7 w-7 rounded-full grid place-items-center bg-foreground text-background animate-check-in">
             <Check className="h-4 w-4" />
           </span>
         )}
@@ -1766,15 +1808,14 @@ function SelectableItemCard({
       <div className="p-3.5 flex flex-col gap-1.5 flex-1">
         <p className="font-bold truncate text-sm text-foreground">{name}</p>
         <div className="flex items-center justify-between gap-2">
-          <p className="text-lg font-black tracking-tight ui-accent-text">
+          <p className="text-lg font-bold tabular-nums tracking-tight text-foreground">
             {formatBRL(priceCents)}
           </p>
           <span
             className={cn(
-              "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors",
-              selected ? "text-accent-foreground" : "text-muted-foreground border border-border",
+              "inline-flex min-h-[32px] items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold transition-colors",
+              selected ? "bg-foreground text-background" : "border border-border text-foreground",
             )}
-            style={selected ? { backgroundColor: "var(--accent)" } : undefined}
           >
             {selected && <Check className="h-3 w-3" />}
             {actionLabel}
@@ -1826,9 +1867,7 @@ function PlanCheckoutModal({
     <Modal onClose={onClose} hideFooter ariaLabel={`Assinar ${plan.name}`}>
       <div className="space-y-4">
         <div>
-          <h2 className="text-2xl font-black tracking-tight text-foreground">
-            Assinar {plan.name}
-          </h2>
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">Assinar {plan.name}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {professionalName} · {formatBRL(plan.price_cents)} por ciclo. O pagamento é feito no
             Stripe; seus dados de cartão não passam por este site.
@@ -1873,7 +1912,7 @@ function PlanCheckoutModal({
         <button
           type="button"
           onClick={onClose}
-          className="w-full text-sm text-muted-foreground hover:text-foreground transition-colors py-1"
+          className="min-h-[44px] w-full rounded-full text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors"
         >
           Agora não
         </button>
@@ -1882,7 +1921,7 @@ function PlanCheckoutModal({
   );
 }
 
-function WhatsAppFloat({ phone }: { phone: string }) {
+function WhatsAppFloat({ phone, raised }: { phone: string; raised?: boolean }) {
   const digits = phone.replace(/\D/g, "");
   const full = digits.startsWith("55") ? digits : `55${digits}`;
   return (
@@ -1890,8 +1929,11 @@ function WhatsAppFloat({ phone }: { phone: string }) {
       href={`https://wa.me/${full}`}
       target="_blank"
       rel="noopener noreferrer"
-      className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] right-6 z-40 h-14 w-14 rounded-full grid place-items-center text-white shadow-lg hover:scale-110 transition-transform animate-fade-in-up"
-      style={{ backgroundColor: "#25D366" }}
+      className={`fixed right-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-foreground text-background shadow-lg transition-transform active:scale-95 sm:right-6 ${
+        raised
+          ? "bottom-[calc(6.5rem+env(safe-area-inset-bottom))] sm:bottom-[calc(1.5rem+env(safe-area-inset-bottom))]"
+          : "bottom-[calc(1.5rem+env(safe-area-inset-bottom))]"
+      }`}
       aria-label="Fale conosco pelo WhatsApp"
     >
       <MessageCircle className="h-7 w-7" />
@@ -2061,13 +2103,8 @@ function WhenStep({
       day.getDate(),
       pro.timezone,
     );
-    const ranges = [
-      ...(proBlocks ?? []),
-      ...(employee ? (empBlocks ?? []) : []),
-    ];
-    return ranges.some(
-      (b) => new Date(b.starts_at) <= start && new Date(b.ends_at) >= end,
-    );
+    const ranges = [...(proBlocks ?? []), ...(employee ? (empBlocks ?? []) : [])];
+    return ranges.some((b) => new Date(b.starts_at) <= start && new Date(b.ends_at) >= end);
   };
 
   const combinedBlocks = useMemo<Block[]>(() => {
@@ -2112,14 +2149,14 @@ function WhenStep({
             {employee ? ` · com ${employee.name}` : ""}
           </p>
         </div>
-        <span className="ui-badge shrink-0">
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-foreground px-3 py-1.5 text-xs font-bold tabular-nums text-background">
           <Clock className="h-3.5 w-3.5" /> {combinedDuration} min no total
         </span>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)] lg:items-start">
         <div className="grid gap-4 sm:grid-cols-2 lg:items-start">
-          <div className="card-elevated p-4">
+          <div className="ui-card rounded-[1.75rem] p-4">
             <div className="flex items-center justify-between mb-3">
               <button
                 onClick={() => {
@@ -2159,7 +2196,8 @@ function WhenStep({
                 const pad = (n: number) => String(n).padStart(2, "0");
                 const key = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
                 const past = key < todayKey;
-                const canSelect = !past && dayHasAvailability(d) && !dayFullyBlocked(d);
+                const blocked = dayFullyBlocked(d);
+                const canSelect = !past && dayHasAvailability(d) && !blocked;
                 const selected =
                   selectedDay &&
                   key ===
@@ -2171,44 +2209,58 @@ function WhenStep({
                     type="button"
                     disabled={!canSelect}
                     onClick={() => setSelectedDay(d)}
-                    aria-label={`${formatLongDate(d, pro.timezone)}${isToday ? " — hoje" : ""}`}
+                    aria-label={`${formatLongDate(d, pro.timezone)}${isToday ? " — hoje" : ""}${blocked ? " — indisponível" : !canSelect ? " — sem horários" : ""}`}
+                    title={blocked ? "Dia indisponível" : undefined}
                     data-selected={selected || undefined}
                     data-today={isToday || undefined}
-                    className="h-11 w-full rounded-lg text-sm font-medium disabled:opacity-30 disabled:cursor-not-allowed hover:bg-accent/10 hover:text-accent transition-colors data-[today]:ring-1 data-[today]:ring-accent/40 data-[selected]:!bg-accent data-[selected]:!text-accent-foreground data-[selected]:ring-0"
+                    className={`h-11 w-full rounded-full text-sm font-semibold tabular-nums transition-colors disabled:cursor-not-allowed ${
+                      blocked && !past
+                        ? "bg-muted text-muted-foreground line-through opacity-70"
+                        : "disabled:opacity-30 hover:bg-muted"
+                    } data-[today]:ring-2 data-[today]:ring-foreground data-[selected]:!bg-foreground data-[selected]:!text-background data-[selected]:ring-0`}
                   >
                     {d.getDate()}
                   </button>
                 );
               })}
             </div>
+            <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] font-semibold text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1">
+                <span className="h-2.5 w-2.5 rounded-full ring-2 ring-foreground" /> Hoje
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1">
+                <span className="h-2.5 w-2.5 rounded-full bg-foreground" /> Selecionado
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1">
+                <span className="h-2.5 w-2.5 rounded-full bg-muted line-through" /> Indisponível
+              </span>
+            </div>
           </div>
 
           <div className="animate-fade-in-up lg:min-h-[320px]">
             {selectedDay ? (
-              <div className="card-elevated p-4 h-full">
+              <div className="ui-card h-full rounded-[1.75rem] p-4">
                 <h3 className="font-semibold mb-3 capitalize flex items-center justify-between gap-2 flex-wrap">
                   <span>Horários · {formatLongDate(selectedDay, pro.timezone)}</span>
                   {!loadingBusy && slots.length > 0 && (
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold ui-accent-text">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs font-bold tabular-nums text-foreground">
                       <CheckCircle2 className="h-3.5 w-3.5" /> {slots.length} disponíveis
                     </span>
                   )}
                 </h3>
                 {loadingBusy ? (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  <div className="grid grid-cols-3 gap-2">
                     {Array.from({ length: 8 }).map((_, i) => (
                       <div key={i} className="skeleton h-11" />
                     ))}
                   </div>
                 ) : slots.length === 0 ? (
-                  <div className="h-full grid place-items-center text-center py-10">
-                    <div>
-                      <CalendarX className="h-8 w-8 mx-auto text-muted-foreground/50 mb-2" />
-                      <p className="text-sm text-muted-foreground">
-                        Nenhum horário livre nesse dia. Tente outro.
-                      </p>
-                    </div>
-                  </div>
+                  <EmptyState
+                    icon={CalendarX}
+                    title="Sem horários nesse dia"
+                    description="Todos os horários estão ocupados ou bloqueados. Escolha outro dia no calendário."
+                    className="rounded-[1.75rem] py-8"
+                  />
                 ) : (
                   <div className="space-y-5">
                     {[
@@ -2230,12 +2282,12 @@ function WhenStep({
                             </h4>
                             <span className="h-px flex-1 bg-border" />
                           </div>
-                          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                          <div className="grid grid-cols-3 gap-2">
                             {periodSlots.map((s) => (
                               <button
                                 key={s.toISOString()}
                                 onClick={() => onPick(s)}
-                                className="chip"
+                                className="chip min-h-[52px] rounded-full text-base font-bold tabular-nums"
                               >
                                 {formatTime(s, pro.timezone)}
                               </button>
@@ -2248,7 +2300,7 @@ function WhenStep({
                 )}
               </div>
             ) : (
-              <div className="card-elevated p-4 h-full grid place-items-center text-center">
+              <div className="ui-card grid h-full place-items-center rounded-[1.75rem] p-4 text-center">
                 <div>
                   <CalendarIcon className="h-8 w-8 mx-auto text-muted-foreground/50 mb-2" />
                   <p className="text-sm text-muted-foreground">
@@ -2321,7 +2373,9 @@ function FormStep({
   function setContactField<K extends keyof typeof contact>(key: K, value: (typeof contact)[K]) {
     bookingDraft.setValue((current) => ({ ...current, [key]: value }));
   }
-  const [fieldErrors, setFieldErrors] = useState<{ name?: string; phone?: string }>({});
+  const [fieldErrors, setFieldErrors] = useState<{ name?: string; phone?: string; email?: string }>(
+    {},
+  );
   // Uma tentativa de agendamento mantém id e código entre retries: se a resposta
   // se perder (timeout/queda de rede), o INSERT repete a mesma PK e o conflito
   // prova que o agendamento já foi gravado, em vez de criar um duplicado.
@@ -2396,13 +2450,15 @@ function FormStep({
 
   const create = useMutation({
     mutationFn: async () => {
-      const errors: { name?: string; phone?: string } = {};
+      const errors: { name?: string; phone?: string; email?: string } = {};
       if (!name.trim()) errors.name = "Informe seu nome.";
       if (!isValidPhoneBR(phone))
         errors.phone = "Informe um WhatsApp válido no formato (XX) XXXXX-XXXX.";
-      if (errors.name || errors.phone) {
+      if (email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()))
+        errors.email = "Informe um e-mail válido ou deixe em branco.";
+      if (errors.name || errors.phone || errors.email) {
         setFieldErrors(errors);
-        throw new Error(errors.name ?? errors.phone!);
+        throw new Error(errors.name ?? errors.phone ?? errors.email!);
       }
       setFieldErrors({});
       const ends = new Date(when.getTime() + combinedDuration * 60 * 1000);
@@ -2550,16 +2606,16 @@ function FormStep({
   // Sinal via Pix: cria a sessão de pagamento no servidor e redireciona.
   const depositCheckout = useMutation({
     mutationFn: async () => {
-      const errors: { name?: string; phone?: string } = {};
+      const errors: { name?: string; phone?: string; email?: string } = {};
       if (!name.trim()) errors.name = "Informe seu nome.";
       if (!isValidPhoneBR(phone))
         errors.phone = "Informe um WhatsApp válido no formato (XX) XXXXX-XXXX.";
-      if (errors.name || errors.phone) {
-        setFieldErrors(errors);
-        throw new Error(errors.name ?? errors.phone!);
-      }
       if (email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()))
-        throw new Error("Informe um e-mail válido ou deixe em branco.");
+        errors.email = "Informe um e-mail válido ou deixe em branco.";
+      if (errors.name || errors.phone || errors.email) {
+        setFieldErrors(errors);
+        throw new Error(errors.name ?? errors.phone ?? errors.email!);
+      }
       setFieldErrors({});
       await verifyCaptchaIfRequired();
       const result = await startDepositCheckout({
@@ -2585,11 +2641,11 @@ function FormStep({
 
   return (
     <section className="space-y-6">
-      <header className="text-center animate-ui-slide-up">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] ui-accent-text mb-2">
+      <header className="animate-ui-slide-up">
+        <p className="mb-2 inline-flex rounded-full bg-foreground px-3 py-1 text-xs font-bold text-background">
           Último passo
         </p>
-        <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">
+        <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
           Confirmar agendamento
         </h2>
         <p className="mt-2 inline-flex items-center gap-1.5 text-sm text-muted-foreground">
@@ -2624,7 +2680,7 @@ function FormStep({
           }}
           className="space-y-5"
         >
-          <UICard className="p-5 sm:p-6 ui-stagger">
+          <UICard className="rounded-[1.75rem] p-5 sm:p-6">
             <UICardHeader icon={User} title="Seus dados" />
             {bookingDraft.restored && (
               <p className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
@@ -2679,7 +2735,11 @@ function FormStep({
                 inputMode="email"
                 autoComplete="email"
                 value={email}
-                onChange={(e) => setContactField("email", e.target.value)}
+                error={fieldErrors.email}
+                onChange={(e) => {
+                  setContactField("email", e.target.value);
+                  setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                }}
                 placeholder="seu@email.com"
               />
               <UITextarea
@@ -2705,7 +2765,7 @@ function FormStep({
             </p>
           )}
           {captchaSiteKey && (
-            <div className="card-elevated p-4">
+            <div className="ui-card rounded-[1.75rem] p-4">
               <p className="text-xs font-semibold text-muted-foreground mb-3 text-center">
                 Verificação de segurança
               </p>
@@ -2724,31 +2784,33 @@ function FormStep({
             </div>
           )}
 
-          <UIButton
-            type="submit"
-            size="lg"
-            fullWidth
-            disabled={
-              create.isPending ||
-              depositCheckout.isPending ||
-              captchaUnavailable ||
-              (captchaRequired && !captchaToken)
-            }
-            icon={CalendarCheck2}
-          >
-            {depositCheckout.isPending
-              ? "Abrindo pagamento..."
-              : create.isPending
-                ? "Confirmando..."
-                : benefitServiceId
-                  ? "Confirmar com benefício do plano"
-                  : depositCents > 0
-                    ? `Pagar sinal de ${formatBRL(depositCents)} e confirmar`
-                    : "Confirmar agendamento"}
-          </UIButton>
+          <div className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 rounded-full border border-border bg-card p-1.5 shadow-lg">
+            <UIButton
+              type="submit"
+              size="lg"
+              fullWidth
+              disabled={
+                create.isPending ||
+                depositCheckout.isPending ||
+                captchaUnavailable ||
+                (captchaRequired && !captchaToken)
+              }
+              icon={CalendarCheck2}
+            >
+              {depositCheckout.isPending
+                ? "Abrindo pagamento..."
+                : create.isPending
+                  ? "Confirmando..."
+                  : benefitServiceId
+                    ? "Confirmar com benefício do plano"
+                    : depositCents > 0
+                      ? `Pagar sinal de ${formatBRL(depositCents)} e confirmar`
+                      : "Confirmar agendamento"}
+            </UIButton>
+          </div>
 
           {selectedPlan && (
-            <div className="card-elevated p-4 space-y-3">
+            <div className="ui-card rounded-[1.75rem] p-4 space-y-3">
               <p className="text-sm font-semibold inline-flex items-center gap-2">
                 <CreditCard className="h-4 w-4 ui-icon-color" /> Assinatura do plano
               </p>
@@ -2790,7 +2852,9 @@ function CheckoutAccessCode({ code, slug }: { code: string; slug: string }) {
       <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
         <ShieldCheck className="h-4 w-4 ui-icon-color" /> Seu código de acesso
       </p>
-      <p className="mt-2 text-3xl font-black tracking-[0.35em] ui-accent-text">{code}</p>
+      <p className="mt-2 text-3xl font-bold tabular-nums tracking-[0.35em] text-foreground">
+        {code}
+      </p>
       <p className="mt-2 text-xs text-muted-foreground">
         Guarde este código. Ele e seu WhatsApp serão necessários para consultar benefícios e
         agendamentos.
@@ -2863,14 +2927,14 @@ function DoneStep({
   ];
   return (
     <section className="text-center py-8 animate-fade-in-up">
-      <div className="mx-auto w-20 h-20 rounded-full bg-success/10 grid place-items-center animate-check-in">
-        <CheckCircle2 className="h-10 w-10 text-success" />
+      <div className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-foreground text-background animate-check-in">
+        <Check className="h-10 w-10" strokeWidth={3} />
       </div>
-      <h2 className="mt-6 text-3xl font-black tracking-tight text-foreground">
+      <h2 className="mt-6 text-3xl font-bold tracking-tight text-foreground">
         Agendado com sucesso!
       </h2>
       <p className="mt-2 text-muted-foreground">{pro.business_name} está te esperando.</p>
-      <div className="mt-6 card-elevated p-4 max-w-sm mx-auto text-left space-y-1">
+      <div className="ui-card mx-auto mt-6 max-w-sm space-y-2 rounded-[1.75rem] p-5 text-left">
         <p className="font-semibold">{combinedName}</p>
         {extras.length > 0 && <p className="text-sm text-muted-foreground">{extras.join(" · ")}</p>}
         <p className="text-sm text-muted-foreground">{formatBRL(combinedPrice)}</p>
@@ -2881,11 +2945,13 @@ function DoneStep({
         {employee && <p className="text-sm text-muted-foreground">com {employee.name}</p>}
       </div>
       {accessCode && (
-        <div className="mt-4 card-elevated p-4 max-w-sm mx-auto text-center">
+        <div className="ui-card mx-auto mt-4 max-w-sm rounded-[1.75rem] p-5 text-center">
           <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
             <ShieldCheck className="h-4 w-4 ui-icon-color" /> Código de confirmação
           </p>
-          <p className="mt-2 text-3xl font-black tracking-[0.35em] ui-accent-text">{accessCode}</p>
+          <p className="mt-2 text-3xl font-bold tabular-nums tracking-[0.35em] text-foreground">
+            {accessCode}
+          </p>
           <p className="mt-2 text-xs text-muted-foreground">
             Toque em copiar ou tire um print. Ele é necessário para consultar seu agendamento em
             "Meus agendamentos".
@@ -2908,8 +2974,54 @@ function DoneStep({
           </button>
         </div>
       )}
-      <div className="mt-6 flex flex-col sm:flex-row justify-center gap-2">
-        <button onClick={onReset} className="btn-gradient inline-flex items-center justify-center">
+      <div className="ui-card mx-auto mt-4 max-w-sm rounded-[1.75rem] p-5 text-left">
+        <p className="font-bold text-foreground">Próximos passos</p>
+        <ol className="mt-3 space-y-2.5 text-sm text-muted-foreground">
+          <li className="flex gap-2.5">
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-foreground text-xs font-bold text-background">
+              1
+            </span>
+            Chegue alguns minutos antes do horário marcado.
+          </li>
+          <li className="flex gap-2.5">
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-foreground text-xs font-bold text-background">
+              2
+            </span>
+            Guarde o código de confirmação para consultar ou cancelar.
+          </li>
+          <li className="flex gap-2.5">
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-foreground text-xs font-bold text-background">
+              3
+            </span>
+            Precisou remarcar? Use "Meus agendamentos" com seu WhatsApp e o código.
+          </li>
+        </ol>
+        <button
+          type="button"
+          onClick={async () => {
+            const text = `Agendei ${combinedName} na ${pro.business_name} — ${formatLongDate(when, pro.timezone)} às ${formatTime(when, pro.timezone)}.${accessCode ? ` Código: ${accessCode}.` : ""}`;
+            if (navigator.share) {
+              try {
+                await navigator.share({ title: "Meu agendamento", text });
+              } catch {
+                /* cliente cancelou o compartilhamento */
+              }
+            } else if (await copyText(text)) {
+              toast.success("Resumo copiado!");
+            } else {
+              toast.error("Não foi possível compartilhar. Tire um print desta tela.");
+            }
+          }}
+          className="btn-pill-outline mt-4 inline-flex min-h-[52px] w-full items-center justify-center gap-2"
+        >
+          <Share2 className="h-4 w-4" /> Compartilhar resumo
+        </button>
+      </div>
+      <div className="mx-auto mt-6 flex max-w-sm flex-col justify-center gap-2 sm:max-w-none sm:flex-row">
+        <button
+          onClick={onReset}
+          className="btn-gradient inline-flex min-h-[52px] items-center justify-center rounded-full"
+        >
           Fazer outro agendamento
         </button>
         <a
@@ -2980,8 +3092,7 @@ function OrderSummary({
     });
   }
   return (
-    <div className="ui-card overflow-hidden lg:sticky lg:top-6">
-      <div className="h-1.5" style={{ background: "var(--brand)" }} />
+    <div className="ui-card overflow-hidden rounded-[1.75rem] lg:sticky lg:top-6">
       <div className="p-5 sm:p-6">
         <UICardHeader icon={ShoppingBag} title="Resumo do pedido" />
         <ul className="space-y-3">
@@ -3009,7 +3120,7 @@ function OrderSummary({
                   )}
                 </p>
               </div>
-              <span className="text-sm font-bold ui-accent-text shrink-0">
+              <span className="shrink-0 text-sm font-bold tabular-nums text-foreground">
                 {formatBRL(s.id === benefitServiceId ? 0 : s.price_cents)}
               </span>
             </li>
@@ -3038,11 +3149,11 @@ function OrderSummary({
                 <p className="text-xs text-muted-foreground">
                   {item.meta}
                   {plan && plan.id === item.id && (
-                    <span className="font-semibold ui-accent-text"> · renovação mensal</span>
+                    <span className="font-semibold text-foreground"> · renovação mensal</span>
                   )}
                 </p>
               </div>
-              <span className="text-sm font-bold ui-accent-text shrink-0">
+              <span className="shrink-0 text-sm font-bold tabular-nums text-foreground">
                 {formatBRL(item.price)}
               </span>
             </li>
@@ -3071,7 +3182,7 @@ function OrderSummary({
           </div>
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-sm font-semibold text-muted-foreground">Total</span>
-            <span className="text-2xl font-black tracking-tight" style={{ color: "var(--brand)" }}>
+            <span className="text-2xl font-bold tabular-nums tracking-tight text-foreground">
               {formatBRL(totalPrice)}
             </span>
           </div>
@@ -3081,7 +3192,7 @@ function OrderSummary({
   );
 }
 
-/** Indicador de progresso do fluxo de agendamento (estilo stepper com checks). */
+/** Progresso do fluxo em pill: passo X de Y + barra sólida (mobile e desktop). */
 function BookingStepper({ step, hasEmployees }: { step: Step; hasEmployees: boolean }) {
   const labels = hasEmployees
     ? ["Serviços", "Profissional", "Data e horário", "Seus dados"]
@@ -3101,87 +3212,45 @@ function BookingStepper({ step, hasEmployees }: { step: Step; hasEmployees: bool
     }
   }, [step, hasEmployees, labels.length]);
   const allDone = step === "done";
+  const current = Math.min(activeIndex + 1, labels.length);
 
   return (
     <nav
       aria-label="Progresso do agendamento"
-      className="ui-card px-4 py-3 mb-5 animate-fade-in-up"
+      className="ui-card mb-5 rounded-full px-4 py-3 sm:px-5"
     >
-      <div className="sm:hidden">
-        <div className="flex items-center justify-between gap-2 mb-2">
-          <span className="text-xs font-bold text-foreground">
-            Passo {Math.min(activeIndex + 1, labels.length)} de {labels.length}
-          </span>
-          <span className="text-xs font-semibold ui-accent-text">
-            {allDone ? "Concluído" : labels[Math.min(activeIndex, labels.length - 1)]}
-          </span>
-        </div>
-        <div
-          className="h-2 rounded-full bg-muted overflow-hidden"
-          role="progressbar"
-          aria-label="Progresso do agendamento"
-          aria-valuenow={Math.min(activeIndex + 1, labels.length)}
-          aria-valuemin={1}
-          aria-valuemax={labels.length}
-          aria-valuetext={`Passo ${Math.min(activeIndex + 1, labels.length)} de ${labels.length}: ${allDone ? "Concluído" : labels[Math.min(activeIndex, labels.length - 1)]}`}
-        >
-          <div
-            className="h-full rounded-full transition-all duration-500"
-            style={{
-              width: `${(Math.min(activeIndex + 1, labels.length) / labels.length) * 100}%`,
-              background: "var(--brand)",
-            }}
-          />
-        </div>
+      <div className="flex items-center gap-3">
+        <span className="shrink-0 rounded-full bg-foreground px-3 py-1 text-xs font-bold tabular-nums text-background">
+          Passo {current} de {labels.length}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-sm font-bold text-foreground">
+          {allDone ? "Concluído" : labels[current - 1]}
+        </span>
+        <span className="hidden shrink-0 items-center gap-1.5 sm:flex" aria-hidden>
+          {labels.map((label, i) => (
+            <span
+              key={label}
+              className={`h-2.5 w-2.5 rounded-full ${
+                allDone || i <= activeIndex ? "bg-foreground" : "bg-muted"
+              }`}
+            />
+          ))}
+        </span>
       </div>
-
-      <ol className="hidden sm:flex items-start">
-        {labels.map((label, i) => {
-          const done = allDone || i < activeIndex;
-          const active = !allDone && i === activeIndex;
-          return (
-            <li key={label} className={cn("flex items-center", i < labels.length - 1 && "flex-1")}>
-              <div className="flex flex-col items-center gap-1.5">
-                <span
-                  className={cn(
-                    "h-9 w-9 rounded-full grid place-items-center text-sm font-bold border-2 transition-all duration-300",
-                    done && "border-transparent text-brand-foreground",
-                    active &&
-                      "border-transparent text-accent-foreground shadow-md ring-4 ring-accent/20",
-                    !done && !active && "border-border text-muted-foreground",
-                  )}
-                  style={
-                    done
-                      ? { backgroundColor: "var(--brand)" }
-                      : active
-                        ? { backgroundColor: "var(--accent)" }
-                        : undefined
-                  }
-                >
-                  {done ? <Check className="h-4 w-4" /> : i + 1}
-                </span>
-                <span
-                  className={cn(
-                    "text-xs font-semibold whitespace-nowrap",
-                    done || active ? "text-foreground" : "text-muted-foreground",
-                  )}
-                >
-                  {label}
-                </span>
-              </div>
-              {i < labels.length - 1 && (
-                <div
-                  className={cn(
-                    "h-0.5 flex-1 mx-3 mt-[18px] rounded-full transition-colors duration-300",
-                    done ? "" : "bg-border",
-                  )}
-                  style={done ? { backgroundColor: "var(--brand)" } : undefined}
-                />
-              )}
-            </li>
-          );
-        })}
-      </ol>
+      <div
+        className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-muted"
+        role="progressbar"
+        aria-label="Progresso do agendamento"
+        aria-valuenow={current}
+        aria-valuemin={1}
+        aria-valuemax={labels.length}
+        aria-valuetext={`Passo ${current} de ${labels.length}: ${allDone ? "Concluído" : labels[current - 1]}`}
+      >
+        <div
+          className="h-full rounded-full bg-foreground transition-all duration-300"
+          style={{ width: `${(current / labels.length) * 100}%` }}
+        />
+      </div>
     </nav>
   );
 }
