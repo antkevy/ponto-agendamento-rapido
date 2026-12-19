@@ -32,7 +32,7 @@ function AppearancePreview({ colors }: { colors: Appearance }) {
         <span className="text-xs text-muted-foreground">como fica na página de agendamento</span>
       </div>
 
-      <div className="w-full max-w-xs">
+      <div className="mx-auto w-full max-w-xs lg:mx-0">
         <div
           className="rounded-[28px] p-3"
           style={{ ...appearanceCssVars(colors), background: "var(--background)" }}
@@ -194,20 +194,21 @@ export function AppearanceSettings({
     }, 500);
   }
 
-  function applyPreset(hex: string) {
+  function applyPreset(preset: (typeof COLOR_PRESETS)[number]) {
     // A cor da marca vale para os DOIS temas (claro e escuro). Assim, trocar o
     // tema na página pública mantém a cor escolhida — antes ela só era gravada
-    // no modo ativo e o outro voltava ao padrão.
-    const branded: Partial<Appearance> = {
+    // no modo ativo e o outro voltava ao padrão. Preset com darkColor usa um
+    // tom mais claro no escuro para não perder contraste sobre o preto.
+    const branded = (hex: string): Partial<Appearance> => ({
       primary: hex,
       accent: hex,
       button: hex,
       icon: hex,
       link: hex,
       badge: hex,
-    };
-    const lightNext: Appearance = { ...light, ...branded };
-    const darkNext: Appearance = { ...dark, ...branded };
+    });
+    const lightNext: Appearance = { ...light, ...branded(preset.color) };
+    const darkNext: Appearance = { ...dark, ...branded(preset.darkColor ?? preset.color) };
     setLight(lightNext);
     setDark(darkNext);
     saveAppearance("light", lightNext);
@@ -227,10 +228,12 @@ export function AppearanceSettings({
     toast.success("Cores restauradas para o padrão.");
   }
 
-  const activePreset = COLOR_PRESETS.find((p) => PRESET_KEYS.every((k) => colors[k] === p.color));
+  const activePreset = COLOR_PRESETS.find((p) =>
+    PRESET_KEYS.every((k) => colors[k] === (mode === "dark" ? (p.darkColor ?? p.color) : p.color)),
+  );
 
   return (
-    <UICard className="p-6 max-w-4xl">
+    <UICard className="max-w-4xl p-4 sm:p-6">
       <UICardHeader
         icon={Palette}
         title="Aparência — Cor da Marca"
@@ -239,7 +242,7 @@ export function AppearanceSettings({
             variant="ghost"
             onClick={reset}
             icon={RotateCcw}
-            className="!min-h-[40px] !px-3 text-xs"
+            className="!min-h-[44px] !px-3 text-xs"
           >
             Restaurar
           </UIButton>
@@ -247,8 +250,8 @@ export function AppearanceSettings({
       />
 
       <p className="text-sm text-muted-foreground -mt-2 mb-5">
-        Escolha a cor da sua marca. Ela é aplicada em tempo real na sua página pública de
-        agendamento, para o tema selecionado. O painel e o resto do sistema não mudam.
+        Escolha a cor da sua marca. Ela é aplicada na hora na sua página pública de agendamento, nos
+        temas claro e escuro. O painel continua Preto & Branco.
       </p>
 
       <div className="mb-6 flex w-fit max-w-full items-center gap-0.5 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:gap-1">
@@ -285,7 +288,7 @@ export function AppearanceSettings({
                 <button
                   key={p.name}
                   type="button"
-                  onClick={() => applyPreset(p.color)}
+                  onClick={() => applyPreset(p)}
                   data-selected={selected || undefined}
                   className="flex min-h-[56px] min-w-0 items-center gap-3 rounded-2xl border border-border p-2.5 transition-colors duration-150 hover:bg-[var(--hover-color)] data-[selected]:border-accent data-[selected]:ring-2 data-[selected]:ring-accent/30"
                 >

@@ -10,14 +10,14 @@ import { cn } from "@/lib/utils";
  *
  * Linguagem visual (repaginada): bento arejado, superfícies neutras
  * tokenizadas (branco no claro), cards bem arredondados, abas/busca/
- * botões em pílula e petróleo (--medal) só no selecionado/destaque.
+ * botões em pílula e preto/branco (--medal) só no selecionado/destaque.
  */
 
 export type Pro = NonNullable<NonNullable<ReturnType<typeof useMyProfessional>>["data"]>;
 
 /** Classe padrão dos inputs dos formulários de Catálogo, Disponibilidade e Equipe. */
 export const inputCls =
-  "mt-1 min-h-[44px] w-full min-w-0 max-w-full rounded-2xl border border-border bg-card px-3.5 py-2 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring";
+  "mt-1 min-h-[48px] w-full min-w-0 max-w-full rounded-2xl border border-border bg-card px-3.5 py-2 text-base text-foreground sm:text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring";
 
 /** Botão primário sólido em pílula (novo item, salvar). */
 export const solidPillCls =
@@ -31,7 +31,7 @@ export const outlinePillCls =
 export const pillTabsListCls =
   "h-auto w-full justify-start gap-0.5 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:w-auto sm:gap-1";
 
-/** Aba interna em pílula; selecionada em petróleo. */
+/** Aba interna em pílula; selecionada em destaque sólido. */
 export const pillTabsTriggerCls =
   "min-h-[44px] min-w-0 flex-1 truncate rounded-full px-3 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground sm:flex-none sm:px-4 data-[state=active]:bg-medal data-[state=active]:text-medal-foreground data-[state=active]:shadow-none data-[state=active]:hover:text-medal-foreground";
 
@@ -153,7 +153,7 @@ export function SearchPill({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         aria-label={label}
-        className="h-[44px] w-full min-w-0 rounded-full border border-border bg-card pl-10 pr-11 text-sm text-foreground shadow-[var(--shadow-card)] placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+        className="h-[48px] w-full min-w-0 rounded-full border border-border bg-card pl-10 pr-11 text-base text-foreground sm:h-[44px] sm:text-sm shadow-[var(--shadow-card)] placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
       />
       {value && (
         <button

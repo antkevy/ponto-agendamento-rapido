@@ -129,7 +129,7 @@ function Page() {
     <button
       type="submit"
       disabled={save.isPending}
-      className="btn-brand inline-flex min-h-[44px] items-center justify-center rounded-full px-6 disabled:opacity-60"
+      className="btn-brand sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-10 inline-flex min-h-[52px] w-full items-center justify-center rounded-full px-6 shadow-[var(--shadow-card)] disabled:opacity-60 sm:static sm:min-h-[44px] sm:w-auto sm:shadow-none"
     >
       {save.isPending ? "Salvando..." : "Salvar alterações"}
     </button>
@@ -154,9 +154,9 @@ function Page() {
             e.preventDefault();
             save.mutate();
           }}
-          className="max-w-2xl space-y-6"
+          className="space-y-6"
         >
-          <div className="flex min-w-0 flex-col gap-3 rounded-3xl bg-medal p-5 text-medal-foreground shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div className="flex min-w-0 max-w-4xl flex-col gap-3 rounded-3xl bg-medal p-5 text-medal-foreground shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:justify-between sm:p-6">
             <div className="min-w-0">
               <p className="text-xs font-medium text-medal-foreground/80">Sua página pública</p>
               <p className="mt-1 break-all font-mono text-sm font-semibold">
@@ -198,9 +198,9 @@ function Page() {
             }
             className="w-full"
           >
-            <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <span className="w-16 shrink-0 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+            <div className="max-w-4xl space-y-3">
+              <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
+                <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground sm:w-16">
                   Negócio
                 </span>
                 <TabsList className={pillListCls}>
@@ -221,8 +221,8 @@ function Page() {
                   </TabsTrigger>
                 </TabsList>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="w-16 shrink-0 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
+                <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground sm:w-16">
                   Conta
                 </span>
                 <TabsList className={pillListCls}>
@@ -233,7 +233,7 @@ function Page() {
               </div>
             </div>
 
-            <TabsContent value="perfil" className="space-y-6">
+            <TabsContent value="perfil" className="max-w-2xl space-y-6">
               <div className="card-elevated space-y-5 p-5 sm:p-6">
                 <h3 className="text-lg font-bold tracking-tight">Perfil do negócio</h3>
                 <F label="Nome do negócio">
@@ -268,9 +268,15 @@ function Page() {
                 <p className="text-xs text-muted-foreground -mt-3">
                   URL que seus clientes usam para agendar.
                 </p>
-                <F label="Slug" hint={`agendai.com.br/p/${form.slug || "seu-negocio"}`}>
+                <F
+                  label="Endereço da página"
+                  hint={`agendai.com.br/p/${form.slug || "seu-negocio"}`}
+                >
                   <input
                     required
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     value={form.slug}
                     onChange={(e) => setForm({ ...form, slug: e.target.value })}
                     placeholder="meu-negocio"
@@ -281,7 +287,7 @@ function Page() {
               {saveButton}
             </TabsContent>
 
-            <TabsContent value="localizacao" className="space-y-6">
+            <TabsContent value="localizacao" className="max-w-2xl space-y-6">
               <div className="card-elevated space-y-5 p-5 sm:p-6">
                 <h3 className="text-lg font-bold tracking-tight">Localização</h3>
                 <F label="Endereço físico">
@@ -307,16 +313,35 @@ function Page() {
               {saveButton}
             </TabsContent>
 
-            <TabsContent value="mensagens" className="space-y-6">
+            <TabsContent value="mensagens" className="max-w-2xl space-y-6">
               <div className="card-elevated space-y-5 p-5 sm:p-6">
                 <h3 className="text-lg font-bold tracking-tight">Mensagens do WhatsApp</h3>
                 <p className="text-xs text-muted-foreground -mt-3">
-                  Use <code className="text-accent">{"{nome}"}</code>,{" "}
-                  <code className="text-accent">{"{negocio}"}</code>,{" "}
-                  <code className="text-accent">{"{servico}"}</code>,{" "}
-                  <code className="text-accent">{"{valor}"}</code>,{" "}
-                  <code className="text-accent">{"{data}"}</code>,{" "}
-                  <code className="text-accent">{"{horario}"}</code> para personalizar.
+                  Use{" "}
+                  <code className="rounded bg-muted px-1 py-0.5 font-semibold text-foreground">
+                    {"{nome}"}
+                  </code>
+                  ,{" "}
+                  <code className="rounded bg-muted px-1 py-0.5 font-semibold text-foreground">
+                    {"{negocio}"}
+                  </code>
+                  ,{" "}
+                  <code className="rounded bg-muted px-1 py-0.5 font-semibold text-foreground">
+                    {"{servico}"}
+                  </code>
+                  ,{" "}
+                  <code className="rounded bg-muted px-1 py-0.5 font-semibold text-foreground">
+                    {"{valor}"}
+                  </code>
+                  ,{" "}
+                  <code className="rounded bg-muted px-1 py-0.5 font-semibold text-foreground">
+                    {"{data}"}
+                  </code>
+                  ,{" "}
+                  <code className="rounded bg-muted px-1 py-0.5 font-semibold text-foreground">
+                    {"{horario}"}
+                  </code>{" "}
+                  para personalizar.
                 </p>
                 <F label="Agendado">
                   <textarea
@@ -325,7 +350,7 @@ function Page() {
                     onChange={(e) => setForm({ ...form, msg_confirmed: e.target.value })}
                     className={cls}
                     placeholder={
-                      "Ola {nome}! Seu agendamento na {negocio} esta agendado!\n\nData: {data}\nHorario: {horario}\nServico: {servico}\nValor: {valor}"
+                      "Olá {nome}! Seu agendamento na {negocio} está agendado!\n\nData: {data}\nHorário: {horario}\nServiço: {servico}\nValor: {valor}"
                     }
                   />
                 </F>
@@ -336,7 +361,7 @@ function Page() {
                     onChange={(e) => setForm({ ...form, msg_cancelled: e.target.value })}
                     className={cls}
                     placeholder={
-                      "Ola {nome}! Notamos que voce cancelou seu agendamento na {negocio}.\n\nSe precisar de ajuda ou quiser remarcar, e so nos chamar!"
+                      "Olá {nome}! Notamos que você cancelou seu agendamento na {negocio}.\n\nSe precisar de ajuda ou quiser remarcar, é só nos chamar!"
                     }
                   />
                 </F>
@@ -344,7 +369,7 @@ function Page() {
               {saveButton}
             </TabsContent>
 
-            <TabsContent value="aparencia" className="space-y-6">
+            <TabsContent value="aparencia" className="max-w-4xl space-y-6">
               <p className="text-sm text-muted-foreground">
                 As alterações desta aba são salvas nos próprios botões dela.
               </p>
@@ -354,7 +379,7 @@ function Page() {
               />
             </TabsContent>
 
-            <TabsContent value="pagamentos" className="space-y-6">
+            <TabsContent value="pagamentos" className="max-w-2xl space-y-6">
               <p className="text-sm text-muted-foreground">
                 As alterações desta aba são salvas nos próprios botões dela.
               </p>
@@ -363,7 +388,7 @@ function Page() {
               <DepositSettings />
             </TabsContent>
 
-            <TabsContent value="seguranca" className="space-y-6">
+            <TabsContent value="seguranca" className="max-w-2xl space-y-6">
               <p className="text-sm text-muted-foreground">
                 Segurança da sua conta de usuário. As alterações são salvas nos próprios botões
                 desta aba.
@@ -385,13 +410,15 @@ const pillTriggerCls =
   "min-h-[44px] shrink-0 rounded-full px-3 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground sm:px-4 data-[state=active]:bg-medal data-[state=active]:text-medal-foreground data-[state=active]:shadow-none data-[state=active]:hover:text-medal-foreground";
 
 const cls =
-  "mt-1 min-h-[44px] w-full min-w-0 rounded-2xl border border-border bg-background px-4 py-2.5 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring";
+  "mt-1 min-h-[48px] w-full min-w-0 rounded-2xl border border-border bg-background px-4 py-2.5 text-base outline-none sm:text-sm transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring";
 function F({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <label className="block">
       <span className="text-sm font-medium">{label}</span>
       {children}
-      {hint && <span className="text-xs text-muted-foreground mt-1 block font-mono">{hint}</span>}
+      {hint && (
+        <span className="mt-1 block break-all font-mono text-xs text-muted-foreground">{hint}</span>
+      )}
     </label>
   );
 }

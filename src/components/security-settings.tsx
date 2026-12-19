@@ -233,7 +233,7 @@ export function SecuritySettings() {
                 type="button"
                 disabled={mfaCode.length !== 6 || verifyEnroll.isPending}
                 onClick={() => verifyEnroll.mutate()}
-                className="btn-brand inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-6 disabled:opacity-60"
+                className="btn-brand inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-6 disabled:opacity-60 sm:w-auto"
               >
                 {verifyEnroll.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                 Confirmar
@@ -253,7 +253,7 @@ export function SecuritySettings() {
             type="button"
             onClick={() => enable.mutate()}
             disabled={enable.isPending}
-            className="btn-brand inline-flex min-h-[44px] items-center gap-2 rounded-full px-6 disabled:opacity-60"
+            className="btn-brand inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-6 disabled:opacity-60 sm:w-auto"
           >
             <ShieldCheck className="h-4 w-4" />
             {enable.isPending ? "Preparando..." : "Ativar 2FA"}
@@ -283,7 +283,7 @@ export function SecuritySettings() {
             placeholder="Senha atual"
             value={pw.current}
             onChange={(e) => setPw({ ...pw, current: e.target.value })}
-            className="min-h-[44px] w-full min-w-0 rounded-2xl border border-border bg-background px-4 py-2.5 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            className="min-h-[44px] w-full min-w-0 rounded-2xl border border-border bg-background px-4 py-2.5 text-base outline-none sm:text-sm transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
           />
           <input
             aria-label="Nova senha"
@@ -292,7 +292,7 @@ export function SecuritySettings() {
             placeholder="Nova senha"
             value={pw.next}
             onChange={(e) => setPw({ ...pw, next: e.target.value })}
-            className="min-h-[44px] w-full min-w-0 rounded-2xl border border-border bg-background px-4 py-2.5 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            className="min-h-[44px] w-full min-w-0 rounded-2xl border border-border bg-background px-4 py-2.5 text-base outline-none sm:text-sm transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
           />
           <input
             aria-label="Confirmar nova senha"
@@ -301,7 +301,7 @@ export function SecuritySettings() {
             placeholder="Confirmar nova senha"
             value={pw.confirm}
             onChange={(e) => setPw({ ...pw, confirm: e.target.value })}
-            className="min-h-[44px] w-full min-w-0 rounded-2xl border border-border bg-background px-4 py-2.5 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            className="min-h-[44px] w-full min-w-0 rounded-2xl border border-border bg-background px-4 py-2.5 text-base outline-none sm:text-sm transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
           />
           {nextLabel && (
             <p
@@ -318,7 +318,7 @@ export function SecuritySettings() {
             type="button"
             disabled={changePassword.isPending || !pw.current || !pw.next || !pw.confirm}
             onClick={() => changePassword.mutate()}
-            className="btn-brand inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-6 disabled:opacity-60"
+            className="btn-brand inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-6 disabled:opacity-60 sm:w-auto"
           >
             {changePassword.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             Atualizar senha

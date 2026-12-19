@@ -54,15 +54,21 @@ export const APPEARANCE_FIELDS: Array<{ key: AppearanceKey; label: string; hint:
   { key: "textMuted", label: "Cor do Texto Secundário", hint: "Legendas e apoios" },
 ];
 
-/** Preset claro — Preto & Branco puro, branco predominante. */
+/**
+ * Preset claro da página pública — Verde Floresta sobre branco.
+ * A cor da marca padrão não é mais o preto puro: o verde floresta escuro
+ * combina com a paleta Preto & Branco do painel, tem cara de barbearia/
+ * bem-estar e mantém contraste alto no branco (7,1:1). Texto continua
+ * quase preto para leitura; quem já salvou cor própria mantém a sua.
+ */
 export const LIGHT_PRESET: Appearance = {
-  primary: "#0A0A0A",
-  secondary: "#F5F5F5",
-  accent: "#0A0A0A",
-  button: "#0A0A0A",
-  icon: "#262626",
-  link: "#0A0A0A",
-  badge: "#262626",
+  primary: "#166534",
+  secondary: "#F0FDF4",
+  accent: "#166534",
+  button: "#166534",
+  icon: "#166534",
+  link: "#166534",
+  badge: "#166534",
   card: "#FFFFFF",
   border: "#E5E5E5",
   background: "#FFFFFF",
@@ -73,15 +79,18 @@ export const LIGHT_PRESET: Appearance = {
   textMuted: "#737373",
 };
 
-/** Preset escuro — Preto & Branco puro, preto dominante. */
+/**
+ * Preset escuro da página pública — o mesmo Verde Floresta, num tom mais
+ * claro para continuar legível sobre o preto dominante.
+ */
 export const DARK_PRESET: Appearance = {
-  primary: "#FFFFFF",
+  primary: "#4ADE80",
   secondary: "#262626",
-  accent: "#FFFFFF",
-  button: "#FFFFFF",
-  icon: "#FFFFFF",
-  link: "#FFFFFF",
-  badge: "#FFFFFF",
+  accent: "#4ADE80",
+  button: "#4ADE80",
+  icon: "#4ADE80",
+  link: "#4ADE80",
+  badge: "#4ADE80",
   card: "#171717",
   border: "#2E2E2E",
   background: "#0A0A0A",
@@ -92,8 +101,8 @@ export const DARK_PRESET: Appearance = {
   textMuted: "#A3A3A3",
 };
 
-export const COLOR_PRESETS: Array<{ name: string; color: string }> = [
-  { name: "Preto & Branco", color: "#0A0A0A" },
+export const COLOR_PRESETS: Array<{ name: string; color: string; darkColor?: string }> = [
+  { name: "Verde Floresta", color: "#166534", darkColor: "#4ADE80" },
   { name: "Preto & Ciano", color: "#22D3EE" },
   { name: "Azul", color: "#0284C7" },
   { name: "Dourado", color: "#EAB308" },

@@ -201,7 +201,7 @@ export function DepositSettings() {
         onClick={save}
         disabled={saving || disabled}
         className={cn(
-          "btn-brand inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-6",
+          "btn-brand inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-6 sm:w-auto",
           (saving || disabled) && "opacity-60",
         )}
       >

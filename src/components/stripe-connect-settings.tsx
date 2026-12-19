@@ -51,7 +51,7 @@ export function StripeConnectSettings() {
             type="button"
             onClick={() => onboarding.mutate()}
             disabled={onboarding.isPending}
-            className="btn-brand inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 disabled:opacity-60"
+            className="btn-brand inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-5 disabled:opacity-60 sm:w-auto"
           >
             {onboarding.isPending ? (
               <Loader2 className="h-4 w-4 animate-spin" />
