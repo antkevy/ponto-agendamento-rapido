@@ -888,9 +888,9 @@ function BookingPage() {
         {step === "landing" && (
           <section className="space-y-6 sm:space-y-8">
             {/* Identidade + CTA: o que é, onde fica e agendar sem rolar. */}
-            <div className="overflow-hidden rounded-[1.75rem] bg-foreground text-background">
+            <div className="overflow-hidden rounded-[1.75rem] bg-primary text-primary-foreground">
               <div className="p-5 sm:p-8">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-background/30 px-3 py-1 text-xs font-semibold">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-primary-foreground/30 px-3 py-1 text-xs font-semibold">
                   <CalendarCheck2 className="h-3.5 w-3.5" /> Agendamento online · 24h
                 </span>
                 <h2 className="mt-4 text-3xl sm:text-4xl font-bold tracking-tight leading-[1.08]">
@@ -912,7 +912,7 @@ function BookingPage() {
                       }
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex min-h-[44px] items-center gap-2.5 rounded-2xl bg-background/10 px-4 py-2.5 font-medium"
+                      className="flex min-h-[44px] items-center gap-2.5 rounded-2xl bg-primary-foreground/10 px-4 py-2.5 font-medium"
                     >
                       <MapPin className="h-4 w-4 shrink-0" />
                       <span className="min-w-0 flex-1">{pro.address}</span>
@@ -924,7 +924,7 @@ function BookingPage() {
                       href={`https://wa.me/${pro.phone.replace(/\D/g, "").startsWith("55") ? pro.phone.replace(/\D/g, "") : `55${pro.phone.replace(/\D/g, "")}`}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex min-h-[44px] items-center gap-2.5 rounded-2xl bg-background/10 px-4 py-2.5 font-medium"
+                      className="flex min-h-[44px] items-center gap-2.5 rounded-2xl bg-primary-foreground/10 px-4 py-2.5 font-medium"
                     >
                       <MessageCircle className="h-4 w-4 shrink-0" />
                       <span className="min-w-0 flex-1 tabular-nums">{pro.phone}</span>
@@ -938,14 +938,14 @@ function BookingPage() {
                     onClick={() => goToCatalog()}
                     onPointerEnter={() => setCatalogIntent(true)}
                     onFocus={() => setCatalogIntent(true)}
-                    className="inline-flex min-h-[56px] flex-1 items-center justify-center gap-2 rounded-full bg-background px-6 text-base font-bold text-foreground transition-transform active:scale-[0.98]"
+                    className="inline-flex min-h-[56px] flex-1 items-center justify-center gap-2 rounded-full bg-primary-foreground px-6 text-base font-bold text-primary transition-transform active:scale-[0.98]"
                   >
                     <CalendarCheck2 className="h-5 w-5" /> Agendar agora
                     <ArrowRight className="h-5 w-5" />
                   </button>
                   <a
                     href={`/meus-agendamentos?pro=${encodeURIComponent(pro.slug)}`}
-                    className="inline-flex min-h-[56px] items-center justify-center gap-2 rounded-full border border-background/40 px-6 text-base font-semibold"
+                    className="inline-flex min-h-[56px] items-center justify-center gap-2 rounded-full border border-primary-foreground/40 px-6 text-base font-semibold"
                   >
                     Meus agendamentos
                   </a>
@@ -997,7 +997,7 @@ function BookingPage() {
                     onFocus={() => setCatalogIntent(true)}
                     className="ui-card flex min-h-[104px] flex-col items-start gap-2 rounded-[1.75rem] p-4 text-left transition-colors hover:bg-muted/60 active:scale-[0.99]"
                   >
-                    <span className="grid h-11 w-11 place-items-center rounded-full bg-foreground text-background">
+                    <span className="grid h-11 w-11 place-items-center rounded-full bg-primary text-primary-foreground">
                       <item.icon className="h-5 w-5" />
                     </span>
                     <span className="font-bold text-foreground">{item.title}</span>
@@ -1015,7 +1015,7 @@ function BookingPage() {
               <ol className="mt-4 space-y-4">
                 {HOW_IT_WORKS.map((s, i) => (
                   <li key={s.title} className="flex items-start gap-3.5">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-foreground text-sm font-bold tabular-nums text-background">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-sm font-bold tabular-nums text-primary-foreground">
                       {i + 1}
                     </span>
                     <div className="min-w-0">
@@ -1048,7 +1048,7 @@ function BookingPage() {
                 type="button"
                 onClick={() => goToCatalog()}
                 onPointerDown={() => setCatalogIntent(true)}
-                className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-full bg-foreground text-base font-bold text-background transition-transform active:scale-[0.98]"
+                className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-full bg-primary text-base font-bold text-primary-foreground transition-transform active:scale-[0.98]"
               >
                 <CalendarCheck2 className="h-5 w-5" /> Agendar agora
               </button>
@@ -1134,8 +1134,8 @@ function BookingPage() {
                             }
                             className={`w-full min-h-[44px] text-left rounded-xl border p-3 transition-colors disabled:opacity-50 ${
                               active
-                                ? "border-foreground bg-foreground text-background"
-                                : "border-border hover:border-foreground"
+                                ? "border-primary bg-primary text-primary-foreground"
+                                : "border-border hover:border-primary"
                             }`}
                           >
                             <span className="flex items-center justify-between gap-2">
@@ -1247,7 +1247,7 @@ function BookingPage() {
                             aria-pressed={selected}
                             aria-label={`${selected ? "Remover" : "Adicionar"} ${s.name}`}
                             data-selected={selected || undefined}
-                            className="ui-card w-full rounded-[1.75rem] text-left cursor-pointer p-4 pb-12 transition-colors active:scale-[0.99] data-[selected]:border-foreground data-[selected]:ring-2 data-[selected]:ring-foreground"
+                            className="ui-card w-full rounded-[1.75rem] text-left cursor-pointer p-4 pb-12 transition-colors active:scale-[0.99] data-[selected]:border-primary data-[selected]:ring-2 data-[selected]:ring-primary"
                           >
                             <div className="flex items-center gap-3.5">
                               <div className="relative shrink-0">
@@ -1265,7 +1265,7 @@ function BookingPage() {
                                   </span>
                                 )}
                                 {selected && (
-                                  <span className="absolute -top-1.5 -right-1.5 h-6 w-6 rounded-full grid place-items-center bg-foreground text-background">
+                                  <span className="absolute -top-1.5 -right-1.5 h-6 w-6 rounded-full grid place-items-center bg-primary text-primary-foreground">
                                     <Check className="h-3 w-3" />
                                   </span>
                                 )}
@@ -1287,7 +1287,7 @@ function BookingPage() {
                                 )}
                               </div>
                               <div className="shrink-0 text-right">
-                                <p className="rounded-full bg-foreground px-3 py-1.5 text-sm font-bold tabular-nums text-background">
+                                <p className="rounded-full bg-primary px-3 py-1.5 text-sm font-bold tabular-nums text-primary-foreground">
                                   {formatBRL(s.price_cents)}
                                 </p>
                               </div>
@@ -1321,7 +1321,7 @@ function BookingPage() {
                             aria-pressed={selected}
                             aria-label={`${selected ? "Remover" : "Adicionar"} ${s.name}`}
                             data-selected={selected || undefined}
-                            className="ui-card w-full h-full rounded-[1.75rem] text-left cursor-pointer overflow-hidden transition-colors active:scale-[0.99] flex flex-col pb-12 data-[selected]:border-foreground data-[selected]:ring-2 data-[selected]:ring-foreground"
+                            className="ui-card w-full h-full rounded-[1.75rem] text-left cursor-pointer overflow-hidden transition-colors active:scale-[0.99] flex flex-col pb-12 data-[selected]:border-primary data-[selected]:ring-2 data-[selected]:ring-primary"
                           >
                             <div className="relative">
                               {s.image_url ? (
@@ -1341,7 +1341,7 @@ function BookingPage() {
                                 <Clock className="h-3 w-3" /> {s.duration_minutes} min
                               </span>
                               {selected && (
-                                <span className="absolute top-2 right-2 h-7 w-7 rounded-full grid place-items-center bg-foreground text-background animate-check-in">
+                                <span className="absolute top-2 right-2 h-7 w-7 rounded-full grid place-items-center bg-primary text-primary-foreground animate-check-in">
                                   <Check className="h-4 w-4" />
                                 </span>
                               )}
@@ -1581,7 +1581,7 @@ function BookingPage() {
                           className="h-12 w-12 rounded-full object-cover border border-border shrink-0"
                         />
                       ) : (
-                        <div className="h-12 w-12 rounded-full grid place-items-center bg-foreground text-base font-bold text-background shrink-0">
+                        <div className="h-12 w-12 rounded-full grid place-items-center bg-primary text-base font-bold text-primary-foreground shrink-0">
                           {emp.name.charAt(0).toUpperCase()}
                         </div>
                       )}
@@ -1691,7 +1691,7 @@ function BookingPage() {
                 <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                   <Clock className="h-4 w-4" /> {detailService.duration_minutes} minutos
                 </span>
-                <span className="rounded-full bg-foreground px-3 py-1.5 text-base font-bold tabular-nums text-background">
+                <span className="rounded-full bg-primary px-3 py-1.5 text-base font-bold tabular-nums text-primary-foreground">
                   {formatBRL(detailService.price_cents)}
                 </span>
               </div>
@@ -1777,7 +1777,7 @@ function SelectableItemCard({
       }}
       data-selected={selected || undefined}
       className={cn(
-        "ui-card w-full h-full rounded-[1.75rem] text-left cursor-pointer overflow-hidden transition-colors active:scale-[0.99] flex flex-col data-[selected]:border-foreground data-[selected]:ring-2 data-[selected]:ring-foreground",
+        "ui-card w-full h-full rounded-[1.75rem] text-left cursor-pointer overflow-hidden transition-colors active:scale-[0.99] flex flex-col data-[selected]:border-primary data-[selected]:ring-2 data-[selected]:ring-primary",
         className,
       )}
       style={style}
@@ -1800,7 +1800,7 @@ function SelectableItemCard({
           {chip}
         </span>
         {selected && (
-          <span className="absolute top-2 right-2 h-7 w-7 rounded-full grid place-items-center bg-foreground text-background animate-check-in">
+          <span className="absolute top-2 right-2 h-7 w-7 rounded-full grid place-items-center bg-primary text-primary-foreground animate-check-in">
             <Check className="h-4 w-4" />
           </span>
         )}
@@ -1814,7 +1814,9 @@ function SelectableItemCard({
           <span
             className={cn(
               "inline-flex min-h-[32px] items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold transition-colors",
-              selected ? "bg-foreground text-background" : "border border-border text-foreground",
+              selected
+                ? "bg-primary text-primary-foreground"
+                : "border border-border text-foreground",
             )}
           >
             {selected && <Check className="h-3 w-3" />}
@@ -1929,7 +1931,7 @@ function WhatsAppFloat({ phone, raised }: { phone: string; raised?: boolean }) {
       href={`https://wa.me/${full}`}
       target="_blank"
       rel="noopener noreferrer"
-      className={`fixed right-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-foreground text-background shadow-lg transition-transform active:scale-95 sm:right-6 ${
+      className={`fixed right-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform active:scale-95 sm:right-6 ${
         raised
           ? "bottom-[calc(6.5rem+env(safe-area-inset-bottom))] sm:bottom-[calc(1.5rem+env(safe-area-inset-bottom))]"
           : "bottom-[calc(1.5rem+env(safe-area-inset-bottom))]"
@@ -2149,7 +2151,7 @@ function WhenStep({
             {employee ? ` · com ${employee.name}` : ""}
           </p>
         </div>
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-foreground px-3 py-1.5 text-xs font-bold tabular-nums text-background">
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-xs font-bold tabular-nums text-primary-foreground">
           <Clock className="h-3.5 w-3.5" /> {combinedDuration} min no total
         </span>
       </div>
@@ -2217,7 +2219,7 @@ function WhenStep({
                       blocked && !past
                         ? "bg-muted text-muted-foreground line-through opacity-70"
                         : "disabled:opacity-30 hover:bg-muted"
-                    } data-[today]:ring-2 data-[today]:ring-foreground data-[selected]:!bg-foreground data-[selected]:!text-background data-[selected]:ring-0`}
+                    } data-[today]:ring-2 data-[today]:ring-primary data-[selected]:!bg-primary data-[selected]:!text-primary-foreground data-[selected]:ring-0`}
                   >
                     {d.getDate()}
                   </button>
@@ -2226,10 +2228,10 @@ function WhenStep({
             </div>
             <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] font-semibold text-muted-foreground">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1">
-                <span className="h-2.5 w-2.5 rounded-full ring-2 ring-foreground" /> Hoje
+                <span className="h-2.5 w-2.5 rounded-full ring-2 ring-primary" /> Hoje
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1">
-                <span className="h-2.5 w-2.5 rounded-full bg-foreground" /> Selecionado
+                <span className="h-2.5 w-2.5 rounded-full bg-primary" /> Selecionado
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1">
                 <span className="h-2.5 w-2.5 rounded-full bg-muted line-through" /> Indisponível
@@ -2642,7 +2644,7 @@ function FormStep({
   return (
     <section className="space-y-6">
       <header className="animate-ui-slide-up">
-        <p className="mb-2 inline-flex rounded-full bg-foreground px-3 py-1 text-xs font-bold text-background">
+        <p className="mb-2 inline-flex rounded-full bg-primary px-3 py-1 text-xs font-bold text-primary-foreground">
           Último passo
         </p>
         <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
@@ -2927,7 +2929,7 @@ function DoneStep({
   ];
   return (
     <section className="text-center py-8 animate-fade-in-up">
-      <div className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-foreground text-background animate-check-in">
+      <div className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-primary text-primary-foreground animate-check-in">
         <Check className="h-10 w-10" strokeWidth={3} />
       </div>
       <h2 className="mt-6 text-3xl font-bold tracking-tight text-foreground">
@@ -2978,19 +2980,19 @@ function DoneStep({
         <p className="font-bold text-foreground">Próximos passos</p>
         <ol className="mt-3 space-y-2.5 text-sm text-muted-foreground">
           <li className="flex gap-2.5">
-            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-foreground text-xs font-bold text-background">
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
               1
             </span>
             Chegue alguns minutos antes do horário marcado.
           </li>
           <li className="flex gap-2.5">
-            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-foreground text-xs font-bold text-background">
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
               2
             </span>
             Guarde o código de confirmação para consultar ou cancelar.
           </li>
           <li className="flex gap-2.5">
-            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-foreground text-xs font-bold text-background">
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
               3
             </span>
             Precisou remarcar? Use "Meus agendamentos" com seu WhatsApp e o código.
@@ -3220,7 +3222,7 @@ function BookingStepper({ step, hasEmployees }: { step: Step; hasEmployees: bool
       className="ui-card mb-5 rounded-full px-4 py-3 sm:px-5"
     >
       <div className="flex items-center gap-3">
-        <span className="shrink-0 rounded-full bg-foreground px-3 py-1 text-xs font-bold tabular-nums text-background">
+        <span className="shrink-0 rounded-full bg-primary px-3 py-1 text-xs font-bold tabular-nums text-primary-foreground">
           Passo {current} de {labels.length}
         </span>
         <span className="min-w-0 flex-1 truncate text-sm font-bold text-foreground">
@@ -3231,7 +3233,7 @@ function BookingStepper({ step, hasEmployees }: { step: Step; hasEmployees: bool
             <span
               key={label}
               className={`h-2.5 w-2.5 rounded-full ${
-                allDone || i <= activeIndex ? "bg-foreground" : "bg-muted"
+                allDone || i <= activeIndex ? "bg-primary" : "bg-muted"
               }`}
             />
           ))}
@@ -3247,7 +3249,7 @@ function BookingStepper({ step, hasEmployees }: { step: Step; hasEmployees: bool
         aria-valuetext={`Passo ${current} de ${labels.length}: ${allDone ? "Concluído" : labels[current - 1]}`}
       >
         <div
-          className="h-full rounded-full bg-foreground transition-all duration-300"
+          className="h-full rounded-full bg-primary transition-all duration-300"
           style={{ width: `${(current / labels.length) * 100}%` }}
         />
       </div>

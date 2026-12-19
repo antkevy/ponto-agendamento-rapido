@@ -103,6 +103,9 @@ export const DARK_PRESET: Appearance = {
 
 export const COLOR_PRESETS: Array<{ name: string; color: string; darkColor?: string }> = [
   { name: "Verde Floresta", color: "#166534", darkColor: "#4ADE80" },
+  // Preto no claro, branco no escuro: o visual Preto & Branco da
+  // reformulação, como opção de marca da página pública.
+  { name: "Preto & Branco", color: "#0A0A0A", darkColor: "#FFFFFF" },
   { name: "Preto & Ciano", color: "#22D3EE" },
   { name: "Azul", color: "#0284C7" },
   { name: "Dourado", color: "#EAB308" },
@@ -164,6 +167,57 @@ export function foregroundFor(color: string): string {
 }
 
 /**
+ * Mapa único de derivação: TODAS as variáveis que a cor escolhida controla
+ * na página pública. Página (applyAppearance), pré-visualização da
+ * Aparência (appearanceCssVars) e reset usam este mesmo mapa, para a cor
+ * mudar em tudo ao mesmo tempo — antes, --medal e derivados ficavam de
+ * fora e partes da página continuavam na paleta Preto & Branco do painel.
+ */
+function appearanceVars(a: Appearance): Record<string, string> {
+  return {
+    "--primary": a.primary,
+    "--primary-foreground": foregroundFor(a.primary),
+    "--brand": a.primary,
+    "--brand-foreground": foregroundFor(a.primary),
+    "--medal": a.primary,
+    "--medal-foreground": foregroundFor(a.primary),
+    "--sidebar-primary": a.primary,
+    "--sidebar-primary-foreground": foregroundFor(a.primary),
+    "--secondary": a.secondary,
+    "--secondary-foreground": a.text,
+    "--accent": a.accent,
+    "--accent-foreground": foregroundFor(a.accent),
+    "--accent-strong": a.accent,
+    "--ring": a.accent,
+    "--sidebar-ring": a.accent,
+    "--btn-color": a.button,
+    "--btn-foreground": foregroundFor(a.button),
+    "--icon-color": a.icon,
+    "--link-color": a.link,
+    "--badge-color": a.badge,
+    "--card": a.card,
+    "--card-foreground": a.text,
+    "--popover": a.card,
+    "--popover-foreground": a.text,
+    "--border": a.border,
+    "--sidebar-border": a.border,
+    "--input": a.border,
+    "--background": a.background,
+    "--surface": a.background,
+    "--header-color": a.header,
+    "--sidebar": a.header,
+    "--sidebar-foreground": a.text,
+    "--input-bg": a.input,
+    "--hover-color": a.hover,
+    "--muted": a.hover,
+    "--muted-foreground": a.textMuted,
+    "--sidebar-accent": a.hover,
+    "--sidebar-accent-foreground": a.text,
+    "--foreground": a.text,
+  };
+}
+
+/**
  * Aplica os tokens nas variáveis CSS. As cores escolhidas na Dashboard só
  * devem valer para a página pública de agendamento (/p/:slug) — por isso o
  * alvo padrão não é mais o <html>, e sim o elemento raiz da página de
@@ -172,43 +226,9 @@ export function foregroundFor(color: string): string {
 export function applyAppearance(a: Appearance, target?: HTMLElement) {
   if (typeof document === "undefined") return;
   const s = (target ?? document.documentElement).style;
-  const set = (name: string, value: string) => s.setProperty(name, value);
-
-  set("--primary", a.primary);
-  set("--brand", a.primary);
-  set("--sidebar-primary", a.primary);
-  set("--secondary", a.secondary);
-  set("--accent", a.accent);
-  set("--ring", a.accent);
-  set("--sidebar-ring", a.accent);
-  set("--btn-color", a.button);
-  set("--btn-foreground", foregroundFor(a.button));
-  set("--icon-color", a.icon);
-  set("--link-color", a.link);
-  set("--badge-color", a.badge);
-  set("--card", a.card);
-  set("--popover", a.card);
-  set("--border", a.border);
-  set("--sidebar-border", a.border);
-  set("--input", a.border);
-  set("--background", a.background);
-  set("--surface", a.background);
-  set("--header-color", a.header);
-  set("--sidebar", a.header);
-  set("--input-bg", a.input);
-  set("--hover-color", a.hover);
-  set("--muted", a.hover);
-  set("--sidebar-accent", a.hover);
-  set("--foreground", a.text);
-  set("--card-foreground", a.text);
-  set("--popover-foreground", a.text);
-  set("--secondary-foreground", a.text);
-  set("--sidebar-foreground", a.text);
-  set("--sidebar-accent-foreground", a.text);
-  set("--muted-foreground", a.textMuted);
-  set("--accent-foreground", foregroundFor(a.accent));
-  set("--primary-foreground", foregroundFor(a.primary));
-  set("--brand-foreground", foregroundFor(a.primary));
+  for (const [name, value] of Object.entries(appearanceVars(a))) {
+    s.setProperty(name, value);
+  }
 }
 
 export function resetAppearance(mode: "light" | "dark", target?: HTMLElement) {
@@ -218,45 +238,10 @@ export function resetAppearance(mode: "light" | "dark", target?: HTMLElement) {
     /* ignore */
   }
   if (typeof document !== "undefined") {
-    const keys = [
-      "--primary",
-      "--brand",
-      "--sidebar-primary",
-      "--secondary",
-      "--accent",
-      "--ring",
-      "--sidebar-ring",
-      "--btn-color",
-      "--btn-foreground",
-      "--icon-color",
-      "--link-color",
-      "--badge-color",
-      "--card",
-      "--popover",
-      "--border",
-      "--sidebar-border",
-      "--input",
-      "--background",
-      "--surface",
-      "--header-color",
-      "--sidebar",
-      "--input-bg",
-      "--hover-color",
-      "--muted",
-      "--sidebar-accent",
-      "--foreground",
-      "--card-foreground",
-      "--popover-foreground",
-      "--secondary-foreground",
-      "--sidebar-foreground",
-      "--sidebar-accent-foreground",
-      "--muted-foreground",
-      "--accent-foreground",
-      "--primary-foreground",
-      "--brand-foreground",
-    ];
     const el = (target ?? document.documentElement) as HTMLElement;
-    for (const k of keys) el.style.removeProperty(k);
+    for (const name of Object.keys(appearanceVars(mode === "dark" ? DARK_PRESET : LIGHT_PRESET))) {
+      el.style.removeProperty(name);
+    }
   }
 }
 
@@ -268,34 +253,5 @@ export function isCustomizedAppearance(a: Appearance, mode: "light" | "dark") {
 
 /** Converte a aparência em variáveis CSS para uso inline (preview e página). */
 export function appearanceCssVars(a: Appearance): React.CSSProperties {
-  return {
-    "--primary": a.primary,
-    "--brand": a.primary,
-    "--sidebar-primary": a.primary,
-    "--secondary": a.secondary,
-    "--accent": a.accent,
-    "--ring": a.accent,
-    "--sidebar-ring": a.accent,
-    "--btn-color": a.button,
-    "--btn-foreground": foregroundFor(a.button),
-    "--icon-color": a.icon,
-    "--link-color": a.link,
-    "--badge-color": a.badge,
-    "--card": a.card,
-    "--popover": a.card,
-    "--border": a.border,
-    "--input": a.border,
-    "--background": a.background,
-    "--surface": a.background,
-    "--header-color": a.header,
-    "--input-bg": a.input,
-    "--hover-color": a.hover,
-    "--muted": a.hover,
-    "--foreground": a.text,
-    "--card-foreground": a.text,
-    "--muted-foreground": a.textMuted,
-    "--accent-foreground": foregroundFor(a.accent),
-    "--primary-foreground": foregroundFor(a.primary),
-    "--brand-foreground": foregroundFor(a.primary),
-  } as React.CSSProperties;
+  return appearanceVars(a) as React.CSSProperties;
 }

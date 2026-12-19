@@ -22,7 +22,7 @@ function notifyChange() {
 }
 
 /** Campos que uma cor predefinida altera na página de agendamento. */
-const PRESET_KEYS = ["accent", "button", "icon", "link", "badge"] as const;
+const PRESET_KEYS = ["primary", "accent", "button", "icon", "link", "badge"] as const;
 
 function AppearancePreview({ colors }: { colors: Appearance }) {
   return (
@@ -60,6 +60,16 @@ function AppearancePreview({ colors }: { colors: Appearance }) {
             </div>
 
             <div className="space-y-3 p-4">
+              {/* Hero sólido na cor da marca, igual ao topo da página pública */}
+              <div className="rounded-2xl bg-primary p-3 text-primary-foreground">
+                <p className="text-sm font-bold leading-tight">Agende seu horário</p>
+                <span className="mt-2 inline-flex rounded-full bg-primary-foreground px-3 py-1.5 text-xs font-bold text-primary">
+                  Agendar agora
+                </span>
+                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-primary-foreground/30">
+                  <div className="h-full w-2/3 rounded-full bg-primary-foreground" />
+                </div>
+              </div>
               {/* Aviso */}
               <div className="ui-notice">
                 <CheckCircle2 className="h-5 w-5 shrink-0 ui-accent-text mt-0.5" />
@@ -73,17 +83,14 @@ function AppearancePreview({ colors }: { colors: Appearance }) {
 
               {/* Cartão com preço + profissional */}
               <div
-                className="rounded-2xl border border-[var(--border)] p-3"
+                className="rounded-2xl border-2 border-primary p-3 ring-2 ring-primary"
                 style={{ background: "var(--card)" }}
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="h-2.5 w-24 rounded bg-muted-foreground/30"></div>
-                  <div
-                    className="text-base font-bold tabular-nums"
-                    style={{ color: "var(--brand)" }}
-                  >
+                  <span className="rounded-full bg-primary px-2.5 py-1 text-sm font-bold tabular-nums text-primary-foreground">
                     R$ 59,90
-                  </div>
+                  </span>
                 </div>
                 <div className="my-3 border-t border-[var(--border)]"></div>
                 <div className="flex items-center gap-2">
@@ -294,7 +301,11 @@ export function AppearanceSettings({
                 >
                   <span
                     className="h-9 w-9 shrink-0 rounded-lg border border-border grid place-items-center"
-                    style={{ backgroundColor: p.color }}
+                    style={{
+                      background: p.darkColor
+                        ? `linear-gradient(135deg, ${p.color} 50%, ${p.darkColor} 50%)`
+                        : p.color,
+                    }}
                   >
                     {selected && (
                       <Check className="h-4 w-4" style={{ color: foregroundFor(p.color) }} />
