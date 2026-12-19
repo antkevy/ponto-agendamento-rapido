@@ -17,9 +17,9 @@ export function BrandLogo({
   return (
     <Link to={to} className={`flex items-center gap-2.5 ${className}`}>
       <span
-        className={`${dim} rounded-full grid place-items-center text-white shadow-md`}
+        className={`${dim} rounded-full grid place-items-center text-[#CFFAFE] shadow-md`}
         style={{
-          backgroundImage: "linear-gradient(180deg, oklch(0.62 0.17 250), oklch(0.55 0.18 250))",
+          backgroundImage: "linear-gradient(180deg, #0F1E28, #070D12)",
         }}
       >
         <CalendarCheck2 className={icon} strokeWidth={2.5} />

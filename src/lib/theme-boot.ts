@@ -15,7 +15,7 @@ export const THEME_STORAGE_KEY = "agendai-theme";
 /** Fundo pintado no <html> antes do CSS carregar, para não haver flash. */
 const THEME_BACKGROUND: Record<Theme, string> = {
   light: "#ffffff",
-  dark: "#0d1117",
+  dark: "#070D12",
 };
 
 export function systemTheme(): Theme {

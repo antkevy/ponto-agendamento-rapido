@@ -8,7 +8,7 @@
 
 /*
  * AgendaÃ­ design system.
- * Palette: solid, no gradients. Warm-professional Brazilian identity.
+ * Palette: Preto & Ciano gelo. Solid, minimalist, cyan only as highlight.
  */
 
 @theme inline {
@@ -66,25 +66,25 @@
 
   /* AgendaÃ­ palette (exact hex â†’ oklch) */
   --background: oklch(1 0 0); /* #FFFFFF */
-  --foreground: oklch(0.19 0.04 258); /* #0F172A */
+  --foreground: oklch(0.145 0.016 232); /* #070D12 preto azulado */
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.19 0.04 258);
+  --card-foreground: oklch(0.145 0.016 232);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.19 0.04 258);
+  --popover-foreground: oklch(0.145 0.016 232);
 
-  --primary: oklch(0.36 0.09 240); /* #0C4A6E deep sky */
-  --primary-foreground: oklch(1 0 0);
-  --brand: oklch(0.36 0.09 240);
-  --brand-foreground: oklch(1 0 0);
+  --primary: oklch(0.145 0.016 232); /* #070D12 preto azulado */
+  --primary-foreground: oklch(0.952 0.036 205); /* #CFFAFE gelo */
+  --brand: oklch(0.145 0.016 232);
+  --brand-foreground: oklch(0.952 0.036 205);
 
-  --secondary: oklch(0.97 0.01 240); /* soft surface */
-  --secondary-foreground: oklch(0.19 0.04 258);
+  --secondary: oklch(0.984 0.014 208); /* #ECFEFF gelo bem claro */
+  --secondary-foreground: oklch(0.145 0.016 232);
   --surface: oklch(1 0 0); /* branco, como antes */
 
-  --muted: oklch(0.968 0.008 240);
-  --muted-foreground: oklch(0.55 0.03 250); /* #64748B */
+  --muted: oklch(0.975 0.008 210);
+  --muted-foreground: oklch(0.48 0.032 228); /* #47606E */
 
-  --accent: oklch(0.56 0.13 240); /* #0284C7 CTA */
+  --accent: oklch(0.52 0.105 223); /* #0E7490 ciano fechado, legível no branco */
   --accent-foreground: oklch(1 0 0);
 
   --destructive: oklch(0.57 0.22 27);
@@ -94,14 +94,14 @@
   --success-foreground: oklch(1 0 0);
   --warning: oklch(0.75 0.15 75);
 
-  --border: oklch(0.92 0.01 240); /* #E2E8F0 */
-  --input: oklch(0.92 0.01 240);
-  --ring: oklch(0.56 0.13 240);
+  --border: oklch(0.925 0.014 220); /* borda fria discreta */
+  --input: oklch(0.925 0.014 220);
+  --ring: oklch(0.715 0.126 215); /* #06B6D4 foco ciano */
 
   /* Tokens configurÃ¡veis pela Dashboard (AparÃªncia) */
   --accent-strong: var(--accent);
-  --btn-color: var(--accent);
-  --btn-foreground: #ffffff;
+  --btn-color: var(--primary);
+  --btn-foreground: var(--primary-foreground);
   --icon-color: var(--accent);
   --link-color: var(--accent);
   --badge-color: var(--accent);
@@ -110,48 +110,48 @@
   --hover-color: var(--muted);
 
   --sidebar: oklch(1 0 0);
-  --sidebar-foreground: oklch(0.19 0.04 258);
-  --sidebar-primary: oklch(0.36 0.09 240);
+  --sidebar-foreground: oklch(0.145 0.016 232);
+  --sidebar-primary: oklch(0.609 0.111 221); /* #0891B2 indicador ciano */
   --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.968 0.008 240);
-  --sidebar-accent-foreground: oklch(0.19 0.04 258);
-  --sidebar-border: oklch(0.92 0.01 240);
-  --sidebar-ring: oklch(0.56 0.13 240);
+  --sidebar-accent: oklch(0.975 0.008 210);
+  --sidebar-accent-foreground: oklch(0.145 0.016 232);
+  --sidebar-border: oklch(0.925 0.014 220);
+  --sidebar-ring: oklch(0.715 0.126 215);
 
   /* Superfícies e movimento (upgrade visual fase 1):
      uma sombra de card, uma de overlay, duas durações no sistema todo. */
-  /* Medalha/meta: azul-petróleo profundo, legível nos dois temas */
-  --medal: oklch(0.32 0.07 228);
-  --medal-foreground: oklch(1 0 0);
-  --shadow-card: 0 1px 2px oklch(0.19 0.04 258 / 0.05);
-  --shadow-overlay: 0 16px 40px -16px oklch(0.19 0.04 258 / 0.25);
+  /* Medalha/meta: preto azulado no claro, ciano no escuro */
+  --medal: oklch(0.145 0.016 232); /* #070D12 */
+  --medal-foreground: oklch(0.952 0.036 205); /* #CFFAFE */
+  --shadow-card: 0 1px 2px oklch(0.145 0.016 232 / 0.06);
+  --shadow-overlay: 0 16px 40px -16px oklch(0.145 0.016 232 / 0.28);
   --duration-hover: 150ms;
   --duration-panel: 200ms;
 }
 
 .dark {
   color-scheme: dark;
-  --background: oklch(0.16 0.02 258);
-  --foreground: oklch(0.97 0.005 240);
-  --card: oklch(0.2 0.025 258);
-  --card-foreground: oklch(0.97 0.005 240);
-  --popover: oklch(0.2 0.025 258);
-  --popover-foreground: oklch(0.97 0.005 240);
+  --background: oklch(0.145 0.016 232); /* #070D12 preto azulado */
+  --foreground: oklch(0.965 0.012 210); /* gelo/branco */
+  --card: oklch(0.208 0.028 233); /* #0F1E28 petróleo escuro */
+  --card-foreground: oklch(0.965 0.012 210);
+  --popover: oklch(0.23 0.03 233);
+  --popover-foreground: oklch(0.965 0.012 210);
 
-  --primary: oklch(0.72 0.13 240);
-  --primary-foreground: oklch(0.16 0.02 258);
-  --brand: oklch(0.72 0.13 240);
-  --brand-foreground: oklch(0.16 0.02 258);
+  --primary: oklch(0.797 0.134 211); /* #22D3EE ciano */
+  --primary-foreground: oklch(0.145 0.016 232); /* #070D12 */
+  --brand: oklch(0.797 0.134 211);
+  --brand-foreground: oklch(0.145 0.016 232);
 
-  --secondary: oklch(0.24 0.02 258);
-  --secondary-foreground: oklch(0.97 0.005 240);
-  --surface: oklch(0.19 0.02 258);
+  --secondary: oklch(0.255 0.035 233);
+  --secondary-foreground: oklch(0.965 0.012 210);
+  --surface: oklch(0.175 0.022 232);
 
-  --muted: oklch(0.24 0.02 258);
-  --muted-foreground: oklch(0.72 0.02 250);
+  --muted: oklch(0.255 0.035 233);
+  --muted-foreground: oklch(0.76 0.03 222); /* #9DB8C4 */
 
-  --accent: oklch(0.52 0.13 240);
-  --accent-foreground: oklch(1 0 0);
+  --accent: oklch(0.797 0.134 211); /* #22D3EE, só destaque/seleção/progresso */
+  --accent-foreground: oklch(0.145 0.016 232);
 
   --destructive: oklch(0.6 0.22 27);
   --destructive-foreground: oklch(1 0 0);
@@ -160,32 +160,32 @@
   --success-foreground: oklch(1 0 0);
   --warning: oklch(0.78 0.15 75);
 
-  --border: oklch(0.3 0.02 258);
-  --input: oklch(0.3 0.02 258);
-  --ring: oklch(0.62 0.14 240);
+  --border: oklch(0.32 0.04 233); /* borda fria discreta */
+  --input: oklch(0.32 0.04 233);
+  --ring: oklch(0.797 0.134 211);
 
   --accent-strong: var(--accent);
-  --btn-color: var(--accent);
-  --btn-foreground: #ffffff;
+  --btn-color: var(--primary);
+  --btn-foreground: var(--primary-foreground);
   --icon-color: var(--accent);
   --link-color: var(--accent);
   --badge-color: var(--accent);
-  --header-color: oklch(0.22 0.025 258);
-  --input-bg: oklch(0.24 0.025 258);
-  --hover-color: oklch(0.27 0.025 258);
+  --header-color: oklch(0.208 0.028 233);
+  --input-bg: oklch(0.255 0.035 233);
+  --hover-color: oklch(0.28 0.038 233);
 
   /* Sidebar segue o tema: tokens escuros no modo dark */
-  --sidebar: oklch(0.18 0.02 258);
-  --sidebar-foreground: oklch(0.98 0.005 240);
-  --sidebar-primary: oklch(0.72 0.13 240);
-  --sidebar-primary-foreground: oklch(0.16 0.02 258);
-  --sidebar-accent: oklch(0.24 0.02 258);
-  --sidebar-accent-foreground: oklch(0.98 0.005 240);
-  --sidebar-border: oklch(0.3 0.02 258);
-  --sidebar-ring: oklch(0.68 0.15 240);
+  --sidebar: oklch(0.165 0.02 232);
+  --sidebar-foreground: oklch(0.965 0.012 210);
+  --sidebar-primary: oklch(0.797 0.134 211); /* indicador ciano */
+  --sidebar-primary-foreground: oklch(0.145 0.016 232);
+  --sidebar-accent: oklch(0.255 0.035 233);
+  --sidebar-accent-foreground: oklch(0.965 0.012 210);
+  --sidebar-border: oklch(0.32 0.04 233);
+  --sidebar-ring: oklch(0.797 0.134 211);
 
-  --medal: oklch(0.31 0.055 228);
-  --medal-foreground: oklch(0.96 0.01 240);
+  --medal: oklch(0.797 0.134 211); /* #22D3EE ciano */
+  --medal-foreground: oklch(0.145 0.016 232); /* #070D12 */
   --shadow-card: 0 1px 2px oklch(0 0 0 / 0.3);
   --shadow-overlay: 0 16px 40px -16px oklch(0 0 0 / 0.6);
   --duration-hover: 150ms;
@@ -467,7 +467,7 @@
     border-radius: 9999px;
     background: var(--card);
     border: 1px solid var(--border);
-    box-shadow: 0 6px 20px -12px oklch(0.55 0.18 250 / 0.25);
+    box-shadow: 0 6px 20px -12px oklch(0.145 0.016 232 / 0.18);
     font-size: 0.875rem;
     color: var(--foreground);
   }
@@ -509,17 +509,17 @@
   .bg-page-gradient {
     background-image: linear-gradient(
       180deg,
-      oklch(0.97 0.02 250) 0%,
-      oklch(0.99 0.008 250) 55%,
+      oklch(0.985 0.008 210) 0%,
+      oklch(0.995 0.004 210) 55%,
       #ffffff 100%
     );
   }
   .dark .bg-page-gradient {
     background-image: linear-gradient(
       180deg,
-      oklch(0.2 0.03 258) 0%,
-      oklch(0.17 0.02 258) 55%,
-      oklch(0.16 0.02 258) 100%
+      oklch(0.208 0.028 233) 0%,
+      oklch(0.165 0.02 232) 55%,
+      oklch(0.145 0.016 232) 100%
     );
   }
   /* Gradiente da pÃ¡gina de agendamento: usa as cores do tema (escopo da rota /p/:slug). */
@@ -540,16 +540,16 @@
     );
   }
   .bg-section-soft {
-    background-image: linear-gradient(180deg, #ffffff 0%, oklch(0.98 0.015 250) 100%);
+    background-image: linear-gradient(180deg, #ffffff 0%, oklch(0.985 0.008 210) 100%);
   }
   .dark .bg-section-soft {
-    background-image: linear-gradient(180deg, var(--background) 0%, oklch(0.19 0.02 258) 100%);
+    background-image: linear-gradient(180deg, var(--background) 0%, oklch(0.175 0.022 232) 100%);
   }
   .bg-section-soft-reverse {
-    background-image: linear-gradient(180deg, oklch(0.98 0.015 250) 0%, #ffffff 100%);
+    background-image: linear-gradient(180deg, oklch(0.985 0.008 210) 0%, #ffffff 100%);
   }
   .dark .bg-section-soft-reverse {
-    background-image: linear-gradient(180deg, oklch(0.19 0.02 258) 0%, var(--background) 100%);
+    background-image: linear-gradient(180deg, oklch(0.175 0.022 232) 0%, var(--background) 100%);
   }
 
   .skeleton {

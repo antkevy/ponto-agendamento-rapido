@@ -266,8 +266,7 @@ function Landing() {
             <span
               className="w-9 h-9 sm:w-10 sm:h-10 rounded-full grid place-items-center text-white shadow-md"
               style={{
-                backgroundImage:
-                  "linear-gradient(180deg, oklch(0.62 0.17 250), oklch(0.55 0.18 250))",
+                backgroundImage: "linear-gradient(180deg, #0F1E28, #070D12)",
               }}
             >
               <CalendarCheck2 className="h-4 w-4 sm:h-5 sm:w-5" strokeWidth={2.5} />
@@ -477,7 +476,7 @@ function Landing() {
                 <div className="group relative h-full overflow-hidden card-elevated p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl active:scale-[0.985]">
                   <span
                     className="pointer-events-none absolute -top-16 -right-16 h-40 w-40 rounded-full opacity-0 blur-3xl transition-opacity duration-500 group-hover:opacity-100"
-                    style={{ background: "oklch(0.62 0.19 250 / 0.18)" }}
+                    style={{ background: "oklch(0.797 0.134 211 / 0.18)" }}
                   />
                   <span className="pointer-events-none absolute inset-x-0 top-0 h-px scale-x-0 bg-gradient-to-r from-transparent via-accent to-transparent transition-transform duration-500 group-hover:scale-x-100" />
                   <div className="relative flex items-start justify-between">
@@ -485,12 +484,12 @@ function Landing() {
                       className="w-12 h-12 rounded-2xl grid place-items-center ring-1 ring-inset ring-border/60 transition-transform duration-300 group-hover:scale-105"
                       style={{
                         backgroundImage:
-                          "linear-gradient(135deg, oklch(0.95 0.03 250), oklch(0.9 0.05 250))",
+                          "linear-gradient(135deg, oklch(0.984 0.014 208), oklch(0.952 0.036 205))",
                       }}
                     >
                       <Icon
                         className="h-5 w-5"
-                        style={{ color: "oklch(0.45 0.16 250)" }}
+                        style={{ color: "oklch(0.52 0.105 223)" }}
                         strokeWidth={2.25}
                       />
                     </div>
@@ -537,8 +536,7 @@ function Landing() {
                     <div
                       className="w-12 h-12 rounded-full grid place-items-center text-white font-black text-lg shadow-md ring-4 ring-background transition-transform duration-300 group-hover:scale-105"
                       style={{
-                        backgroundImage:
-                          "linear-gradient(180deg, oklch(0.62 0.17 250), oklch(0.55 0.18 250))",
+                        backgroundImage: "linear-gradient(180deg, #0F1E28, #070D12)",
                       }}
                     >
                       {n}
@@ -612,8 +610,7 @@ function Landing() {
             <div
               className="relative overflow-hidden rounded-3xl p-10 sm:p-16 text-center text-white shadow-2xl"
               style={{
-                backgroundImage:
-                  "linear-gradient(135deg, oklch(0.55 0.18 250), oklch(0.45 0.14 245))",
+                backgroundImage: "linear-gradient(135deg, #0F1E28, #070D12)",
               }}
             >
               <span className="pointer-events-none absolute -top-24 -left-16 h-64 w-64 rounded-full bg-white/15 blur-3xl" />
@@ -633,7 +630,7 @@ function Landing() {
                 <div className="mt-8 flex flex-col sm:flex-row gap-3 items-center justify-center">
                   <Link
                     to="/cadastrar"
-                    className="group inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-white px-7 py-3.5 font-semibold text-[#0F172A] shadow-lg transition-all hover:bg-white/95 hover:text-[#0F172A] hover:shadow-xl active:scale-[0.98]"
+                    className="group inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-white px-7 py-3.5 font-semibold text-[#070D12] shadow-lg transition-all hover:bg-white/95 hover:text-[#070D12] hover:shadow-xl active:scale-[0.98]"
                   >
                     Criar minha conta grátis
                     <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />

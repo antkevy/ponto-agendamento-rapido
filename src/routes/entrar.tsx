@@ -491,7 +491,7 @@ export function AuthLayout({
           className="absolute inset-0"
           style={{
             background:
-              "linear-gradient(180deg, color-mix(in oklab, var(--primary) 94%, black) 0%, color-mix(in oklab, var(--primary) 82%, black) 60%, color-mix(in oklab, var(--primary) 88%, black) 100%)",
+              "linear-gradient(180deg, color-mix(in oklab, #0F1E28 94%, black) 0%, color-mix(in oklab, #070D12 88%, black) 60%, color-mix(in oklab, #0F1E28 90%, black) 100%)",
           }}
           aria-hidden="true"
         />
