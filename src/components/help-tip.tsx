@@ -13,8 +13,9 @@ import { createPortal } from "react-dom";
  * Toque/clique (ou Enter/Espaço) abre uma explicação curta:
  * para que serve + como preencher/usar. Fecha com toque fora,
  * no próprio "?" ou com Esc (devolvendo o foco ao botão).
- * Área de toque de 44px com o círculo visual pequeno, para não
- * poluir a tela nem dificultar o toque no celular.
+ * Área de toque contida no próprio botão (32px, sem pseudo-elemento
+ * expandido): clicar ao lado, no rótulo ou no campo vizinho nunca
+ * aciona a ajuda.
  *
  * A explicação é renderizada em portal com posição fixa calculada
  * a partir do botão e limitada à viewport (margem de 12px):
@@ -150,13 +151,21 @@ export function HelpTip({
   }, [open, close]);
 
   return (
-    <span ref={wrapRef} className="relative inline-flex shrink-0 align-middle">
+    <span
+      ref={wrapRef}
+      className="pointer-events-none relative inline-flex shrink-0 align-middle"
+    >
       <button
         ref={buttonRef}
         type="button"
         aria-label={`Ajuda: ${label}`}
         aria-expanded={open}
         aria-controls={panelId}
+        onPointerDown={(e) => {
+          // Só o círculo/botão recebe o toque; não vaza para o
+          // <label> nem para controles vizinhos.
+          e.stopPropagation();
+        }}
         onClick={(e) => {
           // Dentro de <label>, o clique não pode focar/ativar o campo.
           e.preventDefault();
@@ -164,7 +173,7 @@ export function HelpTip({
           if (open) close();
           else setOpen(true);
         }}
-        className="group relative grid h-9 w-9 place-items-center rounded-full outline-none after:absolute after:-inset-1 after:rounded-full focus-visible:ring-2 focus-visible:ring-ring"
+        className="group pointer-events-auto relative z-0 grid h-8 w-8 shrink-0 touch-manipulation place-items-center rounded-full p-0 outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span
           aria-hidden
@@ -199,7 +208,7 @@ export function HelpTip({
                     visibility: "hidden" as const,
                   }
             }
-            className="fixed z-50 block overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card p-3.5 text-left shadow-[var(--shadow-card)]"
+            className="pointer-events-auto fixed z-50 block overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card p-3.5 text-left shadow-[var(--shadow-card)]"
           >
             <span className="block break-words text-sm font-bold tracking-tight text-foreground">
               {label}
@@ -241,7 +250,7 @@ export function HelpLabel({
   align?: "start" | "end";
 }) {
   return (
-    <span className="inline-flex max-w-full items-center gap-0.5">
+    <span className="inline-flex max-w-full items-center gap-1">
       <span className={className}>{label}</span>
       <HelpTip label={label} purpose={purpose} how={how} align={align} />
     </span>
