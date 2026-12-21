@@ -88,6 +88,9 @@ type ParsedAddress = {
   houseNumber: string;
   neighborhood: string;
   city: string;
+  /* Cidade veio escrita no endereço (não só do perfil). Sem ela, bairro
+     homônimo de outro estado não pode virar candidato: só rua casando. */
+  cityFromAddress: boolean;
   state: string;
   postcode: string;
 };
@@ -214,19 +217,30 @@ function parseAddress(
 
   let neighborhood = "";
   let city = profileCityName;
+  let cityFromAddress = false;
   if (localityParts.length >= 2) {
     neighborhood = localityParts[0];
     /* A cidade escrita no endereço vence a do perfil: o perfil pode ter
        cidade antiga/errada (ex.: cadastro feito em outra cidade) e isso
        fazia a busca ignorar a cidade que o dono acabou de digitar. */
     city = localityParts[localityParts.length - 1];
+    cityFromAddress = true;
   } else if (localityParts.length === 1) {
     if (normalizeText(localityParts[0]) !== normalizeText(city)) {
       neighborhood = localityParts[0];
     }
   }
 
-  return { raw, street, houseNumber, neighborhood, city, state, postcode };
+  return {
+    raw,
+    street,
+    houseNumber,
+    neighborhood,
+    city,
+    cityFromAddress,
+    state,
+    postcode,
+  };
 }
 
 function buildSearchAttempts(parsed: ParsedAddress): SearchAttempt[] {
@@ -295,14 +309,14 @@ function buildSearchAttempts(parsed: ParsedAddress): SearchAttempt[] {
      automático sem casar cidade/bairro. */
   add("street", { q: withBrazil([parsed.street, parsed.neighborhood]) });
   add("street", { q: withBrazil([parsed.street]) });
-  if (parsed.neighborhood) {
+  if (parsed.neighborhood && parsed.cityFromAddress) {
     add("neighborhood", {
       q: withBrazil([parsed.neighborhood, locality]),
     });
   }
   /* Último recurso: centro da cidade, para o mapa pelo menos abrir na
      cidade certa e o dono clicar na rua. Não marca pin. */
-  if (parsed.city) {
+  if (parsed.city && parsed.cityFromAddress) {
     add("city", { q: withBrazil([parsed.city, parsed.state]) });
   }
   return attempts;
@@ -384,6 +398,14 @@ function scoreCandidate(
     (textMatches(UF_NAMES[parsed.state], addr.state) ||
       textMatches(parsed.state, addr["ISO3166-2-lvl4"]?.replace("BR-", ""))),
   );
+
+  /* Sem cidade escrita no endereço, só rua correspondente entra.
+     Bairro homônimo (ex.: Morro Dourado/RJ) ou centro de cidade de
+     outro estado nunca aparece como "melhor resultado": nesse caso
+     a busca pede a cidade em vez de sugerir o lugar errado. */
+  if (!parsed.cityFromAddress && !roadExact && roadOverlap < 0.6) {
+    return null;
+  }
 
   let score = Math.min(10, (result.importance ?? 0) * 20);
   if (result.class === "building" || result.type === "house") score += 35;
@@ -707,9 +729,9 @@ export function LocationMapPicker({
       setStatus(
         rateLimited
           ? "A busca no mapa atingiu o limite do momento. Aguarde um pouco ou clique no local exato."
-          : parsed.city
+          : parsed.cityFromAddress
             ? "Endereço não encontrado, mesmo tentando sem número e sem bairro. Confira a grafia ou clique no local exato do mapa."
-            : "Endereço não encontrado. Acrescente cidade e UF no endereço (ex.: Rua X, 78 - Bairro, Cidade - UF) ou clique no local exato do mapa.",
+            : "Não encontrei essa rua sem a cidade. Acrescente cidade e UF no endereço (ex.: Rua X, 78 - Bairro, Cidade - UF) ou clique no local exato do mapa.",
       );
     } finally {
       setSearching(false);

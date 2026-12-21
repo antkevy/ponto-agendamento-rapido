@@ -1065,17 +1065,17 @@ function BookingPage() {
                   cliques, com toda praticidade e segurança.
                 </p>
                 <div className="mt-8 block w-full sm:w-fit">
-                  <UIButton
-                    size="lg"
-                    className="min-h-[64px] w-full justify-center px-8 text-lg font-bold sm:min-h-[72px] sm:w-auto sm:px-12 sm:text-xl"
-                    icon={CalendarCheck2}
+                  <button
+                    type="button"
+                    className="flex h-16 w-full items-center justify-center gap-3 rounded-full bg-primary px-8 text-lg font-bold text-primary-foreground shadow-lg transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:h-[72px] sm:w-auto sm:min-w-[300px] sm:px-12 sm:text-xl"
                     onClick={() => goToCatalog()}
                     onPointerEnter={() => setCatalogIntent(true)}
                     onPointerDown={() => setCatalogIntent(true)}
                     onFocus={() => setCatalogIntent(true)}
                   >
+                    <CalendarCheck2 className="h-6 w-6 shrink-0" />
                     Agendar agora <ArrowRight className="h-6 w-6 shrink-0" />
-                  </UIButton>
+                  </button>
                 </div>
                 <p className="relative mt-6 flex text-xs sm:text-sm text-muted-foreground items-center gap-2">
                   <ShieldCheck className="h-4 w-4 ui-icon-color" /> Ambiente seguro e atendimento de
