@@ -545,6 +545,8 @@ function Page() {
               <AppearanceSettings
                 proId={pro.id}
                 initialTheme={pro.theme_colors as ProfessionalTheme | null}
+                businessName={form.business_name || pro.business_name}
+                slug={publicSlug}
               />
             </TabsContent>
 
