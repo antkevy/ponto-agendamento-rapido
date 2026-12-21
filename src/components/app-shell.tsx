@@ -265,7 +265,7 @@ export function AppShell({
           </nav>
 
           {/* Rodapé da conta: configurações, tema (mobile) e sair */}
-          <div className="border-t border-sidebar-border px-3 py-3">
+          <div className="border-t border-sidebar-border px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 lg:pb-3">
             {renderLink(accountLink)}
             <button
               type="button"
@@ -327,9 +327,13 @@ export function AppShell({
 
       {/* Barra inferior mobile flutuante em pílula (linguagem Halden/Fernly):
           superfície sólida tokenizada, sem blur sobre a lista rolável. */}
+      {/* Com o menu aberto, a barra inferior sai da frente: ela flutua
+          sobre o rodapé da sidebar e cobria Configurações/Sair. */}
       <nav
         aria-label="Navegação principal"
-        className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 grid grid-cols-4 gap-1 rounded-full border border-border bg-card p-1.5 shadow-[var(--shadow-overlay)] lg:hidden"
+        aria-hidden={open || undefined}
+        inert={isMobile && open}
+        className={`fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 grid grid-cols-4 gap-1 rounded-full border border-border bg-card p-1.5 shadow-[var(--shadow-overlay)] transition-[transform,opacity] duration-200 ease-out lg:hidden ${open ? "pointer-events-none translate-y-[calc(100%+1rem)] opacity-0" : ""}`}
       >
         {mobileLinks.map((l) => (
           <Link
