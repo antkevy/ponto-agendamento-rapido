@@ -1024,7 +1024,7 @@ function BookingPage() {
                   Escolha o serviço, o horário e pronto: seu agendamento fica agendado em poucos
                   cliques, com toda praticidade e segurança.
                 </p>
-                <Magnet className="mt-7 w-full sm:w-auto">
+                <Magnet className="mt-7 block w-full sm:w-fit">
                   <UIButton
                     size="lg"
                     className="w-full sm:w-auto"
@@ -1037,7 +1037,7 @@ function BookingPage() {
                     Agendar agora <ArrowRight className="h-5 w-5" />
                   </UIButton>
                 </Magnet>
-                <p className="mt-4 sm:mt-10 text-xs sm:text-sm text-muted-foreground inline-flex items-center gap-2">
+                <p className="mt-4 flex text-xs sm:text-sm text-muted-foreground items-center gap-2">
                   <ShieldCheck className="h-4 w-4 ui-icon-color" /> Ambiente seguro e atendimento de
                   qualidade
                 </p>
@@ -1355,7 +1355,7 @@ function BookingPage() {
                                 <p className="font-bold text-foreground truncate">{displayName(s.name)}</p>
                                 {s.description && (
                                   <p className="text-sm text-muted-foreground mt-0.5 line-clamp-1">
-                                    {s.description}
+                                    {displayName(s.description)}
                                   </p>
                                 )}
                                 <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs font-semibold tabular-nums text-foreground">
@@ -1429,7 +1429,7 @@ function BookingPage() {
                               </p>
                               {s.description && (
                                 <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
-                                  {s.description}
+                                  {displayName(s.description)}
                                 </p>
                               )}
                               {eligibleServiceIds.has(s.id) && (
@@ -1492,7 +1492,7 @@ function BookingPage() {
                           <SelectableItemCard
                             key={p.id}
                             name={p.name}
-                            description={description || null}
+                            description={description ? displayName(description) : null}
                             priceCents={p.price_cents}
                             image={p.image_url}
                             chip="Plano mensal"
@@ -1531,7 +1531,7 @@ function BookingPage() {
                           <SelectableItemCard
                             key={p.id}
                             name={p.name}
-                            description={p.description}
+                            description={p.description ? displayName(p.description) : null}
                             priceCents={p.price_cents}
                             image={p.image_url}
                             chip="Produto"
@@ -1779,7 +1779,7 @@ function BookingPage() {
               </div>
               {detailService.description && (
                 <p className="text-sm text-muted-foreground leading-relaxed">
-                  {detailService.description}
+                  {displayName(detailService.description)}
                 </p>
               )}
               <button
@@ -2384,7 +2384,7 @@ function WhenStep({
                 {loadingBusy ? (
                   <div className="grid grid-cols-3 gap-2">
                     {Array.from({ length: 8 }).map((_, i) => (
-                      <div key={i} className="skeleton h-11" />
+                      <div key={i} className="skeleton h-11 rounded-full" />
                     ))}
                   </div>
                 ) : slots.length === 0 ? (
@@ -2448,7 +2448,7 @@ function WhenStep({
                                   onClick={() => onPick(s)}
                                   aria-pressed={chosen}
                                   aria-label={`${formatTime(s, pro.timezone)}${chosen ? " — horário escolhido anteriormente" : ""}`}
-                                  className={`chip min-h-[52px] rounded-full text-base font-bold tabular-nums ${
+                                  className={`chip flex h-11 min-h-11 w-full items-center justify-center self-start rounded-full px-2 py-0 text-base font-bold leading-none tabular-nums ${
                                     chosen
                                       ? "!bg-primary !text-primary-foreground ring-2 ring-primary"
                                       : ""
@@ -3397,7 +3397,7 @@ function BookingStepper({ step, hasEmployees }: { step: Step; hasEmployees: bool
         </span>
       </div>
       <div
-        className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-muted"
+        className="mt-2.5 flex gap-1.5"
         role="progressbar"
         aria-label="Progresso do agendamento"
         aria-valuenow={current}
@@ -3405,10 +3405,15 @@ function BookingStepper({ step, hasEmployees }: { step: Step; hasEmployees: bool
         aria-valuemax={labels.length}
         aria-valuetext={`Passo ${current} de ${labels.length}: ${allDone ? "Concluído" : labels[current - 1]}`}
       >
-        <div
-          className="h-full rounded-full bg-primary transition-all duration-300"
-          style={{ width: `${(current / labels.length) * 100}%` }}
-        />
+        {labels.map((label, i) => (
+          <span
+            key={label}
+            aria-hidden
+            className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${
+              allDone || i <= activeIndex ? "bg-primary" : "bg-muted"
+            }`}
+          />
+        ))}
       </div>
     </nav>
   );
