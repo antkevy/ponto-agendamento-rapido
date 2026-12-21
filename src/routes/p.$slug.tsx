@@ -433,6 +433,9 @@ function BookingPage() {
   const [benefitCode, setBenefitCode] = useState(savedAccess?.code ?? "");
   const [selectedBenefitKey, setSelectedBenefitKey] = useState<string | null>(null);
   const [serviceView, setServiceView] = useState<ViewMode>("list");
+  // Produtos e planos também abrem em lista por padrão (grade é opção).
+  const [planView, setPlanView] = useState<ViewMode>("list");
+  const [productView, setProductView] = useState<ViewMode>("list");
   const [detailService, setDetailService] = useState<Service | null>(null);
   const [employee, setEmployee] = useState<Employee | null>(null);
   const [when, setWhen] = useState<Date | null>(null);
@@ -1503,20 +1506,37 @@ function BookingPage() {
 
                 {/* Planos mensais */}
                 {loadingPlanos ? (
-                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="space-y-3">
                     {[0, 1].map((i) => (
-                      <div key={i} className="skeleton h-48" />
+                      <div key={i} className="skeleton h-24" />
                     ))}
                   </div>
                 ) : planos && planos.length > 0 ? (
                   <div id="catalogo-planos" className="scroll-mt-24">
-                    <h3 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground mb-1 flex items-center gap-2">
-                      <Sparkles className="h-5 w-5" /> Planos mensais
-                    </h3>
-                    <p className="mb-4 text-sm text-muted-foreground">
-                      Toque em um plano para assinar pelo Stripe.
-                    </p>
-                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <h3 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground mb-1 flex items-center gap-2">
+                          <Sparkles className="h-5 w-5" /> Planos mensais
+                        </h3>
+                        <p className="mb-4 text-sm text-muted-foreground">
+                          Toque em um plano para assinar pelo Stripe.
+                        </p>
+                      </div>
+                      <div className="shrink-0">
+                        <ViewToggle
+                          value={planView}
+                          onChange={setPlanView}
+                          availableViews={CATALOG_VIEWS}
+                        />
+                      </div>
+                    </div>
+                    <div
+                      className={
+                        planView === "list"
+                          ? "space-y-3"
+                          : "grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+                      }
+                    >
                       {planos.map((p, i) => {
                         const selected = selectedPlan?.id === p.id;
                         const includedCount = (planoServicos ?? []).filter(
@@ -1542,6 +1562,7 @@ function BookingPage() {
                             actionLabel={selected ? "Plano selecionado" : "Assinar plano"}
                             onToggle={() => togglePlan(p)}
                             icon={Sparkles}
+                            layout={planView === "list" ? "list" : "grid"}
                             className="ui-stagger"
                             style={{ ["--i" as string]: i }}
                           />
@@ -1553,20 +1574,37 @@ function BookingPage() {
 
                 {/* Produtos */}
                 {loadingProdutos ? (
-                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="space-y-3">
                     {[0, 1].map((i) => (
-                      <div key={i} className="skeleton h-48" />
+                      <div key={i} className="skeleton h-24" />
                     ))}
                   </div>
                 ) : produtos && produtos.length > 0 ? (
                   <div id="catalogo-produtos" className="scroll-mt-24">
-                    <h3 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground mb-1 flex items-center gap-2">
-                      <ShoppingBag className="h-5 w-5" /> Produtos
-                    </h3>
-                    <p className="mb-4 text-sm text-muted-foreground">
-                      Toque para adicionar ao seu pedido.
-                    </p>
-                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <h3 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground mb-1 flex items-center gap-2">
+                          <ShoppingBag className="h-5 w-5" /> Produtos
+                        </h3>
+                        <p className="mb-4 text-sm text-muted-foreground">
+                          Toque para adicionar ao seu pedido.
+                        </p>
+                      </div>
+                      <div className="shrink-0">
+                        <ViewToggle
+                          value={productView}
+                          onChange={setProductView}
+                          availableViews={CATALOG_VIEWS}
+                        />
+                      </div>
+                    </div>
+                    <div
+                      className={
+                        productView === "list"
+                          ? "space-y-3"
+                          : "grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+                      }
+                    >
                       {produtos.map((p, i) => {
                         const selected = selectedProducts.some((x) => x.id === p.id);
                         return (
@@ -1581,6 +1619,7 @@ function BookingPage() {
                             actionLabel={selected ? "Adicionado" : "Adicionar produto"}
                             onToggle={() => toggleProduct(p)}
                             icon={ShoppingBag}
+                            layout={productView === "list" ? "list" : "grid"}
                             className="ui-stagger"
                             style={{ ["--i" as string]: i }}
                           />
@@ -1874,6 +1913,7 @@ function SelectableItemCard({
   actionLabel,
   onToggle,
   icon: Icon,
+  layout = "grid",
   className,
   style,
 }: {
@@ -1886,26 +1926,89 @@ function SelectableItemCard({
   actionLabel: string;
   onToggle: () => void;
   icon: LucideIcon;
+  layout?: "list" | "grid";
   className?: string;
   style?: React.CSSProperties;
 }) {
+  const interactiveProps = {
+    role: "button" as const,
+    tabIndex: 0,
+    onClick: onToggle,
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        onToggle();
+      }
+    },
+    "data-selected": selected || undefined,
+    style,
+  };
+  const actionPill = (
+    <span
+      className={cn(
+        "inline-flex min-h-[32px] items-center gap-1 whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-bold transition-colors",
+        selected
+          ? "bg-primary text-primary-foreground"
+          : "border border-border text-foreground",
+      )}
+    >
+      {selected && <Check className="h-3 w-3" />}
+      {actionLabel}
+    </span>
+  );
+
+  if (layout === "list") {
+    return (
+      <div
+        {...interactiveProps}
+        className={cn(
+          "ui-card w-full rounded-[1.75rem] text-left cursor-pointer p-4 transition-colors active:scale-[0.99] data-[selected]:border-primary data-[selected]:ring-2 data-[selected]:ring-primary",
+          className,
+        )}
+      >
+        <div className="flex items-center gap-3.5">
+          <div className="relative shrink-0">
+            <SafeImage
+              src={image}
+              alt={displayName(name)}
+              optimizedWidth={128}
+              imgClassName="h-16 w-16 rounded-2xl object-cover aspect-square border border-border"
+              placeholderClassName="ui-icon-bubble h-16 w-16 grid place-items-center rounded-2xl"
+              icon={Icon}
+            />
+            {selected && (
+              <span className="absolute -top-1.5 -right-1.5 h-6 w-6 rounded-full grid place-items-center bg-primary text-primary-foreground">
+                <Check className="h-3 w-3" />
+              </span>
+            )}
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="font-bold text-foreground truncate">{displayName(name)}</p>
+            <p className="mt-0.5 text-[11px] font-semibold text-muted-foreground">{chip}</p>
+            {description && (
+              <p className="text-sm text-muted-foreground mt-0.5 line-clamp-1">
+                {displayName(description)}
+              </p>
+            )}
+          </div>
+          <div className="flex shrink-0 flex-col items-end gap-1.5">
+            <p className="text-base font-bold tabular-nums tracking-tight text-foreground">
+              {formatBRL(priceCents)}
+            </p>
+            {actionPill}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
-      role="button"
-      tabIndex={0}
-      onClick={onToggle}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onToggle();
-        }
-      }}
-      data-selected={selected || undefined}
+      {...interactiveProps}
       className={cn(
         "ui-card w-full h-full rounded-[1.75rem] text-left cursor-pointer overflow-hidden transition-colors active:scale-[0.99] flex flex-col data-[selected]:border-primary data-[selected]:ring-2 data-[selected]:ring-primary",
         className,
       )}
-      style={style}
     >
       <div className="relative">
         <SafeImage
@@ -1931,17 +2034,7 @@ function SelectableItemCard({
           <p className="text-lg font-bold tabular-nums tracking-tight text-foreground">
             {formatBRL(priceCents)}
           </p>
-          <span
-            className={cn(
-              "inline-flex min-h-[32px] items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold transition-colors",
-              selected
-                ? "bg-primary text-primary-foreground"
-                : "border border-border text-foreground",
-            )}
-          >
-            {selected && <Check className="h-3 w-3" />}
-            {actionLabel}
-          </span>
+          {actionPill}
         </div>
         {description && (
           <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
