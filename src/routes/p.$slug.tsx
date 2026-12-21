@@ -1830,27 +1830,30 @@ function BookingPage() {
           <Modal
             onClose={() => setDetailService(null)}
             hideFooter
+            variant="sheet"
             ariaLabel={`Detalhes de ${displayName(detailService.name)}`}
-            contentClassName="max-w-sm rounded-[1.75rem] overflow-hidden p-0"
+            contentClassName="max-w-sm overflow-hidden p-0 pb-0 sm:p-0"
           >
-            <SafeImage
-              src={detailService.image_url}
-              alt={displayName(detailService.name)}
-              optimizedWidth={768}
-              imgClassName="w-full aspect-square object-cover"
-              placeholderClassName="w-full aspect-square grid place-items-center bg-secondary text-muted-foreground"
-              icon={Tag}
-            />
-            <div className="p-5 space-y-3">
-              <div className="flex items-start justify-between gap-3">
-                <h3 className="text-xl font-bold tracking-tight">{displayName(detailService.name)}</h3>
-                <button
-                  onClick={() => setDetailService(null)}
-                  className="min-h-[44px] min-w-[44px] grid place-items-center rounded-md hover:bg-muted shrink-0"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
+            <div className="relative">
+              <SafeImage
+                src={detailService.image_url}
+                alt={displayName(detailService.name)}
+                optimizedWidth={768}
+                imgClassName="w-full aspect-[16/10] object-cover sm:aspect-square"
+                placeholderClassName="w-full aspect-[16/10] grid place-items-center bg-secondary text-muted-foreground sm:aspect-square"
+                icon={Tag}
+              />
+              <button
+                type="button"
+                onClick={() => setDetailService(null)}
+                aria-label="Fechar detalhes"
+                className="absolute right-3 top-3 grid min-h-[44px] min-w-[44px] place-items-center rounded-full bg-background/95 text-foreground shadow-[var(--shadow-card)]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="space-y-3 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+              <h3 className="text-xl font-bold tracking-tight">{displayName(detailService.name)}</h3>
               <div className="flex items-center gap-4 text-sm">
                 <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                   <Clock className="h-4 w-4" /> {detailService.duration_minutes} minutos
@@ -2082,7 +2085,7 @@ function PlanCheckoutModal({
   });
 
   return (
-    <Modal onClose={onClose} hideFooter ariaLabel={`Assinar ${displayName(plan.name)}`}>
+    <Modal onClose={onClose} hideFooter variant="sheet" ariaLabel={`Assinar ${displayName(plan.name)}`}>
       <div className="space-y-4">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-foreground">Assinar {displayName(plan.name)}</h2>
