@@ -1,4 +1,12 @@
-import { useEffect, useId, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
 
 /**
  * Botão "?" discreto ao lado de um rótulo/opção.
@@ -7,7 +15,25 @@ import { useEffect, useId, useRef, useState } from "react";
  * no próprio "?" ou com Esc (devolvendo o foco ao botão).
  * Área de toque de 44px com o círculo visual pequeno, para não
  * poluir a tela nem dificultar o toque no celular.
+ *
+ * A explicação é renderizada em portal com posição fixa calculada
+ * a partir do botão e limitada à viewport (margem de 12px):
+ * nunca corta nas bordas em telas de 320/360px, abre para cima
+ * quando não há espaço embaixo e rola internamente se for alta.
+ * O portal também evita corte por cards/containers com overflow.
  */
+
+type PanelPos = {
+  left: number;
+  top: number;
+  width: number;
+  maxHeight: number;
+};
+
+const VIEWPORT_MARGIN = 12;
+const PANEL_MAX_WIDTH = 288; // w-72
+const PANEL_GAP = 6;
+
 export function HelpTip({
   label,
   purpose,
@@ -20,22 +46,85 @@ export function HelpTip({
   purpose: string;
   /** Como preencher/usar, em uma frase curta. */
   how: string;
-  /** Lado para o qual a explicação abre. Use "end" perto da borda direita. */
+  /** Lado preferido de abertura; a posição final sempre cabe na tela. */
   align?: "start" | "end";
 }) {
   const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<PanelPos | null>(null);
   const wrapRef = useRef<HTMLSpanElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLSpanElement>(null);
   const panelId = useId();
+
+  const close = useCallback(() => {
+    setOpen(false);
+    setPos(null);
+  }, []);
+
+  const position = useCallback(() => {
+    const button = buttonRef.current;
+    const panel = panelRef.current;
+    if (!button || !panel) return;
+    const rect = button.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const width = Math.min(PANEL_MAX_WIDTH, vw - VIEWPORT_MARGIN * 2);
+    const desiredLeft = align === "end" ? rect.right - width : rect.left;
+    const left = Math.min(
+      Math.max(desiredLeft, VIEWPORT_MARGIN),
+      Math.max(VIEWPORT_MARGIN, vw - width - VIEWPORT_MARGIN),
+    );
+    // Altura natural do conteúdo (sem o limite anterior).
+    panel.style.maxHeight = "none";
+    const naturalHeight = panel.offsetHeight;
+    const spaceBelow = vh - rect.bottom - PANEL_GAP - VIEWPORT_MARGIN;
+    const spaceAbove = rect.top - PANEL_GAP - VIEWPORT_MARGIN;
+    let top: number;
+    let maxHeight: number;
+    if (naturalHeight <= spaceBelow || spaceBelow >= spaceAbove) {
+      top = rect.bottom + PANEL_GAP;
+      maxHeight = Math.max(spaceBelow, 80);
+    } else {
+      maxHeight = Math.max(spaceAbove, 80);
+      top = Math.max(
+        VIEWPORT_MARGIN,
+        rect.top - PANEL_GAP - Math.min(naturalHeight, maxHeight),
+      );
+    }
+    setPos({ left, top, width, maxHeight });
+  }, [align]);
+
+  // Posiciona antes da pintura e acompanha rolagem/redimensionamento.
+  useLayoutEffect(() => {
+    if (!open) return;
+    position();
+    const onScroll = (e: Event) => {
+      // Rolagem dentro da própria explicação não reposiciona.
+      if (panelRef.current?.contains(e.target as Node)) return;
+      position();
+    };
+    window.addEventListener("resize", position);
+    window.addEventListener("scroll", onScroll, true);
+    return () => {
+      window.removeEventListener("resize", position);
+      window.removeEventListener("scroll", onScroll, true);
+    };
+  }, [open, position]);
 
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (e: PointerEvent) => {
-      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (
+        !wrapRef.current?.contains(target) &&
+        !panelRef.current?.contains(target)
+      ) {
+        close();
+      }
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setOpen(false);
+        close();
         buttonRef.current?.focus();
       }
     };
@@ -45,7 +134,7 @@ export function HelpTip({
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [open, close]);
 
   return (
     <span ref={wrapRef} className="relative inline-flex shrink-0 align-middle">
@@ -59,7 +148,8 @@ export function HelpTip({
           // Dentro de <label>, o clique não pode focar/ativar o campo.
           e.preventDefault();
           e.stopPropagation();
-          setOpen((v) => !v);
+          if (open) close();
+          else setOpen(true);
         }}
         className="group relative grid h-9 w-9 place-items-center rounded-full outline-none after:absolute after:-inset-1 after:rounded-full focus-visible:ring-2 focus-visible:ring-ring"
       >
@@ -74,32 +164,48 @@ export function HelpTip({
           ?
         </span>
       </button>
-      {open && (
-        <span
-          id={panelId}
-          role="note"
-          aria-label={`Ajuda: ${label}`}
-          className={`absolute top-full z-40 mt-1 block w-72 max-w-[calc(100vw-3rem)] animate-in rounded-2xl border border-border bg-card p-3.5 text-left shadow-[var(--shadow-card)] duration-150 fade-in-0 zoom-in-95 ${
-            align === "end" ? "right-0" : "left-0"
-          }`}
-        >
-          <span className="block text-sm font-bold tracking-tight text-foreground">
-            {label}
-          </span>
-          <span className="mt-1.5 block text-[13px] leading-relaxed text-muted-foreground">
-            <strong className="font-semibold text-foreground">
-              Para que serve:{" "}
-            </strong>
-            {purpose}
-          </span>
-          <span className="mt-1 block text-[13px] leading-relaxed text-muted-foreground">
-            <strong className="font-semibold text-foreground">
-              Como preencher:{" "}
-            </strong>
-            {how}
-          </span>
-        </span>
-      )}
+      {open &&
+        createPortal(
+          <span
+            ref={panelRef}
+            id={panelId}
+            role="note"
+            aria-label={`Ajuda: ${label}`}
+            style={
+              pos
+                ? {
+                    left: pos.left,
+                    top: pos.top,
+                    width: pos.width,
+                    maxHeight: pos.maxHeight,
+                  }
+                : {
+                    left: VIEWPORT_MARGIN,
+                    top: 0,
+                    width: `min(${PANEL_MAX_WIDTH}px, calc(100vw - ${VIEWPORT_MARGIN * 2}px))`,
+                    visibility: "hidden" as const,
+                  }
+            }
+            className="fixed z-50 block overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card p-3.5 text-left shadow-[var(--shadow-card)]"
+          >
+            <span className="block break-words text-sm font-bold tracking-tight text-foreground">
+              {label}
+            </span>
+            <span className="mt-1.5 block break-words text-[13px] leading-relaxed text-muted-foreground">
+              <strong className="font-semibold text-foreground">
+                Para que serve:{" "}
+              </strong>
+              {purpose}
+            </span>
+            <span className="mt-1 block break-words text-[13px] leading-relaxed text-muted-foreground">
+              <strong className="font-semibold text-foreground">
+                Como preencher:{" "}
+              </strong>
+              {how}
+            </span>
+          </span>,
+          document.body,
+        )}
     </span>
   );
 }
