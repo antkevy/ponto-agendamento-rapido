@@ -1064,20 +1064,20 @@ function BookingPage() {
                   Escolha o serviço, o horário e pronto: seu agendamento fica agendado em poucos
                   cliques, com toda praticidade e segurança.
                 </p>
-                <div className="mt-7 block w-full sm:w-fit">
+                <div className="mt-8 block w-full sm:w-fit">
                   <UIButton
                     size="lg"
-                    className="w-full sm:w-auto"
+                    className="min-h-[64px] w-full justify-center px-8 text-lg font-bold sm:min-h-[72px] sm:w-auto sm:px-12 sm:text-xl"
                     icon={CalendarCheck2}
                     onClick={() => goToCatalog()}
                     onPointerEnter={() => setCatalogIntent(true)}
                     onPointerDown={() => setCatalogIntent(true)}
                     onFocus={() => setCatalogIntent(true)}
                   >
-                    Agendar agora <ArrowRight className="h-5 w-5" />
+                    Agendar agora <ArrowRight className="h-6 w-6 shrink-0" />
                   </UIButton>
                 </div>
-                <p className="relative mt-5 flex text-xs sm:text-sm text-muted-foreground items-center gap-2">
+                <p className="relative mt-6 flex text-xs sm:text-sm text-muted-foreground items-center gap-2">
                   <ShieldCheck className="h-4 w-4 ui-icon-color" /> Ambiente seguro e atendimento de
                   qualidade
                 </p>

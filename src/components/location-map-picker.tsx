@@ -93,7 +93,7 @@ type ParsedAddress = {
 };
 
 type SearchAttempt = {
-  precision: "house" | "street" | "neighborhood";
+  precision: "house" | "street" | "neighborhood" | "city";
   params: Record<string, string>;
 };
 
@@ -115,6 +115,9 @@ type SearchCandidate = {
   precisionLabel: string;
   score: number;
   confident: boolean;
+  /* Centro da cidade/bairro: serve para aproximar o mapa, nunca para
+     marcar o pin sozinho (o dono clica na rua exata). */
+  centerOnly?: boolean;
 };
 
 function normalizeText(value: string | undefined | null): string {
@@ -138,11 +141,18 @@ function extractState(value: string): { text: string; state: string } {
   const match = value.match(
     new RegExp(`(?:^|[\\s,\\/-])(${UF_CODES.join("|")})(?=$|[\\s,.-])`, "i"),
   );
-  if (!match) return { text: value, state: "" };
-  return {
-    text: cleanPart(value.replace(match[0], " ")),
-    state: match[1].toUpperCase(),
-  };
+  if (match) {
+    return {
+      text: cleanPart(value.replace(match[0], " ")),
+      state: match[1].toUpperCase(),
+    };
+  }
+  /* Estado por extenso ("Brejo Santo, Ceará") também conta. */
+  const normalized = normalizeText(value);
+  for (const [code, name] of Object.entries(UF_NAMES)) {
+    if (normalized === normalizeText(name)) return { text: "", state: code };
+  }
+  return { text: value, state: "" };
 }
 
 function parseAddress(
@@ -206,7 +216,10 @@ function parseAddress(
   let city = profileCityName;
   if (localityParts.length >= 2) {
     neighborhood = localityParts[0];
-    if (!city) city = localityParts[localityParts.length - 1];
+    /* A cidade escrita no endereço vence a do perfil: o perfil pode ter
+       cidade antiga/errada (ex.: cadastro feito em outra cidade) e isso
+       fazia a busca ignorar a cidade que o dono acabou de digitar. */
+    city = localityParts[localityParts.length - 1];
   } else if (localityParts.length === 1) {
     if (normalizeText(localityParts[0]) !== normalizeText(city)) {
       neighborhood = localityParts[0];
@@ -266,10 +279,31 @@ function buildSearchAttempts(parsed: ParsedAddress): SearchAttempt[] {
     q: withBrazil([parsed.street, parsed.neighborhood, locality]),
   });
   add("street", { q: withBrazil([parsed.street, locality]) });
+  /* Endereço sem "Rua" na frente ("Antônio Gerônimo da Silva, 78"):
+     a consulta estruturada pode não casar; tenta com o prefixo. */
+  if (
+    !/^(rua|r\.|avenida|av\.|travessa|alameda|estrada|rodovia|praça|praca)\b/i.test(
+      parsed.street,
+    )
+  ) {
+    add("street", {
+      q: withBrazil([`Rua ${parsed.street}`, parsed.neighborhood, locality]),
+    });
+  }
+  /* Rua sozinha no Brasil: descobre a rua mesmo se a cidade do cadastro
+     estiver errada. Resultado vira candidato para confirmar, nunca pin
+     automático sem casar cidade/bairro. */
+  add("street", { q: withBrazil([parsed.street, parsed.neighborhood]) });
+  add("street", { q: withBrazil([parsed.street]) });
   if (parsed.neighborhood) {
     add("neighborhood", {
       q: withBrazil([parsed.neighborhood, locality]),
     });
+  }
+  /* Último recurso: centro da cidade, para o mapa pelo menos abrir na
+     cidade certa e o dono clicar na rua. Não marca pin. */
+  if (parsed.city) {
+    add("city", { q: withBrazil([parsed.city, parsed.state]) });
   }
   return attempts;
 }
@@ -373,9 +407,27 @@ function scoreCandidate(
         ? 20
         : -10;
   }
-  score += precision === "house" ? 10 : precision === "neighborhood" ? -25 : 0;
+  score +=
+    precision === "house"
+      ? 10
+      : precision === "neighborhood"
+        ? -25
+        : precision === "city"
+          ? -40
+          : 0;
+
+  const isCityResult = ["city", "town", "village", "municipality"].includes(
+    result.type ?? "",
+  );
+  const centerOnly = Boolean(
+    precision === "city" ||
+    (isCityResult && !road) ||
+    (precision === "neighborhood" && !road && neighborhoodMatch),
+  );
+  if (centerOnly && cityMatch) score += 60;
 
   const confident = Boolean(
+    !centerOnly &&
     houseExact &&
     (roadExact || roadOverlap >= 0.6) &&
     (cityMatch ||
@@ -387,9 +439,11 @@ function scoreCandidate(
     ? "Número encontrado"
     : roadExact || roadOverlap >= 0.6
       ? "Rua encontrada"
-      : neighborhoodMatch
-        ? "Bairro encontrado"
-        : "Confira o local";
+      : centerOnly && cityMatch
+        ? "Cidade encontrada — clique na rua"
+        : neighborhoodMatch
+          ? "Bairro encontrado"
+          : "Confira o local";
 
   return {
     key: String(
@@ -401,6 +455,7 @@ function scoreCandidate(
     precisionLabel,
     score,
     confident,
+    centerOnly,
   };
 }
 
@@ -522,6 +577,15 @@ export function LocationMapPicker({
   function chooseCandidate(candidate: SearchCandidate) {
     setCandidates([]);
     setCenter(candidate.point);
+    if (candidate.centerOnly) {
+      /* Só aproxima da cidade/bairro: pin continua como estava e o dono
+         clica na rua exata. */
+      setZoom(15);
+      setStatus(
+        "Mapa aproximado da cidade. Arraste até a rua do negócio e clique no local exato para marcar o pin.",
+      );
+      return;
+    }
     setZoom(17);
     emit(candidate.point);
     setStatus(
@@ -603,15 +667,40 @@ export function LocationMapPicker({
           );
           return;
         }
+        /* Rua forte na cidade certa já basta para mostrar/centralizar:
+           não precisa gastar as demais variações (1s cada). */
+        if (
+          top &&
+          !top.centerOnly &&
+          top.score >= 110 &&
+          (ranked.length === 1 || margin >= 20)
+        ) {
+          break;
+        }
       }
 
-      const ranked = [...foundByKey.values()]
+      /* Mesma rua em vários segmentos vira um candidato só. */
+      const deduped = new Map<string, SearchCandidate>();
+      for (const candidate of foundByKey.values()) {
+        const nearKey = `${candidate.point.lat.toFixed(3)},${candidate.point.lng.toFixed(3)}`;
+        const previous = deduped.get(nearKey);
+        if (!previous || candidate.score > previous.score) {
+          deduped.set(nearKey, candidate);
+        }
+      }
+      const ranked = [...deduped.values()]
         .sort((a, b) => b.score - a.score)
         .slice(0, 5);
       if (ranked.length) {
         setCandidates(ranked);
+        /* Centraliza no melhor resultado para a cidade/rua aparecer no
+           mapa, sem marcar pin nem mexer num pin já definido. */
+        setCenter(ranked[0].point);
+        setZoom(ranked[0].centerOnly ? 14 : 16);
         setStatus(
-          "Encontrei possibilidades, mas nenhuma confiável o bastante para marcar sozinha. Escolha o resultado certo abaixo — o pin atual não foi alterado.",
+          ranked[0].centerOnly
+            ? "A rua não foi encontrada no mapa, mas aproximei da cidade. Arraste até a rua do negócio e clique no local exato — ou escolha um resultado abaixo."
+            : "Encontrei possibilidades, mas nenhuma confiável o bastante para marcar sozinha. O mapa já está no melhor resultado: escolha o certo abaixo — o pin atual não foi alterado.",
         );
         return;
       }
