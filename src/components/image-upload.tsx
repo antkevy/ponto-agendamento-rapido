@@ -104,7 +104,7 @@ export function ImageUpload({
               type="button"
               onClick={() => void handleRemove()}
               aria-label="Remover imagem"
-              className="absolute -top-1.5 -right-1.5 grid h-8 w-8 place-items-center rounded-full border border-border bg-background/95 text-destructive shadow-sm transition-colors hover:bg-destructive hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring after:absolute after:-inset-1.5 after:content-['']"
+              className="absolute -top-1.5 -right-1.5 grid !h-8 !max-h-8 !min-h-8 !w-8 !max-w-8 !min-w-8 shrink-0 place-items-center rounded-full border border-border bg-card p-0 text-muted-foreground shadow-sm transition-colors hover:border-destructive/40 hover:bg-card hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <X className="h-3.5 w-3.5" />
             </button>
