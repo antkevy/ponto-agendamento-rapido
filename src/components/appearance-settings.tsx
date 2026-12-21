@@ -15,6 +15,7 @@ import {
 } from "@/lib/appearance";
 import { UIButton, UICard, UICardHeader } from "@/components/ui-kit";
 import { supabase } from "@/integrations/supabase/client";
+import { HelpLabel, HelpTip } from "@/components/help-tip";
 import { db } from "@/lib/db-tables";
 
 function notifyChange() {
@@ -64,7 +65,12 @@ function AppearancePreview({
   return (
     <div>
       <div className="flex items-baseline gap-2 mb-3">
-        <span className="text-sm font-semibold">Pré-visualização</span>
+        <HelpLabel
+          label="Pré-visualização"
+          className="text-sm font-semibold"
+          purpose="mostra como sua página pública fica para o cliente com a cor escolhida."
+          how="troque a cor ou o tema e confira botões, preços e seleções aqui antes de divulgar o link."
+        />
         <span className="text-xs text-muted-foreground">
           como fica na página de agendamento
         </span>
@@ -304,14 +310,22 @@ export function AppearanceSettings({
         icon={Palette}
         title="Aparência — Cor da Marca"
         action={
-          <UIButton
-            variant="ghost"
-            onClick={reset}
-            icon={RotateCcw}
-            className="!min-h-[44px] !px-3 text-xs"
-          >
-            Restaurar
-          </UIButton>
+          <span className="inline-flex items-center gap-0.5">
+            <HelpTip
+              label="Restaurar cores"
+              align="end"
+              purpose="volta a página pública para as cores padrão do Agendaí."
+              how="toque em Restaurar. A cor da marca escolhida é apagada nos temas claro e escuro."
+            />
+            <UIButton
+              variant="ghost"
+              onClick={reset}
+              icon={RotateCcw}
+              className="!min-h-[44px] !px-3 text-xs"
+            >
+              Restaurar
+            </UIButton>
+          </span>
         }
       />
 
@@ -321,6 +335,13 @@ export function AppearanceSettings({
         Branco.
       </p>
 
+      <p className="mb-1.5">
+        <HelpLabel
+          label="Tema claro ou escuro"
+          purpose="alterna só a prévia entre fundo branco e fundo preto, como o cliente pode ver a página."
+          how="toque em Tema claro ou Tema escuro e confira se a cor continua legível nos dois."
+        />
+      </p>
       <div className="mb-6 flex w-fit max-w-full items-center gap-0.5 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:gap-1">
         {(["light", "dark"] as const).map((m) => (
           <button
@@ -343,7 +364,12 @@ export function AppearanceSettings({
 
         <div>
           <div className="flex items-baseline gap-2 mb-3">
-            <span className="text-sm font-semibold">Cores predefinidas</span>
+            <HelpLabel
+              label="Cores predefinidas"
+              className="text-sm font-semibold"
+              purpose="define a cor da sua marca em botões, preços, ícones e seleções da página pública."
+              how="toque em uma cor: ela é aplicada e salva na hora, nos temas claro e escuro. O painel continua Preto & Branco."
+            />
             <span className="text-xs text-muted-foreground">
               escolha uma e ela é aplicada na hora
             </span>

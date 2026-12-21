@@ -15,6 +15,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { formatBRL } from "@/lib/booking";
 import { cn } from "@/lib/utils";
+import { HelpLabel } from "@/components/help-tip";
 
 const TYPE_OPTIONS: Array<{ value: DepositType; label: string }> = [
   { value: "percent", label: "Porcentagem" },
@@ -113,7 +114,13 @@ export function DepositSettings() {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="inline-flex items-center gap-2 font-bold">
-            <Wallet className="h-4 w-4 ui-icon-color" /> Sinal via Pix
+            <Wallet className="h-4 w-4 ui-icon-color" />
+            <HelpLabel
+              label="Sinal via Pix"
+              className="font-bold"
+              purpose="cobra parte do valor no agendamento para reduzir faltas; o horário só confirma depois do pagamento."
+              how="ligue a chave, escolha como calcular, informe o valor e toque em Salvar sinal. Precisa da conta Stripe conectada."
+            />
           </p>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
             Cobre um sinal no agendamento para reduzir faltas. O cliente paga pelo Stripe (Pix)
@@ -138,7 +145,14 @@ export function DepositSettings() {
       {config.enabled && !disabled && (
         <>
           <div>
-            <p className="mb-1.5 text-sm font-semibold">Como calcular o sinal</p>
+            <p className="mb-1.5">
+              <HelpLabel
+                label="Como calcular o sinal"
+                className="text-sm font-semibold"
+                purpose="define quanto do preço do atendimento o cliente paga adiantado."
+                how="Porcentagem cobra uma parte do preço, Valor fixo cobra sempre o mesmo valor e Valor total cobra o atendimento inteiro."
+              />
+            </p>
             <div className="flex w-fit max-w-full flex-wrap items-center gap-0.5 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:gap-1">
               {TYPE_OPTIONS.map((option) => (
                 <button
@@ -162,8 +176,21 @@ export function DepositSettings() {
 
           {config.type !== "full" && (
             <label className="block">
-              <span className="mb-1.5 block text-sm font-semibold">
-                {config.type === "percent" ? "Porcentagem (%)" : "Valor fixo (R$)"}
+              <span className="mb-1.5 block">
+                <HelpLabel
+                  label={config.type === "percent" ? "Porcentagem (%)" : "Valor fixo (R$)"}
+                  className="text-sm font-semibold"
+                  purpose={
+                    config.type === "percent"
+                      ? "parte do preço do atendimento cobrada como sinal."
+                      : "valor igual de sinal para qualquer atendimento."
+                  }
+                  how={
+                    config.type === "percent"
+                      ? "digite um número de 1 a 100, ex.: 30 cobra 30% do preço."
+                      : "digite o valor em reais, ex.: 20,00 cobra R$ 20,00 de sinal."
+                  }
+                />
               </span>
               <input
                 value={valueText}
@@ -176,8 +203,13 @@ export function DepositSettings() {
           )}
 
           <label className="block">
-            <span className="mb-1.5 block text-sm font-semibold">
-              Cancelamento com devolução (horas antes)
+            <span className="mb-1.5 block">
+              <HelpLabel
+                label="Cancelamento com devolução (horas antes)"
+                className="text-sm font-semibold"
+                purpose="prazo mínimo para o cliente cancelar e receber o sinal de volta."
+                how="digite as horas de antecedência, ex.: 24 devolve o sinal se cancelar até 1 dia antes. Use 0 para devolver até a hora do atendimento."
+              />
             </span>
             <input
               type="number"

@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { CreditCard, ExternalLink, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { getStripeConnectStatus, startStripeOnboarding } from "@/lib/stripe-api";
+import { HelpLabel, HelpTip } from "@/components/help-tip";
 
 /** Configuração da conta Connect do estabelecimento (direct charges). */
 export function StripeConnectSettings() {
@@ -25,7 +26,14 @@ export function StripeConnectSettings() {
     <div className="card-elevated space-y-5 p-5 sm:p-6">
       <div className="flex items-center gap-2">
         <CreditCard className="h-5 w-5 ui-icon-color" />
-        <h3 className="text-lg font-bold tracking-tight">Stripe Connect</h3>
+        <h3 className="text-lg font-bold tracking-tight">
+          <HelpLabel
+            label="Stripe Connect"
+            className="text-lg font-bold tracking-tight"
+            purpose="conecta sua conta para receber planos e sinal via Pix direto nela, sem comissão do Agendaí sobre as vendas."
+            how="toque em Conectar com Stripe e complete o cadastro na página segura da Stripe com seus dados e conta bancária."
+          />
+        </h3>
       </div>
       <p className="text-xs text-muted-foreground -mt-3">
         Seus clientes assinam planos diretamente com seu estabelecimento. A Agendaí não cobra
@@ -88,7 +96,12 @@ export function StripeConnectSettings() {
           </div>
 
           <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            Taxa do Agendaí por fatura
+            <HelpLabel
+              label="Taxa do Agendaí por fatura"
+              className="text-sm text-muted-foreground"
+              purpose="valor que o Agendaí descontaria de cada fatura de assinatura paga pelo cliente."
+              how="não precisa preencher: é somente leitura e hoje está em R$ 0,00. As taxas da Stripe são cobradas à parte, na sua conta."
+            />
             <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold tabular-nums text-foreground">
               {((data.applicationFeeAmount ?? 0) / 100).toLocaleString("pt-BR", {
                 style: "currency",

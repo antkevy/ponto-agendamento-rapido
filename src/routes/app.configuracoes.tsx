@@ -12,6 +12,7 @@ import { slugify } from "@/lib/booking";
 import { PhoneInput } from "@/components/phone-input";
 import { isValidPhoneBR, onlyDigits } from "@/lib/phone";
 import { ImageUpload } from "@/components/image-upload";
+import { HelpLabel, HelpTip } from "@/components/help-tip";
 import { Check, CopyCheck, ExternalLink } from "lucide-react";
 import { AppearanceSettings } from "@/components/appearance-settings";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -462,10 +463,22 @@ function Page() {
                     value={form.logo_url}
                     onChange={(v) => setForm({ ...form, logo_url: v })}
                     label="Logo do negócio"
+                    help={{
+                      purpose:
+                        "identifica seu negócio no topo da página pública e passa confiança ao cliente.",
+                      how: "toque em Selecionar imagem e envie uma foto quadrada (PNG, JPG ou WEBP, até 3 MB), ou cole a URL da imagem na aba URL.",
+                    }}
                     shape="circle"
                     folder="logos"
                   />
-                  <F label="Nome do negócio">
+                  <F
+                    label="Nome do negócio"
+                    help={{
+                      purpose:
+                        "é o nome que o cliente vê na página pública e nas mensagens.",
+                      how: "escreva o nome como ele é conhecido, ex.: Barbearia do João.",
+                    }}
+                  >
                     <input
                       required
                       value={form.business_name}
@@ -476,7 +489,14 @@ function Page() {
                       className={cls}
                     />
                   </F>
-                  <F label="Descrição">
+                  <F
+                    label="Descrição"
+                    help={{
+                      purpose:
+                        "apresenta seu negócio na página pública e ajuda o cliente a decidir agendar.",
+                      how: "escreva 1 ou 2 frases curtas sobre o que você faz e seu diferencial. É opcional.",
+                    }}
+                  >
                     <textarea
                       rows={3}
                       value={form.description}
@@ -506,6 +526,11 @@ function Page() {
                   </div>
                   <F
                     label="Endereço da página"
+                    help={{
+                      purpose:
+                        "é o link que você divulga para os clientes agendarem online.",
+                      how: "use letras minúsculas, números e hífen, sem espaços nem acentos, ex.: barbearia-do-joao. Se mudar, o link antigo para de funcionar.",
+                    }}
                     hint={`agendai.com.br/p/${form.slug || "seu-negocio"}`}
                   >
                     <input
@@ -534,7 +559,14 @@ function Page() {
                   >
                     Localização & contato
                   </h4>
-                  <F label="Endereço físico">
+                  <F
+                    label="Endereço físico"
+                    help={{
+                      purpose:
+                        "mostra onde fica seu negócio na página pública e ajuda na busca do mapa abaixo.",
+                      how: "escreva rua, número, bairro, cidade - UF, ex.: Rua A, 78 - Centro, Brejo Santo - CE. É opcional se marcar o pin.",
+                    }}
+                  >
                     <input
                       value={form.address}
                       onChange={(e) =>
@@ -545,8 +577,12 @@ function Page() {
                     />
                   </F>
                   <div>
-                    <p className="mb-1.5 text-sm font-medium">
-                      Local exato no mapa
+                    <p className="mb-1.5">
+                      <HelpLabel
+                        label="Local exato no mapa"
+                        purpose="marca o ponto exato do negócio; o cliente toca e abre a rota no mapa."
+                        how="busque o endereço ou toque no mapa para colocar o pin e arraste para ajustar. Depois salve as alterações."
+                      />
                     </p>
                     <LocationMapPicker
                       value={
@@ -565,7 +601,14 @@ function Page() {
                       }
                     />
                   </div>
-                  <F label="Telefone de contato">
+                  <F
+                    label="Telefone de contato"
+                    help={{
+                      purpose:
+                        "é o número que o cliente usa para ligar ou chamar no WhatsApp pela página pública.",
+                      how: "digite o WhatsApp do negócio com DDD, ex.: (85) 99999-9999.",
+                    }}
+                  >
                     <PhoneInput
                       value={form.phone}
                       onChange={(v) => setForm({ ...form, phone: v })}
@@ -593,7 +636,12 @@ function Page() {
             <TabsContent value="mensagens" className={tabContentCls}>
               <div className="card-elevated space-y-5 p-5 sm:p-6">
                 <h3 className="text-lg font-bold tracking-tight">
-                  Mensagens do WhatsApp
+                  <HelpLabel
+                    label="Mensagens do WhatsApp"
+                    className="text-lg font-bold tracking-tight"
+                    purpose="são os textos enviados ao cliente quando um agendamento é confirmado ou cancelado."
+                    how="escreva o texto e use as variáveis entre chaves: elas são trocadas pelos dados reais de cada agendamento. Se deixar vazio, vale o texto padrão."
+                  />
                 </h3>
                 <p className="text-xs text-muted-foreground -mt-3">
                   Use{" "}
@@ -622,7 +670,14 @@ function Page() {
                   </code>{" "}
                   para personalizar.
                 </p>
-                <F label="Agendado">
+                <F
+                  label="Agendado"
+                  help={{
+                    purpose:
+                      "mensagem enviada ao cliente quando o agendamento é confirmado.",
+                    how: "escreva como você falaria no WhatsApp e use {nome}, {data}, {horario}, {servico} e {valor} onde quiser os dados do agendamento.",
+                  }}
+                >
                   <textarea
                     rows={4}
                     value={form.msg_confirmed}
@@ -635,7 +690,14 @@ function Page() {
                     }
                   />
                 </F>
-                <F label="Cancelado">
+                <F
+                  label="Cancelado"
+                  help={{
+                    purpose:
+                      "mensagem enviada ao cliente quando um agendamento é cancelado.",
+                    how: "escreva um texto curto e educado, convidando a remarcar. Pode usar {nome} e {negocio}.",
+                  }}
+                >
                   <textarea
                     rows={4}
                     value={form.msg_cancelled}
@@ -761,15 +823,22 @@ const cls =
 function F({
   label,
   hint,
+  help,
   children,
 }: {
   label: string;
   hint?: string;
+  help?: { purpose: string; how: string };
   children: React.ReactNode;
 }) {
   return (
     <label className="block">
-      <span className="text-sm font-medium">{label}</span>
+      <span className="inline-flex max-w-full items-center gap-0.5">
+        <span className="text-sm font-medium">{label}</span>
+        {help && (
+          <HelpTip label={label} purpose={help.purpose} how={help.how} />
+        )}
+      </span>
       {children}
       {hint && (
         <span className="mt-1 block break-all font-mono text-xs text-muted-foreground">

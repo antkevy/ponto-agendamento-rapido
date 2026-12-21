@@ -2,8 +2,13 @@ import { useRef, useState } from "react";
 import { Upload, Link as LinkIcon, X, ImageIcon, RotateCw } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { IMAGE_ACCEPT, imageFileProblem, prepareImageForUpload } from "@/lib/image-file";
+import {
+  IMAGE_ACCEPT,
+  imageFileProblem,
+  prepareImageForUpload,
+} from "@/lib/image-file";
 import { optimizedImageUrl } from "@/lib/image";
+import { HelpTip } from "@/components/help-tip";
 
 const TEN_YEARS = 60 * 60 * 24 * 365 * 10;
 
@@ -11,12 +16,14 @@ export function ImageUpload({
   value,
   onChange,
   label = "Imagem",
+  help,
   shape = "square",
   folder = "misc",
 }: {
   value: string;
   onChange: (url: string) => void;
   label?: string;
+  help?: { purpose: string; how: string };
   shape?: "square" | "circle";
   folder?: string;
 }) {
@@ -90,7 +97,12 @@ export function ImageUpload({
 
   return (
     <div className="space-y-2">
-      <span className="text-sm font-medium block">{label}</span>
+      <span className="inline-flex max-w-full items-center gap-0.5">
+        <span className="text-sm font-medium">{label}</span>
+        {help && (
+          <HelpTip label={label} purpose={help.purpose} how={help.how} />
+        )}
+      </span>
       <div className="flex items-start gap-3 pt-3">
         {preview ? (
           <div className="relative shrink-0">
@@ -144,7 +156,9 @@ export function ImageUpload({
                 ref={fileRef}
                 type="file"
                 accept={IMAGE_ACCEPT}
-                onChange={(e) => e.target.files?.[0] && void handleFile(e.target.files[0])}
+                onChange={(e) =>
+                  e.target.files?.[0] && void handleFile(e.target.files[0])
+                }
                 className="hidden"
               />
               <button
@@ -167,12 +181,16 @@ export function ImageUpload({
                 )}
               </button>
               {failedFile && !uploading && (
-                <p role="alert" className="text-xs text-destructive mt-1 break-all">
+                <p
+                  role="alert"
+                  className="text-xs text-destructive mt-1 break-all"
+                >
                   Falhou ao enviar {failedFile.name}. Tente novamente.
                 </p>
               )}
               <p className="text-xs text-muted-foreground mt-1">
-                PNG, JPG ou WEBP — até 3 MB. A imagem é otimizada automaticamente ao enviar.
+                PNG, JPG ou WEBP — até 3 MB. A imagem é otimizada
+                automaticamente ao enviar.
               </p>
             </div>
           ) : (

@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useUserRole, ROLE_LABEL } from "@/hooks/use-user-role";
 import { TeamRoles } from "@/components/team-roles";
+import { HelpLabel } from "@/components/help-tip";
 import {
   isStrongPassword,
   passwordScore,
@@ -60,12 +61,18 @@ export function SecuritySettings() {
   };
 
   const [enrolling, setEnrolling] = useState(false);
-  const [pending, setPending] = useState<{ id: string; uri: string; secret: string } | null>(null);
+  const [pending, setPending] = useState<{
+    id: string;
+    uri: string;
+    secret: string;
+  } | null>(null);
   const [mfaCode, setMfaCode] = useState("");
 
   const enable = useMutation({
     mutationFn: async () => {
-      const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp" });
+      const { data, error } = await supabase.auth.mfa.enroll({
+        factorType: "totp",
+      });
       if (error) throw error;
       setPending({ id: data.id, uri: data.totp.uri, secret: data.totp.secret });
     },
@@ -85,7 +92,9 @@ export function SecuritySettings() {
         code: mfaCode.trim(),
       });
       if (error) throw error;
-      const { error: flagError } = await supabase.rpc("set_mfa_enabled", { p_enabled: true });
+      const { error: flagError } = await supabase.rpc("set_mfa_enabled", {
+        p_enabled: true,
+      });
       if (flagError) throw flagError;
     },
     onSuccess: () => {
@@ -104,7 +113,9 @@ export function SecuritySettings() {
         const { error } = await supabase.auth.mfa.unenroll({ factorId: f.id });
         if (error) throw error;
       }
-      const { error: flagError } = await supabase.rpc("set_mfa_enabled", { p_enabled: false });
+      const { error: flagError } = await supabase.rpc("set_mfa_enabled", {
+        p_enabled: false,
+      });
       if (flagError) throw flagError;
     },
     onSuccess: () => {
@@ -157,7 +168,14 @@ export function SecuritySettings() {
             <UserCog className="h-5 w-5" />
           </span>
           <div>
-            <h3 className="text-lg font-bold tracking-tight">Seu papel</h3>
+            <h3 className="text-lg font-bold tracking-tight">
+              <HelpLabel
+                label="Seu papel"
+                className="text-lg font-bold tracking-tight"
+                purpose="define o que você pode ver e editar no painel; administrador gerencia equipe e segurança."
+                how="não é preenchido aqui: o papel da equipe é alterado pelo administrador no bloco de papéis abaixo."
+              />
+            </h3>
             <p className="text-xs text-muted-foreground">
               Controla o que você pode editar dentro do painel.
             </p>
@@ -186,7 +204,14 @@ export function SecuritySettings() {
             <ShieldCheck className="h-5 w-5" />
           </span>
           <div>
-            <h3 className="text-lg font-bold tracking-tight">Autenticação em dois fatores (2FA)</h3>
+            <h3 className="text-lg font-bold tracking-tight">
+              <HelpLabel
+                label="Autenticação em dois fatores (2FA)"
+                className="text-lg font-bold tracking-tight"
+                purpose="pede um código do celular além da senha ao entrar, protegendo sua conta se a senha vazar."
+                how="toque em Ativar 2FA, escaneie o QR code com Google Authenticator ou Authy e digite o código de 6 dígitos para confirmar."
+              />
+            </h3>
             <p className="text-xs text-muted-foreground">
               Código de 6 dígitos de um app autenticador (Google Authenticator, Authy...).
             </p>
@@ -267,7 +292,14 @@ export function SecuritySettings() {
             <KeyRound className="h-5 w-5" />
           </span>
           <div>
-            <h3 className="text-lg font-bold tracking-tight">Trocar senha</h3>
+            <h3 className="text-lg font-bold tracking-tight">
+              <HelpLabel
+                label="Trocar senha"
+                className="text-lg font-bold tracking-tight"
+                purpose="troca a senha de acesso ao painel."
+                how="informe a senha atual, crie uma nova com letras, números e símbolos (mín. 8 caracteres), repita igual e toque em Atualizar senha."
+              />
+            </h3>
             <p className="text-xs text-muted-foreground">
               Use uma senha única e forte. Troque apenas se houver suspeita de comprometimento.
               {changedDays !== null && ` Última troca há ${changedDays} dia(s).`}
@@ -276,33 +308,60 @@ export function SecuritySettings() {
         </div>
 
         <div className="grid gap-4">
-          <input
-            aria-label="Senha atual"
-            type="password"
-            autoComplete="current-password"
-            placeholder="Senha atual"
-            value={pw.current}
-            onChange={(e) => setPw({ ...pw, current: e.target.value })}
-            className="min-h-[44px] w-full min-w-0 rounded-2xl border border-border bg-background px-4 py-2.5 text-base outline-none sm:text-sm transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
-          />
-          <input
-            aria-label="Nova senha"
-            type="password"
-            autoComplete="new-password"
-            placeholder="Nova senha"
-            value={pw.next}
-            onChange={(e) => setPw({ ...pw, next: e.target.value })}
-            className="min-h-[44px] w-full min-w-0 rounded-2xl border border-border bg-background px-4 py-2.5 text-base outline-none sm:text-sm transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
-          />
-          <input
-            aria-label="Confirmar nova senha"
-            type="password"
-            autoComplete="new-password"
-            placeholder="Confirmar nova senha"
-            value={pw.confirm}
-            onChange={(e) => setPw({ ...pw, confirm: e.target.value })}
-            className="min-h-[44px] w-full min-w-0 rounded-2xl border border-border bg-background px-4 py-2.5 text-base outline-none sm:text-sm transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
-          />
+          <div>
+            <p className="mb-1.5">
+              <HelpLabel
+                label="Senha atual"
+                purpose="confirma que é você quem está trocando a senha."
+                how="digite a senha que você usa hoje para entrar."
+              />
+            </p>
+            <input
+              aria-label="Senha atual"
+              type="password"
+              autoComplete="current-password"
+              placeholder="Senha atual"
+              value={pw.current}
+              onChange={(e) => setPw({ ...pw, current: e.target.value })}
+              className="min-h-[44px] w-full min-w-0 rounded-2xl border border-border bg-background px-4 py-2.5 text-base outline-none sm:text-sm transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          </div>
+          <div>
+            <p className="mb-1.5">
+              <HelpLabel
+                label="Nova senha"
+                purpose="será sua nova senha de acesso ao painel."
+                how="use letras, números e símbolos, com pelo menos 8 caracteres, sem repetir senhas de outros sites."
+              />
+            </p>
+            <input
+              aria-label="Nova senha"
+              type="password"
+              autoComplete="new-password"
+              placeholder="Nova senha"
+              value={pw.next}
+              onChange={(e) => setPw({ ...pw, next: e.target.value })}
+              className="min-h-[44px] w-full min-w-0 rounded-2xl border border-border bg-background px-4 py-2.5 text-base outline-none sm:text-sm transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          </div>
+          <div>
+            <p className="mb-1.5">
+              <HelpLabel
+                label="Confirmar nova senha"
+                purpose="evita erro de digitação na nova senha."
+                how="digite a nova senha de novo, exatamente igual."
+              />
+            </p>
+            <input
+              aria-label="Confirmar nova senha"
+              type="password"
+              autoComplete="new-password"
+              placeholder="Confirmar nova senha"
+              value={pw.confirm}
+              onChange={(e) => setPw({ ...pw, confirm: e.target.value })}
+              className="min-h-[44px] w-full min-w-0 rounded-2xl border border-border bg-background px-4 py-2.5 text-base outline-none sm:text-sm transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          </div>
           {nextLabel && (
             <p
               className={`text-xs font-medium ${
