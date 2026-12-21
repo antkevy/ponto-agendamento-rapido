@@ -200,7 +200,7 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
         />
       ) : view === "list" ? (
         <div className="grid gap-3">
-          {visible.map((e) => (
+          {visible.map((e, i) => (
             <div
               key={e.id}
               className={cn(
@@ -214,9 +214,9 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
                   <img
                     src={optimizedImageUrl(e.photo_url, 128) ?? e.photo_url}
                     alt=""
-                    loading="lazy"
+                    loading={i < 8 ? "eager" : "lazy"}
                     decoding="async"
-                    className="h-12 w-12 shrink-0 rounded-full border border-border object-cover"
+                    className="h-12 w-12 shrink-0 rounded-full border border-border bg-muted object-cover"
                   />
                 ) : (
                   <InitialBadge name={e.name} className="h-12 w-12 rounded-full" />
@@ -280,7 +280,7 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
-          {visible.map((e) => (
+          {visible.map((e, i) => (
             <div
               key={e.id}
               className={cn(
@@ -293,9 +293,9 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
                 <img
                   src={optimizedImageUrl(e.photo_url, 160) ?? e.photo_url}
                   alt=""
-                  loading="lazy"
+                  loading={i < 8 ? "eager" : "lazy"}
                   decoding="async"
-                  className="h-16 w-16 rounded-full border border-border object-cover sm:h-20 sm:w-20"
+                  className="h-16 w-16 rounded-full border border-border bg-muted object-cover sm:h-20 sm:w-20"
                 />
               ) : (
                 <InitialBadge
@@ -416,9 +416,9 @@ function EmployeeEditor({ employee, onClose }: { employee: Employee; onClose: ()
           <img
             src={optimizedImageUrl(employee.photo_url, 128) ?? employee.photo_url}
             alt=""
-            loading="lazy"
+            loading="eager"
             decoding="async"
-            className="h-12 w-12 shrink-0 rounded-full border border-border object-cover"
+            className="h-12 w-12 shrink-0 rounded-full border border-border bg-muted object-cover"
           />
         ) : (
           <InitialBadge name={employee.name} className="h-12 w-12 rounded-full" />

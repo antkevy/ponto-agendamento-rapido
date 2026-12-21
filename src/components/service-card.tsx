@@ -63,7 +63,7 @@ export function ServiceCard({
             alt={imageAlt ?? title}
             loading="lazy"
             decoding="async"
-            className="w-full aspect-video object-cover transition-transform duration-500 group-hover:scale-105"
+            className="w-full aspect-video bg-muted object-cover transition-transform duration-500 group-hover:scale-105"
           />
         </div>
       ) : (

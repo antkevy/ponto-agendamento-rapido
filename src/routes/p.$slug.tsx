@@ -13,7 +13,7 @@ import {
   type Appearance,
   type ProfessionalTheme,
 } from "@/lib/appearance";
-import { optimizedImageUrl } from "@/lib/image";
+import { optimizedImageUrl, preloadImages } from "@/lib/image";
 import {
   computeSlots,
   formatBRL,
@@ -330,6 +330,7 @@ function SafeImage({
   fetchPriority?: "high" | "low" | "auto";
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const usable = typeof src === "string" && src.trim() !== "" && failedSrc !== src;
   if (!usable) {
     return (
@@ -345,8 +346,14 @@ function SafeImage({
       loading={loading}
       decoding="async"
       fetchPriority={fetchPriority}
+      ref={(node) => {
+        if (node?.complete && node.naturalWidth > 0) setLoadedSrc(src);
+      }}
+      onLoad={() => setLoadedSrc(src)}
       onError={() => setFailedSrc(src)}
-      className={imgClassName}
+      className={`${imgClassName} bg-muted transition-opacity duration-300 ${
+        loadedSrc === src ? "opacity-100" : "opacity-0"
+      }`}
     />
   );
 }
@@ -400,6 +407,19 @@ function BookingPage() {
   // (link/QR) não compete com 6 consultas que ela nem exibe.
   const [catalogIntent, setCatalogIntent] = useState(false);
   const catalogEnabled = catalogIntent || step !== "landing";
+  // Depois que a landing pintou, aquece o catálogo em idle: sem isto, o
+  // clique em "Agendar" esperava consultas + download das imagens (delay
+  // percebido). Não compete com a abertura: só roda ocioso/até 2,5s.
+  useEffect(() => {
+    if (catalogIntent) return;
+    const warm = () => setCatalogIntent(true);
+    const idle = window.requestIdleCallback?.(warm, { timeout: 2500 });
+    const timer = idle === undefined ? window.setTimeout(warm, 1800) : undefined;
+    return () => {
+      if (idle !== undefined) window.cancelIdleCallback?.(idle);
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [catalogIntent]);
   const [selectedServices, setSelectedServices] = useState<Service[]>([]);
   const [selectedProducts, setSelectedProducts] = useState<Produto[]>([]);
   const [selectedPlan, setSelectedPlan] = useState<Plano | null>(null);
@@ -729,6 +749,15 @@ function BookingPage() {
       };
     },
   });
+
+  useEffect(() => {
+    preloadImages([
+      ...(services ?? []).map((item) => item.image_url),
+      ...(planos ?? []).map((item) => item.image_url),
+      ...(produtos ?? []).map((item) => item.image_url),
+      ...(employeesData?.employees ?? []).map((item) => item.photo_url),
+    ]);
+  }, [services, planos, produtos, employeesData]);
 
   const eligibleEmployees = useMemo(() => {
     if (!employeesData || selectedServices.length === 0) return [] as Employee[];
@@ -1352,6 +1381,7 @@ function BookingPage() {
                                   src={s.image_url}
                                   alt={displayName(s.name)}
                                   optimizedWidth={128}
+                                  loading={i < 4 ? "eager" : "lazy"}
                                   imgClassName="h-16 w-16 rounded-2xl object-cover aspect-square border border-border"
                                   placeholderClassName="ui-icon-bubble h-16 w-16 grid place-items-center rounded-2xl"
                                   icon={Tag}
@@ -1420,6 +1450,7 @@ function BookingPage() {
                                 src={s.image_url}
                                 alt={displayName(s.name)}
                                 optimizedWidth={512}
+                                loading={i < 4 ? "eager" : "lazy"}
                                 imgClassName="w-full aspect-[4/3] object-cover"
                                 placeholderClassName="w-full aspect-[4/3] grid place-items-center bg-secondary text-muted-foreground"
                                 icon={Tag}
@@ -1661,7 +1692,7 @@ function BookingPage() {
               />
             ) : (
               <ul className="grid gap-3 sm:grid-cols-2">
-                {eligibleEmployees.map((emp) => (
+                {eligibleEmployees.map((emp, i) => (
                   <li key={emp.id}>
                     <button
                       onClick={() => {
@@ -1674,6 +1705,7 @@ function BookingPage() {
                         src={emp.photo_url}
                         alt={`Foto de ${emp.name}`}
                         optimizedWidth={128}
+                        loading={i < 4 ? "eager" : "lazy"}
                         imgClassName="h-12 w-12 rounded-full object-cover border border-border shrink-0"
                         placeholderClassName="h-12 w-12 rounded-full grid place-items-center bg-primary text-base font-bold text-primary-foreground shrink-0"
                         placeholderText={emp.name.charAt(0).toUpperCase()}

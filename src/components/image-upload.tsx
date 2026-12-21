@@ -2,7 +2,8 @@ import { useRef, useState } from "react";
 import { Upload, Link as LinkIcon, X, ImageIcon, RotateCw } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { IMAGE_ACCEPT, imageFileProblem } from "@/lib/image-file";
+import { IMAGE_ACCEPT, imageFileProblem, prepareImageForUpload } from "@/lib/image-file";
+import { optimizedImageUrl } from "@/lib/image";
 
 const TEN_YEARS = 60 * 60 * 24 * 365 * 10;
 
@@ -51,13 +52,19 @@ export function ImageUpload({
       const { data: sess } = await supabase.auth.getSession();
       const uid = sess.session?.user.id;
       if (!uid) throw new Error("Faça login novamente.");
-      const ext = (file.name.split(".").pop() || "png").toLowerCase();
+      const prepared = await prepareImageForUpload(
+        file,
+        folder === "employees" || folder === "logo" ? 512 : 800,
+      );
+      const ext = (prepared.name.split(".").pop() || "png").toLowerCase();
       const path = `${uid}/${folder}/${crypto.randomUUID()}.${ext}`;
-      const { error: upErr } = await supabase.storage.from("brand-assets").upload(path, file, {
-        cacheControl: "31536000",
-        upsert: false,
-        contentType: file.type,
-      });
+      const { error: upErr } = await supabase.storage
+        .from("brand-assets")
+        .upload(path, prepared, {
+          cacheControl: "31536000",
+          upsert: false,
+          contentType: prepared.type,
+        });
       if (upErr) throw upErr;
       uploadedPathRef.current = path;
       const { data: signed, error: signErr } = await supabase.storage
@@ -87,14 +94,19 @@ export function ImageUpload({
       <div className="flex items-start gap-3 pt-3">
         {preview ? (
           <div className="relative shrink-0">
-            <img src={preview} alt="" className={previewCls} />
+            <img
+              src={optimizedImageUrl(preview, 256) ?? preview}
+              alt=""
+              decoding="async"
+              className={`${previewCls} bg-muted`}
+            />
             <button
               type="button"
               onClick={() => void handleRemove()}
               aria-label="Remover imagem"
-              className="absolute -top-3 -right-3 h-11 w-11 rounded-full bg-destructive text-white grid place-items-center shadow"
+              className="absolute -top-1.5 -right-1.5 grid h-8 w-8 place-items-center rounded-full border border-border bg-background/95 text-destructive shadow-sm transition-colors hover:bg-destructive hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring after:absolute after:-inset-1.5 after:content-['']"
             >
-              <X className="h-4 w-4" />
+              <X className="h-3.5 w-3.5" />
             </button>
           </div>
         ) : (
@@ -160,7 +172,7 @@ export function ImageUpload({
                 </p>
               )}
               <p className="text-xs text-muted-foreground mt-1">
-                PNG, JPG ou WEBP — até 3 MB. Recomendado: 600×600.
+                PNG, JPG ou WEBP — até 3 MB. A imagem é otimizada automaticamente ao enviar.
               </p>
             </div>
           ) : (

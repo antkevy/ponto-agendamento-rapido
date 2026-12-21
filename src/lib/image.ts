@@ -54,3 +54,19 @@ export function storagePathFromUrl(url: string | null | undefined, bucket = "bra
   }
   return path;
 }
+
+const preloaded = new Set<string>();
+
+/** Aquece o cache do navegador com as imagens que serão exibidas em seguida. */
+export function preloadImages(urls: Array<string | null | undefined>, limit = 12) {
+  if (typeof window === "undefined") return;
+  for (const raw of urls) {
+    if (preloaded.size >= limit) break;
+    const url = optimizedImageUrl(raw, 512);
+    if (!url || preloaded.has(url)) continue;
+    preloaded.add(url);
+    const img = new Image();
+    img.decoding = "async";
+    img.src = url;
+  }
+}

@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { isMissingSchemaError, preparedRpc, untypedFrom } from "@/lib/untyped-db";
 import { planDraftSchema, type PlanBenefitDraft } from "@/lib/subscription-model";
 import { optimizedImageUrl, storagePathFromUrl } from "@/lib/image";
-import { imageFileProblem } from "@/lib/image-file";
+import { imageFileProblem, prepareImageForUpload } from "@/lib/image-file";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/draft";
 import { cn } from "@/lib/utils";
 import { ViewToggle } from "@/components/view-toggle";
@@ -218,13 +218,15 @@ function ServicosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
       if (image) {
         const problem = imageFileProblem(image);
         if (problem) throw new Error(problem);
-        const ext = image.name.split(".").pop();
+        const prepared = await prepareImageForUpload(image, 800);
+        const ext = prepared.name.split(".").pop();
         const path = `${pro.user_id}/services/${serviceId}.${ext}`;
         const { error: uploadError } = await supabase.storage
           .from("brand-assets")
-          .upload(path, image, {
+          .upload(path, prepared, {
             upsert: true,
-            contentType: image.type || `image/${ext === "jpg" ? "jpeg" : ext}`,
+            cacheControl: "31536000",
+            contentType: prepared.type || `image/${ext === "jpg" ? "jpeg" : ext}`,
           });
         if (uploadError) throw uploadError;
         const { data: signed, error: signErr } = await supabase.storage
@@ -335,8 +337,9 @@ function ServicosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
         <CatalogNoResults search={search} onClear={() => setSearch("")} />
       ) : view === "list" ? (
         <div className="grid gap-3">
-          {visible.map((s) => (
+          {visible.map((s, i) => (
             <CatalogRow
+              eager={i < 6}
               key={s.id}
               item={s}
               readOnly={readOnly}
@@ -349,8 +352,9 @@ function ServicosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
-          {visible.map((s) => (
+          {visible.map((s, i) => (
             <CatalogCard
+              eager={i < 6}
               key={s.id}
               item={s}
               readOnly={readOnly}
@@ -453,13 +457,15 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
       if (image) {
         const problem = imageFileProblem(image);
         if (problem) throw new Error(problem);
-        const ext = image.name.split(".").pop();
+        const prepared = await prepareImageForUpload(image, 800);
+        const ext = prepared.name.split(".").pop();
         const path = `${pro.user_id}/planos/${planoId}.${ext}`;
         const { error: uploadError } = await supabase.storage
           .from("brand-assets")
-          .upload(path, image, {
+          .upload(path, prepared, {
             upsert: true,
-            contentType: image.type || `image/${ext === "jpg" ? "jpeg" : ext}`,
+            cacheControl: "31536000",
+            contentType: prepared.type || `image/${ext === "jpg" ? "jpeg" : ext}`,
           });
         if (uploadError) throw uploadError;
         const { data: signed, error: signErr } = await supabase.storage
@@ -635,8 +641,9 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
         <CatalogNoResults search={search} onClear={() => setSearch("")} />
       ) : view === "list" ? (
         <div className="grid gap-3">
-          {visiblePlans.map((p) => (
+          {visiblePlans.map((p, i) => (
             <CatalogRow
+              eager={i < 6}
               key={p.id}
               item={p}
               readOnly={planReadOnly}
@@ -649,8 +656,9 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
-          {visiblePlans.map((p) => (
+          {visiblePlans.map((p, i) => (
             <CatalogCard
+              eager={i < 6}
               key={p.id}
               item={p}
               readOnly={planReadOnly}
@@ -709,13 +717,15 @@ function ProdutosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
       if (image) {
         const problem = imageFileProblem(image);
         if (problem) throw new Error(problem);
-        const ext = image.name.split(".").pop();
+        const prepared = await prepareImageForUpload(image, 800);
+        const ext = prepared.name.split(".").pop();
         const path = `${pro.user_id}/produtos/${produtoId}.${ext}`;
         const { error: uploadError } = await supabase.storage
           .from("brand-assets")
-          .upload(path, image, {
+          .upload(path, prepared, {
             upsert: true,
-            contentType: image.type || `image/${ext === "jpg" ? "jpeg" : ext}`,
+            cacheControl: "31536000",
+            contentType: prepared.type || `image/${ext === "jpg" ? "jpeg" : ext}`,
           });
         if (uploadError) throw uploadError;
         const { data: signed, error: signErr } = await supabase.storage
@@ -823,8 +833,9 @@ function ProdutosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
         <CatalogNoResults search={search} onClear={() => setSearch("")} />
       ) : view === "list" ? (
         <div className="grid gap-3">
-          {visible.map((p) => (
+          {visible.map((p, i) => (
             <CatalogRow
+              eager={i < 6}
               key={p.id}
               item={p}
               readOnly={readOnly}
@@ -837,8 +848,9 @@ function ProdutosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
-          {visible.map((p) => (
+          {visible.map((p, i) => (
             <CatalogCard
+              eager={i < 6}
               key={p.id}
               item={p}
               readOnly={readOnly}
@@ -1025,11 +1037,13 @@ function CatalogRow({
   onEdit,
   onDelete,
   readOnly,
+  eager = false,
 }: {
   item: CatalogItem;
   onEdit: () => void;
   onDelete: () => void;
   readOnly?: boolean;
+  eager?: boolean;
 }) {
   return (
     <div className={cn(surfaceCls, "p-3 sm:p-4", !item.is_active && "opacity-70")}>
@@ -1038,9 +1052,9 @@ function CatalogRow({
           <img
             src={optimizedImageUrl(item.image_url, 128) ?? item.image_url}
             alt={item.name}
-            loading="lazy"
+            loading={eager ? "eager" : "lazy"}
             decoding="async"
-            className="aspect-square h-14 w-14 shrink-0 rounded-2xl border border-border object-cover"
+            className="aspect-square h-14 w-14 shrink-0 rounded-2xl border border-border bg-muted object-cover"
           />
         ) : (
           <InitialBadge
@@ -1096,11 +1110,13 @@ function CatalogCard({
   onEdit,
   onDelete,
   readOnly,
+  eager = false,
 }: {
   item: CatalogItem;
   onEdit: () => void;
   onDelete: () => void;
   readOnly?: boolean;
+  eager?: boolean;
 }) {
   return (
     <div
@@ -1111,9 +1127,9 @@ function CatalogCard({
           <img
             src={optimizedImageUrl(item.image_url, 800) ?? item.image_url}
             alt={item.name}
-            loading="lazy"
+            loading={eager ? "eager" : "lazy"}
             decoding="async"
-            className="aspect-[4/3] w-full object-cover"
+            className="aspect-[4/3] w-full bg-muted object-cover"
           />
         ) : (
           <InitialBadge
@@ -1242,7 +1258,7 @@ function ServiceForm({
         <span className="text-sm font-medium">Foto (opcional)</span>
         {preview ? (
           <div className="relative mt-1.5 h-36 w-full overflow-hidden rounded-3xl border border-border">
-            <img src={preview} alt="Preview" className="w-full h-full object-cover" />
+            <img src={preview} alt="Preview" decoding="async" className="w-full h-full bg-muted object-cover" />
             <button
               type="button"
               onClick={clearImage}
@@ -1441,7 +1457,7 @@ function PlanoForm({
         <span className="text-sm font-medium">Imagem (opcional)</span>
         {preview ? (
           <div className="relative mt-1.5 h-36 w-full overflow-hidden rounded-3xl border border-border">
-            <img src={preview} alt="Preview" className="w-full h-full object-cover" />
+            <img src={preview} alt="Preview" decoding="async" className="w-full h-full bg-muted object-cover" />
             <button
               type="button"
               onClick={clearImage}
@@ -1650,7 +1666,7 @@ function ProdutoForm({
         <span className="text-sm font-medium">Foto (opcional)</span>
         {preview ? (
           <div className="relative mt-1.5 h-36 w-full overflow-hidden rounded-3xl border border-border">
-            <img src={preview} alt="Preview" className="w-full h-full object-cover" />
+            <img src={preview} alt="Preview" decoding="async" className="w-full h-full bg-muted object-cover" />
             <button
               type="button"
               onClick={clearImage}
