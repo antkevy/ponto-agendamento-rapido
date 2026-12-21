@@ -827,19 +827,19 @@ function BookingPage() {
                 <span className="text-muted-foreground truncate">{displaySlogan(pro.description)}</span>
               </p>
             )}
-            {pro.address && (
+            {(pro.address || (pro.lat != null && pro.lng != null)) && (
               <a
                 href={
-                  pro.lat && pro.lng
+                  pro.lat != null && pro.lng != null
                     ? `https://www.google.com/maps?q=${pro.lat},${pro.lng}`
-                    : `https://www.google.com/maps/search/${encodeURIComponent(pro.address)}`
+                    : `https://www.google.com/maps/search/${encodeURIComponent(pro.address ?? "")}`
                 }
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-xs text-muted-foreground mt-0.5 inline-flex items-center gap-1 hover:text-accent transition-colors max-w-full"
               >
                 <MapPin className="h-3 w-3 shrink-0" />
-                <span className="truncate">{pro.address}</span>
+                <span className="truncate">{pro.address || "Ver localização"}</span>
               </a>
             )}
           </div>

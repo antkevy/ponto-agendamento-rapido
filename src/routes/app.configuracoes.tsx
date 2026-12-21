@@ -19,6 +19,10 @@ import { SecuritySettings } from "@/components/security-settings";
 import { StripeConnectSettings } from "@/components/stripe-connect-settings";
 import { DepositSettings } from "@/components/deposit-settings";
 import { DepositHelp } from "@/components/deposit-help";
+import {
+  LocationMapPicker,
+  type LatLng,
+} from "@/components/location-map-picker";
 import type { ProfessionalTheme } from "@/lib/appearance";
 
 /* Abas visíveis, numa fileira só. Localização & Contato fundiu no Perfil
@@ -53,6 +57,8 @@ type FormValues = {
   slug: string;
   description: string;
   address: string;
+  lat: number | null;
+  lng: number | null;
   phone: string;
   logo_url: string;
   msg_confirmed: string;
@@ -63,6 +69,8 @@ const FORM_KEYS = [
   "slug",
   "description",
   "address",
+  "lat",
+  "lng",
   "phone",
   "logo_url",
   "msg_confirmed",
@@ -103,6 +111,8 @@ function Page() {
     slug: "",
     description: "",
     address: "",
+    lat: null,
+    lng: null,
     phone: "",
     logo_url: "",
     msg_confirmed: "",
@@ -134,6 +144,8 @@ function Page() {
       slug: pro.slug,
       description: pro.description ?? "",
       address: pro.address ?? "",
+      lat: pro.lat ?? null,
+      lng: pro.lng ?? null,
       phone: onlyDigits(pro.phone ?? ""),
       logo_url: pro.logo_url ?? "",
       msg_confirmed: pro.msg_confirmed ?? "",
@@ -220,6 +232,8 @@ function Page() {
           slug,
           description: snapshot.description || null,
           address: snapshot.address || null,
+          lat: snapshot.lat,
+          lng: snapshot.lng,
           phone: snapshot.phone || null,
           logo_url: snapshot.logo_url || null,
           msg_confirmed: snapshot.msg_confirmed.trim() || null,
@@ -287,7 +301,7 @@ function Page() {
   const completeness = [
     { label: "logo", done: form.logo_url.trim() !== "" },
     { label: "descrição", done: form.description.trim() !== "" },
-    { label: "endereço", done: form.address.trim() !== "" },
+    { label: "endereço", done: form.address.trim() !== "" || form.lat != null },
     { label: "telefone", done: isValidPhoneBR(form.phone) },
   ];
   const completenessDone = completeness.filter((item) => item.done).length;
@@ -530,6 +544,26 @@ function Page() {
                       className={cls}
                     />
                   </F>
+                  <div>
+                    <p className="mb-1.5 text-sm font-medium">
+                      Local exato no mapa
+                    </p>
+                    <LocationMapPicker
+                      value={
+                        form.lat != null && form.lng != null
+                          ? { lat: form.lat, lng: form.lng }
+                          : null
+                      }
+                      address={form.address}
+                      onChange={(next: LatLng | null) =>
+                        setForm((current) => ({
+                          ...current,
+                          lat: next?.lat ?? null,
+                          lng: next?.lng ?? null,
+                        }))
+                      }
+                    />
+                  </div>
                   <F label="Telefone de contato">
                     <PhoneInput
                       value={form.phone}
