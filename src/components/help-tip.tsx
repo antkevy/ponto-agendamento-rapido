@@ -13,9 +13,12 @@ import { createPortal } from "react-dom";
  * Toque/clique (ou Enter/Espaço) abre uma explicação curta:
  * para que serve + como preencher/usar. Fecha com toque fora,
  * no próprio "?" ou com Esc (devolvendo o foco ao botão).
- * Área de toque contida no próprio botão (32px, sem pseudo-elemento
+ * Área de toque contida no próprio círculo (32px, sem pseudo-elemento
  * expandido): clicar ao lado, no rótulo ou no campo vizinho nunca
- * aciona a ajuda.
+ * aciona a ajuda. NÃO é um <button>: dentro de um <label>, o botão
+ * viraria o controle rotulado e qualquer toque no label inteiro
+ * (inclusive longe, no canto) abriria a ajuda. Como span com
+ * role="button", o label volta a apontar para o campo.
  *
  * A explicação é renderizada em portal com posição fixa calculada
  * a partir do botão e limitada à viewport (margem de 12px):
@@ -53,7 +56,7 @@ export function HelpTip({
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<PanelPos | null>(null);
   const wrapRef = useRef<HTMLSpanElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
+  const buttonRef = useRef<HTMLSpanElement>(null);
   const panelRef = useRef<HTMLSpanElement>(null);
   const panelId = useId();
 
@@ -155,14 +158,15 @@ export function HelpTip({
       ref={wrapRef}
       className="pointer-events-none relative inline-flex shrink-0 align-middle"
     >
-      <button
+      <span
         ref={buttonRef}
-        type="button"
+        role="button"
+        tabIndex={0}
         aria-label={`Ajuda: ${label}`}
         aria-expanded={open}
         aria-controls={panelId}
         onPointerDown={(e) => {
-          // Só o círculo/botão recebe o toque; não vaza para o
+          // Só o círculo recebe o toque; não vaza para o
           // <label> nem para controles vizinhos.
           e.stopPropagation();
         }}
@@ -173,7 +177,15 @@ export function HelpTip({
           if (open) close();
           else setOpen(true);
         }}
-        className="group pointer-events-auto relative z-0 grid h-8 w-8 shrink-0 touch-manipulation place-items-center rounded-full p-0 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            e.stopPropagation();
+            if (open) close();
+            else setOpen(true);
+          }
+        }}
+        className="group pointer-events-auto relative z-0 grid h-8 w-8 shrink-0 cursor-pointer touch-manipulation select-none place-items-center rounded-full p-0 outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span
           aria-hidden
@@ -185,7 +197,7 @@ export function HelpTip({
         >
           ?
         </span>
-      </button>
+      </span>
       {open &&
         createPortal(
           <span
