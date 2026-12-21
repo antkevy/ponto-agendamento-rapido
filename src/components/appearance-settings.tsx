@@ -100,8 +100,8 @@ function AppearancePreview({
 
       {/* Moldura de celular: deixa claro que isto é a página do cliente,
           não um card do painel. */}
-      <div className="mx-auto w-full max-w-[320px]">
-        <div className="overflow-hidden rounded-[2.4rem] border-[10px] border-neutral-950 bg-neutral-950 shadow-2xl dark:border-neutral-800">
+      <div className="mx-auto w-full max-w-[360px]">
+        <div className="overflow-hidden rounded-[2.4rem] border-8 border-neutral-950 bg-neutral-950 shadow-2xl dark:border-neutral-800">
           <div
             className="relative"
             style={{
@@ -130,14 +130,14 @@ function AppearancePreview({
                   {initial}
                 </div>
                 <div className="min-w-0">
-                  <p className="truncate text-base font-black leading-tight">
+                  <p className="break-words text-base font-black leading-tight">
                     {name}
                   </p>
-                  <p className="mt-1 flex items-center gap-1 text-xs font-medium opacity-90">
+                  <p className="mt-1 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-xs font-medium opacity-90">
                     <Star className="h-3.5 w-3.5 fill-current" /> 4,9 · Aberto
                     agora
                   </p>
-                  <p className="mt-0.5 flex items-center gap-1 truncate text-xs opacity-80">
+                  <p className="mt-0.5 flex items-start gap-1 text-xs leading-snug opacity-80">
                     <MapPin className="h-3.5 w-3.5 shrink-0" /> Agende online em
                     1 minuto
                   </p>
@@ -149,17 +149,17 @@ function AppearancePreview({
               <p className="mt-1 text-sm opacity-90">
                 Escolha o serviço, o dia e confirme.
               </p>
-              <span className="mt-3 inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary-foreground px-4 text-sm font-black text-primary shadow-md">
+              <span className="mt-3 inline-flex min-h-[44px] w-fit max-w-full items-center gap-1.5 whitespace-nowrap rounded-full bg-primary-foreground px-5 text-sm font-black text-primary shadow-md">
                 <CalendarCheck className="h-4 w-4" /> Agendar agora
               </span>
-              <div className="mt-4 flex items-center gap-2 text-[11px] font-bold">
-                <span className="rounded-full bg-primary-foreground px-2 py-1 text-primary">
+              <div className="mt-4 grid grid-cols-3 gap-1.5 text-center text-[11px] font-bold">
+                <span className="whitespace-nowrap rounded-full bg-primary-foreground px-1 py-1.5 text-primary">
                   1 Serviço
                 </span>
-                <span className="rounded-full bg-primary-foreground/25 px-2 py-1">
+                <span className="whitespace-nowrap rounded-full bg-primary-foreground/25 px-1 py-1.5">
                   2 Horário
                 </span>
-                <span className="rounded-full bg-primary-foreground/25 px-2 py-1">
+                <span className="whitespace-nowrap rounded-full bg-primary-foreground/25 px-1 py-1.5">
                   3 Confirmar
                 </span>
               </div>
@@ -170,14 +170,14 @@ function AppearancePreview({
               style={{ color: "var(--foreground)" }}
             >
               {/* Entradas rápidas */}
-              <div className="grid grid-cols-3 gap-2 text-center text-[11px] font-bold">
+              <div className="grid grid-cols-3 gap-2 text-center text-xs font-bold">
                 {["Serviços", "Planos", "Equipe"].map((item, i) => (
                   <span
                     key={item}
                     className={
                       i === 0
-                        ? "rounded-2xl bg-primary px-2 py-2.5 text-primary-foreground"
-                        : "rounded-2xl px-2 py-2.5"
+                        ? "whitespace-nowrap rounded-2xl bg-primary px-1 py-2.5 text-primary-foreground"
+                        : "whitespace-nowrap rounded-2xl px-1 py-2.5"
                     }
                     style={
                       i === 0 ? undefined : { background: "var(--hover-color)" }
@@ -222,10 +222,10 @@ function AppearancePreview({
                         {service.name.charAt(0)}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-bold">
+                        <span className="block break-words text-sm font-bold leading-snug">
                           {service.name}
                         </span>
-                        <span className="flex items-center gap-1 text-xs text-[var(--muted-foreground)]">
+                        <span className="mt-0.5 flex items-center gap-1 whitespace-nowrap text-xs text-[var(--muted-foreground)]">
                           <Clock className="h-3 w-3" /> {service.detail}
                         </span>
                       </span>
@@ -284,7 +284,7 @@ function AppearancePreview({
               }}
             >
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-xs font-bold">
+                <span className="block break-words text-xs font-bold leading-snug">
                   Corte degradê · 10:30
                 </span>
                 <span className="text-sm font-black">R$ 45</span>
@@ -444,8 +444,8 @@ export function AppearanceSettings({
         ))}
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
-        <div className="lg:sticky lg:top-6">
+      <div className="grid min-w-0 gap-8">
+        <div className="min-w-0">
           <AppearancePreview
             colors={colors}
             mode={mode}
@@ -461,7 +461,7 @@ export function AppearanceSettings({
               escolha uma e ela é aplicada na hora
             </span>
           </div>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {COLOR_PRESETS.map((p) => {
               const selected = activePreset?.name === p.name;
               return (
