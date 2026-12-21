@@ -275,6 +275,103 @@ type Produto = {
 
 type Step = "landing" | "service" | "employee" | "when" | "form" | "done";
 
+/**
+ * Correções apenas de exibição (os dados cadastrados não são alterados):
+ * grafia conhecida de serviço e pontuação do slogan da vitrine.
+ */
+function displayName(name: string): string {
+  return name.replace(/sombrancelhas?/gi, (match) => {
+    const fixed = match.toLowerCase().endsWith("s") ? "sobrancelhas" : "sobrancelha";
+    if (match === match.toUpperCase()) return fixed.toUpperCase();
+    return match.charAt(0) === match.charAt(0).toUpperCase()
+      ? fixed.charAt(0).toUpperCase() + fixed.slice(1)
+      : fixed;
+  });
+}
+
+function displaySlogan(text: string): string {
+  const cleaned = text
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/\s+([,.!?;:])/g, "$1")
+    .replace(/([.!?])\1+/g, "$1");
+  if (!cleaned) return cleaned;
+  const capitalized = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+  return /[.!?…]$/.test(capitalized) ? capitalized : `${capitalized}.`;
+}
+
+/**
+ * Imagem com placeholder: foto ausente, vazia ou que falha ao carregar
+ * (URL inválida/quebrada) mostra o placeholder no mesmo tamanho, sem
+ * alterar o dado cadastrado. Foto cadastrada errada continua sendo
+ * responsabilidade do cadastro — aqui nada é inventado/substituído.
+ */
+function SafeImage({
+  src,
+  alt,
+  optimizedWidth,
+  imgClassName,
+  placeholderClassName,
+  placeholderStyle,
+  placeholderText,
+  icon: Icon,
+  loading = "lazy",
+  fetchPriority,
+}: {
+  src?: string | null;
+  alt: string;
+  optimizedWidth: number;
+  imgClassName: string;
+  placeholderClassName: string;
+  placeholderStyle?: React.CSSProperties;
+  placeholderText?: string;
+  icon?: LucideIcon;
+  loading?: "lazy" | "eager";
+  fetchPriority?: "high" | "low" | "auto";
+}) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const usable = typeof src === "string" && src.trim() !== "" && failedSrc !== src;
+  if (!usable) {
+    return (
+      <span className={placeholderClassName} style={placeholderStyle} role="img" aria-label={alt}>
+        {placeholderText ?? (Icon ? <Icon className="h-6 w-6" /> : null)}
+      </span>
+    );
+  }
+  return (
+    <img
+      src={optimizedImageUrl(src, optimizedWidth) ?? src}
+      alt={alt}
+      loading={loading}
+      decoding="async"
+      fetchPriority={fetchPriority}
+      onError={() => setFailedSrc(src)}
+      className={imgClassName}
+    />
+  );
+}
+
+type ContactFieldErrors = { name?: string; phone?: string; email?: string };
+
+/** Validação única de nome/WhatsApp/e-mail, com mensagem por campo. */
+function validateContactFields(contact: {
+  name: string;
+  phone: string;
+  email: string;
+}): ContactFieldErrors {
+  const errors: ContactFieldErrors = {};
+  if (!contact.name.trim()) errors.name = "Informe seu nome.";
+  if (!isValidPhoneBR(contact.phone))
+    errors.phone = "Informe um WhatsApp válido no formato (XX) XXXXX-XXXX.";
+  if (contact.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact.email.trim()))
+    errors.email = "Informe um e-mail válido ou deixe em branco.";
+  return errors;
+}
+
+function firstContactError(errors: ContactFieldErrors): string | null {
+  return errors.name ?? errors.phone ?? errors.email ?? null;
+}
+
 function subscriptionBenefitKey(item: SubscriptionBenefit): string {
   return `${item.subscriptionId}:${item.serviceId}`;
 }
@@ -695,22 +792,17 @@ function BookingPage() {
         style={{ backgroundColor: "var(--header-color)" }}
       >
         <div className="max-w-4xl mx-auto px-4 py-3 flex items-center gap-3">
-          {pro.logo_url ? (
-            <img
-              src={optimizedImageUrl(pro.logo_url, 192) ?? pro.logo_url}
-              alt={`Logo de ${pro.business_name}`}
-              decoding="async"
-              fetchPriority="high"
-              className="h-11 w-11 sm:h-12 sm:w-12 rounded-2xl object-cover border border-border shrink-0"
-            />
-          ) : (
-            <div
-              className="h-11 w-11 sm:h-12 sm:w-12 rounded-2xl grid place-items-center text-lg font-bold text-brand-foreground shrink-0"
-              style={{ backgroundColor: "var(--brand)" }}
-            >
-              {pro.business_name.charAt(0).toUpperCase()}
-            </div>
-          )}
+          <SafeImage
+            src={pro.logo_url}
+            alt={`Logo de ${pro.business_name}`}
+            optimizedWidth={192}
+            loading="eager"
+            fetchPriority="high"
+            imgClassName="h-11 w-11 sm:h-12 sm:w-12 rounded-2xl object-cover border border-border shrink-0"
+            placeholderClassName="h-11 w-11 sm:h-12 sm:w-12 rounded-2xl grid place-items-center text-lg font-bold text-brand-foreground shrink-0"
+            placeholderStyle={{ backgroundColor: "var(--brand)" }}
+            placeholderText={pro.business_name.charAt(0).toUpperCase()}
+          />
           <div className="min-w-0 flex-1">
             <h1 className="text-base sm:text-xl font-bold tracking-tight text-foreground truncate leading-tight">
               {pro.business_name}
@@ -718,7 +810,7 @@ function BookingPage() {
             {pro.description && (
               <p className="text-xs sm:text-sm mt-0.5 line-clamp-1 flex items-center gap-1.5">
                 <BadgeCheck className="h-3.5 w-3.5 shrink-0 ui-icon-color" />
-                <span className="text-muted-foreground truncate">{pro.description}</span>
+                <span className="text-muted-foreground truncate">{displaySlogan(pro.description)}</span>
               </p>
             )}
             {pro.address && (
@@ -760,7 +852,13 @@ function BookingPage() {
       </header>
 
       <main
-        className={`max-w-4xl mx-auto px-4 ${step === "landing" ? "py-6 sm:py-8" : "py-5 sm:py-8"}`}
+        className={`max-w-4xl mx-auto px-4 ${step === "landing" ? "pt-6 sm:pt-8" : "pt-5 sm:pt-8"} ${
+          step === "service" || step === "form"
+            ? // Espaço para a barra fixa (sticky) de resumo/confirmação e para o
+              // botão flutuante do WhatsApp não cobrirem cards nem o formulário.
+              "pb-[calc(9rem+env(safe-area-inset-bottom))]"
+            : "pb-[calc(6rem+env(safe-area-inset-bottom))]"
+        }`}
       >
         {returnNotice && (
           <div
@@ -1125,7 +1223,7 @@ function BookingPage() {
                           >
                             <span className="flex items-center justify-between gap-2">
                               <span className="text-sm font-semibold truncate">
-                                {benefit.serviceName}
+                                {displayName(benefit.serviceName)}
                               </span>
                               <span className="text-xs font-bold tabular-nums shrink-0">
                                 {exhausted
@@ -1146,7 +1244,7 @@ function BookingPage() {
                   {selectedBenefit && (
                     <UINotice icon={Check} title="Benefício selecionado">
                       Você usará 1 utilização do plano <strong>{selectedBenefit.planName}</strong>{" "}
-                      para <strong>{selectedBenefit.serviceName}</strong>, sem cobrar o serviço
+                      para <strong>{displayName(selectedBenefit.serviceName)}</strong>, sem cobrar o serviço
                       novamente.
                     </UINotice>
                   )}
@@ -1230,25 +1328,20 @@ function BookingPage() {
                             type="button"
                             onClick={() => toggleService(s)}
                             aria-pressed={selected}
-                            aria-label={`${selected ? "Remover" : "Adicionar"} ${s.name}`}
+                            aria-label={`${selected ? "Remover" : "Adicionar"} ${displayName(s.name)}`}
                             data-selected={selected || undefined}
                             className="ui-card w-full rounded-[1.75rem] text-left cursor-pointer p-4 pb-12 transition-colors active:scale-[0.99] data-[selected]:border-primary data-[selected]:ring-2 data-[selected]:ring-primary"
                           >
                             <div className="flex items-center gap-3.5">
                               <div className="relative shrink-0">
-                                {s.image_url ? (
-                                  <img
-                                    src={optimizedImageUrl(s.image_url, 128) ?? s.image_url}
-                                    alt={s.name}
-                                    loading="lazy"
-                                    decoding="async"
-                                    className="h-16 w-16 rounded-2xl object-cover aspect-square border border-border"
-                                  />
-                                ) : (
-                                  <span className="ui-icon-bubble h-16 w-16 grid place-items-center rounded-2xl">
-                                    <Tag className="h-6 w-6" />
-                                  </span>
-                                )}
+                                <SafeImage
+                                  src={s.image_url}
+                                  alt={displayName(s.name)}
+                                  optimizedWidth={128}
+                                  imgClassName="h-16 w-16 rounded-2xl object-cover aspect-square border border-border"
+                                  placeholderClassName="ui-icon-bubble h-16 w-16 grid place-items-center rounded-2xl"
+                                  icon={Tag}
+                                />
                                 {selected && (
                                   <span className="absolute -top-1.5 -right-1.5 h-6 w-6 rounded-full grid place-items-center bg-primary text-primary-foreground">
                                     <Check className="h-3 w-3" />
@@ -1256,7 +1349,7 @@ function BookingPage() {
                                 )}
                               </div>
                               <div className="flex-1 min-w-0">
-                                <p className="font-bold text-foreground truncate">{s.name}</p>
+                                <p className="font-bold text-foreground truncate">{displayName(s.name)}</p>
                                 {s.description && (
                                   <p className="text-sm text-muted-foreground mt-0.5 line-clamp-1">
                                     {s.description}
@@ -1281,7 +1374,7 @@ function BookingPage() {
                           <button
                             type="button"
                             onClick={() => setDetailService(s)}
-                            aria-label={`Ver detalhes de ${s.name}`}
+                            aria-label={`Ver detalhes de ${displayName(s.name)}`}
                             className="absolute bottom-2 right-3 min-h-[44px] inline-flex items-center gap-0.5 rounded-full px-2 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
                           >
                             Ver detalhes <ChevronRight className="h-3.5 w-3.5" />
@@ -1304,24 +1397,19 @@ function BookingPage() {
                             type="button"
                             onClick={() => toggleService(s)}
                             aria-pressed={selected}
-                            aria-label={`${selected ? "Remover" : "Adicionar"} ${s.name}`}
+                            aria-label={`${selected ? "Remover" : "Adicionar"} ${displayName(s.name)}`}
                             data-selected={selected || undefined}
                             className="ui-card w-full h-full rounded-[1.75rem] text-left cursor-pointer overflow-hidden transition-colors active:scale-[0.99] flex flex-col pb-12 data-[selected]:border-primary data-[selected]:ring-2 data-[selected]:ring-primary"
                           >
                             <div className="relative">
-                              {s.image_url ? (
-                                <img
-                                  src={optimizedImageUrl(s.image_url, 512) ?? s.image_url}
-                                  alt={s.name}
-                                  loading="lazy"
-                                  decoding="async"
-                                  className="w-full aspect-[4/3] object-cover"
-                                />
-                              ) : (
-                                <span className="w-full aspect-[4/3] grid place-items-center bg-secondary text-muted-foreground">
-                                  <Tag className="h-8 w-8" />
-                                </span>
-                              )}
+                              <SafeImage
+                                src={s.image_url}
+                                alt={displayName(s.name)}
+                                optimizedWidth={512}
+                                imgClassName="w-full aspect-[4/3] object-cover"
+                                placeholderClassName="w-full aspect-[4/3] grid place-items-center bg-secondary text-muted-foreground"
+                                icon={Tag}
+                              />
                               <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-background/95 px-2.5 py-1 text-[11px] font-bold text-foreground border border-border">
                                 <Clock className="h-3 w-3" /> {s.duration_minutes} min
                               </span>
@@ -1332,7 +1420,7 @@ function BookingPage() {
                               )}
                             </div>
                             <div className="p-3.5 flex flex-col gap-1.5 flex-1">
-                              <p className="font-bold truncate text-sm text-foreground">{s.name}</p>
+                              <p className="font-bold truncate text-sm text-foreground">{displayName(s.name)}</p>
                               <p className="text-lg font-bold tabular-nums tracking-tight text-foreground">
                                 {formatBRL(s.price_cents)}
                               </p>
@@ -1351,7 +1439,7 @@ function BookingPage() {
                           <button
                             type="button"
                             onClick={() => setDetailService(s)}
-                            aria-label={`Ver detalhes de ${s.name}`}
+                            aria-label={`Ver detalhes de ${displayName(s.name)}`}
                             className="absolute bottom-3 right-3 min-h-[44px] inline-flex items-center gap-0.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
                           >
                             Ver mais <ChevronRight className="h-3.5 w-3.5" />
@@ -1362,15 +1450,18 @@ function BookingPage() {
                   </ul>
                 )}
 
-                <div className="ui-card rounded-[1.75rem] p-4 sm:p-5 space-y-3 sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20">
-                  {selectedServices.length === 0 && !selectedPlan ? (
+                <div className="ui-card rounded-[1.75rem] p-4 sm:p-5 space-y-3 sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 shadow-lg">
+                  {selectedServices.length === 0 &&
+                  selectedProducts.length === 0 &&
+                  !selectedPlan ? (
                     <div
                       className="rounded-2xl border border-dashed p-4 text-center"
                       style={{ borderColor: "color-mix(in oklab, var(--border) 90%, transparent)" }}
                     >
                       <p className="text-sm text-muted-foreground">Nenhum serviço selecionado</p>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        Adicione serviços para continuar
+                        Adicione um serviço para continuar — produtos são itens adicionais do
+                        agendamento
                       </p>
                     </div>
                   ) : (
@@ -1395,7 +1486,7 @@ function BookingPage() {
                         {selectedPlan && (
                           <>
                             {(selectedServices.length > 0 || selectedProducts.length > 0) && " · "}
-                            <strong className="text-foreground">{selectedPlan.name}</strong>
+                            <strong className="text-foreground">{displayName(selectedPlan.name)}</strong>
                           </>
                         )}
                       </span>
@@ -1407,6 +1498,13 @@ function BookingPage() {
                         )}
                       </span>
                     </div>
+                  )}
+                  {selectedServices.length === 0 && selectedProducts.length > 0 && (
+                    <p role="status" className="text-xs text-muted-foreground">
+                      {selectedPlan
+                        ? "Produto(s) só entram no pedido junto com um serviço agendado; na assinatura do plano sozinha eles não são cobrados."
+                        : "Total parcial acima. Produtos são itens adicionais: adicione um serviço para continuar o agendamento."}
+                    </p>
                   )}
                   {selectedServices.length === 0 && selectedPlan ? (
                     <UIButton
@@ -1535,7 +1633,7 @@ function BookingPage() {
               Escolha o profissional
             </h2>
             <p className="mb-4 inline-flex max-w-full items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-xs font-semibold text-foreground">
-              <span className="truncate">{selectedServices.map((s) => s.name).join(" + ")}</span>
+              <span className="truncate">{selectedServices.map((s) => displayName(s.name)).join(" + ")}</span>
               <span className="shrink-0 tabular-nums">
                 · {selectedServices.reduce((a, s) => a + s.duration_minutes, 0)} min
               </span>
@@ -1557,19 +1655,14 @@ function BookingPage() {
                       }}
                       className="ui-card flex min-h-[72px] w-full items-center gap-3 rounded-[1.75rem] p-4 text-left transition-colors hover:bg-muted/60 active:scale-[0.99]"
                     >
-                      {emp.photo_url ? (
-                        <img
-                          src={optimizedImageUrl(emp.photo_url, 128) ?? emp.photo_url}
-                          alt={`Foto de ${emp.name}`}
-                          loading="lazy"
-                          decoding="async"
-                          className="h-12 w-12 rounded-full object-cover border border-border shrink-0"
-                        />
-                      ) : (
-                        <div className="h-12 w-12 rounded-full grid place-items-center bg-primary text-base font-bold text-primary-foreground shrink-0">
-                          {emp.name.charAt(0).toUpperCase()}
-                        </div>
-                      )}
+                      <SafeImage
+                        src={emp.photo_url}
+                        alt={`Foto de ${emp.name}`}
+                        optimizedWidth={128}
+                        imgClassName="h-12 w-12 rounded-full object-cover border border-border shrink-0"
+                        placeholderClassName="h-12 w-12 rounded-full grid place-items-center bg-primary text-base font-bold text-primary-foreground shrink-0"
+                        placeholderText={emp.name.charAt(0).toUpperCase()}
+                      />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-bold text-foreground">{emp.name}</span>
                         <span className="block text-xs text-muted-foreground">
@@ -1592,6 +1685,7 @@ function BookingPage() {
             selectedProducts={selectedProducts}
             selectedPlan={selectedPlan}
             employee={employee}
+            initialWhen={when}
             onPick={(d) => {
               setWhen(d);
               setStep("form");
@@ -1650,21 +1744,20 @@ function BookingPage() {
           <Modal
             onClose={() => setDetailService(null)}
             hideFooter
-            ariaLabel={`Detalhes de ${detailService.name}`}
+            ariaLabel={`Detalhes de ${displayName(detailService.name)}`}
             contentClassName="max-w-sm rounded-[1.75rem] overflow-hidden p-0"
           >
-            {detailService.image_url && (
-              <img
-                src={optimizedImageUrl(detailService.image_url, 768) ?? detailService.image_url}
-                alt={detailService.name}
-                loading="lazy"
-                decoding="async"
-                className="w-full aspect-square object-cover"
-              />
-            )}
+            <SafeImage
+              src={detailService.image_url}
+              alt={displayName(detailService.name)}
+              optimizedWidth={768}
+              imgClassName="w-full aspect-square object-cover"
+              placeholderClassName="w-full aspect-square grid place-items-center bg-secondary text-muted-foreground"
+              icon={Tag}
+            />
             <div className="p-5 space-y-3">
               <div className="flex items-start justify-between gap-3">
-                <h3 className="text-xl font-bold tracking-tight">{detailService.name}</h3>
+                <h3 className="text-xl font-bold tracking-tight">{displayName(detailService.name)}</h3>
                 <button
                   onClick={() => setDetailService(null)}
                   className="min-h-[44px] min-w-[44px] grid place-items-center rounded-md hover:bg-muted shrink-0"
@@ -1709,7 +1802,7 @@ function BookingPage() {
         )}
       </main>
 
-      <footer className="text-center py-8 text-xs text-muted-foreground">
+      <footer className="text-center pt-8 pb-[calc(6.5rem+env(safe-area-inset-bottom))] text-xs text-muted-foreground">
         Agendamento por{" "}
         <a href="/" className="ui-link font-bold text-sm">
           Agendaí
@@ -1717,7 +1810,7 @@ function BookingPage() {
       </footer>
 
       {pro.phone && step !== "done" && (
-        <WhatsAppFloat phone={pro.phone} />
+        <WhatsAppFloat phone={pro.phone} raised={step === "service" || step === "form"} />
       )}
     </div>
   );
@@ -1768,19 +1861,14 @@ function SelectableItemCard({
       style={style}
     >
       <div className="relative">
-        {image ? (
-          <img
-            src={optimizedImageUrl(image, 512) ?? image}
-            alt={name}
-            loading="lazy"
-            decoding="async"
-            className="w-full aspect-[4/3] object-cover"
-          />
-        ) : (
-          <span className="w-full aspect-[4/3] grid place-items-center bg-secondary text-muted-foreground">
-            <Icon className="h-8 w-8" />
-          </span>
-        )}
+        <SafeImage
+          src={image}
+          alt={displayName(name)}
+          optimizedWidth={512}
+          imgClassName="w-full aspect-[4/3] object-cover"
+          placeholderClassName="w-full aspect-[4/3] grid place-items-center bg-secondary text-muted-foreground"
+          icon={Icon}
+        />
         <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-background/95 px-2.5 py-1 text-[11px] font-bold text-foreground border border-border">
           {chip}
         </span>
@@ -1791,7 +1879,7 @@ function SelectableItemCard({
         )}
       </div>
       <div className="p-3.5 flex flex-col gap-1.5 flex-1">
-        <p className="font-bold truncate text-sm text-foreground">{name}</p>
+        <p className="font-bold truncate text-sm text-foreground">{displayName(name)}</p>
         <div className="flex items-center justify-between gap-2">
           <p className="text-lg font-bold tabular-nums tracking-tight text-foreground">
             {formatBRL(priceCents)}
@@ -1831,14 +1919,17 @@ function PlanCheckoutModal({
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<ContactFieldErrors>({});
 
   const checkout = useMutation({
     mutationFn: async () => {
-      if (!name.trim()) throw new Error("Informe seu nome.");
-      if (!isValidPhoneBR(phone))
-        throw new Error("Informe um WhatsApp válido no formato (XX) XXXXX-XXXX.");
-      if (email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()))
-        throw new Error("Informe um e-mail válido ou deixe em branco.");
+      const errors = validateContactFields({ name, phone, email });
+      const firstError = firstContactError(errors);
+      if (firstError) {
+        setFieldErrors(errors);
+        throw new Error(firstError);
+      }
+      setFieldErrors({});
       const result = await startPlanCheckout({
         plan_id: plan.id,
         name: name.trim(),
@@ -1851,10 +1942,10 @@ function PlanCheckoutModal({
   });
 
   return (
-    <Modal onClose={onClose} hideFooter ariaLabel={`Assinar ${plan.name}`}>
+    <Modal onClose={onClose} hideFooter ariaLabel={`Assinar ${displayName(plan.name)}`}>
       <div className="space-y-4">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight text-foreground">Assinar {plan.name}</h2>
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">Assinar {displayName(plan.name)}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {professionalName} · {formatBRL(plan.price_cents)} por ciclo. O pagamento é feito no
             Stripe; seus dados de cartão não passam por este site.
@@ -1865,7 +1956,11 @@ function PlanCheckoutModal({
           icon={User}
           required
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          error={fieldErrors.name}
+          onChange={(e) => {
+            setName(e.target.value);
+            setFieldErrors((prev) => ({ ...prev, name: undefined }));
+          }}
           autoComplete="name"
           placeholder="Seu nome completo"
         />
@@ -1873,8 +1968,21 @@ function PlanCheckoutModal({
           <span className="block text-sm font-semibold text-foreground mb-2">WhatsApp</span>
           <span className="ui-field">
             <MessageCircle className="ui-field-icon" />
-            <PhoneInput value={phone} onChange={setPhone} className="ui-field-input pl-11" />
+            <PhoneInput
+              value={phone}
+              onChange={(value) => {
+                setPhone(value);
+                setFieldErrors((prev) => ({ ...prev, phone: undefined }));
+              }}
+              className="ui-field-input pl-11"
+              aria-invalid={fieldErrors.phone ? true : undefined}
+            />
           </span>
+          {fieldErrors.phone && (
+            <span role="alert" className="mt-1 block text-xs font-medium text-destructive">
+              {fieldErrors.phone}
+            </span>
+          )}
         </label>
         <UIInput
           label="E-mail (opcional)"
@@ -1883,7 +1991,11 @@ function PlanCheckoutModal({
           inputMode="email"
           autoComplete="email"
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          error={fieldErrors.email}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            setFieldErrors((prev) => ({ ...prev, email: undefined }));
+          }}
           placeholder="seu@email.com"
         />
         <UIButton
@@ -1891,7 +2003,7 @@ function PlanCheckoutModal({
           size="lg"
           fullWidth
           icon={CreditCard}
-          disabled={checkout.isPending || !name.trim() || !isValidPhoneBR(phone)}
+          disabled={checkout.isPending}
           onClick={() => checkout.mutate()}
         >
           {checkout.isPending ? "Abrindo pagamento..." : "Assinar plano com Stripe"}
@@ -1934,6 +2046,7 @@ function WhenStep({
   selectedProducts,
   selectedPlan,
   employee,
+  initialWhen,
   onPick,
   brand,
 }: {
@@ -1942,6 +2055,8 @@ function WhenStep({
   selectedProducts: Produto[];
   selectedPlan: Plano | null;
   employee: Employee | null;
+  /** Horário já escolhido (voltar do formulário preserva data e horário). */
+  initialWhen?: Date | null;
   onPick: (d: Date) => void;
   brand: string;
 }) {
@@ -1949,13 +2064,20 @@ function WhenStep({
     () => selectedServices.reduce((a, s) => a + s.duration_minutes, 0),
     [selectedServices],
   );
+  // Voltar do formulário: reabre no mês/dia do horário já escolhido, no fuso
+  // do negócio, em vez de limpar a seleção.
+  const initialDay = useMemo<Date | null>(() => {
+    if (!initialWhen) return null;
+    const [year, month, day] = zonedDateKey(initialWhen, pro.timezone).split("-").map(Number);
+    return new Date(year, month - 1, day);
+  }, [initialWhen, pro.timezone]);
   const [monthStart, setMonthStart] = useState(() => {
-    const d = new Date();
-    d.setDate(1);
+    const base = initialDay ?? new Date();
+    const d = new Date(base.getFullYear(), base.getMonth(), 1);
     d.setHours(0, 0, 0, 0);
     return d;
   });
-  const [selectedDay, setSelectedDay] = useState<Date | null>(null);
+  const [selectedDay, setSelectedDay] = useState<Date | null>(initialDay);
 
   // Professional-wide availability (fallback when employee has none).
   const { data: proAvail } = useQuery({
@@ -2132,7 +2254,7 @@ function WhenStep({
             Escolha data e horário
           </h2>
           <p className="text-sm text-muted-foreground mt-1">
-            {selectedServices.map((s) => s.name).join(" + ")} · {combinedDuration} min
+            {selectedServices.map((s) => displayName(s.name)).join(" + ")} · {combinedDuration} min
             {employee ? ` · com ${employee.name}` : ""}
           </p>
         </div>
@@ -2157,7 +2279,7 @@ function WhenStep({
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
-              <span className="font-semibold capitalize">
+              <span className="font-semibold whitespace-nowrap first-letter:uppercase">
                 {monthStart.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}
               </span>
               <button
@@ -2200,7 +2322,7 @@ function WhenStep({
                     title={blocked ? "Dia indisponível" : undefined}
                     data-selected={selected || undefined}
                     data-today={isToday || undefined}
-                    className={`h-11 w-full rounded-full text-sm font-semibold tabular-nums transition-colors disabled:cursor-not-allowed ${
+                    className={`aspect-square w-full max-w-11 justify-self-center rounded-full text-sm font-semibold tabular-nums transition-colors disabled:cursor-not-allowed ${
                       blocked && !past
                         ? "bg-muted text-muted-foreground line-through opacity-70"
                         : "disabled:opacity-30 hover:bg-muted"
@@ -2227,8 +2349,13 @@ function WhenStep({
           <div className="animate-fade-in-up lg:min-h-[320px]">
             {selectedDay ? (
               <div className="ui-card h-full rounded-[1.75rem] p-4">
-                <h3 className="font-semibold mb-3 capitalize flex items-center justify-between gap-2 flex-wrap">
-                  <span>Horários · {formatLongDate(selectedDay, pro.timezone)}</span>
+                <h3 className="font-semibold mb-3 flex items-center justify-between gap-2 flex-wrap">
+                  <span>
+                    Horários ·{" "}
+                    <span className="inline-block first-letter:uppercase">
+                      {formatLongDate(selectedDay, pro.timezone)}
+                    </span>
+                  </span>
                   {!loadingBusy && slots.length > 0 && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs font-bold tabular-nums text-foreground">
                       <CheckCircle2 className="h-3.5 w-3.5" /> {slots.length} disponíveis
@@ -2250,6 +2377,26 @@ function WhenStep({
                   />
                 ) : (
                   <div className="space-y-5">
+                    {initialWhen &&
+                      initialDay &&
+                      selectedDay &&
+                      selectedDay.getFullYear() === initialDay.getFullYear() &&
+                      selectedDay.getMonth() === initialDay.getMonth() &&
+                      selectedDay.getDate() === initialDay.getDate() &&
+                      (slots.some((s) => s.getTime() === initialWhen.getTime()) ? (
+                        <p role="status" className="text-xs text-muted-foreground">
+                          Horário anterior mantido:{" "}
+                          <strong className="text-foreground">
+                            {formatTime(initialWhen, pro.timezone)}
+                          </strong>
+                          . Toque nele para confirmar ou escolha outro.
+                        </p>
+                      ) : (
+                        <p role="status" className="text-xs text-muted-foreground">
+                          O horário anterior ({formatTime(initialWhen, pro.timezone)}) não está
+                          mais disponível. Escolha outro horário.
+                        </p>
+                      ))}
                     {[
                       { label: "Manhã", from: 6, to: 12 },
                       { label: "Tarde", from: 12, to: 18 },
@@ -2270,15 +2417,28 @@ function WhenStep({
                             <span className="h-px flex-1 bg-border" />
                           </div>
                           <div className="grid grid-cols-3 gap-2">
-                            {periodSlots.map((s) => (
-                              <button
-                                key={s.toISOString()}
-                                onClick={() => onPick(s)}
-                                className="chip min-h-[52px] rounded-full text-base font-bold tabular-nums"
-                              >
-                                {formatTime(s, pro.timezone)}
-                              </button>
-                            ))}
+                            {periodSlots.map((s) => {
+                              const chosen =
+                                initialWhen !== null &&
+                                initialWhen !== undefined &&
+                                s.getTime() === initialWhen.getTime();
+                              return (
+                                <button
+                                  key={s.toISOString()}
+                                  type="button"
+                                  onClick={() => onPick(s)}
+                                  aria-pressed={chosen}
+                                  aria-label={`${formatTime(s, pro.timezone)}${chosen ? " — horário escolhido anteriormente" : ""}`}
+                                  className={`chip min-h-[52px] rounded-full text-base font-bold tabular-nums ${
+                                    chosen
+                                      ? "!bg-primary !text-primary-foreground ring-2 ring-primary"
+                                      : ""
+                                  }`}
+                                >
+                                  {formatTime(s, pro.timezone)}
+                                </button>
+                              );
+                            })}
                           </div>
                         </div>
                       );
@@ -2360,9 +2520,7 @@ function FormStep({
   function setContactField<K extends keyof typeof contact>(key: K, value: (typeof contact)[K]) {
     bookingDraft.setValue((current) => ({ ...current, [key]: value }));
   }
-  const [fieldErrors, setFieldErrors] = useState<{ name?: string; phone?: string; email?: string }>(
-    {},
-  );
+  const [fieldErrors, setFieldErrors] = useState<ContactFieldErrors>({});
   // Uma tentativa de agendamento mantém id e código entre retries: se a resposta
   // se perder (timeout/queda de rede), o INSERT repete a mesma PK e o conflito
   // prova que o agendamento já foi gravado, em vez de criar um duplicado.
@@ -2437,15 +2595,11 @@ function FormStep({
 
   const create = useMutation({
     mutationFn: async () => {
-      const errors: { name?: string; phone?: string; email?: string } = {};
-      if (!name.trim()) errors.name = "Informe seu nome.";
-      if (!isValidPhoneBR(phone))
-        errors.phone = "Informe um WhatsApp válido no formato (XX) XXXXX-XXXX.";
-      if (email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()))
-        errors.email = "Informe um e-mail válido ou deixe em branco.";
-      if (errors.name || errors.phone || errors.email) {
+      const errors = validateContactFields({ name, phone, email });
+      const firstError = firstContactError(errors);
+      if (firstError) {
         setFieldErrors(errors);
-        throw new Error(errors.name ?? errors.phone ?? errors.email!);
+        throw new Error(firstError);
       }
       setFieldErrors({});
       const ends = new Date(when.getTime() + combinedDuration * 60 * 1000);
@@ -2571,11 +2725,13 @@ function FormStep({
   const checkout = useMutation({
     mutationFn: async () => {
       if (!selectedPlan) throw new Error("Selecione um plano.");
-      if (!name.trim()) throw new Error("Informe seu nome.");
-      if (!isValidPhoneBR(phone))
-        throw new Error("Informe um WhatsApp válido no formato (XX) XXXXX-XXXX.");
-      if (email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()))
-        throw new Error("Informe um e-mail válido ou deixe em branco.");
+      const errors = validateContactFields({ name, phone, email });
+      const firstError = firstContactError(errors);
+      if (firstError) {
+        setFieldErrors(errors);
+        throw new Error(firstError);
+      }
+      setFieldErrors({});
       const result = await startPlanCheckout({
         plan_id: selectedPlan.id,
         name: name.trim(),
@@ -2593,15 +2749,11 @@ function FormStep({
   // Sinal via Pix: cria a sessão de pagamento no servidor e redireciona.
   const depositCheckout = useMutation({
     mutationFn: async () => {
-      const errors: { name?: string; phone?: string; email?: string } = {};
-      if (!name.trim()) errors.name = "Informe seu nome.";
-      if (!isValidPhoneBR(phone))
-        errors.phone = "Informe um WhatsApp válido no formato (XX) XXXXX-XXXX.";
-      if (email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()))
-        errors.email = "Informe um e-mail válido ou deixe em branco.";
-      if (errors.name || errors.phone || errors.email) {
+      const errors = validateContactFields({ name, phone, email });
+      const firstError = firstContactError(errors);
+      if (firstError) {
         setFieldErrors(errors);
-        throw new Error(errors.name ?? errors.phone ?? errors.email!);
+        throw new Error(firstError);
       }
       setFieldErrors({});
       await verifyCaptchaIfRequired();
@@ -2660,6 +2812,7 @@ function FormStep({
 
         {/* Seus dados */}
         <form
+          noValidate
           onSubmit={(e) => {
             e.preventDefault();
             if (depositCents > 0) depositCheckout.mutate();
@@ -2776,12 +2929,9 @@ function FormStep({
               type="submit"
               size="lg"
               fullWidth
-              disabled={
-                create.isPending ||
-                depositCheckout.isPending ||
-                captchaUnavailable ||
-                (captchaRequired && !captchaToken)
-              }
+              // Não desabilitar por campo/captcha: o clique precisa disparar a
+              // validação e mostrar a mensagem de cada campo inválido.
+              disabled={create.isPending || depositCheckout.isPending}
               icon={CalendarCheck2}
             >
               {depositCheckout.isPending
@@ -2802,7 +2952,7 @@ function FormStep({
                 <CreditCard className="h-4 w-4 ui-icon-color" /> Assinatura do plano
               </p>
               <p className="text-xs text-muted-foreground">
-                Quer assinar <strong>{selectedPlan.name}</strong>? O pagamento é feito com segurança
+                Quer assinar <strong>{displayName(selectedPlan.name)}</strong>? O pagamento é feito com segurança
                 no Stripe; seus dados de cartão não ficam salvos aqui.
               </p>
               <UIButton
@@ -2810,7 +2960,7 @@ function FormStep({
                 size="lg"
                 fullWidth
                 variant="outline"
-                disabled={checkout.isPending || !name.trim() || !isValidPhoneBR(phone)}
+                disabled={checkout.isPending}
                 icon={CreditCard}
                 onClick={() => checkout.mutate()}
               >
@@ -2897,7 +3047,7 @@ function DoneStep({
 }) {
   const [copied, setCopied] = useState(false);
   const combinedName = useMemo(
-    () => selectedServices.map((s) => s.name).join(" + "),
+    () => selectedServices.map((s) => displayName(s.name)).join(" + "),
     [selectedServices],
   );
   const combinedPrice = useMemo(
@@ -2908,8 +3058,8 @@ function DoneStep({
     [selectedServices, selectedProducts, selectedPlan, usedBenefitName],
   );
   const extras = [
-    ...selectedProducts.map((p) => `Produto: ${p.name}`),
-    ...(selectedPlan ? [`Plano mensal: ${selectedPlan.name}`] : []),
+    ...selectedProducts.map((p) => `Produto: ${displayName(p.name)}`),
+    ...(selectedPlan ? [`Plano mensal: ${displayName(selectedPlan.name)}`] : []),
     ...(usedBenefitName ? [`Benefício usado: ${usedBenefitName}`] : []),
   ];
   return (
@@ -2925,8 +3075,10 @@ function DoneStep({
         <p className="font-semibold">{combinedName}</p>
         {extras.length > 0 && <p className="text-sm text-muted-foreground">{extras.join(" · ")}</p>}
         <p className="text-sm text-muted-foreground">{formatBRL(combinedPrice)}</p>
-        <p className="text-sm text-muted-foreground capitalize">
-          {formatLongDate(when, pro.timezone)}
+        <p className="text-sm text-muted-foreground">
+          <span className="inline-block first-letter:uppercase">
+            {formatLongDate(when, pro.timezone)}
+          </span>
         </p>
         <p className="text-sm text-muted-foreground">às {formatTime(when, pro.timezone)}</p>
         {employee && <p className="text-sm text-muted-foreground">com {employee.name}</p>}
@@ -3085,21 +3237,16 @@ function OrderSummary({
         <ul className="space-y-3">
           {services.map((s) => (
             <li key={s.id} className="flex items-center gap-3">
-              {s.image_url ? (
-                <img
-                  src={optimizedImageUrl(s.image_url, 128) ?? s.image_url}
-                  alt={s.name}
-                  loading="lazy"
-                  decoding="async"
-                  className="h-10 w-10 rounded-xl object-cover shrink-0 border border-border"
-                />
-              ) : (
-                <span className="ui-icon-bubble h-10 w-10 grid place-items-center rounded-xl shrink-0">
-                  <Tag className="h-4 w-4" />
-                </span>
-              )}
+              <SafeImage
+                src={s.image_url}
+                alt={displayName(s.name)}
+                optimizedWidth={128}
+                imgClassName="h-10 w-10 rounded-xl object-cover shrink-0 border border-border"
+                placeholderClassName="ui-icon-bubble h-10 w-10 grid place-items-center rounded-xl shrink-0"
+                icon={Tag}
+              />
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-foreground truncate">{s.name}</p>
+                <p className="text-sm font-semibold text-foreground truncate">{displayName(s.name)}</p>
                 <p className="text-xs text-muted-foreground">
                   {s.duration_minutes} min
                   {s.id === benefitServiceId && benefitLabel && (
@@ -3114,25 +3261,16 @@ function OrderSummary({
           ))}
           {catalogItems.map((item) => (
             <li key={item.id} className="flex items-center gap-3">
-              {item.image ? (
-                <img
-                  src={optimizedImageUrl(item.image, 128) ?? item.image}
-                  alt={item.name}
-                  loading="lazy"
-                  decoding="async"
-                  className="h-10 w-10 rounded-xl object-cover shrink-0 border border-border"
-                />
-              ) : (
-                <span className="ui-icon-bubble h-10 w-10 grid place-items-center rounded-xl shrink-0">
-                  {plan && plan.id === item.id ? (
-                    <Sparkles className="h-4 w-4" />
-                  ) : (
-                    <ShoppingBag className="h-4 w-4" />
-                  )}
-                </span>
-              )}
+              <SafeImage
+                src={item.image}
+                alt={displayName(item.name)}
+                optimizedWidth={128}
+                imgClassName="h-10 w-10 rounded-xl object-cover shrink-0 border border-border"
+                placeholderClassName="ui-icon-bubble h-10 w-10 grid place-items-center rounded-xl shrink-0"
+                icon={plan && plan.id === item.id ? Sparkles : ShoppingBag}
+              />
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-foreground truncate">{item.name}</p>
+                <p className="text-sm font-semibold text-foreground truncate">{displayName(item.name)}</p>
                 <p className="text-xs text-muted-foreground">
                   {item.meta}
                   {plan && plan.id === item.id && (
@@ -3150,7 +3288,7 @@ function OrderSummary({
         <div className="mt-4 pt-3 border-t border-border space-y-2">
           {when && (
             <UISummaryRow icon={CalendarIcon}>
-              <span className="capitalize">{formatLongDate(when, timeZone)}</span>
+              <span className="inline-block first-letter:uppercase">{formatLongDate(when, timeZone)}</span>
             </UISummaryRow>
           )}
           {when && <UISummaryRow icon={Clock}>{formatTime(when, timeZone)}</UISummaryRow>}

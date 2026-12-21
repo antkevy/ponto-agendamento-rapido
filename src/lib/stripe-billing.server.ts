@@ -1501,14 +1501,22 @@ export async function handleDepositCheckout(request: Request): Promise<Response>
     throw new StripeBillingError(409, "O sinal configurado é menor que o mínimo de R$ 1,00.");
   }
 
-  // Mesma regra da constraint no_conflito_agendamentos:
-  // COALESCE(employee_id, professional_id) com status confirmado.
+  // Mesma regra do trigger agendamentos_sem_sobreposicao (migração
+  // 20261221000000): agendamento sem responsável ocupa o estabelecimento
+  // inteiro. Com funcionário, conflita com ele mesmo e com os sem
+  // responsável; sem funcionário, conflita com qualquer um do
+  // estabelecimento. Funcionários diferentes podem atender em paralelo.
   const conflictScope: Record<string, string> = employeeId
-    ? { employee_id: `eq.${employeeId}` }
-    : { professional_id: `eq.${pro.id}`, employee_id: "is.null" };
+    ? {
+        professional_id: `eq.${pro.id}`,
+        or: `(employee_id.eq.${employeeId},employee_id.is.null)`,
+      }
+    : { professional_id: `eq.${pro.id}` };
   const conflicts = await restList<{ id: string }>("agendamentos", {
     select: "id",
-    status: "neq.cancelled",
+    // Só 'confirmed' ocupa horário (constraint, trigger e busy);
+    // 'completed' futuro não pode barrar o sinal de um slot oferecido.
+    status: "eq.confirmed",
     starts_at: `lt.${endsAt.toISOString()}`,
     ends_at: `gt.${startsAt.toISOString()}`,
     ...conflictScope,
