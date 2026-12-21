@@ -107,7 +107,6 @@ import { CATALOG_VIEWS, type ViewMode } from "@/lib/view-modes";
 import { EmptyState } from "@/components/empty-state";
 import {
   BorderBeam,
-  Magnet,
   RotatingText,
   ShineBorder,
   SpotlightCard,
@@ -521,7 +520,7 @@ function BookingPage() {
     setSelectedServices([
       {
         id: data.appointmentId,
-        name: data.serviceName ?? "Atendimento",
+        name: displayName(data.serviceName ?? "Atendimento"),
         duration_minutes: 0,
         price_cents: data.priceCents ?? 0,
         description: null,
@@ -545,7 +544,11 @@ function BookingPage() {
         .eq("is_active", true)
         .order("price_cents");
       if (error) throw error;
-      return (data ?? []) as Plano[];
+      return ((data ?? []) as Plano[]).map((item) => ({
+        ...item,
+        name: displayName(item.name),
+        description: item.description ? displayName(item.description) : item.description,
+      }));
     },
   });
 
@@ -592,7 +595,11 @@ function BookingPage() {
         .eq("is_active", true)
         .order("created_at");
       if (error) throw error;
-      return data as Service[];
+      return (data as Service[]).map((item) => ({
+        ...item,
+        name: displayName(item.name),
+        description: item.description ? displayName(item.description) : item.description,
+      }));
     },
   });
 
@@ -683,7 +690,11 @@ function BookingPage() {
         .eq("is_active", true)
         .order("created_at");
       if (error) throw error;
-      return (data ?? []) as Produto[];
+      return ((data ?? []) as Produto[]).map((item) => ({
+        ...item,
+        name: displayName(item.name),
+        description: item.description ? displayName(item.description) : item.description,
+      }));
     },
   });
 
@@ -1024,7 +1035,7 @@ function BookingPage() {
                   Escolha o serviço, o horário e pronto: seu agendamento fica agendado em poucos
                   cliques, com toda praticidade e segurança.
                 </p>
-                <Magnet className="mt-7 block w-full sm:w-fit">
+                <div className="mt-7 block w-full sm:w-fit">
                   <UIButton
                     size="lg"
                     className="w-full sm:w-auto"
@@ -1036,8 +1047,8 @@ function BookingPage() {
                   >
                     Agendar agora <ArrowRight className="h-5 w-5" />
                   </UIButton>
-                </Magnet>
-                <p className="mt-4 flex text-xs sm:text-sm text-muted-foreground items-center gap-2">
+                </div>
+                <p className="relative mt-5 flex text-xs sm:text-sm text-muted-foreground items-center gap-2">
                   <ShieldCheck className="h-4 w-4 ui-icon-color" /> Ambiente seguro e atendimento de
                   qualidade
                 </p>
@@ -1235,7 +1246,7 @@ function BookingPage() {
                               </span>
                             </span>
                             <span className="block text-xs text-muted-foreground mt-1">
-                              {benefit.planName} · já usadas {benefit.used}
+                              {displayName(benefit.planName)} · já usadas {benefit.used}
                               {benefit.currentPeriodEnd &&
                                 ` · até ${new Date(benefit.currentPeriodEnd).toLocaleDateString("pt-BR")}`}
                             </span>
@@ -1246,7 +1257,7 @@ function BookingPage() {
                   )}
                   {selectedBenefit && (
                     <UINotice icon={Check} title="Benefício selecionado">
-                      Você usará 1 utilização do plano <strong>{selectedBenefit.planName}</strong>{" "}
+                      Você usará 1 utilização do plano <strong>{displayName(selectedBenefit.planName)}</strong>{" "}
                       para <strong>{displayName(selectedBenefit.serviceName)}</strong>, sem cobrar o serviço
                       novamente.
                     </UINotice>
@@ -1262,7 +1273,7 @@ function BookingPage() {
                         disabled={benefitPortal.isPending}
                         onClick={() => benefitPortal.mutate(subscriptionId)}
                       >
-                        {benefitPortal.isPending ? "Abrindo..." : `Gerenciar ${planName}`}
+                        {benefitPortal.isPending ? "Abrindo..." : `Gerenciar ${displayName(planName)}`}
                       </UIButton>
                     ),
                   )}
@@ -1491,7 +1502,7 @@ function BookingPage() {
                         return (
                           <SelectableItemCard
                             key={p.id}
-                            name={p.name}
+                            name={displayName(p.name)}
                             description={description ? displayName(description) : null}
                             priceCents={p.price_cents}
                             image={p.image_url}
@@ -1530,7 +1541,7 @@ function BookingPage() {
                         return (
                           <SelectableItemCard
                             key={p.id}
-                            name={p.name}
+                            name={displayName(p.name)}
                             description={p.description ? displayName(p.description) : null}
                             priceCents={p.price_cents}
                             image={p.image_url}
@@ -1902,7 +1913,7 @@ function SelectableItemCard({
         </div>
         {description && (
           <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
-            {description}
+            {displayName(description)}
           </p>
         )}
       </div>
@@ -2588,7 +2599,7 @@ function FormStep({
     [selectedServices],
   );
   const combinedName = useMemo(
-    () => selectedServices.map((s) => s.name).join(" + "),
+    () => selectedServices.map((s) => displayName(s.name)).join(" + "),
     [selectedServices],
   );
   // Sinal via Pix (0 quando desligado ou quando o atendimento é coberto por benefício).
@@ -2689,13 +2700,13 @@ function FormStep({
           ...selectedServices.slice(1).map((s) => ({
             tipo: "servico",
             id: s.id,
-            nome: s.name,
+            nome: displayName(s.name),
             preco_cents: s.price_cents,
           })),
           ...selectedProducts.map((p) => ({
             tipo: "produto",
             id: p.id,
-            nome: p.name,
+            nome: displayName(p.name),
             preco_cents: p.price_cents,
           })),
         ],
@@ -2820,7 +2831,7 @@ function FormStep({
             products={selectedProducts}
             plan={selectedPlan}
             benefitServiceId={benefitServiceId}
-            benefitLabel={benefit?.planName ?? null}
+            benefitLabel={benefit ? displayName(benefit.planName) : null}
             employee={employee}
             when={when}
             businessName={pro.business_name}
