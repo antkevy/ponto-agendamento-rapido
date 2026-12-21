@@ -1,18 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import {
-  Palette,
-  RotateCcw,
-  CheckCircle2,
-  MapPin,
-  Check,
-  Globe,
-  Lock,
-  CalendarCheck,
-  Clock,
-  Star,
-  ChevronRight,
-} from "lucide-react";
+import { Palette, RotateCcw, CheckCircle2, MapPin, Check } from "lucide-react";
 import {
   COLOR_PRESETS,
   DARK_PRESET,
@@ -46,19 +34,12 @@ const PRESET_KEYS = [
 function AppearancePreview({
   colors,
   mode,
-  businessName,
-  slug,
 }: {
   colors: Appearance;
   mode: "light" | "dark";
-  businessName?: string;
-  slug?: string;
 }) {
-  const name = businessName?.trim() || "Seu negócio";
-  const publicSlug = slug?.trim() || "seu-negocio";
-  const initial = name.charAt(0).toUpperCase() || "A";
-  // A prévia escura é preto puro, igual ao painel: o preset salvo pode
-  // trazer fundo/card azulados de versões antigas e achatar o mockup.
+  // Mantém a composição original, só corrigindo a base dos temas: branco no
+  // claro e preto puro no escuro, sem fundo azulado herdado de presets antigos.
   const previewColors: Appearance =
     mode === "dark"
       ? {
@@ -80,225 +61,140 @@ function AppearancePreview({
           header: "#FFFFFF",
         };
 
-  const services = [
-    { name: "Corte degradê", detail: "45 min", price: "R$ 45", selected: true },
-    { name: "Barba", detail: "30 min", price: "R$ 35", selected: false },
-    { name: "Sobrancelha", detail: "15 min", price: "R$ 20", selected: false },
-  ];
-
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <span className="text-sm font-semibold">Página pública</span>
-        <span className="inline-flex items-center gap-1 rounded-full bg-foreground px-2 py-0.5 text-[11px] font-bold text-background">
-          <Globe className="h-3 w-3" /> Ao vivo
-        </span>
+      <div className="flex items-baseline gap-2 mb-3">
+        <span className="text-sm font-semibold">Pré-visualização</span>
         <span className="text-xs text-muted-foreground">
-          é assim que o cliente vê
+          como fica na página de agendamento
         </span>
       </div>
 
-      {/* Moldura de celular: deixa claro que isto é a página do cliente,
-          não um card do painel. */}
-      <div className="mx-auto w-[360px] max-w-full shrink-0">
-        <div className="overflow-hidden rounded-[2.4rem] border-8 border-neutral-950 bg-neutral-950 shadow-2xl ring-1 ring-neutral-300 dark:border-neutral-700 dark:ring-neutral-600">
-          <div
-            className="relative"
-            style={{
-              ...appearanceCssVars(previewColors),
-              background: "var(--background)",
-            }}
-          >
-            {/* Barra do navegador com o endereço público */}
+      <div className="mx-auto w-full max-w-xs lg:mx-0">
+        <div
+          className="rounded-[28px] p-3"
+          style={{
+            ...appearanceCssVars(previewColors),
+            background: "var(--background)",
+          }}
+        >
+          <div className="rounded-3xl border border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-card)]">
+            {/* Cabeçalho */}
             <div
-              className="flex items-center gap-2 px-4 pb-2 pt-3"
-              style={{ background: "var(--header-color)" }}
-            >
-              <span
-                className="mx-auto flex min-w-0 items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-medium text-[var(--muted-foreground)]"
-                style={{ background: "var(--hover-color)" }}
-              >
-                <Lock className="h-3 w-3 shrink-0" />
-                <span className="truncate">agendai.app/p/{publicSlug}</span>
-              </span>
-            </div>
-
-            {/* Hero de identidade, sólido na cor da marca */}
-            <div className="bg-primary px-5 pb-5 pt-4 text-primary-foreground">
-              <div className="flex items-center gap-3">
-                <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-primary-foreground text-xl font-black text-primary shadow-lg">
-                  {initial}
-                </div>
-                <div className="min-w-0">
-                  <p className="break-words text-base font-black leading-tight [overflow-wrap:anywhere]">
-                    {name}
-                  </p>
-                  <p className="mt-1 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-xs font-medium opacity-90">
-                    <Star className="h-3.5 w-3.5 fill-current" /> 4,9 · Aberto
-                    agora
-                  </p>
-                  <p className="mt-0.5 flex items-start gap-1 text-xs leading-snug opacity-80">
-                    <MapPin className="h-3.5 w-3.5 shrink-0" /> Agende online em
-                    1 minuto
-                  </p>
-                </div>
-              </div>
-              <p className="mt-4 text-xl font-black leading-tight">
-                Agende seu horário
-              </p>
-              <p className="mt-1 text-sm opacity-90">
-                Escolha o serviço, o dia e confirme.
-              </p>
-              <span className="mt-3 inline-flex min-h-[44px] w-fit max-w-full items-center gap-1.5 whitespace-nowrap rounded-full bg-primary-foreground px-5 text-sm font-black text-primary shadow-md">
-                <CalendarCheck className="h-4 w-4" /> Agendar agora
-              </span>
-              <div className="mt-4 grid grid-cols-3 gap-1.5 text-center text-[11px] font-bold">
-                <span className="whitespace-nowrap rounded-full bg-primary-foreground px-1 py-1.5 text-primary">
-                  1 Serviço
-                </span>
-                <span className="whitespace-nowrap rounded-full bg-primary-foreground/25 px-1 py-1.5">
-                  2 Horário
-                </span>
-                <span className="whitespace-nowrap rounded-full bg-primary-foreground/25 px-1 py-1.5">
-                  3 Confirmar
-                </span>
-              </div>
-            </div>
-
-            <div
-              className="space-y-4 px-4 py-4 pb-5"
-              style={{ color: "var(--foreground)" }}
-            >
-              {/* Entradas rápidas */}
-              <div className="grid grid-cols-3 gap-2 text-center text-xs font-bold">
-                {["Serviços", "Planos", "Equipe"].map((item, i) => (
-                  <span
-                    key={item}
-                    className={
-                      i === 0
-                        ? "whitespace-nowrap rounded-2xl bg-primary px-1 py-2.5 text-primary-foreground"
-                        : "whitespace-nowrap rounded-2xl px-1 py-2.5"
-                    }
-                    style={
-                      i === 0 ? undefined : { background: "var(--hover-color)" }
-                    }
-                  >
-                    {item}
-                  </span>
-                ))}
-              </div>
-
-              {/* Serviços com preço */}
-              <div>
-                <div className="mb-2 flex items-center justify-between">
-                  <p className="text-sm font-black">Serviços</p>
-                  <span className="ui-link inline-flex items-center text-xs font-bold">
-                    Ver todos <ChevronRight className="h-3.5 w-3.5" />
-                  </span>
-                </div>
-                <div className="space-y-2">
-                  {services.map((service) => (
-                    <div
-                      key={service.name}
-                      className={`flex items-center gap-3 rounded-2xl border p-3 ${
-                        service.selected
-                          ? "border-primary ring-2 ring-primary/30"
-                          : ""
-                      }`}
-                      style={{
-                        background: "var(--card)",
-                        borderColor: service.selected
-                          ? undefined
-                          : "var(--border)",
-                      }}
-                    >
-                      <span
-                        className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-xs font-black"
-                        style={{
-                          background: "var(--secondary)",
-                          color: "var(--foreground)",
-                        }}
-                      >
-                        {service.name.charAt(0)}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block break-words text-sm font-bold leading-snug">
-                          {service.name}
-                        </span>
-                        <span className="mt-0.5 flex items-center gap-1 whitespace-nowrap text-xs text-[var(--muted-foreground)]">
-                          <Clock className="h-3 w-3" /> {service.detail}
-                        </span>
-                      </span>
-                      <span className="shrink-0 rounded-full bg-primary px-2.5 py-1 text-xs font-black tabular-nums text-primary-foreground">
-                        {service.price}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Horários */}
-              <div>
-                <p className="mb-2 text-sm font-black">Hoje</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {["09:00", "10:30", "14:00", "16:30"].map((time, i) => (
-                    <span
-                      key={time}
-                      className={
-                        i === 1
-                          ? "rounded-full bg-primary px-3 py-2 text-xs font-black text-primary-foreground"
-                          : "rounded-full px-3 py-2 text-xs font-bold"
-                      }
-                      style={
-                        i === 1
-                          ? undefined
-                          : { background: "var(--hover-color)" }
-                      }
-                    >
-                      {time}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              <div className="ui-notice">
-                <CheckCircle2 className="ui-accent-text mt-0.5 h-5 w-5 shrink-0" />
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold">
-                    Confirmação automática
-                  </p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-[var(--muted-foreground)]">
-                    Você recebe o código do agendamento na hora.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* CTA fixo do rodapé, como na página real */}
-            <div
-              className="flex items-center gap-3 border-t px-4 py-3"
+              className="px-4 pt-4 pb-2 rounded-t-3xl"
               style={{
-                background: "var(--card)",
-                borderColor: "var(--border)",
-                color: "var(--foreground)",
+                backgroundColor:
+                  "color-mix(in oklab, var(--header-color) 55%, transparent)",
               }}
             >
-              <span className="min-w-0 flex-1">
-                <span className="block break-words text-xs font-bold leading-snug">
-                  Corte degradê · 10:30
+              <div className="flex items-center gap-3">
+                <div
+                  className="h-12 w-12 rounded-2xl grid place-items-center text-lg font-bold text-brand-foreground shadow-md"
+                  style={{ backgroundColor: "var(--brand)" }}
+                >
+                  B
+                </div>
+                <div className="min-w-0 pt-1.5 pb-2">
+                  <div className="h-3.5 w-32 rounded bg-foreground/15"></div>
+                  <div className="h-2 w-24 rounded bg-muted-foreground/30 mt-1.5"></div>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-3 p-4">
+              {/* Hero sólido na cor da marca, igual ao topo da página pública */}
+              <div className="rounded-2xl bg-primary p-3 text-primary-foreground">
+                <p className="text-sm font-bold leading-tight">
+                  Agende seu horário
+                </p>
+                <span className="mt-2 inline-flex rounded-full bg-primary-foreground px-3 py-1.5 text-xs font-bold text-primary">
+                  Agendar agora
                 </span>
-                <span className="text-sm font-black">R$ 45</span>
+                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-primary-foreground/30">
+                  <div className="h-full w-2/3 rounded-full bg-primary-foreground" />
+                </div>
+              </div>
+              {/* Aviso */}
+              <div className="ui-notice">
+                <CheckCircle2 className="h-5 w-5 shrink-0 ui-accent-text mt-0.5" />
+                <div className="min-w-0">
+                  <p className="font-semibold text-foreground text-sm">
+                    Confirmação automática
+                  </p>
+                  <p className="text-sm text-muted-foreground leading-relaxed mt-0.5">
+                    Aviso do estabelecimento
+                  </p>
+                </div>
+              </div>
+
+              {/* Cartão com preço + profissional */}
+              <div
+                className="rounded-2xl border-2 border-primary p-3 ring-2 ring-primary"
+                style={{ background: "var(--card)" }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="h-2.5 w-24 rounded bg-muted-foreground/30"></div>
+                  <span className="rounded-full bg-primary px-2.5 py-1 text-sm font-bold tabular-nums text-primary-foreground">
+                    R$ 59,90
+                  </span>
+                </div>
+                <div className="my-3 border-t border-[var(--border)]"></div>
+                <div className="flex items-center gap-2">
+                  <div
+                    className="h-7 w-7 rounded-full grid place-items-center text-[10px] font-bold text-secondary-foreground"
+                    style={{ backgroundColor: "var(--secondary)" }}
+                  >
+                    J
+                  </div>
+                  <div className="h-2 w-20 rounded bg-muted-foreground/30"></div>
+                  <span className="ui-badge ml-auto">Popular</span>
+                </div>
+              </div>
+
+              {/* Chips */}
+              <div className="flex flex-wrap gap-1.5">
+                <button type="button" data-selected="true" className="chip">
+                  Corte
+                </button>
+                <button
+                  type="button"
+                  className="chip"
+                  style={{
+                    backgroundColor: "var(--hover-color)",
+                    color: "var(--foreground)",
+                    filter: "brightness(1.03)",
+                  }}
+                >
+                  Barba
+                </button>
+              </div>
+
+              {/* Campo de preenchimento */}
+              <input
+                className="ui-field-input"
+                placeholder="Seu nome e WhatsApp..."
+                readOnly
+              />
+
+              {/* Link */}
+              <span className="ui-link inline-flex items-center gap-1 text-xs">
+                <MapPin className="h-3 w-3 ui-icon-color" /> Ver no mapa
               </span>
-              <span className="inline-flex min-h-[48px] shrink-0 items-center rounded-2xl bg-primary px-4 text-sm font-black text-primary-foreground shadow-md">
-                Confirmar
-              </span>
+
+              {/* Botão principal */}
+              <button
+                type="button"
+                className="ui-btn-primary w-full min-h-[48px] px-5 text-sm font-semibold rounded-2xl"
+              >
+                Confirmar agendamento
+              </button>
             </div>
           </div>
         </div>
 
-        <p className="mt-4 px-2 text-center text-xs text-muted-foreground">
-          Prévia da sua página pública em /p/{publicSlug}. A cor aparece no
-          hero, preços, seleções e botões.
+        <p className="mt-4 text-center text-xs text-muted-foreground px-2">
+          A cor da marca aparece em botões, preços, ícones, links e seleções da
+          página pública.
         </p>
       </div>
     </div>
@@ -308,13 +204,9 @@ function AppearancePreview({
 export function AppearanceSettings({
   proId,
   initialTheme,
-  businessName,
-  slug,
 }: {
   proId?: string;
   initialTheme?: ProfessionalTheme | null;
-  businessName?: string;
-  slug?: string;
 }) {
   const [mode, setMode] = useState<"light" | "dark">("light");
   const [light, setLight] = useState<Appearance>(LIGHT_PRESET);
@@ -407,7 +299,7 @@ export function AppearanceSettings({
   );
 
   return (
-    <UICard className="w-full min-w-0 p-4 sm:p-6">
+    <UICard className="max-w-4xl p-4 sm:p-6">
       <UICardHeader
         icon={Palette}
         title="Aparência — Cor da Marca"
@@ -444,14 +336,9 @@ export function AppearanceSettings({
         ))}
       </div>
 
-      <div className="grid min-w-0 gap-8 xl:grid-cols-[392px_minmax(0,1fr)] xl:items-start">
-        <div className="min-w-0 xl:sticky xl:top-6">
-          <AppearancePreview
-            colors={colors}
-            mode={mode}
-            businessName={businessName}
-            slug={slug}
-          />
+      <div className="grid gap-8 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
+        <div className="lg:sticky lg:top-6">
+          <AppearancePreview colors={colors} mode={mode} />
         </div>
 
         <div>
@@ -461,7 +348,7 @@ export function AppearanceSettings({
               escolha uma e ela é aplicada na hora
             </span>
           </div>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-2 sm:grid-cols-2">
             {COLOR_PRESETS.map((p) => {
               const selected = activePreset?.name === p.name;
               return (
@@ -487,7 +374,7 @@ export function AppearanceSettings({
                       />
                     )}
                   </span>
-                  <span className="min-w-0 flex-1 break-words text-sm font-medium leading-snug">
+                  <span className="min-w-0 flex-1 break-words text-left text-sm font-medium leading-snug">
                     {p.name}
                   </span>
                   {selected && (

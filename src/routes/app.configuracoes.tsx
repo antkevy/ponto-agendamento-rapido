@@ -311,7 +311,7 @@ function Page() {
         <div
           role="status"
           aria-label="Carregando configurações"
-          className="w-full max-w-5xl space-y-4"
+          className="w-full max-w-3xl space-y-4"
         >
           {activeTab !== "seguranca" && (
             <div
@@ -330,7 +330,7 @@ function Page() {
             e.preventDefault();
             save.mutate(form);
           }}
-          className="w-full min-w-0 max-w-5xl space-y-4 sm:space-y-6"
+          className="w-full min-w-0 max-w-3xl space-y-4 sm:space-y-6"
         >
           {/* Faixa compacta da página pública: uma linha só, e some em
               Segurança, que é conta do usuário, não do estabelecimento. */}
@@ -545,8 +545,6 @@ function Page() {
               <AppearanceSettings
                 proId={pro.id}
                 initialTheme={pro.theme_colors as ProfessionalTheme | null}
-                businessName={form.business_name || pro.business_name}
-                slug={publicSlug}
               />
             </TabsContent>
 
@@ -717,7 +715,7 @@ const pillListCls =
 const pillTriggerCls =
   "min-h-[44px] shrink-0 rounded-full px-3.5 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4 data-[state=active]:bg-medal data-[state=active]:text-medal-foreground data-[state=active]:shadow-none data-[state=active]:hover:text-medal-foreground";
 
-/* Largura única para todas as abas (max-w-5xl no formulário): o conteúdo
+/* Largura única para todas as abas (max-w-3xl no formulário): o conteúdo
    não pula ao trocar de aba. */
 const tabContentCls =
   "mt-4 min-w-0 space-y-4 outline-none sm:mt-6 sm:space-y-6";
