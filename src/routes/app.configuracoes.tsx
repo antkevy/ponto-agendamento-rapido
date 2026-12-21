@@ -540,7 +540,7 @@ function Page() {
                       onChange={(e) =>
                         setForm({ ...form, address: e.target.value })
                       }
-                      placeholder="Rua, número, bairro..."
+                      placeholder="Rua, número, bairro, cidade - UF"
                       className={cls}
                     />
                   </F>
@@ -555,6 +555,7 @@ function Page() {
                           : null
                       }
                       address={form.address}
+                      city={pro.city}
                       onChange={(next: LatLng | null) =>
                         setForm((current) => ({
                           ...current,

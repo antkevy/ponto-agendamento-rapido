@@ -40,13 +40,381 @@ function unproject(x: number, y: number, zoom: number): LatLng {
   };
 }
 
+/* ------------------------------------------------------------------ */
+/* Busca de endereço (Nominatim)                                       */
+/*                                                                     */
+/* Endereço cadastrado costuma vir sem cidade/UF ("Rua X, 78 - Bairro") */
+/* e uma consulta única falha ou acerta outra cidade. Por isso a busca */
+/* tenta variações progressivas (completa → sem número → sem bairro),  */
+/* usa a cidade do perfil quando existe e só marca o pin sozinha       */
+/* quando o resultado é confiável; nos demais casos mostra candidatos  */
+/* para o dono confirmar, sem mexer num pin já definido.               */
+/* ------------------------------------------------------------------ */
+
+const UF_NAMES: Record<string, string> = {
+  AC: "Acre",
+  AL: "Alagoas",
+  AP: "Amapá",
+  AM: "Amazonas",
+  BA: "Bahia",
+  CE: "Ceará",
+  DF: "Distrito Federal",
+  ES: "Espírito Santo",
+  GO: "Goiás",
+  MA: "Maranhão",
+  MT: "Mato Grosso",
+  MS: "Mato Grosso do Sul",
+  MG: "Minas Gerais",
+  PA: "Pará",
+  PB: "Paraíba",
+  PR: "Paraná",
+  PE: "Pernambuco",
+  PI: "Piauí",
+  RJ: "Rio de Janeiro",
+  RN: "Rio Grande do Norte",
+  RS: "Rio Grande do Sul",
+  RO: "Rondônia",
+  RR: "Roraima",
+  SC: "Santa Catarina",
+  SP: "São Paulo",
+  SE: "Sergipe",
+  TO: "Tocantins",
+};
+const UF_CODES = Object.keys(UF_NAMES);
+
+type ParsedAddress = {
+  raw: string;
+  street: string;
+  houseNumber: string;
+  neighborhood: string;
+  city: string;
+  state: string;
+  postcode: string;
+};
+
+type SearchAttempt = {
+  precision: "house" | "street" | "neighborhood";
+  params: Record<string, string>;
+};
+
+type NominatimResult = {
+  place_id?: number;
+  lat: string;
+  lon: string;
+  display_name?: string;
+  class?: string;
+  type?: string;
+  importance?: number;
+  address?: Record<string, string | undefined>;
+};
+
+type SearchCandidate = {
+  key: string;
+  point: LatLng;
+  label: string;
+  precisionLabel: string;
+  score: number;
+  confident: boolean;
+};
+
+function normalizeText(value: string | undefined | null): string {
+  return (value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+function cleanPart(value: string): string {
+  return value
+    .replace(/\s+/g, " ")
+    .replace(/^[-–—/,\s]+|[-–—/,\s]+$/g, "")
+    .trim();
+}
+
+function extractState(value: string): { text: string; state: string } {
+  const match = value.match(
+    new RegExp(`(?:^|[\\s,\\/-])(${UF_CODES.join("|")})(?=$|[\\s,.-])`, "i"),
+  );
+  if (!match) return { text: value, state: "" };
+  return {
+    text: cleanPart(value.replace(match[0], " ")),
+    state: match[1].toUpperCase(),
+  };
+}
+
+function parseAddress(
+  address: string,
+  profileCity?: string | null,
+): ParsedAddress {
+  const raw = address.trim().replace(/\s+/g, " ");
+  const postcodeMatch = raw.match(/\b\d{5}-?\d{3}\b/);
+  const postcode = postcodeMatch ? postcodeMatch[0].replace("-", "") : "";
+  let rest = postcodeMatch ? raw.replace(postcodeMatch[0], " ") : raw;
+  rest = rest.replace(/\bBrasil\b/gi, " ");
+
+  const profile = extractState(cleanPart(profileCity ?? ""));
+  const profileCityName = profile.text;
+
+  const commaParts = rest.split(/[,;]/).map(cleanPart).filter(Boolean);
+  const first = commaParts[0] ?? raw;
+  const firstSegments = first
+    .split(/\s+[-–—]\s+/)
+    .map(cleanPart)
+    .filter(Boolean);
+  let street = firstSegments[0] ?? first;
+  const tailSegments: string[] = [...firstSegments.slice(1)];
+  for (const part of commaParts.slice(1)) {
+    tailSegments.push(
+      ...part
+        .split(/\s+[-–—]\s+|\s+\/\s+/)
+        .map(cleanPart)
+        .filter(Boolean),
+    );
+  }
+
+  let houseNumber = "";
+  const numberPatterns = [/\bn[ºo°.]?\s*(\d+[a-z]?)\b/i, /\b(\d+[a-z]?)\s*$/];
+  for (const pattern of numberPatterns) {
+    const match = street.match(pattern);
+    if (match) {
+      houseNumber = match[1];
+      street = cleanPart(street.replace(match[0], " "));
+      break;
+    }
+  }
+  if (!houseNumber && tailSegments.length) {
+    const match = tailSegments[0].match(/^(\d+[a-z]?)\b/i);
+    if (match) {
+      houseNumber = match[1];
+      tailSegments[0] = cleanPart(tailSegments[0].slice(match[0].length));
+    }
+  }
+
+  let state = profile.state;
+  const localityParts: string[] = [];
+  for (const segment of tailSegments) {
+    if (!segment || /^\d+[a-z]?$/i.test(segment)) continue;
+    const extracted = extractState(segment);
+    if (extracted.state) state = extracted.state;
+    if (extracted.text) localityParts.push(extracted.text);
+  }
+
+  let neighborhood = "";
+  let city = profileCityName;
+  if (localityParts.length >= 2) {
+    neighborhood = localityParts[0];
+    if (!city) city = localityParts[localityParts.length - 1];
+  } else if (localityParts.length === 1) {
+    if (normalizeText(localityParts[0]) !== normalizeText(city)) {
+      neighborhood = localityParts[0];
+    }
+  }
+
+  return { raw, street, houseNumber, neighborhood, city, state, postcode };
+}
+
+function buildSearchAttempts(parsed: ParsedAddress): SearchAttempt[] {
+  const attempts: SearchAttempt[] = [];
+  const seen = new Set<string>();
+  const add = (
+    precision: SearchAttempt["precision"],
+    params: Record<string, string>,
+  ) => {
+    const cleaned = Object.fromEntries(
+      Object.entries(params).filter(([, value]) => value.trim() !== ""),
+    );
+    const key = `${precision}:${JSON.stringify(cleaned)}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      attempts.push({ precision, params: cleaned });
+    }
+  };
+  const locality = [parsed.city, parsed.state].filter(Boolean).join(", ");
+  const withBrazil = (parts: string[]) =>
+    [...parts.filter(Boolean), "Brasil"].join(", ");
+
+  if (parsed.city) {
+    add("house", {
+      street: [parsed.houseNumber, parsed.street].filter(Boolean).join(" "),
+      city: parsed.city,
+      state: parsed.state ? UF_NAMES[parsed.state] : "",
+      postalcode: parsed.postcode,
+      country: "Brazil",
+    });
+  }
+  add("house", {
+    q: withBrazil([
+      parsed.raw,
+      normalizeText(parsed.raw).includes(normalizeText(parsed.city))
+        ? ""
+        : parsed.city,
+      parsed.state,
+    ]),
+  });
+  if (parsed.city) {
+    add("street", {
+      street: parsed.street,
+      city: parsed.city,
+      state: parsed.state ? UF_NAMES[parsed.state] : "",
+      country: "Brazil",
+    });
+  }
+  add("street", {
+    q: withBrazil([parsed.street, parsed.neighborhood, locality]),
+  });
+  add("street", { q: withBrazil([parsed.street, locality]) });
+  if (parsed.neighborhood) {
+    add("neighborhood", {
+      q: withBrazil([parsed.neighborhood, locality]),
+    });
+  }
+  return attempts;
+}
+
+function streetCore(value: string | undefined): string {
+  return normalizeText(value)
+    .replace(
+      /^(rua|r|avenida|av|travessa|tv|alameda|al|estrada|rodovia|rod|praca|pc|largo|beco|via)\s+/,
+      "",
+    )
+    .trim();
+}
+
+function textMatches(expected: string, actual: string | undefined): boolean {
+  const a = normalizeText(expected);
+  const b = normalizeText(actual);
+  return Boolean(a && b && (a === b || a.includes(b) || b.includes(a)));
+}
+
+function tokenOverlap(expected: string, actual: string | undefined): number {
+  const a = new Set(
+    streetCore(expected)
+      .split(" ")
+      .filter((t) => t.length > 2),
+  );
+  const b = new Set(
+    streetCore(actual)
+      .split(" ")
+      .filter((t) => t.length > 2),
+  );
+  if (!a.size || !b.size) return 0;
+  let hits = 0;
+  for (const token of a) if (b.has(token)) hits++;
+  return hits / a.size;
+}
+
+function scoreCandidate(
+  result: NominatimResult,
+  parsed: ParsedAddress,
+  precision: SearchAttempt["precision"],
+): SearchCandidate | null {
+  const point = { lat: Number(result.lat), lng: Number(result.lon) };
+  if (
+    !Number.isFinite(point.lat) ||
+    !Number.isFinite(point.lng) ||
+    point.lat < -34 ||
+    point.lat > 6 ||
+    point.lng < -74 ||
+    point.lng > -32
+  ) {
+    return null;
+  }
+  const addr = result.address ?? {};
+  if (addr.country_code && addr.country_code.toLowerCase() !== "br")
+    return null;
+
+  const road = addr.road ?? addr.pedestrian ?? addr.footway ?? addr.path;
+  const resultCity =
+    addr.city ?? addr.town ?? addr.village ?? addr.municipality ?? addr.county;
+  const resultNeighborhood =
+    addr.suburb ?? addr.neighbourhood ?? addr.quarter ?? addr.city_district;
+  const houseExact = Boolean(
+    parsed.houseNumber &&
+    addr.house_number &&
+    normalizeText(parsed.houseNumber) === normalizeText(addr.house_number),
+  );
+  const roadExact = Boolean(
+    road && streetCore(parsed.street) === streetCore(road),
+  );
+  const roadOverlap = tokenOverlap(parsed.street, road);
+  const cityMatch = textMatches(parsed.city, resultCity);
+  const neighborhoodMatch = textMatches(
+    parsed.neighborhood,
+    resultNeighborhood,
+  );
+  const stateMatch = Boolean(
+    parsed.state &&
+    (textMatches(UF_NAMES[parsed.state], addr.state) ||
+      textMatches(parsed.state, addr["ISO3166-2-lvl4"]?.replace("BR-", ""))),
+  );
+
+  let score = Math.min(10, (result.importance ?? 0) * 20);
+  if (result.class === "building" || result.type === "house") score += 35;
+  else if (result.class === "highway") score += 25;
+  else if (result.type === "neighbourhood" || result.type === "suburb")
+    score += 8;
+  else if (["city", "town", "village"].includes(result.type ?? "")) score -= 15;
+
+  if (houseExact) score += 45;
+  else if (parsed.houseNumber && addr.house_number) score -= 30;
+  if (roadExact) score += 40;
+  else if (roadOverlap >= 0.6) score += 25;
+  else if (road) score -= 15;
+  if (neighborhoodMatch) score += 20;
+  else if (parsed.neighborhood && resultNeighborhood) score -= 8;
+  if (parsed.city) score += cityMatch ? 30 : -45;
+  if (parsed.state) score += stateMatch ? 15 : -45;
+  if (parsed.postcode && addr.postcode) {
+    score +=
+      normalizeText(parsed.postcode) === normalizeText(addr.postcode)
+        ? 20
+        : -10;
+  }
+  score += precision === "house" ? 10 : precision === "neighborhood" ? -25 : 0;
+
+  const confident = Boolean(
+    houseExact &&
+    (roadExact || roadOverlap >= 0.6) &&
+    (cityMatch ||
+      neighborhoodMatch ||
+      (!parsed.city && !parsed.neighborhood)) &&
+    score >= 95,
+  );
+  const precisionLabel = houseExact
+    ? "Número encontrado"
+    : roadExact || roadOverlap >= 0.6
+      ? "Rua encontrada"
+      : neighborhoodMatch
+        ? "Bairro encontrado"
+        : "Confira o local";
+
+  return {
+    key: String(
+      result.place_id ??
+        `${point.lat.toFixed(6)},${point.lng.toFixed(6)}:${result.display_name ?? ""}`,
+    ),
+    point,
+    label: result.display_name ?? "Local sem descrição",
+    precisionLabel,
+    score,
+    confident,
+  };
+}
+
 export function LocationMapPicker({
   value,
   address,
+  city,
   onChange,
 }: {
   value: LatLng | null;
   address: string;
+  /* Cidade do perfil (pode vir "Cidade - UF"); ajuda quando o endereço
+     físico foi cadastrado sem cidade/UF. */
+  city?: string | null;
   onChange: (next: LatLng | null) => void;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
@@ -55,6 +423,7 @@ export function LocationMapPicker({
   const [zoom, setZoom] = useState(value ? 16 : 4);
   const [searching, setSearching] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
+  const [candidates, setCandidates] = useState<SearchCandidate[]>([]);
   const dragRef = useRef<{
     mode: "pan" | "pin";
     startX: number;
@@ -90,6 +459,11 @@ export function LocationMapPicker({
     }
     lastEmittedRef.current = value;
   }, [value]);
+
+  /* Candidatos são da busca anterior: endereço/cidade mudou, some a lista. */
+  useEffect(() => {
+    setCandidates([]);
+  }, [address, city]);
 
   function emit(next: LatLng | null) {
     lastEmittedRef.current = next;
@@ -145,34 +519,108 @@ export function LocationMapPicker({
     }
   }
 
+  function chooseCandidate(candidate: SearchCandidate) {
+    setCandidates([]);
+    setCenter(candidate.point);
+    setZoom(17);
+    emit(candidate.point);
+    setStatus(
+      "Local marcado a partir do resultado escolhido. Arraste o pin até a porta do negócio e salve.",
+    );
+  }
+
   async function searchAddress() {
-    const q = address.trim();
-    if (!q) {
+    const parsed = parseAddress(address, city);
+    if (!parsed.raw) {
       setStatus("Digite o endereço físico acima e toque em buscar.");
       return;
     }
     setSearching(true);
-    setStatus(null);
+    setCandidates([]);
+    setStatus("Buscando o endereço no mapa…");
+    const attempts = buildSearchAttempts(parsed);
+    const foundByKey = new Map<string, SearchCandidate>();
+    let rateLimited = false;
     try {
-      const url =
-        "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&q=" +
-        encodeURIComponent(q);
-      const res = await fetch(url, { headers: { Accept: "application/json" } });
-      const data = (await res.json()) as Array<{ lat: string; lon: string }>;
-      if (!data.length) {
+      for (let index = 0; index < attempts.length; index++) {
+        const attempt = attempts[index];
+        if (index > 0) {
+          setStatus(
+            `Não achei de primeira. Tentando outra variação do endereço (${index + 1} de ${attempts.length})…`,
+          );
+          /* Nominatim pede no máximo 1 consulta por segundo. */
+          await new Promise((resolve) => setTimeout(resolve, 1100));
+        }
+        const params = new URLSearchParams({
+          format: "jsonv2",
+          limit: "5",
+          addressdetails: "1",
+          countrycodes: "br",
+          "accept-language": "pt-BR",
+          ...attempt.params,
+        });
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 8000);
+        let data: NominatimResult[] = [];
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/search?${params}`,
+            {
+              headers: { Accept: "application/json" },
+              signal: controller.signal,
+            },
+          );
+          if (res.status === 429) {
+            rateLimited = true;
+            break;
+          }
+          if (!res.ok) continue;
+          data = (await res.json()) as NominatimResult[];
+        } catch {
+          continue;
+        } finally {
+          clearTimeout(timeout);
+        }
+
+        for (const result of data) {
+          const candidate = scoreCandidate(result, parsed, attempt.precision);
+          if (!candidate) continue;
+          const previous = foundByKey.get(candidate.key);
+          if (!previous || candidate.score > previous.score) {
+            foundByKey.set(candidate.key, candidate);
+          }
+        }
+
+        const ranked = [...foundByKey.values()].sort(
+          (a, b) => b.score - a.score,
+        );
+        const top = ranked[0];
+        const margin = top ? top.score - (ranked[1]?.score ?? 0) : 0;
+        if (top?.confident && (ranked.length === 1 || margin >= 20)) {
+          chooseCandidate(top);
+          setStatus(
+            "Endereço encontrado com o número. Arraste o pin até a porta do negócio e salve.",
+          );
+          return;
+        }
+      }
+
+      const ranked = [...foundByKey.values()]
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 5);
+      if (ranked.length) {
+        setCandidates(ranked);
         setStatus(
-          "Endereço não encontrado no mapa. Arraste até o local e clique para marcar.",
+          "Encontrei possibilidades, mas nenhuma confiável o bastante para marcar sozinha. Escolha o resultado certo abaixo — o pin atual não foi alterado.",
         );
         return;
       }
-      const found = { lat: Number(data[0].lat), lng: Number(data[0].lon) };
-      setCenter(found);
-      setZoom(17);
-      emit(found);
-      setStatus("Encontrado. Arraste o pin até a porta do negócio e salve.");
-    } catch {
       setStatus(
-        "Não foi possível buscar agora. Arraste o mapa e clique no local.",
+        rateLimited
+          ? "A busca no mapa atingiu o limite do momento. Aguarde um pouco ou clique no local exato."
+          : parsed.city
+            ? "Endereço não encontrado, mesmo tentando sem número e sem bairro. Confira a grafia ou clique no local exato do mapa."
+            : "Endereço não encontrado. Acrescente cidade e UF no endereço (ex.: Rua X, 78 - Bairro, Cidade - UF) ou clique no local exato do mapa.",
       );
     } finally {
       setSearching(false);
@@ -264,6 +712,36 @@ export function LocationMapPicker({
           </>
         )}
       </div>
+
+      {candidates.length > 0 && (
+        <div className="space-y-2" aria-label="Resultados possíveis da busca">
+          <p className="text-sm font-medium">
+            Qual destes é o local do negócio?
+          </p>
+          {candidates.map((candidate) => (
+            <button
+              key={candidate.key}
+              type="button"
+              onClick={() => chooseCandidate(candidate)}
+              className="flex min-h-11 w-full items-start gap-2 rounded-2xl border border-border bg-card px-3 py-2.5 text-left transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1">
+                <span className="block break-words text-sm font-medium leading-snug">
+                  {candidate.label}
+                </span>
+                <span className="mt-1 inline-flex rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                  {candidate.precisionLabel}
+                </span>
+              </span>
+            </button>
+          ))}
+          <p className="text-xs text-muted-foreground">
+            Nenhum é o local certo? Não escolha nenhum: arraste o mapa e clique
+            no ponto exato.
+          </p>
+        </div>
+      )}
 
       <div
         ref={boxRef}
