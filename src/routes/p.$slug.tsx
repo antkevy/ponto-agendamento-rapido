@@ -105,6 +105,14 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { ViewToggle } from "@/components/view-toggle";
 import { CATALOG_VIEWS, type ViewMode } from "@/lib/view-modes";
 import { EmptyState } from "@/components/empty-state";
+import {
+  BorderBeam,
+  Magnet,
+  RotatingText,
+  ShineBorder,
+  SpotlightCard,
+  TextReveal,
+} from "@/components/effects";
 
 /** Diferenciais genéricos exibidos na página pública (sem tema de segmento). */
 const BENEFITS: Array<{ icon: LucideIcon; title: string; text: string }> = [
@@ -752,7 +760,7 @@ function BookingPage() {
       </header>
 
       <main
-        className={`max-w-4xl mx-auto px-4 py-5 sm:py-8 ${step === "landing" ? "pb-28 sm:pb-8" : ""}`}
+        className={`max-w-4xl mx-auto px-4 ${step === "landing" ? "py-6 sm:py-8" : "py-5 sm:py-8"}`}
       >
         {returnNotice && (
           <div
@@ -886,172 +894,149 @@ function BookingPage() {
         {step !== "landing" && <BookingStepper step={step} hasEmployees={hasAnyEmployees} />}
 
         {step === "landing" && (
-          <section className="space-y-6 sm:space-y-8">
-            {/* Identidade + CTA: o que é, onde fica e agendar sem rolar. */}
-            <div className="overflow-hidden rounded-[1.75rem] bg-primary text-primary-foreground">
-              <div className="p-5 sm:p-8">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-primary-foreground/30 px-3 py-1 text-xs font-semibold">
-                  <CalendarCheck2 className="h-3.5 w-3.5" /> Agendamento online · 24h
-                </span>
-                <h2 className="mt-4 text-3xl sm:text-4xl font-bold tracking-tight leading-[1.08]">
-                  Agende seu horário
+          <section className="space-y-8 sm:space-y-10">
+            {/* Hero */}
+            <SpotlightCard
+              className="ui-card animate-ui-scale-in"
+              style={{ borderRadius: "1.75rem" }}
+              glow="var(--accent)"
+              dotColor="var(--border)"
+            >
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  backgroundImage:
+                    "radial-gradient(120% 90% at 100% 0%, color-mix(in oklab, var(--accent) 22%, transparent) 0%, transparent 60%)",
+                }}
+              />
+              <div className="relative p-6 sm:p-10">
+                <UIBadge icon={CalendarCheck2}>
+                  Agendamento <RotatingText texts={["fácil", "rápido", "seguro"]} accent />
+                </UIBadge>
+                <h2 className="mt-5 text-3xl sm:text-5xl font-black tracking-tight leading-[1.05] text-foreground">
+                  <TextReveal text="Seu tempo é importante." accentWords={["importante."]} />
                   <br />
-                  na {pro.business_name}
+                  <TextReveal text={`Na ${pro.business_name}, cuidamos dele.`} delay={220} />
                 </h2>
-                <p className="mt-3 max-w-lg text-sm sm:text-base leading-relaxed opacity-80">
-                  {pro.description ||
-                    "Escolha o serviço, o profissional e o horário. Confirmação na hora, sem precisar ligar."}
+                <p className="mt-4 text-sm sm:text-base text-muted-foreground leading-relaxed max-w-lg">
+                  Escolha o serviço, o horário e pronto: seu agendamento fica agendado em poucos
+                  cliques, com toda praticidade e segurança.
                 </p>
-                <div className="mt-5 space-y-2 text-sm">
-                  {pro.address && (
-                    <a
-                      href={
-                        pro.lat && pro.lng
-                          ? `https://www.google.com/maps?q=${pro.lat},${pro.lng}`
-                          : `https://www.google.com/maps/search/${encodeURIComponent(pro.address)}`
-                      }
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex min-h-[44px] items-center gap-2.5 rounded-2xl bg-primary-foreground/10 px-4 py-2.5 font-medium"
-                    >
-                      <MapPin className="h-4 w-4 shrink-0" />
-                      <span className="min-w-0 flex-1">{pro.address}</span>
-                      <ChevronRight className="h-4 w-4 shrink-0 opacity-70" />
-                    </a>
-                  )}
-                  {pro.phone && (
-                    <a
-                      href={`https://wa.me/${pro.phone.replace(/\D/g, "").startsWith("55") ? pro.phone.replace(/\D/g, "") : `55${pro.phone.replace(/\D/g, "")}`}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex min-h-[44px] items-center gap-2.5 rounded-2xl bg-primary-foreground/10 px-4 py-2.5 font-medium"
-                    >
-                      <MessageCircle className="h-4 w-4 shrink-0" />
-                      <span className="min-w-0 flex-1 tabular-nums">{pro.phone}</span>
-                      <span className="text-xs font-semibold opacity-70">WhatsApp</span>
-                    </a>
-                  )}
-                </div>
-                <div className="mt-6 flex flex-col gap-2 sm:flex-row">
-                  <button
-                    type="button"
+                <Magnet className="mt-7 w-full sm:w-auto">
+                  <UIButton
+                    size="lg"
+                    className="w-full sm:w-auto"
+                    icon={CalendarCheck2}
                     onClick={() => goToCatalog()}
                     onPointerEnter={() => setCatalogIntent(true)}
+                    onPointerDown={() => setCatalogIntent(true)}
                     onFocus={() => setCatalogIntent(true)}
-                    className="inline-flex min-h-[56px] flex-1 items-center justify-center gap-2 rounded-full bg-primary-foreground px-6 text-base font-bold text-primary transition-transform active:scale-[0.98]"
                   >
-                    <CalendarCheck2 className="h-5 w-5" /> Agendar agora
-                    <ArrowRight className="h-5 w-5" />
-                  </button>
-                  <a
-                    href={`/meus-agendamentos?pro=${encodeURIComponent(pro.slug)}`}
-                    className="inline-flex min-h-[56px] items-center justify-center gap-2 rounded-full border border-primary-foreground/40 px-6 text-base font-semibold"
-                  >
-                    Meus agendamentos
-                  </a>
-                </div>
-                <p className="mt-4 inline-flex items-center gap-2 text-xs opacity-75">
-                  <ShieldCheck className="h-4 w-4" /> Horários reais, confirmação imediata e dados
-                  usados só no contato.
+                    Agendar agora <ArrowRight className="h-5 w-5" />
+                  </UIButton>
+                </Magnet>
+                <p className="mt-4 sm:mt-10 text-xs sm:text-sm text-muted-foreground inline-flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 ui-icon-color" /> Ambiente seguro e atendimento de
+                  qualidade
                 </p>
               </div>
-            </div>
+              <BorderBeam
+                duration={9}
+                delay={0.5}
+                size={48}
+                borderWidth={1}
+                colorFrom="var(--accent)"
+                colorTo="var(--brand)"
+              />
+              <ShineBorder duration={11} borderWidth={1} shineColor="var(--accent)" />
+            </SpotlightCard>
 
-            {/* Entradas rápidas: cada uma abre a seção certa do catálogo. */}
+            {/* Diferenciais */}
             <div>
-              <h3 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">
-                O que você procura?
+              <h3 className="text-center text-lg sm:text-2xl font-black tracking-tight text-foreground">
+                Por que agendar com a gente?
               </h3>
-              <div className="mt-3 grid grid-cols-2 gap-3">
-                {[
-                  {
-                    icon: Tag,
-                    title: "Serviços",
-                    text: "Preços e durações",
-                    section: "catalogo-servicos",
-                  },
-                  {
-                    icon: Sparkles,
-                    title: "Planos",
-                    text: "Assine e economize",
-                    section: "catalogo-planos",
-                  },
-                  {
-                    icon: ShoppingBag,
-                    title: "Produtos",
-                    text: "Adicione ao pedido",
-                    section: "catalogo-produtos",
-                  },
-                  {
-                    icon: Users,
-                    title: "Equipe",
-                    text: "Escolha o profissional",
-                    section: "catalogo-servicos",
-                  },
-                ].map((item) => (
-                  <button
-                    key={item.title}
-                    type="button"
-                    onClick={() => goToCatalog(item.section)}
-                    onPointerEnter={() => setCatalogIntent(true)}
-                    onFocus={() => setCatalogIntent(true)}
-                    className="ui-card flex min-h-[104px] flex-col items-start gap-2 rounded-[1.75rem] p-4 text-left transition-colors hover:bg-muted/60 active:scale-[0.99]"
+              <div className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                {BENEFITS.map((b, i) => (
+                  <div
+                    key={b.title}
+                    className="ui-card p-4 sm:p-5 text-center ui-stagger"
+                    style={{ ["--i" as string]: i }}
                   >
-                    <span className="grid h-11 w-11 place-items-center rounded-full bg-primary text-primary-foreground">
-                      <item.icon className="h-5 w-5" />
+                    <span className="ui-icon-bubble mx-auto h-11 w-11 grid place-items-center rounded-full">
+                      <b.icon className="h-5 w-5" />
                     </span>
-                    <span className="font-bold text-foreground">{item.title}</span>
-                    <span className="text-xs leading-snug text-muted-foreground">{item.text}</span>
-                  </button>
+                    <p className="mt-3 font-bold text-sm text-foreground">{b.title}</p>
+                    <p className="mt-1 text-xs text-muted-foreground leading-relaxed">{b.text}</p>
+                  </div>
                 ))}
               </div>
             </div>
 
-            {/* Como funciona, em três linhas numeradas. */}
-            <div className="ui-card rounded-[1.75rem] p-5 sm:p-6">
-              <h3 className="flex items-center gap-2 text-lg sm:text-xl font-bold tracking-tight text-foreground">
-                <MousePointerClick className="h-5 w-5" /> Como funciona
+            {/* Como funciona */}
+            <div>
+              <h3 className="flex items-center gap-2 text-lg sm:text-2xl font-black tracking-tight text-foreground mb-5">
+                <MousePointerClick className="h-5 w-5 ui-icon-color" /> Como funciona
               </h3>
-              <ol className="mt-4 space-y-4">
+              <div className="relative grid gap-4 sm:grid-cols-3">
+                <div
+                  aria-hidden
+                  className="hidden sm:block absolute top-7 left-[16%] right-[16%] border-t-2 border-dashed border-border"
+                />
                 {HOW_IT_WORKS.map((s, i) => (
-                  <li key={s.title} className="flex items-start gap-3.5">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-sm font-bold tabular-nums text-primary-foreground">
-                      {i + 1}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="font-bold text-foreground">{s.title}</p>
-                      <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
-                        {s.text}
-                      </p>
+                  <SpotlightCard
+                    key={s.title}
+                    className="ui-card p-5 ui-stagger"
+                    style={{ ["--i" as string]: i }}
+                    glow="var(--accent)"
+                    dotColor="var(--border)"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="ui-icon-bubble h-12 w-12 grid place-items-center rounded-2xl">
+                        <s.icon className="h-6 w-6" />
+                      </span>
+                      <span className="text-xs font-black tracking-wider ui-accent-text">
+                        ETAPA {i + 1}
+                      </span>
                     </div>
-                  </li>
+                    <h4 className="mt-4 text-lg font-bold tracking-tight text-foreground">
+                      {s.title}
+                    </h4>
+                    <p className="mt-1 text-sm text-muted-foreground leading-relaxed">{s.text}</p>
+                  </SpotlightCard>
                 ))}
-              </ol>
+              </div>
             </div>
 
-            {/* Diferenciais compactos. */}
-            <div className="grid grid-cols-2 gap-3">
-              {BENEFITS.map((b) => (
-                <div key={b.title} className="ui-card rounded-[1.75rem] p-4">
-                  <span className="grid h-10 w-10 place-items-center rounded-full bg-muted text-foreground">
-                    <b.icon className="h-5 w-5" />
-                  </span>
-                  <p className="mt-3 text-sm font-bold text-foreground">{b.title}</p>
-                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{b.text}</p>
-                </div>
-              ))}
-            </div>
-
-            {/* CTA fixo no mobile: agendar sempre ao alcance do polegar. */}
-            <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:hidden">
-              <button
-                type="button"
-                onClick={() => goToCatalog()}
-                onPointerDown={() => setCatalogIntent(true)}
-                className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-full bg-primary text-base font-bold text-primary-foreground transition-transform active:scale-[0.98]"
-              >
-                <CalendarCheck2 className="h-5 w-5" /> Agendar agora
-              </button>
+            {/* CTA final */}
+            <div className="ui-card p-5 sm:p-6 flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
+              <span className="ui-icon-bubble h-14 w-14 grid place-items-center rounded-2xl shrink-0">
+                <CalendarCheck2 className="h-6 w-6" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="font-bold text-foreground">Garanta o melhor horário</p>
+                <p className="text-sm text-muted-foreground mt-0.5">
+                  Agende online 24h por dia, sem precisar ligar ou esperar resposta.
+                </p>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                <UIButton
+                  onClick={() => goToCatalog()}
+                  onPointerEnter={() => setCatalogIntent(true)}
+                  onPointerDown={() => setCatalogIntent(true)}
+                  onFocus={() => setCatalogIntent(true)}
+                  icon={ArrowRight}
+                >
+                  Agendar
+                </UIButton>
+                <a
+                  href={`/meus-agendamentos?pro=${encodeURIComponent(pro.slug)}`}
+                  className="ui-btn-outline ui-ripple inline-flex items-center justify-center gap-2 font-semibold rounded-2xl min-h-[48px] px-5 text-sm transition-all"
+                >
+                  <CalendarCheck2 className="h-4 w-4" /> Meus agendamentos
+                </a>
+              </div>
             </div>
           </section>
         )}
@@ -1732,7 +1717,7 @@ function BookingPage() {
       </footer>
 
       {pro.phone && step !== "done" && (
-        <WhatsAppFloat phone={pro.phone} raised={step === "landing"} />
+        <WhatsAppFloat phone={pro.phone} />
       )}
     </div>
   );
