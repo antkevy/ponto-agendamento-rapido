@@ -66,28 +66,39 @@ export function HelpTip({
     const panel = panelRef.current;
     if (!button || !panel) return;
     const rect = button.getBoundingClientRect();
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
+    const vv = window.visualViewport;
+    const vw = vv?.width ?? window.innerWidth;
+    const vh = vv?.height ?? window.innerHeight;
+    const offsetLeft = vv?.offsetLeft ?? 0;
+    const offsetTop = vv?.offsetTop ?? 0;
+    // No mobile há barra inferior fixa (navegação/salvar): reserva
+    // espaço para o balão não abrir atrás dela nem cortado na borda.
+    const bottomSafe = vw < 640 ? 88 : VIEWPORT_MARGIN;
     const width = Math.min(PANEL_MAX_WIDTH, vw - VIEWPORT_MARGIN * 2);
     const desiredLeft = align === "end" ? rect.right - width : rect.left;
     const left = Math.min(
-      Math.max(desiredLeft, VIEWPORT_MARGIN),
-      Math.max(VIEWPORT_MARGIN, vw - width - VIEWPORT_MARGIN),
+      Math.max(desiredLeft, offsetLeft + VIEWPORT_MARGIN),
+      Math.max(
+        offsetLeft + VIEWPORT_MARGIN,
+        offsetLeft + vw - width - VIEWPORT_MARGIN,
+      ),
     );
     // Altura natural do conteúdo (sem o limite anterior).
     panel.style.maxHeight = "none";
     const naturalHeight = panel.offsetHeight;
-    const spaceBelow = vh - rect.bottom - PANEL_GAP - VIEWPORT_MARGIN;
-    const spaceAbove = rect.top - PANEL_GAP - VIEWPORT_MARGIN;
+    const spaceBelow =
+      offsetTop + vh - bottomSafe - rect.bottom - PANEL_GAP;
+    const spaceAbove = rect.top - PANEL_GAP - offsetTop - VIEWPORT_MARGIN;
     let top: number;
     let maxHeight: number;
     if (naturalHeight <= spaceBelow || spaceBelow >= spaceAbove) {
       top = rect.bottom + PANEL_GAP;
       maxHeight = Math.max(spaceBelow, 80);
     } else {
+      // Sem espaço embaixo: vira para cima do botão.
       maxHeight = Math.max(spaceAbove, 80);
       top = Math.max(
-        VIEWPORT_MARGIN,
+        offsetTop + VIEWPORT_MARGIN,
         rect.top - PANEL_GAP - Math.min(naturalHeight, maxHeight),
       );
     }
@@ -104,9 +115,11 @@ export function HelpTip({
       position();
     };
     window.addEventListener("resize", position);
+    window.visualViewport?.addEventListener("resize", position);
     window.addEventListener("scroll", onScroll, true);
     return () => {
       window.removeEventListener("resize", position);
+      window.visualViewport?.removeEventListener("resize", position);
       window.removeEventListener("scroll", onScroll, true);
     };
   }, [open, position]);
