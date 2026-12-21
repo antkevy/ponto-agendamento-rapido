@@ -197,8 +197,9 @@ export const Route = createFileRoute("/p/$slug")({
     const p = loaderData.pro;
     const logo = optimizedImageUrl(p.logo_url, 192);
     const url = `https://agendai-br.lovable.app/p/${p.slug}`;
-    const description =
-      p.description || `Agende seu horário com ${p.business_name} online, 24h por dia.`;
+    const description = p.description
+      ? displaySlogan(p.description)
+      : `Agende seu horário com ${p.business_name} online, 24h por dia.`;
     return {
       meta: [
         { title: `Agendar com ${p.business_name} — Agendaí` },
@@ -206,7 +207,7 @@ export const Route = createFileRoute("/p/$slug")({
         { property: "og:title", content: `Agendar com ${p.business_name}` },
         {
           property: "og:description",
-          content: p.description || `Marque seu horário online com ${p.business_name}.`,
+          content: p.description ? description : `Marque seu horário online com ${p.business_name}.`,
         },
         { property: "og:type", content: "website" },
         { property: "og:url", content: url },
@@ -294,7 +295,7 @@ function displaySlogan(text: string): string {
     .trim()
     .replace(/\s+/g, " ")
     .replace(/\s+([,.!?;:])/g, "$1")
-    .replace(/([.!?])\1+/g, "$1");
+    .replace(/([.!?…])[.!?…]+/g, "$1");
   if (!cleaned) return cleaned;
   const capitalized = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
   return /[.!?…]$/.test(capitalized) ? capitalized : `${capitalized}.`;
@@ -361,6 +362,8 @@ function validateContactFields(contact: {
 }): ContactFieldErrors {
   const errors: ContactFieldErrors = {};
   if (!contact.name.trim()) errors.name = "Informe seu nome.";
+  else if (contact.name.trim().length < 2)
+    errors.name = "Informe seu nome completo (pelo menos 2 letras).";
   if (!isValidPhoneBR(contact.phone))
     errors.phone = "Informe um WhatsApp válido no formato (XX) XXXXX-XXXX.";
   if (contact.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact.email.trim()))
@@ -1450,84 +1453,6 @@ function BookingPage() {
                   </ul>
                 )}
 
-                <div className="ui-card rounded-[1.75rem] p-4 sm:p-5 space-y-3 sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 shadow-lg">
-                  {selectedServices.length === 0 &&
-                  selectedProducts.length === 0 &&
-                  !selectedPlan ? (
-                    <div
-                      className="rounded-2xl border border-dashed p-4 text-center"
-                      style={{ borderColor: "color-mix(in oklab, var(--border) 90%, transparent)" }}
-                    >
-                      <p className="text-sm text-muted-foreground">Nenhum serviço selecionado</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        Adicione um serviço para continuar — produtos são itens adicionais do
-                        agendamento
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="flex items-center justify-between gap-3 text-sm flex-wrap">
-                      <span className="text-muted-foreground">
-                        {selectedServices.length > 0 && (
-                          <>
-                            <strong className="text-foreground">{selectedServices.length}</strong>{" "}
-                            serviço(s) ·{" "}
-                            {selectedServices.reduce((a, s) => a + s.duration_minutes, 0)} min
-                          </>
-                        )}
-                        {selectedProducts.length > 0 && (
-                          <>
-                            {selectedServices.length > 0 && " · "}
-                            <strong className="text-foreground">
-                              {selectedProducts.length}
-                            </strong>{" "}
-                            produto(s)
-                          </>
-                        )}
-                        {selectedPlan && (
-                          <>
-                            {(selectedServices.length > 0 || selectedProducts.length > 0) && " · "}
-                            <strong className="text-foreground">{displayName(selectedPlan.name)}</strong>
-                          </>
-                        )}
-                      </span>
-                      <span className="text-lg font-bold tabular-nums tracking-tight text-foreground">
-                        {formatBRL(
-                          selectedServices.reduce((a, s) => a + s.price_cents, 0) +
-                            selectedProducts.reduce((a, p) => a + p.price_cents, 0) +
-                            (selectedPlan?.price_cents ?? 0),
-                        )}
-                      </span>
-                    </div>
-                  )}
-                  {selectedServices.length === 0 && selectedProducts.length > 0 && (
-                    <p role="status" className="text-xs text-muted-foreground">
-                      {selectedPlan
-                        ? "Produto(s) só entram no pedido junto com um serviço agendado; na assinatura do plano sozinha eles não são cobrados."
-                        : "Total parcial acima. Produtos são itens adicionais: adicione um serviço para continuar o agendamento."}
-                    </p>
-                  )}
-                  {selectedServices.length === 0 && selectedPlan ? (
-                    <UIButton
-                      size="lg"
-                      fullWidth
-                      icon={CreditCard}
-                      onClick={() => setSubscribePlan(selectedPlan)}
-                    >
-                      Assinar plano <ArrowRight className="h-5 w-5" />
-                    </UIButton>
-                  ) : (
-                    <UIButton
-                      size="lg"
-                      fullWidth
-                      icon={CalendarCheck2}
-                      disabled={selectedServices.length === 0}
-                      onClick={proceedFromServices}
-                    >
-                      Continuar <ArrowRight className="h-5 w-5" />
-                    </UIButton>
-                  )}
-                </div>
-
                 <UINotice icon={Gift} title="Planos e benefícios">
                   Serviços incluídos em um plano podem ser agendados sem pagar novamente. Para ver
                   seus benefícios e utilizações restantes, use o bloco "Já é assinante?" no topo
@@ -1622,6 +1547,85 @@ function BookingPage() {
                     </div>
                   </div>
                 ) : null}
+
+                <div className="ui-card rounded-[1.75rem] p-4 sm:p-5 space-y-3 sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 shadow-lg">
+                  {selectedServices.length === 0 &&
+                  selectedProducts.length === 0 &&
+                  !selectedPlan ? (
+                    <div
+                      className="rounded-2xl border border-dashed p-4 text-center"
+                      style={{ borderColor: "color-mix(in oklab, var(--border) 90%, transparent)" }}
+                    >
+                      <p className="text-sm text-muted-foreground">Nenhum serviço selecionado</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Adicione um serviço para continuar — produtos são itens adicionais do
+                        agendamento
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between gap-3 text-sm flex-wrap">
+                      <span className="text-muted-foreground">
+                        {selectedServices.length > 0 && (
+                          <>
+                            <strong className="text-foreground">{selectedServices.length}</strong>{" "}
+                            serviço(s) ·{" "}
+                            {selectedServices.reduce((a, s) => a + s.duration_minutes, 0)} min
+                          </>
+                        )}
+                        {selectedProducts.length > 0 && (
+                          <>
+                            {selectedServices.length > 0 && " · "}
+                            <strong className="text-foreground">
+                              {selectedProducts.length}
+                            </strong>{" "}
+                            produto(s)
+                          </>
+                        )}
+                        {selectedPlan && (
+                          <>
+                            {(selectedServices.length > 0 || selectedProducts.length > 0) && " · "}
+                            <strong className="text-foreground">{displayName(selectedPlan.name)}</strong>
+                          </>
+                        )}
+                      </span>
+                      <span className="text-lg font-bold tabular-nums tracking-tight text-foreground">
+                        {formatBRL(
+                          selectedServices.reduce((a, s) => a + s.price_cents, 0) +
+                            selectedProducts.reduce((a, p) => a + p.price_cents, 0) +
+                            (selectedPlan?.price_cents ?? 0),
+                        )}
+                      </span>
+                    </div>
+                  )}
+                  {selectedServices.length === 0 && selectedProducts.length > 0 && (
+                    <p role="status" className="text-xs text-muted-foreground">
+                      {selectedPlan
+                        ? "Produto(s) só entram no pedido junto com um serviço agendado; na assinatura do plano sozinha eles não são cobrados."
+                        : "Total parcial acima. Produtos são itens adicionais: adicione um serviço para continuar o agendamento."}
+                    </p>
+                  )}
+                  {selectedServices.length === 0 && selectedPlan ? (
+                    <UIButton
+                      size="lg"
+                      fullWidth
+                      icon={CreditCard}
+                      onClick={() => setSubscribePlan(selectedPlan)}
+                    >
+                      Assinar plano <ArrowRight className="h-5 w-5" />
+                    </UIButton>
+                  ) : (
+                    <UIButton
+                      size="lg"
+                      fullWidth
+                      icon={CalendarCheck2}
+                      disabled={selectedServices.length === 0}
+                      onClick={proceedFromServices}
+                    >
+                      Continuar <ArrowRight className="h-5 w-5" />
+                    </UIButton>
+                  )}
+                </div>
+
               </>
             )}
           </section>
@@ -1959,7 +1963,12 @@ function PlanCheckoutModal({
           error={fieldErrors.name}
           onChange={(e) => {
             setName(e.target.value);
-            setFieldErrors((prev) => ({ ...prev, name: undefined }));
+            setFieldErrors((prev) => ({
+              ...prev,
+              name: e.target.value.trim()
+                ? validateContactFields({ name: e.target.value, phone, email }).name
+                : undefined,
+            }));
           }}
           autoComplete="name"
           placeholder="Seu nome completo"
@@ -1972,7 +1981,12 @@ function PlanCheckoutModal({
               value={phone}
               onChange={(value) => {
                 setPhone(value);
-                setFieldErrors((prev) => ({ ...prev, phone: undefined }));
+                setFieldErrors((prev) => ({
+                  ...prev,
+                  phone: value.trim()
+                    ? validateContactFields({ name, phone: value, email }).phone
+                    : undefined,
+                }));
               }}
               className="ui-field-input pl-11"
               aria-invalid={fieldErrors.phone ? true : undefined}
@@ -1994,7 +2008,12 @@ function PlanCheckoutModal({
           error={fieldErrors.email}
           onChange={(e) => {
             setEmail(e.target.value);
-            setFieldErrors((prev) => ({ ...prev, email: undefined }));
+            setFieldErrors((prev) => ({
+              ...prev,
+              email: e.target.value.trim()
+                ? validateContactFields({ name, phone, email: e.target.value }).email
+                : undefined,
+            }));
           }}
           placeholder="seu@email.com"
         />
@@ -2843,7 +2862,12 @@ function FormStep({
                 error={fieldErrors.name}
                 onChange={(e) => {
                   setContactField("name", e.target.value);
-                  setFieldErrors((prev) => ({ ...prev, name: undefined }));
+                  setFieldErrors((prev) => ({
+                    ...prev,
+                    name: e.target.value.trim()
+                      ? validateContactFields({ name: e.target.value, phone, email }).name
+                      : undefined,
+                  }));
                 }}
                 autoComplete="name"
                 placeholder="Seu nome completo"
@@ -2856,7 +2880,12 @@ function FormStep({
                     value={phone}
                     onChange={(value) => {
                       setContactField("phone", value);
-                      setFieldErrors((prev) => ({ ...prev, phone: undefined }));
+                      setFieldErrors((prev) => ({
+                        ...prev,
+                        phone: value.trim()
+                          ? validateContactFields({ name, phone: value, email }).phone
+                          : undefined,
+                      }));
                     }}
                     className="ui-field-input pl-11"
                     aria-invalid={fieldErrors.phone ? true : undefined}
@@ -2878,7 +2907,12 @@ function FormStep({
                 error={fieldErrors.email}
                 onChange={(e) => {
                   setContactField("email", e.target.value);
-                  setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                  setFieldErrors((prev) => ({
+                    ...prev,
+                    email: e.target.value.trim()
+                      ? validateContactFields({ name, phone, email: e.target.value }).email
+                      : undefined,
+                  }));
                 }}
                 placeholder="seu@email.com"
               />
