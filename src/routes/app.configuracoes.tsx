@@ -1,7 +1,7 @@
 import { privatePageMetadata } from "@/lib/page-metadata";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { OnboardingCard } from "@/components/onboarding-card";
@@ -12,7 +12,7 @@ import { slugify } from "@/lib/booking";
 import { PhoneInput } from "@/components/phone-input";
 import { isValidPhoneBR, onlyDigits } from "@/lib/phone";
 import { ImageUpload } from "@/components/image-upload";
-import { CopyCheck, ExternalLink } from "lucide-react";
+import { Check, CopyCheck, ExternalLink } from "lucide-react";
 import { AppearanceSettings } from "@/components/appearance-settings";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { SecuritySettings } from "@/components/security-settings";
@@ -21,22 +21,63 @@ import { DepositSettings } from "@/components/deposit-settings";
 import { DepositHelp } from "@/components/deposit-help";
 import type { ProfessionalTheme } from "@/lib/appearance";
 
+/* Abas visíveis, numa fileira só. Localização & Contato fundiu no Perfil
+   (endereço e telefone são identidade do negócio). */
 const CONFIG_TABS = [
   "perfil",
-  "localizacao",
-  "mensagens",
   "aparencia",
   "pagamentos",
+  "mensagens",
   "seguranca",
 ] as const;
 type ConfigTab = (typeof CONFIG_TABS)[number];
 
+/* Deep links antigos continuam valendo: ?tab=localizacao cai no Perfil
+   (e rola até a seção Localização & contato) e o erro antigo
+   "apariencia" cai em Aparência. */
+function resolveTab(tab: string | undefined): ConfigTab {
+  if (tab === "localizacao") return "perfil";
+  if (tab === "apariencia") return "aparencia";
+  return (CONFIG_TABS as readonly string[]).includes(tab ?? "")
+    ? (tab as ConfigTab)
+    : "perfil";
+}
+
+/* Só Perfil e Mensagens usam o formulário desta página e a barra de
+   salvar. Aparência, Pagamentos e Segurança têm ações próprias dentro
+   dos cards, sem aviso explicando isso. */
+const FORM_TABS: readonly ConfigTab[] = ["perfil", "mensagens"];
+
+type FormValues = {
+  business_name: string;
+  slug: string;
+  description: string;
+  address: string;
+  phone: string;
+  logo_url: string;
+  msg_confirmed: string;
+  msg_cancelled: string;
+};
+const FORM_KEYS = [
+  "business_name",
+  "slug",
+  "description",
+  "address",
+  "phone",
+  "logo_url",
+  "msg_confirmed",
+  "msg_cancelled",
+] as const satisfies readonly (keyof FormValues)[];
+
+function isDirtyForm(form: FormValues, baseline: FormValues | null) {
+  return (
+    baseline !== null && FORM_KEYS.some((key) => form[key] !== baseline[key])
+  );
+}
+
 /*
- * Configurações agrupadas em Negócio (perfil, localização, mensagens,
- * aparência e pagamentos do estabelecimento) e Conta (segurança do
- * usuário). ?tab= dá endereço próprio a cada aba, ex.:
- * /app/configuracoes?tab=pagamentos. O valor antigo "apariencia" continua
- * aceito e cai na aba Aparência.
+ * ?tab= dá endereço próprio a cada aba, ex.:
+ * /app/configuracoes?tab=pagamentos. Perfil é o padrão, sem parâmetro.
  */
 export const Route = createFileRoute("/app/configuracoes")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -55,11 +96,9 @@ function Page() {
   const qc = useQueryClient();
   const { tab } = Route.useSearch();
   const navigate = useNavigate();
-  const normalizedTab = tab === "apariencia" ? "aparencia" : tab;
-  const activeTab: ConfigTab = (CONFIG_TABS as readonly string[]).includes(normalizedTab ?? "")
-    ? (normalizedTab as ConfigTab)
-    : "perfil";
-  const [form, setForm] = useState({
+  const activeTab = resolveTab(tab);
+
+  const [form, setForm] = useState<FormValues>({
     business_name: "",
     slug: "",
     description: "",
@@ -69,10 +108,28 @@ function Page() {
     msg_confirmed: "",
     msg_cancelled: "",
   });
+  /* Último estado salvo/carregado: é contra ele que a barra de salvar e o
+     aviso de troca de aba decidem se há alteração pendente. */
+  const [baseline, setBaseline] = useState<FormValues | null>(null);
+  const [pendingTab, setPendingTab] = useState<ConfigTab | null>(null);
+  const [copied, setCopied] = useState(false);
+  const formRef = useRef(form);
+  const baselineRef = useRef(baseline);
+  const tabsWrapRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const firstTabScrollRef = useRef(true);
+
+  useEffect(() => {
+    formRef.current = form;
+  }, [form]);
+  useEffect(() => {
+    baselineRef.current = baseline;
+  }, [baseline]);
 
   useEffect(() => {
     if (!pro) return;
-    const fresh = {
+    const fresh: FormValues = {
       business_name: pro.business_name,
       slug: pro.slug,
       description: pro.description ?? "",
@@ -82,67 +139,186 @@ function Page() {
       msg_confirmed: pro.msg_confirmed ?? "",
       msg_cancelled: pro.msg_cancelled ?? "",
     };
-    // Um refetch em background não pode apagar o que o usuário está digitando.
-    setForm((current) => {
-      const isPristine =
-        current.business_name === "" && current.slug === "" && current.description === "";
-      const wasEdited = (Object.keys(fresh) as (keyof typeof fresh)[]).some(
-        (key) => current[key] !== fresh[key],
-      );
-      return isPristine || !wasEdited ? fresh : current;
-    });
+    const current = formRef.current;
+    // Sem baseline ainda = primeira carga; depois disso, campo vazio é
+    // edição do usuário e não pode ser sobrescrito por refetch.
+    const isPristine = baselineRef.current === null;
+    // Um refetch em background não pode apagar o que o usuário está
+    // digitando; sem edição pendente, o dado novo entra no formulário.
+    if (isPristine || !isDirtyForm(current, baselineRef.current)) {
+      setForm(fresh);
+      setBaseline(fresh);
+    } else if (!isDirtyForm(current, fresh)) {
+      // O servidor alcançou o que está na tela (ex.: salvou em outra aba).
+      setBaseline(fresh);
+    }
   }, [pro]);
 
+  /* Deep link antigo de localização: abre o Perfil já na seção fundida. */
+  const proId = pro?.id;
+  useEffect(() => {
+    if (tab !== "localizacao" || !proId) return;
+    document
+      .getElementById("config-localizacao")
+      ?.scrollIntoView({ behavior: "auto", block: "start" });
+  }, [tab, proId]);
+
+  /* Aba ativa sempre visível na fileira rolável (deep link p/ Segurança
+     no mobile, por exemplo). Rola só a lista, nunca a página. */
+  useEffect(() => {
+    const list =
+      tabsWrapRef.current?.querySelector<HTMLElement>('[role="tablist"]');
+    const active = list?.querySelector<HTMLElement>('[data-state="active"]');
+    if (!list || !active) return;
+    list.scrollTo({
+      left: active.offsetLeft - (list.clientWidth - active.clientWidth) / 2,
+      behavior: firstTabScrollRef.current ? "auto" : "smooth",
+    });
+    firstTabScrollRef.current = false;
+  }, [activeTab, proId]);
+
+  useEffect(() => {
+    if (!pendingTab) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setPendingTab(null);
+        returnFocusRef.current?.focus();
+        return;
+      }
+      if (e.key !== "Tab") return;
+      // Mantém o foco dentro do diálogo enquanto ele está aberto.
+      const buttons = dialogRef.current?.querySelectorAll<HTMLButtonElement>(
+        "button:not([disabled])",
+      );
+      if (!buttons || buttons.length === 0) return;
+      const first = buttons[0];
+      const last = buttons[buttons.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pendingTab]);
+
+  const isDirty = isDirtyForm(form, baseline);
+  const showSaveBar = isDirty && FORM_TABS.includes(activeTab);
+
   const save = useMutation({
-    mutationFn: async () => {
-      if (form.phone && !isValidPhoneBR(form.phone))
+    mutationFn: async (snapshot: FormValues) => {
+      if (snapshot.phone && !isValidPhoneBR(snapshot.phone))
         throw new Error("Telefone incompleto. Use (XX) XXXXX-XXXX.");
-      const slug = slugify(form.slug) || slugify(form.business_name);
+      const slug = slugify(snapshot.slug) || slugify(snapshot.business_name);
       const { error } = await supabase
         .from(db.profissionais)
         .update({
-          business_name: form.business_name.trim(),
+          business_name: snapshot.business_name.trim(),
           slug,
-          description: form.description || null,
-          address: form.address || null,
-          phone: form.phone || null,
-          logo_url: form.logo_url || null,
-          msg_confirmed: form.msg_confirmed.trim() || null,
-          msg_cancelled: form.msg_cancelled.trim() || null,
+          description: snapshot.description || null,
+          address: snapshot.address || null,
+          phone: snapshot.phone || null,
+          logo_url: snapshot.logo_url || null,
+          msg_confirmed: snapshot.msg_confirmed.trim() || null,
+          msg_cancelled: snapshot.msg_cancelled.trim() || null,
         })
         .eq("id", pro!.id);
       if (error) throw error;
+      // Como ficou gravado, para a barra sumir sem esperar o refetch e o
+      // slug exibido ser o normalizado, não o digitado.
+      return {
+        ...snapshot,
+        business_name: snapshot.business_name.trim(),
+        slug,
+        msg_confirmed: snapshot.msg_confirmed.trim(),
+        msg_cancelled: snapshot.msg_cancelled.trim(),
+      } satisfies FormValues;
     },
-    onSuccess: () => {
+    onSuccess: (saved, snapshot) => {
       toast.success("Salvo!");
+      setBaseline(saved);
+      // Se editou durante o salvamento, a edição nova fica e continua
+      // pendente; senão o formulário assume os valores normalizados.
+      setForm((current) => (isDirtyForm(current, snapshot) ? current : saved));
       qc.invalidateQueries({ queryKey: ["my-professional"] });
     },
     onError: (e: Error) =>
-      toast.error(e.message.includes("duplicate") ? "Este endereço já está em uso." : e.message),
+      toast.error(
+        e.message.includes("duplicate")
+          ? "Este endereço já está em uso."
+          : e.message,
+      ),
   });
 
-  // Salvar por aba: só Perfil, Localização e Mensagens usam este
-  // formulário. Aparência, Pagamentos e Segurança salvam nos próprios
-  // componentes, então o botão global antigo (que não salvava essas
-  // abas) saiu e cada aba do formulário tem o seu.
-  const saveButton = (
-    <button
-      type="submit"
-      disabled={save.isPending}
-      className="btn-brand sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-10 inline-flex min-h-[52px] w-full items-center justify-center rounded-full px-6 shadow-[var(--shadow-card)] disabled:opacity-60 sm:static sm:min-h-[44px] sm:w-auto sm:shadow-none"
-    >
-      {save.isPending ? "Salvando..." : "Salvar alterações"}
-    </button>
+  function navigateTab(value: ConfigTab) {
+    void navigate({
+      to: "/app/configuracoes",
+      search: { tab: value === "perfil" ? undefined : value },
+      replace: true,
+    });
+  }
+
+  function handleTabChange(value: string) {
+    const next = value as ConfigTab;
+    if (next === activeTab) return;
+    // Perfil <-> Mensagens compartilham o formulário e a barra de salvar,
+    // então trocar entre elas não esconde nada. Sair para uma aba de ações
+    // próprias com alteração pendente pede confirmação antes.
+    if (isDirty && FORM_TABS.includes(activeTab) && !FORM_TABS.includes(next)) {
+      returnFocusRef.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+      setPendingTab(next);
+      return;
+    }
+    navigateTab(next);
+  }
+
+  function closePending() {
+    setPendingTab(null);
+    returnFocusRef.current?.focus();
+  }
+
+  /* Completude do perfil: só os campos opcionais que o cliente vê. */
+  const completeness = [
+    { label: "logo", done: form.logo_url.trim() !== "" },
+    { label: "descrição", done: form.description.trim() !== "" },
+    { label: "endereço", done: form.address.trim() !== "" },
+    { label: "telefone", done: isValidPhoneBR(form.phone) },
+  ];
+  const completenessDone = completeness.filter((item) => item.done).length;
+  const completenessPercent = Math.round(
+    (completenessDone / completeness.length) * 100,
   );
+  const completenessMissing = completeness
+    .filter((item) => !item.done)
+    .map((item) => item.label);
+
+  /* Faixa e ações apontam para a página publicada, não para um slug
+     ainda não salvo digitado no Perfil. */
+  const publicSlug = pro?.slug || form.slug;
 
   return (
     <AppShell
       title="Configurações"
-      description="Negócio: perfil, localização, mensagens, aparência e pagamentos. Conta: segurança."
+      description="Perfil, aparência, pagamentos, mensagens e segurança do seu negócio."
     >
       {isLoading ? (
-        <div role="status" aria-label="Carregando configurações" className="max-w-2xl space-y-3">
-          <div className="skeleton h-[104px] !rounded-3xl" aria-hidden />
+        <div
+          role="status"
+          aria-label="Carregando configurações"
+          className="w-full max-w-3xl space-y-4"
+        >
+          {activeTab !== "seguranca" && (
+            <div
+              className="skeleton h-[52px] w-full !rounded-full"
+              aria-hidden
+            />
+          )}
           <div className="skeleton h-[52px] w-full !rounded-full" aria-hidden />
           <div className="skeleton h-72 !rounded-3xl" aria-hidden />
         </div>
@@ -152,170 +328,238 @@ function Page() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            save.mutate();
+            save.mutate(form);
           }}
-          className="space-y-6"
+          className="w-full min-w-0 max-w-3xl space-y-4 sm:space-y-6"
         >
-          <div className="flex min-w-0 max-w-4xl flex-col gap-3 rounded-3xl bg-medal p-5 text-medal-foreground shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:justify-between sm:p-6">
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-medal-foreground/80">Sua página pública</p>
-              <p className="mt-1 break-all font-mono text-sm font-semibold">
-                /p/{form.slug || pro.slug}
-              </p>
-            </div>
-            <div className="flex shrink-0 flex-wrap gap-2">
-              <a
-                href={`/p/${form.slug || pro.slug}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-medal-foreground px-5 py-2.5 text-sm font-semibold text-medal transition-opacity duration-150 hover:opacity-90"
-              >
-                <ExternalLink className="h-4 w-4" /> Ver página
-              </a>
+          {/* Faixa compacta da página pública: uma linha só, e some em
+              Segurança, que é conta do usuário, não do estabelecimento. */}
+          {activeTab !== "seguranca" && (
+            <div className="flex min-w-0 items-center gap-2 rounded-full bg-medal py-1.5 pl-4 pr-1.5 text-medal-foreground shadow-[var(--shadow-card)]">
+              <span className="sr-only">Sua página pública:</span>
+              <span className="min-w-0 flex-1 truncate font-mono text-sm font-semibold">
+                /p/{publicSlug}
+              </span>
               <button
                 type="button"
+                aria-label="Copiar link da página pública"
                 onClick={() => {
                   void navigator.clipboard.writeText(
-                    `${window.location.origin}/p/${form.slug || pro.slug}`,
+                    `${window.location.origin}/p/${publicSlug}`,
                   );
                   toast.success("Link copiado!");
+                  setCopied(true);
+                  window.setTimeout(() => setCopied(false), 2000);
                 }}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-medal-foreground/15 px-5 py-2.5 text-sm font-semibold text-medal-foreground transition-colors duration-150 hover:bg-medal-foreground/25"
+                className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-medal-foreground/15 px-3.5 text-sm font-semibold text-medal-foreground transition-colors duration-150 hover:bg-medal-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-medal-foreground sm:px-4"
               >
-                <CopyCheck className="h-4 w-4" /> Copiar link
+                {copied ? (
+                  <Check className="h-4 w-4" />
+                ) : (
+                  <CopyCheck className="h-4 w-4" />
+                )}
+                Copiar
               </button>
+              <a
+                href={`/p/${publicSlug}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Abrir página pública em nova aba"
+                className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-medal-foreground px-3.5 text-sm font-semibold text-medal transition-opacity duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-medal sm:px-4"
+              >
+                <ExternalLink className="h-4 w-4" />
+                Abrir
+              </a>
             </div>
-          </div>
+          )}
 
           <Tabs
             value={activeTab}
-            onValueChange={(value) =>
-              void navigate({
-                to: "/app/configuracoes",
-                search: { tab: value === "perfil" ? undefined : value },
-                replace: true,
-              })
-            }
-            className="w-full"
+            onValueChange={handleTabChange}
+            className="w-full min-w-0"
           >
-            <div className="max-w-4xl space-y-3">
-              <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
-                <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground sm:w-16">
-                  Negócio
-                </span>
-                <TabsList className={pillListCls}>
-                  <TabsTrigger value="perfil" className={pillTriggerCls}>
-                    Perfil
-                  </TabsTrigger>
-                  <TabsTrigger value="localizacao" className={pillTriggerCls}>
-                    Localização & Contato
-                  </TabsTrigger>
-                  <TabsTrigger value="mensagens" className={pillTriggerCls}>
-                    Mensagens
-                  </TabsTrigger>
-                  <TabsTrigger value="aparencia" className={pillTriggerCls}>
-                    Aparência
-                  </TabsTrigger>
-                  <TabsTrigger value="pagamentos" className={pillTriggerCls}>
-                    Pagamentos
-                  </TabsTrigger>
-                </TabsList>
-              </div>
-              <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
-                <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground sm:w-16">
-                  Conta
-                </span>
-                <TabsList className={pillListCls}>
-                  <TabsTrigger value="seguranca" className={pillTriggerCls}>
-                    Segurança
-                  </TabsTrigger>
-                </TabsList>
-              </div>
+            <div ref={tabsWrapRef} className="min-w-0">
+              <TabsList className={pillListCls}>
+                <TabsTrigger value="perfil" className={pillTriggerCls}>
+                  Perfil
+                </TabsTrigger>
+                <TabsTrigger value="aparencia" className={pillTriggerCls}>
+                  Aparência
+                </TabsTrigger>
+                <TabsTrigger value="pagamentos" className={pillTriggerCls}>
+                  Pagamentos
+                </TabsTrigger>
+                <TabsTrigger value="mensagens" className={pillTriggerCls}>
+                  Mensagens
+                </TabsTrigger>
+                {/* Segurança é conta, não negócio: divisor em vez de fileira. */}
+                <span
+                  aria-hidden
+                  className="mx-1 h-6 w-px shrink-0 self-center bg-border"
+                />
+                <TabsTrigger value="seguranca" className={pillTriggerCls}>
+                  Segurança
+                </TabsTrigger>
+              </TabsList>
             </div>
 
-            <TabsContent value="perfil" className="max-w-2xl space-y-6">
-              <div className="card-elevated space-y-5 p-5 sm:p-6">
-                <h3 className="text-lg font-bold tracking-tight">Perfil do negócio</h3>
-                <F label="Nome do negócio">
-                  <input
-                    required
-                    value={form.business_name}
-                    onChange={(e) => setForm({ ...form, business_name: e.target.value })}
-                    placeholder="Ex.: Barbearia do João"
-                    className={cls}
-                  />
-                </F>
-                <F label="Descrição">
-                  <textarea
-                    rows={3}
-                    value={form.description}
-                    onChange={(e) => setForm({ ...form, description: e.target.value })}
-                    className={cls}
-                    placeholder="Fale um pouco sobre seu negócio..."
-                  />
-                </F>
-                <ImageUpload
-                  value={form.logo_url}
-                  onChange={(v) => setForm({ ...form, logo_url: v })}
-                  label="Logo do negócio"
-                  shape="circle"
-                  folder="logos"
-                />
-              </div>
+            <TabsContent value="perfil" className={tabContentCls}>
+              <div className="card-elevated space-y-6 p-5 sm:p-6">
+                <div>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <h3 className="text-lg font-bold tracking-tight">
+                      Perfil do negócio
+                    </h3>
+                    <span className="text-xs font-semibold tabular-nums text-muted-foreground">
+                      {completenessPercent === 100
+                        ? "Perfil completo"
+                        : `${completenessPercent}% completo`}
+                    </span>
+                  </div>
+                  <div
+                    role="progressbar"
+                    aria-label="Completude do perfil"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={completenessPercent}
+                    className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-muted"
+                  >
+                    <div
+                      aria-hidden
+                      className="h-full rounded-full bg-medal transition-[width] duration-300"
+                      style={{ width: `${completenessPercent}%` }}
+                    />
+                  </div>
+                  {completenessMissing.length > 0 && (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Falta preencher: {completenessMissing.join(", ")}.
+                    </p>
+                  )}
+                </div>
 
-              <div className="card-elevated space-y-5 p-5 sm:p-6">
-                <h3 className="text-lg font-bold tracking-tight">Endereço público</h3>
-                <p className="text-xs text-muted-foreground -mt-3">
-                  URL que seus clientes usam para agendar.
-                </p>
-                <F
-                  label="Endereço da página"
-                  hint={`agendai.com.br/p/${form.slug || "seu-negocio"}`}
+                <section
+                  aria-labelledby="config-identidade"
+                  className="space-y-5"
                 >
-                  <input
-                    required
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    value={form.slug}
-                    onChange={(e) => setForm({ ...form, slug: e.target.value })}
-                    placeholder="meu-negocio"
-                    className={cls}
+                  <h4 id="config-identidade" className={sectionTitleCls}>
+                    Identidade
+                  </h4>
+                  <ImageUpload
+                    value={form.logo_url}
+                    onChange={(v) => setForm({ ...form, logo_url: v })}
+                    label="Logo do negócio"
+                    shape="circle"
+                    folder="logos"
                   />
-                </F>
+                  <F label="Nome do negócio">
+                    <input
+                      required
+                      value={form.business_name}
+                      onChange={(e) =>
+                        setForm({ ...form, business_name: e.target.value })
+                      }
+                      placeholder="Ex.: Barbearia do João"
+                      className={cls}
+                    />
+                  </F>
+                  <F label="Descrição">
+                    <textarea
+                      rows={3}
+                      value={form.description}
+                      onChange={(e) =>
+                        setForm({ ...form, description: e.target.value })
+                      }
+                      className={cls}
+                      placeholder="Fale um pouco sobre seu negócio..."
+                    />
+                  </F>
+                </section>
+
+                <section
+                  aria-labelledby="config-endereco-publico"
+                  className="space-y-5 border-t border-border pt-6"
+                >
+                  <div>
+                    <h4
+                      id="config-endereco-publico"
+                      className={sectionTitleCls}
+                    >
+                      Endereço público
+                    </h4>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      URL que seus clientes usam para agendar.
+                    </p>
+                  </div>
+                  <F
+                    label="Endereço da página"
+                    hint={`agendai.com.br/p/${form.slug || "seu-negocio"}`}
+                  >
+                    <input
+                      required
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      value={form.slug}
+                      onChange={(e) =>
+                        setForm({ ...form, slug: e.target.value })
+                      }
+                      placeholder="meu-negocio"
+                      className={cls}
+                    />
+                  </F>
+                </section>
+
+                <section
+                  id="config-localizacao"
+                  aria-labelledby="config-localizacao-titulo"
+                  className="scroll-mt-24 space-y-5 border-t border-border pt-6"
+                >
+                  <h4
+                    id="config-localizacao-titulo"
+                    className={sectionTitleCls}
+                  >
+                    Localização & contato
+                  </h4>
+                  <F label="Endereço físico">
+                    <input
+                      value={form.address}
+                      onChange={(e) =>
+                        setForm({ ...form, address: e.target.value })
+                      }
+                      placeholder="Rua, número, bairro..."
+                      className={cls}
+                    />
+                  </F>
+                  <F label="Telefone de contato">
+                    <PhoneInput
+                      value={form.phone}
+                      onChange={(v) => setForm({ ...form, phone: v })}
+                      className={cls}
+                    />
+                  </F>
+                </section>
               </div>
-              {saveButton}
             </TabsContent>
 
-            <TabsContent value="localizacao" className="max-w-2xl space-y-6">
-              <div className="card-elevated space-y-5 p-5 sm:p-6">
-                <h3 className="text-lg font-bold tracking-tight">Localização</h3>
-                <F label="Endereço físico">
-                  <input
-                    value={form.address}
-                    onChange={(e) => setForm({ ...form, address: e.target.value })}
-                    placeholder="Rua, número, bairro..."
-                    className={cls}
-                  />
-                </F>
-              </div>
-
-              <div className="card-elevated space-y-5 p-5 sm:p-6">
-                <h3 className="text-lg font-bold tracking-tight">Contato</h3>
-                <F label="Telefone de contato">
-                  <PhoneInput
-                    value={form.phone}
-                    onChange={(v) => setForm({ ...form, phone: v })}
-                    className={cls}
-                  />
-                </F>
-              </div>
-              {saveButton}
+            <TabsContent value="aparencia" className={tabContentCls}>
+              <AppearanceSettings
+                proId={pro.id}
+                initialTheme={pro.theme_colors as ProfessionalTheme | null}
+              />
             </TabsContent>
 
-            <TabsContent value="mensagens" className="max-w-2xl space-y-6">
+            <TabsContent value="pagamentos" className={tabContentCls}>
+              {/* Ordem de tarefa: receber, cobrar sinal, e só então o guia. */}
+              <StripeConnectSettings />
+              <DepositSettings />
+              <DepositHelp />
+            </TabsContent>
+
+            <TabsContent value="mensagens" className={tabContentCls}>
               <div className="card-elevated space-y-5 p-5 sm:p-6">
-                <h3 className="text-lg font-bold tracking-tight">Mensagens do WhatsApp</h3>
+                <h3 className="text-lg font-bold tracking-tight">
+                  Mensagens do WhatsApp
+                </h3>
                 <p className="text-xs text-muted-foreground -mt-3">
                   Use{" "}
                   <code className="rounded bg-muted px-1 py-0.5 font-semibold text-foreground">
@@ -347,7 +591,9 @@ function Page() {
                   <textarea
                     rows={4}
                     value={form.msg_confirmed}
-                    onChange={(e) => setForm({ ...form, msg_confirmed: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, msg_confirmed: e.target.value })
+                    }
                     className={cls}
                     placeholder={
                       "Olá {nome}! Seu agendamento na {negocio} está agendado!\n\nData: {data}\nHorário: {horario}\nServiço: {servico}\nValor: {valor}"
@@ -358,7 +604,9 @@ function Page() {
                   <textarea
                     rows={4}
                     value={form.msg_cancelled}
-                    onChange={(e) => setForm({ ...form, msg_cancelled: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, msg_cancelled: e.target.value })
+                    }
                     className={cls}
                     placeholder={
                       "Olá {nome}! Notamos que você cancelou seu agendamento na {negocio}.\n\nSe precisar de ajuda ou quiser remarcar, é só nos chamar!"
@@ -366,58 +614,132 @@ function Page() {
                   />
                 </F>
               </div>
-              {saveButton}
             </TabsContent>
 
-            <TabsContent value="aparencia" className="max-w-4xl space-y-6">
-              <p className="text-sm text-muted-foreground">
-                As alterações desta aba são salvas nos próprios botões dela.
-              </p>
-              <AppearanceSettings
-                proId={pro.id}
-                initialTheme={pro.theme_colors as ProfessionalTheme | null}
-              />
-            </TabsContent>
-
-            <TabsContent value="pagamentos" className="max-w-2xl space-y-6">
-              <p className="text-sm text-muted-foreground">
-                As alterações desta aba são salvas nos próprios botões dela.
-              </p>
-              <StripeConnectSettings />
-              <DepositHelp />
-              <DepositSettings />
-            </TabsContent>
-
-            <TabsContent value="seguranca" className="max-w-2xl space-y-6">
-              <p className="text-sm text-muted-foreground">
-                Segurança da sua conta de usuário. As alterações são salvas nos próprios botões
-                desta aba.
-              </p>
+            <TabsContent value="seguranca" className={tabContentCls}>
               <SecuritySettings />
             </TabsContent>
           </Tabs>
+
+          {/* Barra de salvar: só com alteração pendente e só nas abas do
+              formulário. Fixa acima da navegação inferior no mobile,
+              rodapé do conteúdo no desktop. */}
+          {showSaveBar && (
+            <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 flex min-w-0 animate-in items-center gap-3 rounded-full bg-medal py-1.5 pl-4 pr-1.5 text-medal-foreground shadow-[var(--shadow-card)] duration-200 fade-in-0 slide-in-from-bottom-2 sm:static">
+              <span
+                aria-hidden
+                className="h-2 w-2 shrink-0 rounded-full bg-medal-foreground"
+              />
+              <span
+                aria-live="polite"
+                className="min-w-0 flex-1 truncate text-sm font-medium"
+              >
+                Alterações não salvas
+              </span>
+              <button
+                type="submit"
+                disabled={save.isPending}
+                className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-full bg-medal-foreground px-5 text-sm font-semibold text-medal transition-opacity duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-medal disabled:opacity-60"
+              >
+                {save.isPending ? "Salvando..." : "Salvar"}
+              </button>
+            </div>
+          )}
+
+          {pendingTab && (
+            <div
+              className="fixed inset-0 z-50 flex animate-in items-end justify-center bg-black/50 p-4 duration-200 fade-in-0 sm:items-center"
+              onClick={closePending}
+            >
+              <div
+                ref={dialogRef}
+                role="alertdialog"
+                aria-modal="true"
+                aria-labelledby="config-unsaved-title"
+                aria-describedby="config-unsaved-description"
+                className="w-full max-w-sm space-y-4 rounded-3xl border border-border bg-card p-5 text-foreground shadow-[var(--shadow-card)]"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div>
+                  <h3
+                    id="config-unsaved-title"
+                    className="text-lg font-bold tracking-tight"
+                  >
+                    Alterações não salvas
+                  </h3>
+                  <p
+                    id="config-unsaved-description"
+                    className="mt-1 text-sm leading-relaxed text-muted-foreground"
+                  >
+                    Você alterou o Perfil ou as Mensagens e ainda não salvou. Se
+                    trocar de aba agora, as alterações ficam aguardando: volte
+                    para Perfil ou Mensagens para salvar.
+                  </p>
+                </div>
+                <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+                  <button
+                    type="button"
+                    autoFocus
+                    onClick={closePending}
+                    className="btn-brand inline-flex min-h-[48px] items-center justify-center rounded-full px-5 text-sm font-semibold"
+                  >
+                    Continuar editando
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigateTab(pendingTab);
+                      setPendingTab(null);
+                      tabsWrapRef.current
+                        ?.querySelectorAll<HTMLElement>('[role="tab"]')
+                        [CONFIG_TABS.indexOf(pendingTab)]?.focus();
+                    }}
+                    className="btn-pill-outline inline-flex min-h-[48px] items-center justify-center rounded-full px-5 text-sm font-semibold"
+                  >
+                    Trocar sem salvar
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </form>
       )}
     </AppShell>
   );
 }
 
-/* Abas em pílula na linguagem do Catálogo; a lista rola na horizontal
-   dentro dela mesma no mobile, sem empurrar a página. */
+/* Abas em pílula numa fileira só; a lista rola na horizontal dentro dela
+   mesma no mobile, sem empurrar a página e sem barra de rolagem visível. */
 const pillListCls =
-  "h-auto min-w-0 flex-1 justify-start gap-0.5 overflow-x-auto rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:gap-1";
+  "relative h-auto w-full min-w-0 justify-start gap-0.5 overflow-x-auto rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-1";
 const pillTriggerCls =
-  "min-h-[44px] shrink-0 rounded-full px-3 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground sm:px-4 data-[state=active]:bg-medal data-[state=active]:text-medal-foreground data-[state=active]:shadow-none data-[state=active]:hover:text-medal-foreground";
+  "min-h-[44px] shrink-0 rounded-full px-3.5 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4 data-[state=active]:bg-medal data-[state=active]:text-medal-foreground data-[state=active]:shadow-none data-[state=active]:hover:text-medal-foreground";
+
+/* Largura única para todas as abas (max-w-3xl no formulário): o conteúdo
+   não pula ao trocar de aba. */
+const tabContentCls =
+  "mt-4 min-w-0 space-y-4 outline-none sm:mt-6 sm:space-y-6";
+const sectionTitleCls = "text-base font-bold tracking-tight";
 
 const cls =
   "mt-1 min-h-[48px] w-full min-w-0 rounded-2xl border border-border bg-background px-4 py-2.5 text-base outline-none sm:text-sm transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring";
-function F({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+function F({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
   return (
     <label className="block">
       <span className="text-sm font-medium">{label}</span>
       {children}
       {hint && (
-        <span className="mt-1 block break-all font-mono text-xs text-muted-foreground">{hint}</span>
+        <span className="mt-1 block break-all font-mono text-xs text-muted-foreground">
+          {hint}
+        </span>
       )}
     </label>
   );
