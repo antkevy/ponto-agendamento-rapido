@@ -805,7 +805,7 @@ function BookingPage() {
         className="sticky top-0 z-30 border-b border-border"
         style={{ backgroundColor: "var(--header-color)" }}
       >
-        <div className="max-w-4xl mx-auto px-4 py-3 flex items-center gap-3">
+        <div className="max-w-4xl mx-auto px-4 py-3 flex items-center gap-2 sm:gap-3">
           <SafeImage
             src={pro.logo_url}
             alt={`Logo de ${pro.business_name}`}
@@ -846,21 +846,21 @@ function BookingPage() {
           {pro.phone && (
             <a
               href={`tel:${pro.phone.replace(/[^+\d]/g, "")}`}
-              className="shrink-0 min-h-[44px] min-w-[44px] grid place-items-center rounded-full border border-border text-foreground hover:bg-muted transition-colors"
+              className="box-border flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card p-0 text-foreground transition-colors hover:bg-muted"
               aria-label={`Ligar para ${pro.business_name}`}
               title="Ligar"
             >
-              <Phone className="h-5 w-5" />
+              <Phone className="block h-5 w-5 shrink-0" />
             </a>
           )}
           <ThemeToggle className="shrink-0" />
           <button
             type="button"
             onClick={() => setStep("landing")}
-            className="shrink-0 min-h-[44px] min-w-[44px] grid place-items-center rounded-full border border-border hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+            className="box-border flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card p-0 text-foreground transition-colors hover:bg-muted"
             title="Voltar ao início"
           >
-            <Home className="h-5 w-5" />
+            <Home className="block h-5 w-5 shrink-0" />
           </button>
         </div>
       </header>
