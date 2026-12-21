@@ -100,8 +100,8 @@ function AppearancePreview({
 
       {/* Moldura de celular: deixa claro que isto é a página do cliente,
           não um card do painel. */}
-      <div className="mx-auto w-full max-w-[360px]">
-        <div className="overflow-hidden rounded-[2.4rem] border-8 border-neutral-950 bg-neutral-950 shadow-2xl dark:border-neutral-800">
+      <div className="mx-auto w-[360px] max-w-full shrink-0">
+        <div className="overflow-hidden rounded-[2.4rem] border-8 border-neutral-950 bg-neutral-950 shadow-2xl ring-1 ring-neutral-300 dark:border-neutral-700 dark:ring-neutral-600">
           <div
             className="relative"
             style={{
@@ -130,7 +130,7 @@ function AppearancePreview({
                   {initial}
                 </div>
                 <div className="min-w-0">
-                  <p className="break-words text-base font-black leading-tight">
+                  <p className="break-words text-base font-black leading-tight [overflow-wrap:anywhere]">
                     {name}
                   </p>
                   <p className="mt-1 flex flex-wrap items-center gap-x-1 gap-y-0.5 text-xs font-medium opacity-90">
@@ -407,7 +407,7 @@ export function AppearanceSettings({
   );
 
   return (
-    <UICard className="max-w-4xl p-4 sm:p-6">
+    <UICard className="w-full min-w-0 p-4 sm:p-6">
       <UICardHeader
         icon={Palette}
         title="Aparência — Cor da Marca"
@@ -444,8 +444,8 @@ export function AppearanceSettings({
         ))}
       </div>
 
-      <div className="grid min-w-0 gap-8">
-        <div className="min-w-0">
+      <div className="grid min-w-0 gap-8 xl:grid-cols-[392px_minmax(0,1fr)] xl:items-start">
+        <div className="min-w-0 xl:sticky xl:top-6">
           <AppearancePreview
             colors={colors}
             mode={mode}
