@@ -26,6 +26,11 @@ import {
   assertSaasPublicPageActive,
   assertScheduleAvailable,
 } from "./public-booking.server";
+import {
+  isThinNotificationType,
+  resolvePlatformThinEvent,
+  type ThinNotificationLike,
+} from "./stripe-webhook-event";
 
 const STRIPE_API_KEY = "STRIPE_SECRET_KEY";
 // Webhooks com escopos diferentes usam secrets diferentes (um por endpoint).
@@ -2248,10 +2253,12 @@ async function handleWebhook(request: Request, scope: WebhookScope): Promise<Res
 
   // O parse inicial serve apenas para escolher o método de verificação;
   // id/tipo/idempotência vêm sempre do objeto verificado abaixo.
-  let looksLikeV2 = false;
+  // Payload thin (endpoint da plataforma): tipo prefixado v1./v2., sem
+  // data.object completo. Snapshot clássico não tem prefixo.
+  let looksThin = false;
   try {
     const probe = JSON.parse(raw) as { type?: unknown };
-    looksLikeV2 = typeof probe.type === "string" && probe.type.startsWith("v2.");
+    looksThin = isThinNotificationType(probe.type);
   } catch {
     throw new StripeBillingError(400, "Evento Stripe inválido.");
   }
@@ -2261,8 +2268,8 @@ async function handleWebhook(request: Request, scope: WebhookScope): Promise<Res
   let type: string;
   let payload: Record<string, unknown> = {};
 
-  if (looksLikeV2) {
-    // Eventos thin da plataforma (Accounts v2): nunca processam pagamentos.
+  if (looksThin) {
+    // Thin só existe no endpoint da plataforma; no conectado, ignora.
     if (scope !== "platform") return jsonResponse({ received: true, ignored: true });
     const notification = await stripe.parseEventNotificationAsync(
       raw,
@@ -2272,12 +2279,39 @@ async function handleWebhook(request: Request, scope: WebhookScope): Promise<Res
       cryptoProvider,
     );
     eventId = notification.id;
-    type = notification.type;
-    if (!PLATFORM_EVENT_TYPES.has(type) && !type.startsWith("v2.core.account")) {
+    const thin = notification as unknown as ThinNotificationLike & {
+      fetchEvent?: () => Promise<Stripe.Event>;
+      fetchRelatedObject?: () => Promise<Record<string, unknown>>;
+    };
+    // v2 (Accounts) só registra; v1 do SaaS busca o evento/objeto completo
+    // via API antes de processar. Tipo fora da lista é ignorado.
+    const resolution = await resolvePlatformThinEvent(
+      thin,
+      PLATFORM_EVENT_TYPES,
+      async () => {
+        if (typeof thin.fetchEvent === "function") return thin.fetchEvent();
+        return stripe.events.retrieve(notification.id);
+      },
+      async () => {
+        if (typeof thin.fetchRelatedObject === "function") return thin.fetchRelatedObject();
+        return null;
+      },
+    );
+    if (resolution.kind === "ignored") {
       return jsonResponse({ received: true, ignored: true });
     }
+    type = resolution.type;
+    if (resolution.kind === "process") {
+      snapshot = resolution.event as unknown as Stripe.Event;
+      // Evento de conta conectada nunca é do SaaS.
+      if (snapshot.account) return jsonResponse({ received: true, ignored: true });
+    }
     payload = {
-      object_id: (notification as unknown as { object?: { id?: unknown } }).object?.id ?? null,
+      object_id:
+        thin.related_object?.id ??
+        (notification as unknown as { object?: { id?: unknown } }).object?.id ??
+        null,
+      thin: true,
     };
   } else {
     snapshot = await stripe.webhooks.constructEventAsync(
