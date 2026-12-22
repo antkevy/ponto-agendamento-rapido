@@ -1975,9 +1975,9 @@ function BookingPage() {
             hideFooter
             variant="sheet"
             ariaLabel={`Detalhes de ${displayName(detailService.name)}`}
-            contentClassName="max-w-sm overflow-hidden p-0 pb-0 sm:p-0"
+            contentClassName="overflow-y-auto p-0 pb-0 sm:max-w-sm sm:p-0"
           >
-            <div className="relative">
+            <div className="relative overflow-hidden rounded-t-[1.75rem] sm:rounded-t-3xl">
               <SafeImage
                 src={detailService.image_url}
                 alt={displayName(detailService.name)}
@@ -2246,7 +2246,15 @@ function PlanCheckoutModal({
 
   return (
     <Modal onClose={onClose} hideFooter variant="sheet" ariaLabel={`Assinar ${displayName(plan.name)}`}>
-      <div className="space-y-4">
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Fechar"
+        className="absolute right-3 top-3 grid min-h-[44px] min-w-[44px] place-items-center rounded-full bg-secondary text-foreground"
+      >
+        <X className="h-5 w-5" />
+      </button>
+      <div className="space-y-4 pr-12">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-foreground">Assinar {displayName(plan.name)}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
