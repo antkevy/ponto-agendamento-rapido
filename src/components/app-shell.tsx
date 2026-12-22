@@ -1,5 +1,7 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { fetchIsPlatformAdmin } from "@/lib/platform-admin-api";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useTheme } from "@/hooks/use-theme";
@@ -19,6 +21,7 @@ import {
   Moon,
   Repeat,
   Settings,
+  ShieldCheck,
   Sun,
   Users,
   Wallet,
@@ -50,7 +53,11 @@ const navGroups: NavGroup[] = [
     label: "Catálogo",
     links: [
       { to: "/app/servicos", label: "Catálogo", icon: Briefcase },
-      { to: "/app/disponibilidade", label: "Disponibilidade", icon: CalendarClock },
+      {
+        to: "/app/disponibilidade",
+        label: "Disponibilidade",
+        icon: CalendarClock,
+      },
       { to: "/app/equipe", label: "Equipe", icon: Users },
     ],
   },
@@ -67,6 +74,12 @@ const accountLink: NavLink = {
   to: "/app/configuracoes",
   label: "Configurações",
   icon: Settings,
+};
+
+const platformAdminLink: NavLink = {
+  to: "/admin",
+  label: "Admin da plataforma",
+  icon: ShieldCheck,
 };
 
 /*
@@ -104,6 +117,15 @@ export function AppShell({
   const { theme, toggle } = useTheme();
   const isMobile = useIsMobile();
   const [open, setOpen] = useState(false);
+  // Link do admin da plataforma só aparece para quem é platform admin;
+  // a barreira real é o servidor (/api/platform-admin/* confere de novo).
+  const { data: isPlatformAdmin } = useQuery({
+    queryKey: ["is-platform-admin", user?.id],
+    queryFn: fetchIsPlatformAdmin,
+    enabled: !!user,
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
 
   // Meta/medalha compacta, visível em todas as telas da dashboard: pill
   // na topbar mobile e, no desktop, a mesma pill pequenininha no canto
@@ -112,7 +134,9 @@ export function AppShell({
   // staleTime de 5 min) e defer para não competir com o primeiro paint:
   // nenhuma busca pesada nova por tela.
   const { data: pro, isLoading: proLoading } = useMyProfessional();
-  const overviewQuery = useFaturamentoOverview(pro?.id, pro?.timezone ?? null, { defer: true });
+  const overviewQuery = useFaturamentoOverview(pro?.id, pro?.timezone ?? null, {
+    defer: true,
+  });
 
   useEffect(() => {
     if (!loading && !user) router.navigate({ to: "/entrar" });
@@ -266,6 +290,7 @@ export function AppShell({
 
           {/* Rodapé da conta: configurações, tema (mobile) e sair */}
           <div className="border-t border-sidebar-border px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 lg:pb-3">
+            {isPlatformAdmin && renderLink(platformAdminLink)}
             {renderLink(accountLink)}
             <button
               type="button"

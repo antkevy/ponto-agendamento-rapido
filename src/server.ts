@@ -27,6 +27,7 @@ import {
   handleSubscriptionBooking,
 } from "./lib/subscription-booking.server";
 import { handleTeamInvite, TeamError } from "./lib/team.server";
+import { handlePlatformAdmin, PlatformAdminError } from "./lib/platform-admin.server";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -62,7 +63,10 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
 
 function isH3SwallowedErrorBody(body: string): boolean {
   try {
-    const payload = JSON.parse(body) as { unhandled?: unknown; message?: unknown };
+    const payload = JSON.parse(body) as {
+      unhandled?: unknown;
+      message?: unknown;
+    };
     return payload.unhandled === true && payload.message === "HTTPError";
   } catch {
     return false;
@@ -217,7 +221,10 @@ async function handlePasswordCheck(request: Request): Promise<Response> {
 
   try {
     const response = await fetch(`https://api.pwnedpasswords.com/range/${prefix}`, {
-      headers: { "User-Agent": "Agendai-Password-Check", "Add-Padding": "true" },
+      headers: {
+        "User-Agent": "Agendai-Password-Check",
+        "Add-Padding": "true",
+      },
       // Cache no edge: a faixa é pública e muda pouco.
       cf: { cacheTtl: 86400, cacheEverything: true },
     } as RequestInit & { cf: { cacheTtl: number; cacheEverything: boolean } });
@@ -357,7 +364,9 @@ export default {
       // sensível, então pode vir de um secret do Worker quando não há .env.
       if (url.pathname === "/api/site-config") {
         return withSecurityHeaders(
-          jsonResponse({ turnstileSiteKey: process.env.TURNSTILE_SITE_KEY ?? null }),
+          jsonResponse({
+            turnstileSiteKey: process.env.TURNSTILE_SITE_KEY ?? null,
+          }),
         );
       }
 
@@ -394,6 +403,27 @@ export default {
 
       if (url.pathname.startsWith("/api/team/")) {
         return withSecurityHeaders(await dispatchTeamRoute(request, url.pathname));
+      }
+
+      if (url.pathname.startsWith("/api/platform-admin/")) {
+        try {
+          return withSecurityHeaders(await handlePlatformAdmin(request, url.pathname));
+        } catch (error) {
+          const known = error instanceof PlatformAdminError;
+          const status = known ? error.status : 500;
+          console.error("[platform-admin]", url.pathname, error);
+          return withSecurityHeaders(
+            jsonResponse(
+              {
+                error:
+                  known && status < 500
+                    ? error.message
+                    : "Serviço temporariamente indisponível. Tente novamente em instantes.",
+              },
+              status,
+            ),
+          );
+        }
       }
 
       if (url.pathname === "/api/turnstile-verify") {
