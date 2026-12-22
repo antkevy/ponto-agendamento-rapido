@@ -33,6 +33,16 @@ export const SAAS_PLANS = [
 export type SaasPlanSlug = (typeof SAAS_PLANS)[number]["slug"];
 
 export const SAAS_GRACE_DAYS = 7;
+
+/**
+ * Tolerância para assinatura `active` com o período já vencido: cobre
+ * webhook de renovação atrasado/perdido por poucos dias sem pausar quem
+ * pagou. Passou disso sem renovação confirmada, bloqueia (fail-closed) —
+ * antes, `active` liberava para sempre, mesmo vencido há 30 dias.
+ * A reconciliação com a Stripe no status (saas-billing.server.ts) tenta
+ * atualizar o período antes de este limite bloquear alguém.
+ */
+export const SAAS_ACTIVE_PERIOD_TOLERANCE_DAYS = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type SaasSubscriptionLike = {
@@ -84,14 +94,19 @@ export function saasAccess(sub: SaasSubscriptionLike, now: Date = new Date()): S
   switch (sub.status) {
     case "trialing": {
       const left = daysUntil(sub.trial_ends_at, t);
-      if (left !== null && left <= 0) {
+      // Fail-closed: trial sem data (ou data inválida) não libera sem
+      // prazo — antes era acesso grátis permanente se a gravação viesse
+      // sem trial_ends_at.
+      if (left === null || left <= 0) {
         return {
           allowed: false,
           publicPageActive: false,
           state: "trial_vencido",
           daysLeft: 0,
           message:
-            "Seu período grátis terminou. Assine um plano para voltar a editar o painel e reativar sua página pública.",
+            left === null
+              ? "Não foi possível confirmar o prazo do seu período grátis. Assine um plano para voltar a editar o painel e reativar sua página pública."
+              : "Seu período grátis terminou. Assine um plano para voltar a editar o painel e reativar sua página pública.",
         };
       }
       return {
@@ -99,14 +114,26 @@ export function saasAccess(sub: SaasSubscriptionLike, now: Date = new Date()): S
         publicPageActive: true,
         state: "trial",
         daysLeft: left,
-        message:
-          left === null
-            ? "Você está no período grátis do Agendaí."
-            : `Período grátis: faltam ${left} ${left === 1 ? "dia" : "dias"}. Assine para não pausar sua página.`,
+        message: `Período grátis: faltam ${left} ${left === 1 ? "dia" : "dias"}. Assine para não pausar sua página.`,
       };
     }
     case "active": {
+      const periodEndMs = sub.current_period_end ? new Date(sub.current_period_end).getTime() : NaN;
       const left = daysUntil(sub.current_period_end, t);
+      // Fail-closed: sem fim de período válido, ou vencido além da
+      // tolerância curta p/ webhook atrasado, não libera. Webhook de
+      // cancelamento perdido não vira acesso grátis permanente.
+      const overdueMs = Number.isNaN(periodEndMs) ? null : t - periodEndMs;
+      if (overdueMs === null || overdueMs > SAAS_ACTIVE_PERIOD_TOLERANCE_DAYS * DAY_MS) {
+        return {
+          allowed: false,
+          publicPageActive: false,
+          state: "atraso_bloqueado",
+          daysLeft: 0,
+          message:
+            "Não foi possível confirmar a renovação da sua assinatura. Regularize o pagamento para voltar a editar o painel e reativar sua página pública.",
+        };
+      }
       return {
         allowed: true,
         publicPageActive: true,
@@ -118,12 +145,17 @@ export function saasAccess(sub: SaasSubscriptionLike, now: Date = new Date()): S
       };
     }
     case "past_due": {
-      const since = sub.past_due_since ?? sub.current_period_end;
-      const sinceMs = since ? new Date(since).getTime() : NaN;
-      const elapsedDays = Number.isNaN(sinceMs)
-        ? SAAS_GRACE_DAYS + 1
-        : Math.floor((t - sinceMs) / DAY_MS);
-      const left = SAAS_GRACE_DAYS - elapsedDays;
+      // Primeira data válida entre início do atraso e fim do período.
+      const sinceMs = [sub.past_due_since, sub.current_period_end]
+        .map((iso) => (iso ? new Date(iso).getTime() : NaN))
+        .find((ms) => !Number.isNaN(ms));
+      // Clamp: past_due_since no futuro (relógio/gravação errada) não
+      // estica a carência além dos 7 dias decididos.
+      const elapsedDays =
+        sinceMs === undefined
+          ? SAAS_GRACE_DAYS + 1
+          : Math.max(0, Math.floor((t - sinceMs) / DAY_MS));
+      const left = Math.min(SAAS_GRACE_DAYS, SAAS_GRACE_DAYS - elapsedDays);
       if (left > 0) {
         return {
           allowed: true,

@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "../integrations/supabase/client.server";
+import { assertAal2IfMfaEnabled } from "./mfa-aal.server";
 
 /**
  * Admin da plataforma (Fase 1 — somente leitura).
@@ -7,14 +8,17 @@ import { supabaseAdmin } from "../integrations/supabase/client.server";
  * confere `platform_admins` -> só então a service role lê dados de todos
  * os estabelecimentos. Esconder o menu no front não é segurança.
  *
- * Fallback temporário: enquanto a migração 20261221220000 não for aplicada
- * no Supabase remoto (banco externo, não gerenciado pelo Lovable), a
- * allowlist de e-mails abaixo — decisão do Antony em 2026-12-21, as duas
- * contas — mantém o acesso funcionando. O e-mail vem do token validado
- * pelo Supabase Auth, nunca do cliente. Ao remover a conta de teste
- * (antes de vender a terceiros), tirar daqui E de platform_admins.
+ * Admin é SOMENTE quem está em `platform_admins` (a migração
+ * 20261221220000 já foi aplicada e as contas do Antony já estão na
+ * tabela). O fallback temporário por e-mail hardcoded foi removido na
+ * correção de segurança de 2026-12-22: ele anulava a revogação (tirar
+ * da tabela não tirava o acesso) e um e-mail recadastrado herdaria
+ * admin da plataforma. Para revogar, basta deletar a linha da tabela.
+ *
+ * Quem tem MFA cadastrado só entra com sessão AAL2 (senha + código);
+ * sessão AAL1 recebe 403 pedindo para completar o MFA. Quem não tem
+ * MFA não é bloqueado por esta checagem.
  */
-const PLATFORM_ADMIN_EMAILS = new Set(["teste1@gmail.com", "anthonykevy@gmail.com"]);
 
 export class PlatformAdminError extends Error {
   constructor(
@@ -56,12 +60,17 @@ async function requirePlatformAdmin(request: Request) {
     .select("user_id")
     .eq("user_id", user.id)
     .maybeSingle();
-  if (!tableError && row) return user;
+  // Erro na consulta falha fechado: sem fallback por e-mail.
+  if (tableError || !row) {
+    throw new PlatformAdminError(403, "Sem acesso ao admin da plataforma.");
+  }
 
-  const email = (user.email ?? "").trim().toLowerCase();
-  if (PLATFORM_ADMIN_EMAILS.has(email)) return user;
-
-  throw new PlatformAdminError(403, "Sem acesso ao admin da plataforma.");
+  await assertAal2IfMfaEnabled({
+    token,
+    userId: user.id,
+    makeError: (status, message) => new PlatformAdminError(status, message),
+  });
+  return user;
 }
 
 type ProfessionalRow = {
@@ -268,8 +277,8 @@ async function handleUsers() {
   const roleByUser = new Map((security.data ?? []).map((s: any) => [s.user_id, s.role]));
   const users = authData.users.map((u) => {
     const pro = proByUser.get(u.id) as any;
-    const isAdmin =
-      adminIds.has(u.id) || PLATFORM_ADMIN_EMAILS.has((u.email ?? "").trim().toLowerCase());
+    // Admin só pela tabela platform_admins (sem fallback por e-mail).
+    const isAdmin = adminIds.has(u.id);
     return {
       id: u.id,
       email: u.email ?? null,

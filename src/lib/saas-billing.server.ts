@@ -14,6 +14,19 @@
 import Stripe from "stripe";
 import { supabaseAdmin } from "../integrations/supabase/client.server";
 import { SAAS_PLANS, saasAccess, type SaasPlanSlug } from "./saas-entitlement";
+import {
+  buildSaasCheckoutSessionParams,
+  buildSaasPriceCreateParams,
+  isUsableSaasPrice,
+  saasPriceLookupKey,
+} from "./saas-checkout-params";
+import {
+  latestInvoiceId,
+  paymentStatusForInvoice,
+  pickSaasSubscriptionForPro,
+  validateSaasCheckoutSession,
+} from "./saas-reconcile";
+import { assertAal2IfMfaEnabled } from "./mfa-aal.server";
 
 export class SaasBillingError extends Error {
   constructor(
@@ -266,9 +279,13 @@ async function ensureTrial(pro: ProRow, plans: PlanRow[]): Promise<SubRow> {
   return inserted[0];
 }
 
-async function authenticatedPro(
-  request: Request,
-): Promise<{ pro: ProRow; email: string | null; isPlatformAdmin: boolean }> {
+async function authenticatedPro(request: Request): Promise<{
+  pro: ProRow;
+  email: string | null;
+  isPlatformAdmin: boolean;
+  token: string;
+  userId: string;
+}> {
   const authorization = request.headers.get("authorization") ?? "";
   const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
   if (!token) throw new SaasBillingError(401, "Entre na sua conta para continuar.");
@@ -283,7 +300,13 @@ async function authenticatedPro(
     select: "user_id",
     user_id: `eq.${data.user.id}`,
   }).catch(() => null);
-  return { pro, email: data.user.email ?? null, isPlatformAdmin: Boolean(admin) };
+  return {
+    pro,
+    email: data.user.email ?? null,
+    isPlatformAdmin: Boolean(admin),
+    token,
+    userId: data.user.id,
+  };
 }
 
 function assertSameOrigin(request: Request): void {
@@ -300,7 +323,8 @@ function siteUrl(request: Request): string {
 
 async function statusPayload(pro: ProRow, isPlatformAdmin: boolean) {
   const plans = await ensurePlans();
-  const sub = await ensureTrial(pro, plans);
+  let sub = await ensureTrial(pro, plans);
+  sub = await reconcileStaleSubscription(sub);
   const plan = plans.find((p) => p.id === sub.saas_plan_id) ?? null;
   const access = isPlatformAdmin
     ? { ...saasAccess(sub), allowed: true, publicPageActive: true }
@@ -339,7 +363,16 @@ async function statusPayload(pro: ProRow, isPlatformAdmin: boolean) {
 /** GET /api/saas/status — plano atual, trial/atraso e acesso do estabelecimento. */
 export async function handleSaasStatus(request: Request): Promise<Response> {
   if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
-  const { pro, isPlatformAdmin } = await authenticatedPro(request);
+  const { pro, isPlatformAdmin, token, userId } = await authenticatedPro(request);
+  // Leitura sensível do dono (plano, datas, flag de admin): quem tem MFA
+  // só lê com sessão AAL2. Checkout/portal NÃO passam por esta barreira
+  // (ação do dono já autenticado; portal tem autenticação própria na
+  // Stripe) para não travar regularização de pagamento em AAL1.
+  await assertAal2IfMfaEnabled({
+    token,
+    userId,
+    makeError: (status, message) => new SaasBillingError(status, message),
+  });
   return json(await statusPayload(pro, isPlatformAdmin));
 }
 
@@ -349,15 +382,8 @@ export async function handleSaasStatus(request: Request): Promise<Response> {
  * migração já tiver as colunas.
  */
 async function ensureStripePrice(stripe: Stripe, plan: PlanRow): Promise<string> {
-  const lookupKey = `agendai_saas_${plan.slug}_mensal`;
-  const usable = (p: Stripe.Price | undefined): p is Stripe.Price =>
-    Boolean(
-      p &&
-        p.active &&
-        p.unit_amount === plan.monthly_price_cents &&
-        p.currency === "brl" &&
-        p.recurring?.interval === "month",
-    );
+  const lookupKey = saasPriceLookupKey(plan.slug);
+  const usable = (p: Stripe.Price | undefined): p is Stripe.Price => isUsableSaasPrice(p, plan);
   // Mesmo padrão provado dos planos do estabelecimento: reusa o price_id
   // gravado, validando valor/intervalo, antes de procurar/criar outro.
   if (plan.stripe_price_id) {
@@ -376,16 +402,13 @@ async function ensureStripePrice(stripe: Stripe, plan: PlanRow): Promise<string>
       })
     ).id;
   const product = { id: productId };
-  const price = await stripe.prices.create({
-    product: product.id,
-    currency: "brl",
-    unit_amount: plan.monthly_price_cents,
-    recurring: { interval: "month" },
-    lookup_key: lookupKey,
-    // Se já havia preço com a lookup_key (valor antigo), transfere p/ o novo.
-    transfer_lookup_key: Boolean(existing.data[0]),
-    metadata: { kind: "saas", plan_slug: plan.slug },
-  });
+  const price = await stripe.prices.create(
+    buildSaasPriceCreateParams({
+      plan,
+      productId: product.id,
+      transferLookupKey: Boolean(existing.data[0]),
+    }),
+  );
   await rest(
     "saas_plans",
     { id: `eq.${plan.id}` },
@@ -447,37 +470,17 @@ export async function handleSaasCheckout(request: Request): Promise<Response> {
       return json({ ok: true, changed: true });
     }
 
-    const session = await stripe.checkout.sessions.create({
-      mode: "subscription",
-      // Mesmo padrão provado dos planos do estabelecimento (stripe-billing):
-      // a API atual (SDK v23) não aceita payment_method_types no Checkout e
-      // o modo hospedado é ui_mode "hosted_page". Métodos vêm da config da
-      // conta da plataforma no Dashboard (cartão p/ assinatura recorrente;
-      // Pix não sustenta cobrança recorrente automática).
-      ui_mode: "hosted_page",
-      allowed_payment_method_types: ["card"],
-      line_items: [{ price: priceId, quantity: 1 }],
-      customer: sub.stripe_customer_id ?? undefined,
-      customer_email: sub.stripe_customer_id ? undefined : (email ?? undefined),
-      client_reference_id: sub.id,
-      metadata: {
-        kind: "saas",
-        professional_id: pro.id,
-        plan_slug: slug,
-        saas_subscription_id: sub.id,
-      },
-      subscription_data: {
-        metadata: {
-          kind: "saas",
-          professional_id: pro.id,
-          plan_slug: slug,
-          saas_subscription_id: sub.id,
-        },
-      },
-      success_url: `${siteUrl(request)}/app/configuracoes?tab=plano&saas=success`,
-      cancel_url: `${siteUrl(request)}/app/configuracoes?tab=plano&saas=cancel`,
-      locale: "pt-BR",
-    });
+    const session = await stripe.checkout.sessions.create(
+      buildSaasCheckoutSessionParams({
+        priceId,
+        planSlug: slug,
+        professionalId: pro.id,
+        subscriptionId: sub.id,
+        stripeCustomerId: sub.stripe_customer_id,
+        email,
+        siteUrl: siteUrl(request),
+      }),
+    );
     if (!session.url) throw new SaasBillingError(500, "Não foi possível abrir o checkout.");
     return json({ url: session.url });
   } catch (error) {
@@ -589,9 +592,9 @@ async function findSubByStripeOrMetadata(
   return null;
 }
 
-async function syncSubscription(subscription: Stripe.Subscription): Promise<void> {
+async function syncSubscription(subscription: Stripe.Subscription): Promise<boolean> {
   const row = await findSubByStripeOrMetadata(subscription.id, subscription.metadata);
-  if (!row) return;
+  if (!row) return false;
   const item = subscription.items?.data?.[0] as
     { current_period_start?: number; current_period_end?: number } | undefined;
   const status = mapStatus(subscription.status);
@@ -621,6 +624,7 @@ async function syncSubscription(subscription: Stripe.Subscription): Promise<void
       },
     },
   );
+  return true;
 }
 
 async function recordPayment(
@@ -696,6 +700,125 @@ async function recordPayment(
 }
 
 /**
+ * Reconcilia uma assinatura Stripe do SaaS com o banco: ativa/atualiza
+ * saas_subscriptions e grava a fatura mais recente em saas_payments
+ * (idempotente por stripe_invoice_id, via recordPayment). É o mesmo
+ * caminho do webhook, chamado também no retorno do checkout e no
+ * status com período vencido — webhook atrasado/ausente não deixa
+ * quem pagou sem ativação.
+ */
+async function reconcileStripeSubscription(
+  stripe: Stripe,
+  subscription: Stripe.Subscription,
+): Promise<boolean> {
+  const synced = await syncSubscription(subscription);
+  if (!synced) return false;
+  const invoiceId = latestInvoiceId(subscription);
+  if (invoiceId) {
+    const invoice = await stripe.invoices.retrieve(invoiceId).catch(() => null);
+    const paymentStatus = invoice ? paymentStatusForInvoice(invoice.status) : null;
+    if (invoice && paymentStatus) await recordPayment(invoice, paymentStatus);
+  }
+  return true;
+}
+
+// Throttle por isolate: reconciliar no status no máximo 1x/15min por
+// assinatura, para não chamar a Stripe a cada leitura do painel.
+const reconcileAttempts = new Map<string, number>();
+const RECONCILE_THROTTLE_MS = 15 * 60 * 1000;
+function reconcileThrottled(key: string): boolean {
+  const now = Date.now();
+  const last = reconcileAttempts.get(key) ?? 0;
+  if (now - last < RECONCILE_THROTTLE_MS) return true;
+  reconcileAttempts.set(key, now);
+  return false;
+}
+
+/**
+ * Status com assinatura active/past_due e período vencido (webhook de
+ * renovação/cancelamento pode ter se perdido): reconsulta a Stripe e
+ * atualiza o banco antes de calcular o acesso. Falha na Stripe não
+ * quebra o status — vale o entitlement fail-closed sobre o dado local.
+ * Não roda em rota pública (public-status): slug público não pode
+ * disparar chamada à Stripe.
+ */
+async function reconcileStaleSubscription(sub: SubRow): Promise<SubRow> {
+  if (!sub.stripe_subscription_id) return sub;
+  if (sub.status !== "active" && sub.status !== "past_due") return sub;
+  const periodEndMs = sub.current_period_end ? Date.parse(sub.current_period_end) : NaN;
+  const stale = Number.isNaN(periodEndMs) || periodEndMs <= Date.now();
+  if (!stale || reconcileThrottled(`stale:${sub.id}`)) return sub;
+  try {
+    const stripe = await getStripe();
+    const subscription = await stripe.subscriptions.retrieve(sub.stripe_subscription_id);
+    if (await reconcileStripeSubscription(stripe, subscription)) {
+      return (await getSubscription(sub.professional_id)) ?? sub;
+    }
+  } catch (error) {
+    console.error("[saas] reconcile_stale", JSON.stringify(describeStripeError(error)));
+  }
+  return sub;
+}
+
+/**
+ * POST /api/saas/reconcile-checkout { sessionId? } — retorno do Checkout.
+ * O front chama ao detectar `saas=success`; o servidor confirma na
+ * Stripe (sessão paga, metadata do SaaS, deste estabelecimento) e ativa
+ * saas_subscriptions + saas_payments mesmo se o webhook não chegou.
+ * Sem sessionId (retorno antigo sem placeholder na success_url), procura
+ * a assinatura do SaaS deste estabelecimento na Stripe por metadata.
+ * Idempotente: chamar de novo não duplica pagamento nem cobrança.
+ */
+export async function handleSaasReconcileCheckout(request: Request): Promise<Response> {
+  if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+  assertSameOrigin(request);
+  const { pro, isPlatformAdmin } = await authenticatedPro(request);
+  const body = (await request.json().catch(() => ({}))) as { sessionId?: unknown };
+  const sessionId = typeof body.sessionId === "string" ? body.sessionId : "";
+  if (sessionId && !/^cs_(test|live)_[A-Za-z0-9]+$/.test(sessionId)) {
+    throw new SaasBillingError(400, "Sessão de checkout inválida.");
+  }
+  try {
+    const plans = await ensurePlans();
+    const sub = await ensureTrial(pro, plans);
+    const stripe = await getStripe();
+
+    let subscription: Stripe.Subscription | null = null;
+    if (sessionId) {
+      const session = await stripe.checkout.sessions.retrieve(sessionId);
+      const validation = validateSaasCheckoutSession(session, {
+        professionalId: pro.id,
+        subscriptionId: sub.id,
+      });
+      if (!validation.ok) {
+        return json({ reconciled: false, reason: validation.reason });
+      }
+      subscription = await stripe.subscriptions.retrieve(validation.stripeSubscriptionId);
+    } else if (!reconcileThrottled(`search:${pro.id}`)) {
+      const found = await stripe.subscriptions.search({
+        query: `metadata['kind']:'saas' AND metadata['professional_id']:'${pro.id}'`,
+        limit: 10,
+      });
+      const picked = pickSaasSubscriptionForPro(found.data, pro.id);
+      subscription = picked
+        ? (found.data.find((candidate) => candidate.id === picked.id) ?? null)
+        : null;
+    }
+
+    if (!subscription) return json({ reconciled: false, reason: "assinatura_nao_encontrada" });
+    const reconciled = await reconcileStripeSubscription(stripe, subscription);
+    if (!reconciled) return json({ reconciled: false, reason: "assinatura_local_nao_encontrada" });
+    return json({ reconciled: true, status: subscription.status });
+  } catch (error) {
+    if (error instanceof SaasBillingError) throw error;
+    console.error("[saas] reconcile_checkout", JSON.stringify(describeStripeError(error)));
+    const hint = isStripeError(error) ? stripeConfigHint(error) : null;
+    if (hint && isPlatformAdmin) throw new SaasBillingError(500, hint, true);
+    throw error;
+  }
+}
+
+/**
  * Processa evento v1 da conta da plataforma se for do SaaS.
  * Retorna true se tratou; false para o chamador ignorar/registrar.
  * Idempotência do evento é do chamador (webhook_events/claimEvent).
@@ -710,7 +833,12 @@ export async function processSaasPlatformEvent(event: Stripe.Event): Promise<boo
       const subscriptionId = stripeId(session.subscription);
       if (!subscriptionId) return true;
       const subscription = await stripe.subscriptions.retrieve(subscriptionId);
-      await syncSubscription(subscription);
+      // Evento do SaaS que não grava NÃO é "processado": lançar faz o
+      // webhook responder 500 e a Stripe retentar, em vez de marcar
+      // processed e perder a ativação em silêncio.
+      if (!(await reconcileStripeSubscription(stripe, subscription))) {
+        throw new Error(`saas checkout sem assinatura local (session ${session.id})`);
+      }
       return true;
     }
     case "customer.subscription.created":
@@ -718,7 +846,9 @@ export async function processSaasPlatformEvent(event: Stripe.Event): Promise<boo
     case "customer.subscription.deleted": {
       const subscription = event.data.object as Stripe.Subscription;
       if (subscription.metadata?.kind !== "saas") return false;
-      await syncSubscription(subscription);
+      if (!(await syncSubscription(subscription))) {
+        throw new Error(`saas subscription sem linha local (${subscription.id})`);
+      }
       return true;
     }
     case "invoice.paid": {
@@ -730,7 +860,12 @@ export async function processSaasPlatformEvent(event: Stripe.Event): Promise<boo
       );
       if (!subscriptionId) return false;
       const row = await findSubByStripeOrMetadata(subscriptionId, invoice.metadata);
-      if (!row) return false;
+      if (!row) {
+        // Fatura da plataforma sem linha local: pode ser fora do SaaS;
+        // registra em log em vez de sumir como "ignorado".
+        console.warn("[saas] invoice.paid sem assinatura local", invoice.id);
+        return false;
+      }
       await recordPayment(invoice, "confirmed");
       const subscription = await stripe.subscriptions.retrieve(subscriptionId).catch(() => null);
       if (subscription) await syncSubscription(subscription);
@@ -762,6 +897,8 @@ export async function handleSaas(request: Request, pathname: string): Promise<Re
       return handleSaasCheckout(request);
     case "/api/saas/portal":
       return handleSaasPortal(request);
+    case "/api/saas/reconcile-checkout":
+      return handleSaasReconcileCheckout(request);
     case "/api/saas/public-status":
       return handleSaasPublicStatus(request);
     default:

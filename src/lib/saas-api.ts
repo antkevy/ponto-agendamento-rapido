@@ -55,6 +55,17 @@ export function startSaasCheckout(planSlug: string): Promise<{ url?: string; cha
   return post("/api/saas/checkout", { planSlug });
 }
 
+/**
+ * Retorno do Checkout: pede ao servidor para confirmar na Stripe e
+ * ativar o plano (webhook pode atrasar/falhar). Sem sessionId, o
+ * servidor procura a assinatura do SaaS do estabelecimento.
+ */
+export function reconcileSaasCheckout(
+  sessionId?: string | null,
+): Promise<{ reconciled: boolean; status?: string; reason?: string }> {
+  return post("/api/saas/reconcile-checkout", sessionId ? { sessionId } : {});
+}
+
 export function openSaasPortal(): Promise<{ url: string }> {
   return post("/api/saas/portal");
 }
