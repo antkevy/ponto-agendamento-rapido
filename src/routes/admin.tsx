@@ -85,10 +85,10 @@ function Badge({
     <span
       className={
         tone === "dark"
-          ? "inline-flex items-center rounded-full bg-foreground px-2.5 py-1 text-[11px] font-bold text-background"
+          ? "inline-flex max-w-full items-center whitespace-normal break-words rounded-full bg-foreground px-2.5 py-1 text-left text-[11px] font-bold leading-tight text-background"
           : tone === "warn"
-            ? "inline-flex items-center rounded-full border border-foreground px-2.5 py-1 text-[11px] font-bold text-foreground"
-            : "inline-flex items-center rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground"
+            ? "inline-flex max-w-full items-center whitespace-normal break-words rounded-full border border-foreground px-2.5 py-1 text-left text-[11px] font-bold leading-tight text-foreground"
+            : "inline-flex max-w-full items-center whitespace-normal break-words rounded-full bg-muted px-2.5 py-1 text-left text-[11px] font-semibold leading-tight text-muted-foreground"
       }
     >
       {children}
@@ -96,12 +96,32 @@ function Badge({
   );
 }
 
-function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function Kpi({
+  label,
+  value,
+  hint,
+  compact = false,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  compact?: boolean;
+}) {
   return (
-    <div className="ui-card rounded-[1.75rem] p-4">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className="mt-1 text-2xl font-bold tracking-tight text-foreground">{value}</p>
-      {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
+    <div className="ui-card min-w-0 overflow-hidden rounded-[1.75rem] p-3.5 sm:p-4">
+      <p className="text-[10px] font-semibold uppercase leading-tight tracking-[0.04em] text-muted-foreground sm:text-[11px] sm:tracking-wide">
+        {label}
+      </p>
+      <p
+        className={`mt-1 font-bold leading-tight tracking-tight text-foreground ${
+          compact
+            ? "text-sm min-[420px]:text-xl sm:text-2xl"
+            : "text-lg min-[420px]:text-xl sm:text-2xl"
+        }`}
+      >
+        {value}
+      </p>
+      {hint && <p className="mt-0.5 break-words text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }
@@ -190,7 +210,7 @@ function Page() {
         <div className="space-y-6">
           <nav
             aria-label="Abas do admin da plataforma"
-            className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="-mx-4 flex snap-x gap-1.5 overflow-x-auto scroll-px-4 px-4 pb-1 [scrollbar-width:none] sm:-mx-1 sm:scroll-px-1 sm:px-1 [&::-webkit-scrollbar]:hidden"
           >
             {TABS.map((item) => (
               <button
@@ -200,8 +220,8 @@ function Page() {
                 aria-current={tab === item.id ? "page" : undefined}
                 className={
                   tab === item.id
-                    ? "min-h-[44px] shrink-0 rounded-full bg-foreground px-4 text-sm font-bold text-background"
-                    : "min-h-[44px] shrink-0 rounded-full border border-border bg-card px-4 text-sm font-semibold text-muted-foreground"
+                    ? "min-h-[44px] shrink-0 snap-start rounded-full bg-foreground px-4 text-sm font-bold text-background"
+                    : "min-h-[44px] shrink-0 snap-start rounded-full border border-border bg-card px-4 text-sm font-semibold text-muted-foreground"
                 }
               >
                 {item.label}
@@ -272,7 +292,7 @@ function Page() {
             <>
               <section>
                 <div className="flex flex-wrap items-center gap-2">
-                  <label className="relative min-w-0 flex-1 basis-56">
+                  <label className="relative min-w-0 flex-1 basis-full sm:basis-56">
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <input
                       value={search}
@@ -285,7 +305,7 @@ function Page() {
                     value={saasFilter}
                     onChange={(e) => setSaasFilter(e.target.value)}
                     aria-label="Filtrar por assinatura"
-                    className="min-h-[44px] rounded-full border border-border bg-card px-3 text-sm font-semibold text-foreground"
+                    className="min-h-[44px] w-full rounded-full border border-border bg-card px-3 text-sm font-semibold text-foreground sm:w-auto"
                   >
                     <option value="todos">Assinatura: todas</option>
                     {Object.entries(SAAS_LABEL).map(([value, label]) => (
@@ -298,7 +318,7 @@ function Page() {
                     value={stripeFilter}
                     onChange={(e) => setStripeFilter(e.target.value)}
                     aria-label="Filtrar por Stripe"
-                    className="min-h-[44px] rounded-full border border-border bg-card px-3 text-sm font-semibold text-foreground"
+                    className="min-h-[44px] w-full rounded-full border border-border bg-card px-3 text-sm font-semibold text-foreground sm:w-auto"
                   >
                     <option value="todos">Stripe: todos</option>
                     <option value="active">Ativo</option>
@@ -307,7 +327,7 @@ function Page() {
                     <option value="disabled">Desativado</option>
                     <option value="sem_stripe">Sem Stripe</option>
                   </select>
-                  <label className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-border bg-card px-3 text-sm font-semibold text-foreground">
+                  <label className="inline-flex min-h-[44px] w-full items-center gap-2 rounded-full border border-border bg-card px-3 text-sm font-semibold text-foreground sm:w-auto">
                     <input
                       type="checkbox"
                       checked={onlyInactive}
@@ -383,7 +403,7 @@ function EstablishmentRow({
       onClick={onSelect}
       aria-expanded={selected}
       data-selected={selected || undefined}
-      className="ui-card w-full rounded-[1.75rem] p-4 text-left transition-colors active:scale-[0.99] data-[selected]:border-foreground data-[selected]:ring-2 data-[selected]:ring-foreground"
+      className="ui-card w-full min-w-0 overflow-hidden rounded-[1.75rem] p-4 text-left transition-colors active:scale-[0.99] data-[selected]:border-foreground data-[selected]:ring-2 data-[selected]:ring-foreground"
     >
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1 basis-52">
@@ -397,7 +417,7 @@ function EstablishmentRow({
             {fmtDate(e.lastAppointmentAt)}
           </p>
         </div>
-        <div className="flex shrink-0 flex-wrap gap-1.5">
+        <div className="flex w-full min-w-0 flex-wrap gap-1.5 sm:w-auto sm:shrink-0">
           <Badge
             tone={
               e.saasStatus === "active" ? "dark" : e.saasStatus === "past_due" ? "warn" : "muted"
@@ -435,11 +455,11 @@ function DetailView({ detail }: { detail: AdminDetail }) {
   return (
     <div className="space-y-4">
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="truncate text-lg font-bold tracking-tight text-foreground">
+        <div className="min-w-0 flex-1 basis-52">
+          <h2 className="break-words text-lg font-bold tracking-tight text-foreground">
             {e.businessName}
           </h2>
-          <p className="truncate text-sm text-muted-foreground">
+          <p className="break-words text-sm text-muted-foreground">
             {e.ownerName ?? "Dono não informado"}
             {e.ownerEmail ? ` · ${e.ownerEmail}` : ""}
             {e.phone ? ` · ${e.phone}` : ""}
@@ -464,7 +484,7 @@ function DetailView({ detail }: { detail: AdminDetail }) {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-3xl border border-border p-4">
+        <div className="min-w-0 overflow-hidden rounded-3xl border border-border p-4">
           <h3 className="text-sm font-bold text-foreground">Assinatura do Agendaí</h3>
           <p className="mt-1 text-sm text-muted-foreground">
             {e.saasPlanName
@@ -485,7 +505,7 @@ function DetailView({ detail }: { detail: AdminDetail }) {
             </p>
           )}
         </div>
-        <div className="rounded-3xl border border-border p-4">
+        <div className="min-w-0 overflow-hidden rounded-3xl border border-border p-4">
           <h3 className="text-sm font-bold text-foreground">Stripe Connect</h3>
           {detail.stripe ? (
             <>
@@ -494,11 +514,11 @@ function DetailView({ detail }: { detail: AdminDetail }) {
                 {detail.stripe.chargesEnabled ? "ativas" : "inativas"} · repasses{" "}
                 {detail.stripe.payoutsEnabled ? "ativos" : "inativos"}
               </p>
-              <p className="truncate text-xs text-muted-foreground">
+              <p className="break-all text-xs text-muted-foreground">
                 Conta {detail.stripe.accountId} · conectado em {fmtDate(detail.stripe.connectedAt)}
               </p>
               {pending.length > 0 && (
-                <p className="mt-1 text-sm text-muted-foreground">
+                <p className="mt-1 break-words text-sm text-muted-foreground">
                   Pendências: {pending.join(", ")}
                 </p>
               )}
@@ -555,7 +575,7 @@ function TabState({
 }
 
 function RowCard({ children }: { children: React.ReactNode }) {
-  return <div className="ui-card min-w-0 rounded-[1.75rem] p-4">{children}</div>;
+  return <div className="ui-card min-w-0 overflow-hidden rounded-[1.75rem] p-4">{children}</div>;
 }
 
 function UsersTab() {
@@ -591,7 +611,9 @@ function UsersTab() {
             <RowCard key={u.id}>
               <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1 basis-52">
-                  <p className="truncate font-bold text-foreground">{u.email ?? "Sem e-mail"}</p>
+                  <p className="break-all font-bold leading-snug text-foreground">
+                    {u.email ?? "Sem e-mail"}
+                  </p>
                   <p className="truncate text-sm text-muted-foreground">
                     {u.link}
                     {u.businessName ? ` · ${u.businessName}` : ""}
@@ -601,7 +623,7 @@ function UsersTab() {
                     Cadastro {fmtDate(u.createdAt)} · último acesso {fmtDate(u.lastSignInAt)}
                   </p>
                 </div>
-                <div className="flex shrink-0 flex-wrap gap-1.5">
+                <div className="flex w-full min-w-0 flex-wrap gap-1.5 sm:w-auto sm:shrink-0">
                   {u.isPlatformAdmin && <Badge tone="dark">Admin da plataforma</Badge>}
                   <Badge tone={u.emailConfirmed ? "muted" : "warn"}>
                     {u.emailConfirmed ? "E-mail confirmado" : "Confirmação pendente"}
@@ -633,7 +655,7 @@ function SubscriptionsTab() {
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
         aria-label="Filtrar por status"
-        className="min-h-[44px] rounded-full border border-border bg-card px-3 text-sm font-semibold text-foreground"
+        className="min-h-[44px] w-full rounded-full border border-border bg-card px-3 text-sm font-semibold text-foreground sm:w-auto"
       >
         <option value="todos">Status: todos</option>
         {Object.entries(SAAS_LABEL)
@@ -668,7 +690,7 @@ function SubscriptionsTab() {
                     {s.failureCount > 0 ? ` · ${s.failureCount} falha(s)` : ""}
                   </p>
                 </div>
-                <div className="flex shrink-0 flex-wrap gap-1.5">
+                <div className="flex w-full min-w-0 flex-wrap gap-1.5 sm:w-auto sm:shrink-0">
                   <Badge
                     tone={
                       s.status === "active" ? "dark" : s.status === "past_due" ? "warn" : "muted"
@@ -703,9 +725,9 @@ function PaymentsTab() {
     <section className="space-y-3">
       {totals && rows.length > 0 && (
         <div className="grid grid-cols-3 gap-3">
-          <Kpi label="Recebido" value={formatBRL(totals.receivedCents)} />
-          <Kpi label="Pendente" value={formatBRL(totals.pendingCents)} />
-          <Kpi label="Vencido" value={formatBRL(totals.overdueCents)} />
+          <Kpi compact label="Recebido" value={formatBRL(totals.receivedCents)} />
+          <Kpi compact label="Pendente" value={formatBRL(totals.pendingCents)} />
+          <Kpi compact label="Vencido" value={formatBRL(totals.overdueCents)} />
         </div>
       )}
       <TabState
@@ -788,7 +810,7 @@ function PlansTab() {
                   <p className="mt-1 text-xs text-muted-foreground">{p.description}</p>
                 )}
               </div>
-              <div className="flex shrink-0 flex-wrap gap-1.5">
+              <div className="flex w-full min-w-0 flex-wrap gap-1.5 sm:w-auto sm:shrink-0">
                 <Badge tone={p.isActive ? "dark" : "muted"}>
                   {p.isActive ? "Ativo" : "Inativo"}
                 </Badge>
@@ -832,11 +854,11 @@ function HealthTab() {
                       {a.payoutsEnabled ? "ativos" : "inativos"} · dados{" "}
                       {a.detailsSubmitted ? "enviados" : "pendentes"}
                     </p>
-                    <p className="mt-1 truncate text-xs text-muted-foreground">
+                    <p className="mt-1 break-all text-xs text-muted-foreground">
                       Conta {a.accountId} · conectado em {fmtDate(a.connectedAt)}
                     </p>
                     {a.pendingRequirements.length > 0 && (
-                      <p className="mt-1 text-xs text-muted-foreground">
+                      <p className="mt-1 break-words text-xs text-muted-foreground">
                         Pendências: {a.pendingRequirements.join(", ")}
                       </p>
                     )}
@@ -870,14 +892,14 @@ function HealthTab() {
           <div className="space-y-3">
             {failures.map((w) => (
               <RowCard key={w.id}>
-                <p className="min-w-0 truncate font-bold text-foreground">
-                  {w.type}{" "}
-                  <span className="text-sm font-semibold text-muted-foreground">
-                    · {w.provider} · {w.status} · {w.attempts} tentativa(s) · {fmtDate(w.createdAt)}
-                  </span>
+                <p className="min-w-0 break-words font-bold text-foreground">{w.type}</p>
+                <p className="text-sm font-semibold text-muted-foreground">
+                  {w.provider} · {w.status} · {w.attempts} tentativa(s) · {fmtDate(w.createdAt)}
                 </p>
                 {w.lastError && (
-                  <p className="mt-1 truncate text-xs text-muted-foreground">{w.lastError}</p>
+                  <p className="mt-1 break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                    {w.lastError}
+                  </p>
                 )}
               </RowCard>
             ))}
@@ -906,13 +928,13 @@ function AuditTab() {
       <div className="space-y-3">
         {rows.map((e) => (
           <RowCard key={e.id}>
-            <p className="min-w-0 truncate font-bold text-foreground">{e.action}</p>
-            <p className="truncate text-sm text-muted-foreground">
+            <p className="min-w-0 break-words font-bold text-foreground">{e.action}</p>
+            <p className="break-words text-sm text-muted-foreground">
               {e.adminEmail ?? "Admin"}
               {e.businessName ? ` · ${e.businessName}` : ""} · {fmtDate(e.createdAt)}
             </p>
             {Object.keys(e.details).length > 0 && (
-              <p className="mt-1 truncate text-xs text-muted-foreground">
+              <p className="mt-1 break-all text-xs text-muted-foreground">
                 {JSON.stringify(e.details).slice(0, 200)}
               </p>
             )}
@@ -943,7 +965,9 @@ function AdminsTab() {
           <RowCard key={`${a.email ?? "admin"}-${i}`}>
             <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 flex-1 basis-52">
-                <p className="truncate font-bold text-foreground">{a.email ?? "Sem e-mail"}</p>
+                <p className="break-all font-bold leading-snug text-foreground">
+                  {a.email ?? "Sem e-mail"}
+                </p>
                 <p className="text-sm text-muted-foreground">
                   Admin desde {fmtDate(a.createdAt)}
                   {a.createdBy ? ` · concedido por ${a.createdBy}` : ""}
