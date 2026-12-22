@@ -1,0 +1,384 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import {
+  Bike,
+  CheckCircle2,
+  Clock,
+  MapPin,
+  MessageCircle,
+  ShoppingBag,
+  Store,
+  XCircle,
+} from "lucide-react";
+import { toast } from "sonner";
+import { AppShell } from "@/components/app-shell";
+import { EmptyState } from "@/components/empty-state";
+import { useMyProfessional } from "@/hooks/use-my-professional";
+import { isMissingSchemaError, untypedFrom } from "@/lib/untyped-db";
+import { formatBRL } from "@/lib/booking";
+import {
+  nextOrderStatuses,
+  ORDER_STATUS_LABEL,
+  type FulfillmentMethod,
+  type OrderStatus,
+} from "@/lib/product-orders";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/app/pedidos")({
+  head: () => ({
+    meta: [
+      { title: "Pedidos de produtos — Agendaí" },
+      {
+        name: "description",
+        content:
+          "Acompanhe os pedidos de produtos da sua página pública: pagamento, entrega ou retirada.",
+      },
+      { name: "robots", content: "noindex,nofollow" },
+    ],
+  }),
+  component: Page,
+});
+
+type Pedido = {
+  id: string;
+  client_name: string;
+  client_phone: string;
+  client_email: string | null;
+  method: FulfillmentMethod;
+  address_street: string | null;
+  address_number: string | null;
+  address_neighborhood: string | null;
+  address_complement: string | null;
+  address_reference: string | null;
+  address_city: string | null;
+  address_state: string | null;
+  subtotal_cents: number;
+  delivery_fee_cents: number;
+  total_cents: number;
+  payment_status: string;
+  status: OrderStatus;
+  created_at: string;
+};
+
+type PedidoItem = {
+  id: string;
+  pedido_id: string;
+  name: string;
+  price_cents: number;
+  quantity: number;
+};
+
+const PAYMENT_LABEL: Record<string, string> = {
+  pending: "Aguardando pagamento",
+  paid: "Pago",
+  failed: "Pagamento falhou",
+  expired: "Pagamento expirado",
+  refunded: "Reembolsado",
+};
+
+const FILTERS = [
+  { id: "ativos", label: "Em aberto" },
+  { id: "todos", label: "Todos" },
+  { id: "concluidos", label: "Concluídos" },
+] as const;
+
+function whatsappUrl(phone: string, text: string): string {
+  const digits = phone.replace(/\D/g, "");
+  const full = digits.startsWith("55") ? digits : `55${digits}`;
+  return `https://wa.me/${full}?text=${encodeURIComponent(text)}`;
+}
+
+function addressLine(pedido: Pedido): string {
+  return [
+    [pedido.address_street, pedido.address_number].filter(Boolean).join(", "),
+    pedido.address_neighborhood,
+    pedido.address_complement,
+    pedido.address_reference ? `Ref.: ${pedido.address_reference}` : null,
+    [pedido.address_city, pedido.address_state].filter(Boolean).join("/"),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function Page() {
+  const { data: pro, isLoading: loadingProfessional } = useMyProfessional();
+  const [filter, setFilter] =
+    useState<(typeof FILTERS)[number]["id"]>("ativos");
+  const qc = useQueryClient();
+
+  const query = useQuery({
+    queryKey: ["pedidos", pro?.id],
+    enabled: !!pro?.id,
+    queryFn: async () => {
+      const { data, error } = await untypedFrom<Pedido[]>("pedidos")
+        .select(
+          "id,client_name,client_phone,client_email,method,address_street,address_number,address_neighborhood,address_complement,address_reference,address_city,address_state,subtotal_cents,delivery_fee_cents,total_cents,payment_status,status,created_at",
+        )
+        .eq("professional_id", pro!.id)
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (error) {
+        if (isMissingSchemaError(error))
+          return {
+            missing: true as const,
+            pedidos: [] as Pedido[],
+            itens: [] as PedidoItem[],
+          };
+        throw new Error(
+          "Não foi possível consultar os pedidos. Tente novamente.",
+        );
+      }
+      const pedidos = data ?? [];
+      let itens: PedidoItem[] = [];
+      if (pedidos.length > 0) {
+        const result = await untypedFrom<PedidoItem[]>("pedido_itens")
+          .select("id,pedido_id,name,price_cents,quantity")
+          .in(
+            "pedido_id",
+            pedidos.map((p) => p.id),
+          )
+          .limit(1000);
+        if (!result.error) itens = result.data ?? [];
+      }
+      return { missing: false as const, pedidos, itens };
+    },
+    retry: false,
+  });
+
+  const advance = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: OrderStatus }) => {
+      const { error } = await untypedFrom("pedidos")
+        .update({ status })
+        .eq("id", id);
+      if (error) throw new Error("Não foi possível atualizar o pedido.");
+    },
+    onSuccess: () => {
+      toast.success("Pedido atualizado.");
+      void qc.invalidateQueries({ queryKey: ["pedidos"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const pedidos = (query.data?.pedidos ?? []).filter((pedido) => {
+    const done = ["entregue", "retirado", "cancelado"].includes(pedido.status);
+    if (filter === "ativos") return !done;
+    if (filter === "concluidos") return done;
+    return true;
+  });
+  const newPaid = (query.data?.pedidos ?? []).filter(
+    (p) => p.status === "novo" && p.payment_status === "paid",
+  ).length;
+
+  return (
+    <AppShell
+      title="Pedidos"
+      description="Produtos vendidos na sua página pública: pagamento, preparo, entrega ou retirada."
+    >
+      <div className="min-w-0 space-y-3 sm:space-y-4">
+        {loadingProfessional || (pro && query.isPending) ? (
+          <div
+            role="status"
+            aria-label="Carregando pedidos"
+            className="space-y-3"
+          >
+            <div
+              className="skeleton h-11 w-full !rounded-full sm:w-96"
+              aria-hidden
+            />
+            <div className="skeleton h-44 !rounded-3xl" aria-hidden />
+            <div className="skeleton h-44 !rounded-3xl" aria-hidden />
+          </div>
+        ) : !pro ? (
+          <EmptyState
+            icon={ShoppingBag}
+            title="Cadastre seu estabelecimento"
+            description="Depois do cadastro, os pedidos de produtos aparecem aqui."
+          />
+        ) : query.data?.missing ? (
+          <EmptyState
+            icon={ShoppingBag}
+            title="Pedidos ainda não instalados"
+            description="A migração de pedidos de produto ainda não foi aplicada no banco. Assim que for, os pedidos aparecem aqui."
+          />
+        ) : query.isError ? (
+          <EmptyState
+            icon={XCircle}
+            title="Não foi possível carregar"
+            description="Tente novamente em instantes."
+          />
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex w-fit max-w-full flex-wrap items-center gap-0.5 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:gap-1">
+                {FILTERS.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    data-selected={filter === option.id}
+                    onClick={() => setFilter(option.id)}
+                    className="min-h-[44px] shrink-0 rounded-full px-3 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground sm:px-4 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground"
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+              {newPaid > 0 && (
+                <span className="inline-flex min-h-[32px] items-center rounded-full bg-foreground px-3 text-xs font-bold text-background">
+                  {newPaid} novo{newPaid > 1 ? "s" : ""} pago
+                  {newPaid > 1 ? "s" : ""}
+                </span>
+              )}
+            </div>
+
+            {pedidos.length === 0 ? (
+              <EmptyState
+                icon={ShoppingBag}
+                title="Nenhum pedido aqui"
+                description="Ative a venda de produtos em Configurações > Pagamentos para receber pedidos na página pública."
+              />
+            ) : (
+              <div className="grid gap-3 lg:grid-cols-2">
+                {pedidos.map((pedido) => {
+                  const itens = (query.data?.itens ?? []).filter(
+                    (item) => item.pedido_id === pedido.id,
+                  );
+                  const paid = pedido.payment_status === "paid";
+                  const next = paid
+                    ? nextOrderStatuses(pedido.status, pedido.method)
+                    : [];
+                  return (
+                    <article
+                      key={pedido.id}
+                      className="card-elevated min-w-0 space-y-3 p-4 sm:p-5"
+                    >
+                      <div className="flex min-w-0 items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <h3 className="truncate font-bold text-foreground">
+                            {pedido.client_name}
+                          </h3>
+                          <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                            <Clock className="h-3.5 w-3.5" />
+                            {new Date(pedido.created_at).toLocaleString(
+                              "pt-BR",
+                              {
+                                day: "2-digit",
+                                month: "2-digit",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              },
+                            )}
+                          </p>
+                        </div>
+                        <span className="shrink-0 text-base font-bold tabular-nums text-foreground">
+                          {formatBRL(pedido.total_cents)}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5 text-xs font-semibold">
+                        <span
+                          className={cn(
+                            "inline-flex min-h-[28px] items-center gap-1 rounded-full px-2.5",
+                            paid
+                              ? "bg-foreground text-background"
+                              : "border border-border text-muted-foreground",
+                          )}
+                        >
+                          {paid ? (
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                          ) : (
+                            <Clock className="h-3.5 w-3.5" />
+                          )}
+                          {PAYMENT_LABEL[pedido.payment_status] ??
+                            pedido.payment_status}
+                        </span>
+                        <span className="inline-flex min-h-[28px] items-center rounded-full border border-border px-2.5 text-foreground">
+                          {ORDER_STATUS_LABEL[pedido.status]}
+                        </span>
+                        <span className="inline-flex min-h-[28px] items-center gap-1 rounded-full border border-border px-2.5 text-foreground">
+                          {pedido.method === "entrega" ? (
+                            <Bike className="h-3.5 w-3.5" />
+                          ) : (
+                            <Store className="h-3.5 w-3.5" />
+                          )}
+                          {pedido.method === "entrega" ? "Entrega" : "Retirada"}
+                        </span>
+                      </div>
+
+                      <ul className="space-y-1 text-sm">
+                        {itens.map((item) => (
+                          <li
+                            key={item.id}
+                            className="flex items-baseline justify-between gap-3"
+                          >
+                            <span className="min-w-0 truncate text-foreground">
+                              {item.quantity}× {item.name}
+                            </span>
+                            <span className="shrink-0 tabular-nums text-muted-foreground">
+                              {formatBRL(item.price_cents * item.quantity)}
+                            </span>
+                          </li>
+                        ))}
+                        {pedido.delivery_fee_cents > 0 && (
+                          <li className="flex items-baseline justify-between gap-3">
+                            <span className="text-muted-foreground">
+                              Entrega
+                            </span>
+                            <span className="tabular-nums text-muted-foreground">
+                              {formatBRL(pedido.delivery_fee_cents)}
+                            </span>
+                          </li>
+                        )}
+                      </ul>
+
+                      {pedido.method === "entrega" && addressLine(pedido) && (
+                        <p className="inline-flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
+                          <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                          {addressLine(pedido)}
+                        </p>
+                      )}
+
+                      <div className="flex flex-wrap gap-2">
+                        <a
+                          href={whatsappUrl(
+                            pedido.client_phone,
+                            `Olá, ${pedido.client_name}! Sobre seu pedido de produtos: `,
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-border px-4 text-sm font-semibold text-foreground"
+                        >
+                          <MessageCircle className="h-4 w-4" /> WhatsApp
+                        </a>
+                        {next.map((status) => (
+                          <button
+                            key={status}
+                            type="button"
+                            disabled={advance.isPending}
+                            onClick={() =>
+                              advance.mutate({ id: pedido.id, status })
+                            }
+                            className={cn(
+                              "inline-flex min-h-[44px] items-center rounded-full px-4 text-sm font-semibold disabled:opacity-60",
+                              status === "cancelado"
+                                ? "border border-border text-muted-foreground"
+                                : "bg-foreground text-background",
+                            )}
+                          >
+                            {status === "cancelado"
+                              ? "Cancelar pedido"
+                              : ORDER_STATUS_LABEL[status]}
+                          </button>
+                        ))}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </AppShell>
+  );
+}

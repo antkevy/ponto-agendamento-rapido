@@ -59,6 +59,13 @@ import {
   type DepositConfig,
 } from "@/lib/deposit";
 import {
+  getProductOrderStatus,
+  parseProductSaleConfig,
+  PRODUCT_SALE_DISABLED,
+  type ProductSaleConfig,
+} from "@/lib/product-orders";
+import { ProductCheckoutModal } from "@/components/product-checkout-modal";
+import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -435,6 +442,8 @@ function BookingPage() {
   const [selectedPlan, setSelectedPlan] = useState<Plano | null>(null);
   // Plano sendo assinado agora (checkout direto, sem precisar agendar um serviço).
   const [subscribePlan, setSubscribePlan] = useState<Plano | null>(null);
+  // Produto sendo comprado avulso (Pix/cartão + entrega opcional).
+  const [buyProduct, setBuyProduct] = useState<Produto | null>(null);
   // Identificação do assinante na etapa de serviços (usar benefício do plano).
   // O último acesso usado no aparelho vem preenchido: ninguém lembra o código.
   const savedAccess = useMemo(() => loadBenefitAccess(), []);
@@ -485,6 +494,7 @@ function BookingPage() {
   // Retorno do pagamento do sinal Pix: só a sessão é guardada; o estado real
   // (pago ou não) é consultado no servidor/Stripe.
   const [depositReturn, setDepositReturn] = useState<{ sessionId: string } | null>(null);
+  const [orderReturn, setOrderReturn] = useState<{ sessionId: string } | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -504,7 +514,19 @@ function BookingPage() {
     } else if (depositStatus === "cancel") {
       toast.info("Pagamento do sinal cancelado. Nenhum horário foi reservado.");
     }
-    if (params.has("checkout") || params.has("portal") || params.has("deposit")) {
+    const orderStatus = params.get("pedido");
+    const orderSessionId = params.get("session_id") ?? "";
+    if (orderStatus === "success" && orderSessionId) {
+      setOrderReturn({ sessionId: orderSessionId });
+    } else if (orderStatus === "cancel") {
+      toast.info("Compra cancelada. Nenhum pedido foi cobrado.");
+    }
+    if (
+      params.has("checkout") ||
+      params.has("portal") ||
+      params.has("deposit") ||
+      params.has("pedido")
+    ) {
       window.history.replaceState({}, "", window.location.pathname);
     }
   }, []);
@@ -535,6 +557,20 @@ function BookingPage() {
       if (data && (data.paid || data.conflict || data.status === "expired")) return false;
       // Teto de ~2min com backoff: sem isso, uma aba esquecida consulta o
       // servidor a cada 3s para sempre.
+      const attempts = query.state.dataUpdateCount;
+      if (attempts > 40) return false;
+      return attempts > 10 ? 5000 : 3000;
+    },
+    retry: 2,
+  });
+
+  const orderConfirmation = useQuery({
+    queryKey: ["order-return", orderReturn?.sessionId],
+    enabled: !!orderReturn,
+    queryFn: () => getProductOrderStatus(orderReturn!.sessionId, pro.slug),
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      if (data && (data.paid || data.status === "expired")) return false;
       const attempts = query.state.dataUpdateCount;
       if (attempts > 40) return false;
       return attempts > 10 ? 5000 : 3000;
@@ -651,6 +687,24 @@ function BookingPage() {
       return parseDepositConfig(data?.[0]);
     },
   });
+
+  // Venda avulsa de produtos + entrega: sem a migração, fica desligada.
+  const { data: productSaleConfig } = useQuery({
+    queryKey: ["product-sale-config", pro.id],
+    enabled: catalogEnabled,
+    staleTime: 5 * 60 * 1000,
+    queryFn: async (): Promise<ProductSaleConfig> => {
+      const { data, error } = await untypedFrom<Record<string, unknown>[]>("profissionais")
+        .select(
+          "product_sales_enabled,delivery_enabled,delivery_fee_cents,delivery_free_above_cents,delivery_eta_text,delivery_area_text",
+        )
+        .eq("id", pro.id)
+        .limit(1);
+      if (error) return PRODUCT_SALE_DISABLED;
+      return parseProductSaleConfig(data?.[0]);
+    },
+  });
+  const productSaleEnabled = productSaleConfig?.enabled === true;
 
   // Benefício de assinatura: o cliente se identifica na etapa de serviços e a
   // confirmação consome o benefício escolhido. Nada é exibido antes de o
@@ -1053,6 +1107,51 @@ function BookingPage() {
               <span className="inline-flex items-center gap-2">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 Confirmando seu pagamento Pix no Stripe...
+              </span>
+            )}
+          </div>
+        )}
+        {orderReturn && (
+          <div
+            role="status"
+            className="mb-4 rounded-xl border border-border bg-muted/40 p-4 text-sm animate-ui-slide-up"
+          >
+            {orderConfirmation.isError ? (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-start gap-2">
+                  <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                  Não foi possível confirmar o pedido automaticamente. Fale com o estabelecimento
+                  pelo WhatsApp.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void orderConfirmation.refetch()}
+                  className="font-semibold underline hover:text-foreground"
+                >
+                  Tentar novamente
+                </button>
+              </div>
+            ) : orderConfirmation.data?.paid ? (
+              <span className="inline-flex items-start gap-2">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                Pedido confirmado e pago
+                {orderConfirmation.data.totalCents !== null
+                  ? ` (${formatBRL(orderConfirmation.data.totalCents)})`
+                  : ""}
+                .{" "}
+                {orderConfirmation.data.method === "entrega"
+                  ? "O estabelecimento vai preparar e entregar no endereço informado."
+                  : "Retire no estabelecimento quando avisarem que está pronto."}
+              </span>
+            ) : orderConfirmation.data?.status === "expired" ? (
+              <span className="inline-flex items-start gap-2">
+                <Info className="mt-0.5 h-4 w-4 shrink-0" />O pagamento do pedido expirou. Nenhuma
+                cobrança foi feita.
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-2">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Confirmando o pagamento do pedido no Stripe...
               </span>
             )}
           </div>
@@ -1619,7 +1718,9 @@ function BookingPage() {
                           <ShoppingBag className="h-5 w-5" /> Produtos
                         </h3>
                         <p className="mb-4 text-sm text-muted-foreground">
-                          Toque para adicionar ao seu pedido.
+                          {productSaleEnabled
+                            ? "Compre avulso com Pix ou cartão, para retirar ou receber em casa."
+                            : "Toque para adicionar ao seu pedido."}
                         </p>
                       </div>
                       <div className="shrink-0">
@@ -1647,9 +1748,17 @@ function BookingPage() {
                             priceCents={p.price_cents}
                             image={p.image_url}
                             chip="Produto"
-                            selected={selected}
-                            actionLabel={selected ? "Adicionado" : "Adicionar produto"}
-                            onToggle={() => toggleProduct(p)}
+                            selected={productSaleEnabled ? false : selected}
+                            actionLabel={
+                              productSaleEnabled
+                                ? "Comprar"
+                                : selected
+                                  ? "Adicionado"
+                                  : "Adicionar produto"
+                            }
+                            onToggle={() =>
+                              productSaleEnabled ? setBuyProduct(p) : toggleProduct(p)
+                            }
                             icon={ShoppingBag}
                             layout={productView === "list" ? "list" : "grid"}
                             className="ui-stagger"
@@ -1710,7 +1819,9 @@ function BookingPage() {
                       </span>
                     </div>
                   )}
-                  {selectedServices.length === 0 && selectedProducts.length > 0 && (
+                  {selectedServices.length === 0 &&
+                    selectedProducts.length > 0 &&
+                    !productSaleEnabled && (
                     <p role="status" className="text-xs text-muted-foreground">
                       {selectedPlan
                         ? "Produto(s) só entram no pedido junto com um serviço agendado; na assinatura do plano sozinha eles não são cobrados."
@@ -1919,6 +2030,23 @@ function BookingPage() {
             plan={subscribePlan}
             professionalName={pro.business_name}
             onClose={() => setSubscribePlan(null)}
+          />
+        )}
+
+        {buyProduct && productSaleConfig && (
+          <ProductCheckoutModal
+            slug={pro.slug}
+            businessName={pro.business_name}
+            businessAddress={pro.address ?? null}
+            products={(produtos ?? []).map((item) => ({
+              id: item.id,
+              name: displayName(item.name),
+              price_cents: item.price_cents,
+              image_url: item.image_url,
+            }))}
+            initialProductId={buyProduct.id}
+            config={productSaleConfig}
+            onClose={() => setBuyProduct(null)}
           />
         )}
       </main>

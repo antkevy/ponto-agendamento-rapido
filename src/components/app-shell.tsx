@@ -9,6 +9,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { BrandLogo } from "@/components/brand-logo";
 import { useMyProfessional } from "@/hooks/use-my-professional";
 import { useSaasStatus } from "@/hooks/use-saas-status";
+import { untypedFrom } from "@/lib/untyped-db";
 import { useFaturamentoOverview } from "@/hooks/use-faturamento-overview";
 import { RevenueMedalTopbarPill } from "@/components/faturamento/overview";
 import {
@@ -23,6 +24,7 @@ import {
   Repeat,
   Settings,
   ShieldCheck,
+  ShoppingBag,
   Sun,
   Users,
   Wallet,
@@ -48,6 +50,7 @@ const navGroups: NavGroup[] = [
       { to: "/app", label: "Painel", icon: LayoutDashboard, exact: true },
       { to: "/app/agendamentos", label: "Agendamentos", icon: Calendar },
       { to: "/app/assinantes", label: "Assinantes", icon: Repeat },
+      { to: "/app/pedidos", label: "Pedidos", icon: ShoppingBag },
     ],
   },
   {
@@ -160,6 +163,24 @@ export function AppShell({
   const overviewQuery = useFaturamentoOverview(pro?.id, pro?.timezone ?? null, {
     defer: true,
   });
+  // Badge de pedidos novos pagos no menu. Tolerante: sem a migração de
+  // pedidos, a consulta falha e o badge simplesmente não aparece.
+  const { data: newOrders } = useQuery({
+    queryKey: ["pedidos-novos", pro?.id],
+    enabled: !!pro?.id && !adminOnly,
+    staleTime: 60_000,
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await untypedFrom<Array<{ id: string }>>("pedidos")
+        .select("id")
+        .eq("professional_id", pro!.id)
+        .eq("status", "novo")
+        .eq("payment_status", "paid")
+        .limit(99);
+      if (error) return 0;
+      return data?.length ?? 0;
+    },
+  });
 
   useEffect(() => {
     if (!loading && !user) router.navigate({ to: "/entrar" });
@@ -247,6 +268,11 @@ export function AppShell({
     >
       <l.icon className="h-[18px] w-[18px] shrink-0" strokeWidth={2} />
       {l.label}
+      {l.to === "/app/pedidos" && (newOrders ?? 0) > 0 && (
+        <span className="ml-auto inline-flex min-h-[22px] min-w-[22px] items-center justify-center rounded-full bg-foreground px-1.5 text-[11px] font-bold tabular-nums text-background">
+          {newOrders}
+        </span>
+      )}
     </Link>
   );
 

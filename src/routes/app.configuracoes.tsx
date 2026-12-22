@@ -19,6 +19,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { SecuritySettings } from "@/components/security-settings";
 import { StripeConnectSettings } from "@/components/stripe-connect-settings";
 import { DepositSettings } from "@/components/deposit-settings";
+import { ProductOrderSettings } from "@/components/product-order-settings";
 import { SaasPlanSettings } from "@/components/saas-plan-settings";
 import { DepositHelp } from "@/components/deposit-help";
 import {
@@ -635,6 +636,7 @@ function Page() {
               {/* Ordem de tarefa: receber, cobrar sinal, e só então o guia. */}
               <StripeConnectSettings />
               <DepositSettings />
+              <ProductOrderSettings />
               <DepositHelp />
             </TabsContent>
 

@@ -22,6 +22,13 @@ import {
   type DepositConfig,
 } from "./deposit";
 import {
+  orderTotals,
+  parseProductSaleConfig,
+  PRODUCT_SALE_DISABLED,
+  type FulfillmentMethod,
+  type ProductSaleConfig,
+} from "./product-orders";
+import {
   assertCaptcha,
   assertSaasPublicPageActive,
   assertScheduleAvailable,
@@ -97,6 +104,10 @@ type PaymentTransactionRow = {
 // plataforma (Accounts v2 / portal) vivem na conta da plataforma. Nunca misturar.
 const CONNECT_EVENT_TYPES = new Set([
   "checkout.session.completed",
+  // Boleto/Pix assíncrono do pedido de produto confirma por estes eventos.
+  "checkout.session.async_payment_succeeded",
+  "checkout.session.async_payment_failed",
+  "checkout.session.expired",
   "invoice.created",
   "invoice.paid",
   "invoice.payment_failed",
@@ -1816,16 +1827,379 @@ async function finalizeDepositPayment(
   return { ...base, conflict: false };
 }
 
+
+// ---------------------------------------------------------------------------
+// Pedidos de produto (Pix/cartão via Stripe + entrega opcional)
+// ---------------------------------------------------------------------------
+
+type ProductSaleConfigRow = {
+  product_sales_enabled?: boolean | null;
+  delivery_enabled?: boolean | null;
+  delivery_fee_cents?: number | null;
+  delivery_free_above_cents?: number | null;
+  delivery_eta_text?: string | null;
+  delivery_area_text?: string | null;
+};
+
+async function readProductSaleConfig(professionalId: string): Promise<ProductSaleConfig> {
+  try {
+    const row = await restOne<ProductSaleConfigRow>("profissionais", {
+      select:
+        "product_sales_enabled,delivery_enabled,delivery_fee_cents,delivery_free_above_cents,delivery_eta_text,delivery_area_text",
+      id: `eq.${professionalId}`,
+    });
+    return parseProductSaleConfig(row as Record<string, unknown> | null);
+  } catch {
+    // Migração de pedidos ainda não aplicada: venda desligada.
+    return { ...PRODUCT_SALE_DISABLED };
+  }
+}
+
+function cleanText(value: unknown, max: number): string {
+  return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+
+/**
+ * Cria o pedido e a sessão de Checkout (Pix/cartão) na conta conectada.
+ * Preços e taxa de entrega são recalculados do banco; o cliente nunca
+ * informa valor. Pedido nasce pending e só vira paid no webhook/status.
+ */
+export async function handleProductOrderCheckout(request: Request): Promise<Response> {
+  if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
+  assertSameOrigin(request);
+  const body = await readJson(request);
+
+  const slug = cleanText(body.slug, 120);
+  const method: FulfillmentMethod = body.method === "entrega" ? "entrega" : "retirada";
+  const clientName = cleanText(body.client_name, 120);
+  const clientPhone =
+    typeof body.client_phone === "string" ? normalizeBRNumber(body.client_phone) : "";
+  const clientEmail = cleanText(body.client_email, 160).toLowerCase();
+
+  const rawItems = Array.isArray(body.items) ? body.items : [];
+  const itemMap = new Map<string, number>();
+  for (const raw of rawItems) {
+    if (!raw || typeof raw !== "object") continue;
+    const item = raw as Record<string, unknown>;
+    const productId = typeof item.product_id === "string" ? item.product_id : "";
+    const quantity =
+      typeof item.quantity === "number" && Number.isFinite(item.quantity)
+        ? Math.round(item.quantity)
+        : 0;
+    if (!UUID_KEY_RE.test(productId) || quantity < 1 || quantity > 99) continue;
+    itemMap.set(productId, Math.min(99, (itemMap.get(productId) ?? 0) + quantity));
+  }
+  const productIds = [...itemMap.keys()];
+
+  if (!slug) throw new StripeBillingError(400, "Estabelecimento inválido.");
+  if (productIds.length === 0 || productIds.length > 30) {
+    throw new StripeBillingError(400, "Selecione pelo menos um produto.");
+  }
+  if (clientName.length < 2) throw new StripeBillingError(400, "Informe seu nome.");
+  if (!/^[0-9]{10,11}$/.test(clientPhone)) {
+    throw new StripeBillingError(400, "Informe um WhatsApp válido.");
+  }
+  if (clientEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clientEmail)) {
+    throw new StripeBillingError(400, "E-mail inválido.");
+  }
+
+  const pro = await restOne<ProfessionalRow>("profissionais", {
+    select: "id,slug,business_name,user_id",
+    slug: `eq.${slug}`,
+  });
+  if (!pro) throw new StripeBillingError(404, "Estabelecimento não encontrado.");
+
+  await assertCaptcha(request, body.captchaToken);
+  await assertSaasPublicPageActive(pro.id);
+
+  const config = await readProductSaleConfig(pro.id);
+  if (!config.enabled) {
+    throw new StripeBillingError(409, "Este estabelecimento não vende produtos online.");
+  }
+  if (method === "entrega" && !config.deliveryEnabled) {
+    throw new StripeBillingError(409, "Este estabelecimento não faz entrega.");
+  }
+  const account = requireAccountForPro(await getAccountForPro(pro.id));
+
+  const addressRaw =
+    body.address && typeof body.address === "object"
+      ? (body.address as Record<string, unknown>)
+      : {};
+  const address = {
+    street: cleanText(addressRaw.street, 160),
+    number: cleanText(addressRaw.number, 30),
+    neighborhood: cleanText(addressRaw.neighborhood, 80),
+    complement: cleanText(addressRaw.complement, 80),
+    reference: cleanText(addressRaw.reference, 120),
+    city: cleanText(addressRaw.city, 80),
+    state: cleanText(addressRaw.state, 2).toUpperCase(),
+  };
+  if (method === "entrega") {
+    if (!address.street || !address.number || !address.neighborhood || !address.city) {
+      throw new StripeBillingError(400, "Informe o endereço de entrega completo.");
+    }
+    if (!/^[A-Z]{2}$/.test(address.state)) {
+      throw new StripeBillingError(400, "Informe a UF do endereço (ex.: CE).");
+    }
+  }
+
+  const products = await restList<{ id: string; name: string; price_cents: number }>(
+    "produtos",
+    {
+      select: "id,name,price_cents",
+      professional_id: `eq.${pro.id}`,
+      is_active: "eq.true",
+      id: `in.(${productIds.join(",")})`,
+    },
+  );
+  if (products.length !== productIds.length) {
+    throw new StripeBillingError(400, "Produto inválido.");
+  }
+  const items = productIds.map((id) => {
+    const product = products.find((p) => p.id === id)!;
+    return { product, quantity: itemMap.get(id)! };
+  });
+  const totals = orderTotals(
+    config,
+    method,
+    items.map((item) => ({ priceCents: item.product.price_cents, quantity: item.quantity })),
+  );
+  if (totals.totalCents < 100) {
+    throw new StripeBillingError(409, "O pedido é menor que o mínimo de R$ 1,00.");
+  }
+
+  const orderId = crypto.randomUUID();
+  try {
+    await insertRow("pedidos", {
+      id: orderId,
+      professional_id: pro.id,
+      client_name: clientName,
+      client_phone: clientPhone,
+      client_email: clientEmail || null,
+      method,
+      address_street: method === "entrega" ? address.street : null,
+      address_number: method === "entrega" ? address.number : null,
+      address_neighborhood: method === "entrega" ? address.neighborhood : null,
+      address_complement: method === "entrega" ? address.complement || null : null,
+      address_reference: method === "entrega" ? address.reference || null : null,
+      address_city: method === "entrega" ? address.city : null,
+      address_state: method === "entrega" ? address.state : null,
+      subtotal_cents: totals.subtotalCents,
+      delivery_fee_cents: totals.deliveryFeeCents,
+      total_cents: totals.totalCents,
+      payment_status: "pending",
+      status: "novo",
+    });
+    for (const item of items) {
+      await insertRow("pedido_itens", {
+        pedido_id: orderId,
+        product_id: item.product.id,
+        name: item.product.name,
+        price_cents: item.product.price_cents,
+        quantity: item.quantity,
+      });
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (/pedidos|pedido_itens/.test(message) && /404|42P01|PGRST205|does not exist/i.test(message)) {
+      throw new StripeBillingError(409, "A venda de produtos ainda não foi instalada.");
+    }
+    throw error;
+  }
+
+  const stripe = await getStripe();
+  const session = await stripe.checkout.sessions.create(
+    {
+      mode: "payment",
+      // Métodos (Pix, cartão, boleto) vêm da configuração da conta Connect.
+      line_items: [
+        ...items.map((item) => ({
+          quantity: item.quantity,
+          price_data: {
+            currency: "brl",
+            unit_amount: item.product.price_cents,
+            product_data: { name: item.product.name.slice(0, 120) },
+          },
+        })),
+        ...(totals.deliveryFeeCents > 0
+          ? [
+              {
+                quantity: 1,
+                price_data: {
+                  currency: "brl",
+                  unit_amount: totals.deliveryFeeCents,
+                  product_data: { name: "Entrega" },
+                },
+              },
+            ]
+          : []),
+      ],
+      metadata: { kind: "product_order", order_id: orderId },
+      payment_intent_data: { metadata: { kind: "product_order", order_id: orderId } },
+      success_url: `${siteUrl(request)}/p/${pro.slug}?pedido=success&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${siteUrl(request)}/p/${pro.slug}?pedido=cancel`,
+    },
+    { stripeAccount: account.stripe_account_id },
+  );
+  if (!session.url) throw new StripeBillingError(500, "Não foi possível iniciar o pagamento.");
+  await updateRow("pedidos", orderId, { stripe_checkout_session_id: session.id });
+
+  return jsonResponse({
+    url: session.url,
+    sessionId: session.id,
+    orderId,
+    totalCents: totals.totalCents,
+  });
+}
+
+type ProductOrderRow = {
+  id: string;
+  professional_id: string;
+  method: FulfillmentMethod;
+  total_cents: number;
+  payment_status: string;
+  status: string;
+  stripe_checkout_session_id: string | null;
+};
+
+/** Marca o pedido como pago (idempotente) a partir da sessão confirmada. */
+async function finalizeProductOrderPayment(
+  session: Stripe.Checkout.Session,
+  accountId: string,
+): Promise<void> {
+  const orderId =
+    typeof session.metadata?.order_id === "string" ? session.metadata.order_id : "";
+  if (!orderId || !UUID_KEY_RE.test(orderId)) return;
+  const order = await restOne<ProductOrderRow>("pedidos", {
+    select: "id,professional_id,method,total_cents,payment_status,status,stripe_checkout_session_id",
+    id: `eq.${orderId}`,
+  });
+  if (!order) return;
+  const account = await getAccountForPro(order.professional_id);
+  if (account?.stripe_account_id !== accountId) {
+    logTenantMismatch("product_order.finalize");
+    return;
+  }
+  if (order.payment_status === "paid") return;
+  await updateRow("pedidos", order.id, {
+    payment_status: "paid",
+    paid_at: new Date().toISOString(),
+    stripe_checkout_session_id: session.id,
+    stripe_payment_intent_id: stripeIdFrom(session.payment_intent),
+  });
+}
+
+async function failProductOrderPayment(
+  session: Stripe.Checkout.Session,
+  accountId: string,
+  paymentStatus: "failed" | "expired",
+): Promise<void> {
+  const orderId =
+    typeof session.metadata?.order_id === "string" ? session.metadata.order_id : "";
+  if (!orderId || !UUID_KEY_RE.test(orderId)) return;
+  const order = await restOne<ProductOrderRow>("pedidos", {
+    select: "id,professional_id,method,total_cents,payment_status,status,stripe_checkout_session_id",
+    id: `eq.${orderId}`,
+  });
+  if (!order || order.payment_status === "paid") return;
+  const account = await getAccountForPro(order.professional_id);
+  if (account?.stripe_account_id !== accountId) {
+    logTenantMismatch("product_order.fail");
+    return;
+  }
+  await updateRow("pedidos", order.id, { payment_status: paymentStatus });
+}
+
+/** Estado real do pedido no Stripe (a URL de retorno nunca é prova). */
+export async function handleProductOrderStatus(request: Request): Promise<Response> {
+  if (request.method !== "GET") return jsonResponse({ error: "method_not_allowed" }, 405);
+  const url = new URL(request.url);
+  const sessionId = url.searchParams.get("session_id") ?? "";
+  const slug = url.searchParams.get("slug") ?? "";
+  if (!/^cs_[A-Za-z0-9_]+$/.test(sessionId) || !slug) {
+    throw new StripeBillingError(400, "Sessão inválida.");
+  }
+  const pro = await restOne<ProfessionalRow>("profissionais", {
+    select: "id,slug,business_name,user_id",
+    slug: `eq.${slug}`,
+  });
+  if (!pro) throw new StripeBillingError(404, "Estabelecimento não encontrado.");
+  const account = requireAccountForPro(await getAccountForPro(pro.id));
+
+  const stripe = await getStripe();
+  const session = await stripe.checkout.sessions.retrieve(sessionId, undefined, {
+    stripeAccount: account.stripe_account_id,
+  });
+  const orderId =
+    typeof session.metadata?.order_id === "string" ? session.metadata.order_id : "";
+  if (!orderId || session.metadata?.kind !== "product_order") {
+    throw new StripeBillingError(404, "Pedido não encontrado.");
+  }
+  const order = await restOne<ProductOrderRow>("pedidos", {
+    select: "id,professional_id,method,total_cents,payment_status,status,stripe_checkout_session_id",
+    id: `eq.${orderId}`,
+  });
+  if (!order || order.professional_id !== pro.id) {
+    throw new StripeBillingError(404, "Pedido não encontrado.");
+  }
+
+  if (session.payment_status === "paid") {
+    await finalizeProductOrderPayment(session, account.stripe_account_id);
+    return jsonResponse({
+      status: "paid",
+      paid: true,
+      orderId: order.id,
+      totalCents: order.total_cents,
+      method: order.method,
+      orderStatus: order.status,
+    });
+  }
+  return jsonResponse({
+    status: session.status === "expired" ? "expired" : session.payment_status,
+    paid: false,
+    orderId: order.id,
+    totalCents: order.total_cents,
+    method: order.method,
+    orderStatus: order.status,
+  });
+}
+
 async function processStripeEvent(stripe: Stripe, event: Stripe.Event): Promise<void> {
   const accountId = event.account ?? undefined;
 
   switch (event.type) {
+    case "checkout.session.async_payment_succeeded":
+    case "checkout.session.async_payment_failed":
+    case "checkout.session.expired": {
+      const session = event.data.object as Stripe.Checkout.Session;
+      if (session.mode === "payment" && session.metadata?.kind === "product_order" && accountId) {
+        if (event.type === "checkout.session.async_payment_succeeded") {
+          await finalizeProductOrderPayment(session, accountId);
+        } else {
+          await failProductOrderPayment(
+            session,
+            accountId,
+            event.type === "checkout.session.expired" ? "expired" : "failed",
+          );
+        }
+      }
+      return;
+    }
+
     case "checkout.session.completed": {
       const session = event.data.object as Stripe.Checkout.Session;
       // Sinal Pix do agendamento: grava o horário (ou reembolsa em conflito).
       if (session.mode === "payment" && session.metadata?.kind === "deposit" && accountId) {
         if (session.payment_status === "paid") {
           await finalizeDepositPayment(stripe, session, accountId);
+        }
+        return;
+      }
+      // Pedido de produto: Pix/cartão confirma na hora; boleto aguarda o
+      // async_payment_succeeded (payment_status ainda não é paid aqui).
+      if (session.mode === "payment" && session.metadata?.kind === "product_order" && accountId) {
+        if (session.payment_status === "paid") {
+          await finalizeProductOrderPayment(session, accountId);
         }
         return;
       }

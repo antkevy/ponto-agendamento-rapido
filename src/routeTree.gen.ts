@@ -19,6 +19,7 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AppIndexRouteImport } from './routes/app.index'
 import { Route as AppAgendamentosRouteImport } from './routes/app.agendamentos'
 import { Route as AppAssinantesRouteImport } from './routes/app.assinantes'
+import { Route as AppPedidosRouteImport } from './routes/app.pedidos'
 import { Route as AppClientesRouteImport } from './routes/app.clientes'
 import { Route as AppConfiguracoesRouteImport } from './routes/app.configuracoes'
 import { Route as AppDisponibilidadeRouteImport } from './routes/app.disponibilidade'
@@ -78,6 +79,11 @@ const AppAgendamentosRoute = AppAgendamentosRouteImport.update({
 const AppAssinantesRoute = AppAssinantesRouteImport.update({
   id: '/app/assinantes',
   path: '/app/assinantes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppPedidosRoute = AppPedidosRouteImport.update({
+  id: '/app/pedidos',
+  path: '/app/pedidos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppClientesRoute = AppClientesRouteImport.update({
@@ -142,6 +148,7 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/app/agendamentos': typeof AppAgendamentosRoute
   '/app/assinantes': typeof AppAssinantesRoute
+  '/app/pedidos': typeof AppPedidosRoute
   '/app/clientes': typeof AppClientesRoute
   '/app/configuracoes': typeof AppConfiguracoesRoute
   '/app/disponibilidade': typeof AppDisponibilidadeRoute
@@ -164,6 +171,7 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/app/agendamentos': typeof AppAgendamentosRoute
   '/app/assinantes': typeof AppAssinantesRoute
+  '/app/pedidos': typeof AppPedidosRoute
   '/app/clientes': typeof AppClientesRoute
   '/app/configuracoes': typeof AppConfiguracoesRoute
   '/app/disponibilidade': typeof AppDisponibilidadeRoute
@@ -187,6 +195,7 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/app/agendamentos': typeof AppAgendamentosRoute
   '/app/assinantes': typeof AppAssinantesRoute
+  '/app/pedidos': typeof AppPedidosRoute
   '/app/clientes': typeof AppClientesRoute
   '/app/configuracoes': typeof AppConfiguracoesRoute
   '/app/disponibilidade': typeof AppDisponibilidadeRoute
@@ -211,6 +220,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/app/agendamentos'
     | '/app/assinantes'
+    | '/app/pedidos'
     | '/app/clientes'
     | '/app/configuracoes'
     | '/app/disponibilidade'
@@ -233,6 +243,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/app/agendamentos'
     | '/app/assinantes'
+    | '/app/pedidos'
     | '/app/clientes'
     | '/app/configuracoes'
     | '/app/disponibilidade'
@@ -255,6 +266,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/app/agendamentos'
     | '/app/assinantes'
+    | '/app/pedidos'
     | '/app/clientes'
     | '/app/configuracoes'
     | '/app/disponibilidade'
@@ -278,6 +290,7 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   AppAgendamentosRoute: typeof AppAgendamentosRoute
   AppAssinantesRoute: typeof AppAssinantesRoute
+  AppPedidosRoute: typeof AppPedidosRoute
   AppClientesRoute: typeof AppClientesRoute
   AppConfiguracoesRoute: typeof AppConfiguracoesRoute
   AppDisponibilidadeRoute: typeof AppDisponibilidadeRoute
@@ -363,6 +376,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAssinantesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/app/pedidos': {
+      id: '/app/pedidos'
+      path: '/app/pedidos'
+      fullPath: '/app/pedidos'
+      preLoaderRoute: typeof AppPedidosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/app/clientes': {
       id: '/app/clientes'
       path: '/app/clientes'
@@ -446,6 +466,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   AppAgendamentosRoute: AppAgendamentosRoute,
   AppAssinantesRoute: AppAssinantesRoute,
+  AppPedidosRoute: AppPedidosRoute,
   AppClientesRoute: AppClientesRoute,
   AppConfiguracoesRoute: AppConfiguracoesRoute,
   AppDisponibilidadeRoute: AppDisponibilidadeRoute,

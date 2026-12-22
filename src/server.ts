@@ -8,6 +8,8 @@ import { setPublicRuntimeEnv } from "./lib/runtime-env";
 import {
   handleDepositCheckout,
   handleDepositStatus,
+  handleProductOrderCheckout,
+  handleProductOrderStatus,
   handleStripeCheckout,
   handleStripeCheckoutStatus,
   handleStripeConnectStart,
@@ -253,6 +255,10 @@ async function dispatchStripeRoute(request: Request, pathname: string): Promise<
         return await handleDepositCheckout(request);
       case "/api/deposit/status":
         return await handleDepositStatus(request);
+      case "/api/store/checkout":
+        return await handleProductOrderCheckout(request);
+      case "/api/store/status":
+        return await handleProductOrderStatus(request);
       case "/api/stripe/portal":
         return await handleStripePortalSession(request);
       case "/api/stripe/checkout-status":
@@ -299,6 +305,7 @@ const CREATION_LIMITS: Record<string, { scope: string; limit: number; windowMs: 
   "/api/booking/create": { scope: "booking-create", limit: 20, windowMs: 5 * 60_000 },
   "/api/subscriptions/book": { scope: "subscription-book", limit: 20, windowMs: 5 * 60_000 },
   "/api/deposit/checkout": { scope: "deposit-checkout", limit: 20, windowMs: 5 * 60_000 },
+  "/api/store/checkout": { scope: "store-checkout", limit: 20, windowMs: 5 * 60_000 },
   "/api/stripe/checkout": { scope: "plan-checkout", limit: 20, windowMs: 5 * 60_000 },
 };
 
@@ -427,7 +434,8 @@ export default {
         url.pathname.startsWith("/api/subscriptions/") ||
         // Sem este prefixo, /api/deposit/* caía no SSR (404 HTML) e o sinal
         // nunca abria; o handler já existia em dispatchStripeRoute.
-        url.pathname.startsWith("/api/deposit/")
+        url.pathname.startsWith("/api/deposit/") ||
+        url.pathname.startsWith("/api/store/")
       ) {
         return withSecurityHeaders(await dispatchStripeRoute(request, url.pathname));
       }
