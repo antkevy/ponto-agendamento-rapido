@@ -93,6 +93,13 @@ const CONNECT_EVENT_TYPES = new Set([
   "payment_method.detached",
 ]);
 const PLATFORM_EVENT_TYPES = new Set([
+  // Cobrança do SaaS (Agendaí cobra o estabelecimento, conta da plataforma).
+  "checkout.session.completed",
+  "customer.subscription.created",
+  "customer.subscription.updated",
+  "customer.subscription.deleted",
+  "invoice.paid",
+  "invoice.payment_failed",
   "v2.core.account.updated",
   "v2.core.account[configuration.merchant].capability_status_updated",
   "v2.core.account[configuration.customer].updated",
@@ -2261,7 +2268,12 @@ async function handleWebhook(request: Request, scope: WebhookScope): Promise<Res
 
   try {
     if (scope === "connected" && snapshot) await processStripeEvent(stripe, snapshot);
-    // Endpoint da plataforma apenas registra o evento (estado consultado sob demanda).
+    if (scope === "platform" && snapshot) {
+      // Eventos do SaaS gravam saas_subscriptions/saas_payments; os demais
+      // eventos da plataforma (Accounts v2/portal) só ficam registrados.
+      const { processSaasPlatformEvent } = await import("./saas-billing.server");
+      await processSaasPlatformEvent(snapshot);
+    }
     await finishEvent(eventId, "processed");
     return jsonResponse({ received: true });
   } catch (error) {

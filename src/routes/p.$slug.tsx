@@ -35,6 +35,7 @@ import { Modal } from "@/components/modal";
 import { Turnstile } from "@/components/turnstile";
 import { publicRuntimeEnv } from "@/lib/runtime-env";
 import { copyText } from "@/lib/clipboard";
+import { fetchPublicPagePaused } from "@/lib/saas-api";
 import { clearDraft } from "@/lib/draft";
 import { clearBenefitAccess, loadBenefitAccess, saveBenefitAccess } from "@/lib/benefit-access";
 import { useDraft } from "@/hooks/use-draft";
@@ -387,6 +388,14 @@ function subscriptionBenefitKey(item: SubscriptionBenefit): string {
 
 function BookingPage() {
   const { pro } = Route.useLoaderData();
+  // Página pausada quando o plano do Agendaí do estabelecimento bloqueia
+  // (trial vencido/atraso além da carência). Mensagem neutra ao cliente.
+  const { data: pagePaused } = useQuery({
+    queryKey: ["saas-public-paused", pro.slug],
+    queryFn: () => fetchPublicPagePaused(pro.slug),
+    staleTime: 60 * 1000,
+    retry: false,
+  });
   const rootRef = useRef<HTMLDivElement>(null);
   const brand = useBookingTheme(rootRef, pro.theme_colors);
 
@@ -820,6 +829,28 @@ function BookingPage() {
       setConfirmedBenefit(null);
       setStep("landing");
     }
+  }
+
+  if (pagePaused) {
+    return (
+      <div className="booking-page grid min-h-screen place-items-center bg-booking-gradient px-4">
+        <main className="w-full max-w-md rounded-[1.75rem] border border-border bg-card p-6 text-center shadow-[var(--shadow-card)]">
+          <h1 className="text-xl font-bold tracking-tight text-foreground">{pro.business_name}</h1>
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+            Os agendamentos online estão temporariamente indisponíveis. Tente novamente mais
+            tarde ou fale direto com o estabelecimento.
+          </p>
+          {pro.phone && (
+            <a
+              href={`tel:${pro.phone.replace(/[^+\d]/g, "")}`}
+              className="mt-5 inline-flex min-h-[48px] items-center justify-center rounded-full bg-foreground px-6 text-sm font-semibold text-background"
+            >
+              Ligar para o estabelecimento
+            </a>
+          )}
+        </main>
+      </div>
+    );
   }
 
   return (

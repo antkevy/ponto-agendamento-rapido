@@ -28,6 +28,7 @@ import {
 } from "./lib/subscription-booking.server";
 import { handleTeamInvite, TeamError } from "./lib/team.server";
 import { handlePlatformAdmin, PlatformAdminError } from "./lib/platform-admin.server";
+import { handleSaas, SaasBillingError } from "./lib/saas-billing.server";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -399,6 +400,27 @@ export default {
         url.pathname.startsWith("/api/subscriptions/")
       ) {
         return withSecurityHeaders(await dispatchStripeRoute(request, url.pathname));
+      }
+
+      if (url.pathname.startsWith("/api/saas/")) {
+        try {
+          return withSecurityHeaders(await handleSaas(request, url.pathname));
+        } catch (error) {
+          const known = error instanceof SaasBillingError;
+          const status = known ? error.status : 500;
+          console.error("[saas]", url.pathname, error);
+          return withSecurityHeaders(
+            jsonResponse(
+              {
+                error:
+                  known && status < 500
+                    ? error.message
+                    : "Serviço temporariamente indisponível. Tente novamente em instantes.",
+              },
+              status,
+            ),
+          );
+        }
       }
 
       if (url.pathname.startsWith("/api/team/")) {

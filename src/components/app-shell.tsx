@@ -8,6 +8,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { BrandLogo } from "@/components/brand-logo";
 import { useMyProfessional } from "@/hooks/use-my-professional";
+import { useSaasStatus } from "@/hooks/use-saas-status";
 import { useFaturamentoOverview } from "@/hooks/use-faturamento-overview";
 import { RevenueMedalTopbarPill } from "@/components/faturamento/overview";
 import {
@@ -99,7 +100,7 @@ const allLinks: NavLink[] = [...navGroups.flatMap((g) => g.links), accountLink];
 let prefetchedMenuRoutes = false;
 
 const navItemClass =
-  "group relative flex min-h-[44px] items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium text-sidebar-foreground/70 transition-colors duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-foreground before:absolute before:left-0 before:top-1/2 before:h-5 before:w-[3px] before:-translate-y-1/2 before:rounded-full before:bg-sidebar-primary before:opacity-0 before:transition-opacity data-[active=true]:before:opacity-100";
+  "group relative flex min-h-[40px] items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium text-sidebar-foreground/70 transition-colors duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-foreground before:absolute before:left-0 before:top-1/2 before:h-5 before:w-[3px] before:-translate-y-1/2 before:rounded-full before:bg-sidebar-primary before:opacity-0 before:transition-opacity data-[active=true]:before:opacity-100";
 
 export function AppShell({
   children,
@@ -140,6 +141,21 @@ export function AppShell({
   // Quem tem negócio (inclusive admin com negócio) vê tudo como antes.
   // Enquanto carrega ou se a checagem falhar, comportamento atual.
   const adminOnly = isPlatformAdmin === true && !proLoading && !pro;
+  // Plano do Agendaí: trial/atraso mostram aviso; acesso pausado deixa o
+  // painel em leitura (regularização em Configurações > Plano sempre aberta).
+  // Admin da plataforma nunca é bloqueado. Erro na checagem = liberado.
+  const { data: saas } = useSaasStatus();
+  const saasBlocked =
+    !!pro && !adminOnly && isPlatformAdmin !== true && saas?.access.allowed === false;
+  const saasWarning =
+    !!pro &&
+    !adminOnly &&
+    saas &&
+    (saas.access.state === "trial" || saas.access.state === "atraso_carencia");
+  const onPlanTab =
+    pathname === "/app/configuracoes" &&
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("tab") === "plano";
   const isBusinessRoute = pathname === "/app" || pathname.startsWith("/app/");
   const overviewQuery = useFaturamentoOverview(pro?.id, pro?.timezone ?? null, {
     defer: true,
@@ -262,7 +278,7 @@ export function AppShell({
             aria-label={open ? "Fechar menu" : "Abrir menu"}
             aria-expanded={open}
             aria-controls="sidebar-mobile"
-            className="grid min-h-[44px] min-w-[44px] place-items-center rounded-lg text-foreground transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="grid min-h-[40px] min-w-[40px] place-items-center rounded-lg text-foreground transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -317,7 +333,7 @@ export function AppShell({
             <button
               type="button"
               onClick={handleSignOut}
-              className="flex min-h-[44px] w-full items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium text-sidebar-foreground/70 transition-colors duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+              className="flex min-h-[40px] w-full items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium text-sidebar-foreground/70 transition-colors duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
             >
               <LogOut className="h-[18px] w-[18px] shrink-0" strokeWidth={2} />
               Sair
@@ -367,7 +383,35 @@ export function AppShell({
                 </div>
               </div>
             )}
-            {children}
+            {(saasBlocked || saasWarning) && (
+              <div
+                role="alert"
+                className={`mb-4 flex flex-wrap items-center gap-3 rounded-3xl border p-4 text-sm ${
+                  saasBlocked
+                    ? "border-destructive/40 bg-destructive/10 text-foreground"
+                    : "border-border bg-card text-foreground"
+                }`}
+              >
+                <p className="min-w-0 flex-1 leading-relaxed">
+                  <strong>{saasBlocked ? "Painel em leitura. " : "Plano do Agendaí: "}</strong>
+                  {saas?.access.message}
+                </p>
+                <Link
+                  to="/app/configuracoes"
+                  search={{ tab: "plano" } as never}
+                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-full bg-foreground px-5 font-semibold text-background transition-opacity hover:opacity-90"
+                >
+                  {saasBlocked ? "Regularizar agora" : "Ver planos"}
+                </Link>
+              </div>
+            )}
+            {saasBlocked && !onPlanTab ? (
+              <div aria-disabled="true" className="pointer-events-none select-none opacity-70">
+                {children}
+              </div>
+            ) : (
+              children
+            )}
           </div>
         </main>
       </div>

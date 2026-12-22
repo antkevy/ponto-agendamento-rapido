@@ -206,7 +206,8 @@ function summarize(data: Awaited<ReturnType<typeof loadAll>>) {
     byStatus[key] = (byStatus[key] ?? 0) + 1;
   }
   for (const s of data.subs) {
-    if (s.status === "active" || s.status === "past_due") {
+    if (s.status === "active") {
+      // MRR: só pagante ativo; trial/atraso fora
       mrrCents += planById.get(s.saas_plan_id)?.monthly_price_cents ?? 0;
     }
   }

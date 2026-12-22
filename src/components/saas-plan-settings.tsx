@@ -1,0 +1,198 @@
+import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Check } from "lucide-react";
+import { useSaasStatus } from "@/hooks/use-saas-status";
+import { openSaasPortal, startSaasCheckout } from "@/lib/saas-api";
+
+function brl(cents: number): string {
+  return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+function dateBR(iso: string | null): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString("pt-BR");
+}
+
+const STATUS_LABEL: Record<string, string> = {
+  trialing: "Período grátis",
+  active: "Ativa",
+  past_due: "Pagamento em atraso",
+  canceled: "Cancelada",
+  expired: "Encerrada",
+  pending: "Pendente",
+};
+
+/** Configurações > Plano do Agendaí: plano atual, trial/atraso, assinar/trocar, portal. */
+export function SaasPlanSettings() {
+  const { data, isLoading, isError } = useSaasStatus();
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState<string | null>(null);
+
+  // Retorno do Checkout: o estado real vem do servidor/Stripe, nunca da URL.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const result = params.get("saas");
+    if (!result) return;
+    if (result === "success") {
+      toast.success("Assinatura confirmada! Seu plano já está ativo.");
+      void qc.invalidateQueries({ queryKey: ["saas-status"] });
+    } else if (result === "cancel") {
+      toast.info("Checkout cancelado. Nenhuma cobrança foi feita.");
+    }
+    params.delete("saas");
+    const qs = params.toString();
+    window.history.replaceState({}, "", window.location.pathname + (qs ? `?${qs}` : ""));
+  }, [qc]);
+
+  async function subscribe(slug: string) {
+    setBusy(slug);
+    try {
+      const result = await startSaasCheckout(slug);
+      if (result.url) {
+        window.location.href = result.url;
+        return;
+      }
+      toast.success("Plano atualizado!");
+      await qc.invalidateQueries({ queryKey: ["saas-status"] });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível assinar agora.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function portal() {
+    setBusy("portal");
+    try {
+      const { url } = await openSaasPortal();
+      window.location.href = url;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível abrir o portal.");
+      setBusy(null);
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <div role="status" aria-label="Carregando plano" className="space-y-3">
+        <div className="skeleton h-28 w-full !rounded-3xl" aria-hidden />
+        <div className="skeleton h-48 w-full !rounded-3xl" aria-hidden />
+      </div>
+    );
+  }
+  if (isError || !data) {
+    return (
+      <section className="ui-card rounded-[1.75rem] p-4 sm:p-5">
+        <h2 className="text-base font-bold tracking-tight text-foreground">Plano do Agendaí</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Não foi possível consultar seu plano agora. Recarregue a página em instantes.
+        </p>
+      </section>
+    );
+  }
+
+  const { subscription, access, plans } = data;
+  const trialEnd = dateBR(subscription.trialEndsAt);
+  const periodEnd = dateBR(subscription.currentPeriodEnd);
+
+  return (
+    <div className="space-y-4">
+      <section className="ui-card rounded-[1.75rem] p-4 sm:p-5" aria-label="Plano atual">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-base font-bold tracking-tight text-foreground">
+              Plano {subscription.planName ?? "do Agendaí"}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {STATUS_LABEL[subscription.status] ?? subscription.status}
+              {subscription.status === "trialing" && trialEnd
+                ? ` até ${trialEnd}`
+                : periodEnd
+                  ? ` · período até ${periodEnd}`
+                  : ""}
+            </p>
+          </div>
+          <span
+            className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
+              access.allowed
+                ? "bg-medal text-medal-foreground"
+                : "bg-destructive text-destructive-foreground"
+            }`}
+          >
+            {access.allowed ? "Acesso liberado" : "Acesso pausado"}
+          </span>
+        </div>
+        <p className="mt-3 text-sm leading-relaxed text-foreground">{access.message}</p>
+        {data.testMode && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            Ambiente de teste da Stripe: nenhuma cobrança real é feita nesta fase.
+          </p>
+        )}
+        {subscription.hasStripeSubscription && (
+          <button
+            type="button"
+            onClick={portal}
+            disabled={busy !== null}
+            className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-full border border-border bg-card px-5 text-sm font-semibold text-foreground transition-colors hover:bg-muted disabled:opacity-60"
+          >
+            {busy === "portal" ? "Abrindo..." : "Gerenciar cobrança (cartão, faturas, cancelar)"}
+          </button>
+        )}
+      </section>
+
+      <section aria-label="Planos disponíveis" className="grid gap-3 sm:grid-cols-2">
+        {plans.map((plan) => {
+          const current = plan.slug === subscription.planSlug;
+          const isPaidCurrent =
+            current && subscription.hasStripeSubscription && subscription.status === "active";
+          return (
+            <article key={plan.slug} className="ui-card flex flex-col rounded-[1.75rem] p-4 sm:p-5">
+              <h3 className="text-base font-bold tracking-tight text-foreground">{plan.name}</h3>
+              {plan.description && (
+                <p className="mt-1 text-sm text-muted-foreground">{plan.description}</p>
+              )}
+              <p className="mt-3 text-2xl font-bold tracking-tight text-foreground">
+                {brl(plan.monthlyPriceCents)}
+                <span className="text-sm font-medium text-muted-foreground">/mês</span>
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {plan.trialDays} dias grátis para começar, sem cartão.
+              </p>
+              <ul className="mt-3 flex-1 space-y-1.5">
+                {plan.features.map((feature) => (
+                  <li key={feature} className="flex items-start gap-2 text-sm text-foreground">
+                    <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                    <span className="min-w-0">{feature}</span>
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                disabled={busy !== null || isPaidCurrent}
+                onClick={() => subscribe(plan.slug)}
+                className="mt-4 inline-flex min-h-[48px] w-full items-center justify-center rounded-full bg-foreground px-5 text-sm font-semibold text-background transition-opacity hover:opacity-90 disabled:opacity-50"
+              >
+                {busy === plan.slug
+                  ? "Abrindo checkout..."
+                  : isPaidCurrent
+                    ? "Plano atual"
+                    : current
+                      ? `Assinar o ${plan.name}`
+                      : subscription.hasStripeSubscription
+                        ? `Trocar para o ${plan.name}`
+                        : `Assinar o ${plan.name}`}
+              </button>
+            </article>
+          );
+        })}
+      </section>
+
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        Pagamento por cartão, cobrado mensalmente pela Stripe. Atraso tem 7 dias de carência; depois
+        disso o painel fica em leitura e a página pública pausa até regularizar. Cancele quando
+        quiser pelo portal de cobrança — o acesso segue até o fim do período pago.
+      </p>
+    </div>
+  );
+}

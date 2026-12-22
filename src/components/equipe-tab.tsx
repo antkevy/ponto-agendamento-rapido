@@ -22,6 +22,8 @@ import {
   X,
 } from "lucide-react";
 import { useMyProfessional } from "@/hooks/use-my-professional";
+import { useSaasStatus } from "@/hooks/use-saas-status";
+import { canAddEmployee } from "@/lib/saas-entitlement";
 import { EmptyState } from "@/components/empty-state";
 import { cn } from "@/lib/utils";
 import {
@@ -116,6 +118,18 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
     onError: (e: Error) => toast.error(e.message),
   });
 
+  // Limite do plano do Agendaí: Essencial = 1 profissional. Quem já tem
+  // equipe maior não perde ninguém; só bloqueia adicionar além do limite.
+  const { data: saas } = useSaasStatus();
+  const employeeLimit = canAddEmployee(saas?.subscription.planSlug, (employees ?? []).length);
+  const tryCreate = () => {
+    if (saas && !employeeLimit.ok) {
+      toast.error(employeeLimit.message);
+      return;
+    }
+    setCreating(true);
+  };
+
   const visible = (employees ?? []).filter((e) =>
     e.name.toLowerCase().includes(search.trim().toLowerCase()),
   );
@@ -147,7 +161,7 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
             {!readOnly && (
               <button
                 type="button"
-                onClick={() => setCreating(true)}
+                onClick={tryCreate}
                 className={cn(solidPillCls, "w-full shrink-0 sm:w-auto")}
               >
                 <Plus className="h-4 w-4" /> Novo funcionário
@@ -180,7 +194,7 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
           className="!rounded-3xl py-12"
           action={
             !readOnly ? (
-              <button type="button" onClick={() => setCreating(true)} className={solidPillCls}>
+              <button type="button" onClick={tryCreate} className={solidPillCls}>
                 <Plus className="h-4 w-4" /> Novo funcionário
               </button>
             ) : undefined

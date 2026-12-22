@@ -19,6 +19,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { SecuritySettings } from "@/components/security-settings";
 import { StripeConnectSettings } from "@/components/stripe-connect-settings";
 import { DepositSettings } from "@/components/deposit-settings";
+import { SaasPlanSettings } from "@/components/saas-plan-settings";
 import { DepositHelp } from "@/components/deposit-help";
 import {
   LocationMapPicker,
@@ -32,6 +33,7 @@ const CONFIG_TABS = [
   "perfil",
   "aparencia",
   "pagamentos",
+  "plano",
   "mensagens",
   "seguranca",
 ] as const;
@@ -404,6 +406,9 @@ function Page() {
                 <TabsTrigger value="pagamentos" className={pillTriggerCls}>
                   Pagamentos
                 </TabsTrigger>
+                <TabsTrigger value="plano" className={pillTriggerCls}>
+                  Plano do Agendaí
+                </TabsTrigger>
                 <TabsTrigger value="mensagens" className={pillTriggerCls}>
                   Mensagens
                 </TabsTrigger>
@@ -631,6 +636,10 @@ function Page() {
               <StripeConnectSettings />
               <DepositSettings />
               <DepositHelp />
+            </TabsContent>
+
+            <TabsContent value="plano" className={tabContentCls}>
+              <SaasPlanSettings />
             </TabsContent>
 
             <TabsContent value="mensagens" className={tabContentCls}>
