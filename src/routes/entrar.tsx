@@ -16,6 +16,7 @@ import {
 import { UIButton, UICard, UIInput, UIPasswordInput, UITitle } from "@/components/ui-kit";
 import { isStrongPassword, passwordStrengthHint } from "@/lib/password";
 import { isLeakedPassword, LEAKED_PASSWORD_MESSAGE } from "@/lib/password-breach";
+import { fetchIsPlatformAdmin } from "@/lib/platform-admin-api";
 import authBg from "@/assets/auth-bg.jpg";
 
 export const Route = createFileRoute("/entrar")({
@@ -176,6 +177,19 @@ function SignIn() {
         () => {},
       );
     toast.success("Bem-vindo de volta!");
+    // Admin da plataforma sem negócio próprio não vai para o onboarding:
+    // cai direto no /admin. Com negócio (ou usuário comum), painel normal.
+    // Qualquer erro na checagem mantém o comportamento atual (/app).
+    try {
+      const { data: proRows, error: proError } = await supabase.rpc("get_my_professional");
+      const hasBusiness = !proError && Array.isArray(proRows) && proRows.length > 0;
+      if (!hasBusiness && !proError && (await fetchIsPlatformAdmin())) {
+        router.navigate({ to: "/admin" });
+        return;
+      }
+    } catch {
+      // segue para o painel
+    }
     router.navigate({ to: "/app" });
   }
 

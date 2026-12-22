@@ -1,7 +1,7 @@
 import { privatePageMetadata } from "@/lib/page-metadata";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import { useMyProfessional } from "@/hooks/use-my-professional";
 import { supabase } from "@/integrations/supabase/client";
@@ -28,6 +28,8 @@ import {
 } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { OnboardingCard } from "@/components/onboarding-card";
+import { useAuth } from "@/hooks/use-auth";
+import { fetchIsPlatformAdmin } from "@/lib/platform-admin-api";
 import { StatCard } from "@/components/ui/stat-card";
 
 export const Route = createFileRoute("/app/")({
@@ -41,6 +43,23 @@ export const Route = createFileRoute("/app/")({
 
 function Dashboard() {
   const { data: pro, isLoading } = useMyProfessional();
+  const { user } = useAuth();
+  const router = useRouter();
+  // Admin da plataforma sem negócio: em vez do card de onboarding, /admin.
+  // Mesma queryKey do AppShell (cache compartilhado, 5 min). Erro na
+  // checagem = false = comportamento atual.
+  const { data: isPlatformAdmin, isPending: adminCheckPending } = useQuery({
+    queryKey: ["is-platform-admin", user?.id],
+    queryFn: fetchIsPlatformAdmin,
+    enabled: !!user && !isLoading && !pro,
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+  useEffect(() => {
+    if (!isLoading && !pro && isPlatformAdmin) {
+      router.navigate({ to: "/admin" });
+    }
+  }, [isLoading, pro, isPlatformAdmin, router]);
   const timeZone = pro?.timezone ?? null;
   const [monthOffset, setMonthOffset] = useState(0);
 
@@ -199,7 +218,7 @@ function Dashboard() {
       title="Painel"
       description={`Resumo de ${monthLabel} · agenda, receita e próximos atendimentos`}
     >
-      {isLoading ? (
+      {isLoading || (!pro && adminCheckPending) ? (
         <div className="space-y-3 lg:space-y-4" role="status" aria-label="Carregando painel">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
             {Array.from({ length: 4 }).map((_, i) => (
