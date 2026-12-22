@@ -63,6 +63,16 @@ function SignIn() {
         setMode("reset");
       }
     });
+    // Convite (type=invite) não dispara PASSWORD_RECOVERY, só SIGNED_IN:
+    // sem isto, quem clica no link do convite cai logado sem nunca criar
+    // senha. O script de boot no __root já marca agendai_recovering e
+    // redireciona da raiz para cá preservando o hash; a leitura do hash
+    // aqui cobre o link que já chega direto em /entrar.
+    const hashParams = new URLSearchParams(window.location.hash.slice(1));
+    const linkType = hashParams.get("type");
+    if ((linkType === "invite" || linkType === "recovery") && hashParams.get("access_token")) {
+      sessionStorage.setItem("agendai_recovering", "1");
+    }
     if (sessionStorage.getItem("agendai_recovering") === "1") {
       setMode("reset");
     }

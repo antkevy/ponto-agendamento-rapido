@@ -17,6 +17,14 @@ import { publicRuntimeEnvScript } from "../lib/runtime-env";
 import { THEME_BOOT_SCRIPT } from "../lib/theme-boot";
 import { supabase } from "../integrations/supabase/client";
 
+// Links de convite/recuperação do Supabase Auth caem na Site URL (raiz)
+// com os tokens no hash (#access_token=...&type=invite|recovery). Este
+// script roda no <head>, antes do app e do cliente Supabase consumirem e
+// limparem o hash: marca a sessão como "definindo senha" e leva para
+// /entrar preservando o hash, onde o formulário de nova senha aparece.
+// Sem token ou fora desses tipos, não faz nada (sessão normal intacta).
+const AUTH_LINK_BOOT_SCRIPT = `try{var h=window.location.hash;if(h){var p=new URLSearchParams(h.slice(1));var t=p.get("type");if((t==="invite"||t==="recovery")&&p.get("access_token")){window.sessionStorage.setItem("agendai_recovering","1");if(window.location.pathname!=="/entrar"){window.location.replace("/entrar"+h);}}}}catch(e){}`;
+
 function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -120,6 +128,7 @@ function RootShell({ children }: { children: ReactNode }) {
             mexe na classe do <html> antes do React, daí o
             suppressHydrationWarning acima. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: AUTH_LINK_BOOT_SCRIPT }} />
         <HeadContent />
         <script dangerouslySetInnerHTML={{ __html: publicRuntimeEnvScript() }} />
       </head>
