@@ -48,12 +48,15 @@ export function StripeConnectSettings() {
         />
       ) : isError ? (
         <p role="alert" className="text-sm text-destructive">
-          Não foi possível consultar o Stripe. Verifique a configuração do Worker.
+          Não foi possível consultar o Stripe agora. Tente novamente em instantes.
         </p>
       ) : !data?.connected ? (
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">
-            Sua conta ainda não foi conectada. O onboarding é hospedado e seguro.
+            {data?.needsReconnect
+              ? (data.message ??
+                "Sua conta Stripe foi criada em outro ambiente. Conecte novamente para continuar.")
+              : "Sua conta ainda não foi conectada. O onboarding é hospedado e seguro."}
           </p>
           <button
             type="button"
@@ -66,7 +69,7 @@ export function StripeConnectSettings() {
             ) : (
               <ExternalLink className="h-4 w-4" />
             )}
-            Conectar com Stripe
+            {data?.needsReconnect ? "Conectar conta real" : "Conectar com Stripe"}
           </button>
         </div>
       ) : (

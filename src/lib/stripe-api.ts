@@ -22,6 +22,8 @@ export type StripeConnectStatus = {
   status?: string;
   chargesEnabled?: boolean;
   applicationFeeAmount?: number;
+  needsReconnect?: boolean;
+  message?: string;
 };
 
 export async function getStripeConnectStatus(): Promise<StripeConnectStatus> {

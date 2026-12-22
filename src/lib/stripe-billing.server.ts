@@ -40,6 +40,11 @@ import {
   webhookHttpStatusForError,
   type ThinNotificationLike,
 } from "./stripe-webhook-event";
+import {
+  environmentMismatchMessage,
+  isStripeAccountEnvironmentMismatch,
+  stripeKeyMode,
+} from "./stripe-connect-environment";
 
 const STRIPE_API_KEY = "STRIPE_SECRET_KEY";
 // Webhooks com escopos diferentes usam secrets diferentes (um por endpoint).
@@ -418,46 +423,86 @@ function unixToIso(value: number | null | undefined): string | null {
 // Connect: criar conta e link de onboarding (Stripe-hosted)
 // ---------------------------------------------------------------------------
 
+
+async function createConnectAccount(
+  stripe: Stripe,
+  pro: ProfessionalRow,
+  body: Record<string, unknown>,
+): Promise<string> {
+  const entityType = body.entity_type === "company" ? "company" : "individual";
+  const created = await stripe.v2.core.accounts.create({
+    contact_email: typeof body.contact_email === "string" ? body.contact_email : undefined,
+    display_name: pro.business_name,
+    dashboard: "full",
+    identity: { country: "BR", entity_type: entityType },
+    configuration: {
+      merchant: {
+        capabilities: {
+          card_payments: { requested: true },
+          boleto_payments: { requested: true },
+          pix_payments: { requested: true },
+        },
+      },
+    },
+    defaults: {
+      currency: "brl",
+      responsibilities: { fees_collector: "stripe", losses_collector: "stripe" },
+    },
+    metadata: { professional_id: pro.id },
+  });
+  return created.id;
+}
+
 export async function handleStripeConnectStart(request: Request): Promise<Response> {
   if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
   const pro = await authenticatedProfessional(request);
   const stripe = await getStripe();
   let account = await getAccountForPro(pro.id);
+  const body = await readJson(request).catch((): Record<string, unknown> => ({}));
+
+  if (account) {
+    // Conta de outro ambiente (ex.: criada no sandbox, chave agora live)
+    // não existe para esta chave: cria a conta do ambiente atual e
+    // substitui o vínculo, em vez de falhar para sempre.
+    try {
+      await stripe.v2.core.accounts.retrieve(account.stripe_account_id);
+    } catch (error) {
+      if (!isStripeAccountEnvironmentMismatch(error)) throw error;
+      console.error("[stripe] connect account environment mismatch; reconnecting", {
+        professionalId: pro.id,
+        keyMode: stripeKeyMode(env(STRIPE_API_KEY)),
+      });
+      const newAccountId = await createConnectAccount(stripe, pro, body);
+      await updateRow("stripe_accounts", account.id, {
+        stripe_account_id: newAccountId,
+        account_status: "onboarding",
+        charges_enabled: false,
+        payouts_enabled: false,
+        details_submitted: false,
+        connected_at: null,
+        portal_configuration_id: null,
+        requirements: {},
+        metadata: { reconnected_from_environment_mismatch: true },
+      });
+      // Produtos/preços de planos eram do ambiente antigo.
+      await rest(
+        "planos",
+        { professional_id: `eq.${pro.id}` },
+        {
+          method: "PATCH",
+          body: { stripe_product_id: null, stripe_price_id: null },
+          prefer: "return=minimal",
+        },
+      ).catch((e) => console.error("[stripe] clear plan stripe ids", e));
+      account = await getAccountForPro(pro.id);
+    }
+  }
 
   if (!account) {
-    const body = await readJson(request).catch((): Record<string, unknown> => ({}));
-    const entityType = body.entity_type === "company" ? "company" : "individual";
-    const created = await stripe.v2.core.accounts.create({
-      contact_email: typeof body.contact_email === "string" ? body.contact_email : undefined,
-      display_name: pro.business_name,
-      // Modelo escolhido: Stripe é merchant of record e responde por taxas
-      // e perdas. "express" exigiria fees/losses = application, transferindo
-      // essa responsabilidade para a plataforma — por isso usamos "full".
-      dashboard: "full",
-      identity: { country: "BR", entity_type: entityType },
-      configuration: {
-        merchant: {
-          capabilities: {
-            card_payments: { requested: true },
-            boleto_payments: { requested: true },
-            pix_payments: { requested: true },
-          },
-        },
-      },
-      // Obrigatório ao adicionar "configuration.merchant" (Accounts v2) e
-      // imutável depois: Stripe cobra as taxas e absorve saldo negativo.
-      defaults: {
-        currency: "brl",
-        responsibilities: {
-          fees_collector: "stripe",
-          losses_collector: "stripe",
-        },
-      },
-      metadata: { professional_id: pro.id },
-    });
+    const createdId = await createConnectAccount(stripe, pro, body);
     await insertRow("stripe_accounts", {
       professional_id: pro.id,
-      stripe_account_id: created.id,
+      stripe_account_id: createdId,
       account_status: "onboarding",
       metadata: {},
     });
@@ -490,9 +535,34 @@ export async function handleStripeConnectStatus(request: Request): Promise<Respo
   if (!account) return jsonResponse({ connected: false, status: "not_connected" });
 
   const stripe = await getStripe();
-  const current = await stripe.v2.core.accounts.retrieve(account.stripe_account_id, {
-    include: ["requirements", "configuration.merchant"],
-  });
+  let current;
+  try {
+    current = await stripe.v2.core.accounts.retrieve(account.stripe_account_id, {
+      include: ["requirements", "configuration.merchant"],
+    });
+  } catch (error) {
+    if (isStripeAccountEnvironmentMismatch(error)) {
+      const keyMode = stripeKeyMode(env(STRIPE_API_KEY));
+      console.error("[stripe] connect status environment mismatch", {
+        professionalId: pro.id,
+        keyMode,
+      });
+      return jsonResponse({
+        connected: false,
+        status: "environment_mismatch",
+        needsReconnect: true,
+        message: environmentMismatchMessage(keyMode),
+        applicationFeeAmount: account.saas_application_fee_amount ?? 0,
+      });
+    }
+    console.error("[stripe] connect status failed", {
+      professionalId: pro.id,
+      code: (error as { code?: string })?.code,
+      statusCode: (error as { statusCode?: number })?.statusCode,
+      message: error instanceof Error ? error.message : String(error),
+    });
+    throw error;
+  }
   const merchant = (
     current as unknown as {
       configuration?: { merchant?: { capabilities?: Record<string, { status?: string }> } };
