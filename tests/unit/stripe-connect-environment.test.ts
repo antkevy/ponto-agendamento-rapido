@@ -24,10 +24,7 @@ describe("isStripeAccountEnvironmentMismatch", () => {
       }),
       true,
     );
-    assert.equal(
-      isStripeAccountEnvironmentMismatch({ message: "No such account: acct_x" }),
-      true,
-    );
+    assert.equal(isStripeAccountEnvironmentMismatch({ message: "No such account: acct_x" }), true);
   });
   test("permissão e outros erros não são mismatch", () => {
     assert.equal(

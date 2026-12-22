@@ -218,8 +218,7 @@ function localParts(
   ) as Record<string, string>;
   return {
     weekday: WEEKDAY_INDEX[parts.weekday] ?? 0,
-    minutes:
-      Number(parts.hour) * 60 + Number(parts.minute) + Number(parts.second) / 60,
+    minutes: Number(parts.hour) * 60 + Number(parts.minute) + Number(parts.second) / 60,
     dateKey: `${parts.year}-${parts.month}-${parts.day}`,
   };
 }
@@ -289,8 +288,7 @@ export async function assertScheduleAvailable(params: {
   const start = localParts(startsAt, tz);
   const end = localParts(endsAt, tz);
   // Término exatamente à meia-noite local conta como 24:00 do dia inicial.
-  const endMinutes =
-    end.dateKey !== start.dateKey && end.minutes === 0 ? 24 * 60 : end.minutes;
+  const endMinutes = end.dateKey !== start.dateKey && end.minutes === 0 ? 24 * 60 : end.minutes;
   if (end.dateKey !== start.dateKey && endMinutes !== 24 * 60) throw unavailable();
 
   const fits = rows.some(
@@ -431,10 +429,7 @@ export async function handlePublicBooking(request: Request): Promise<Response> {
     throw new PublicBookingError(400, "Informe seu nome completo (pelo menos 2 letras).");
   }
   if (!/^[0-9]{10,11}$/.test(clientPhone)) {
-    throw new PublicBookingError(
-      400,
-      "Informe um WhatsApp válido no formato (XX) XXXXX-XXXX.",
-    );
+    throw new PublicBookingError(400, "Informe um WhatsApp válido no formato (XX) XXXXX-XXXX.");
   }
   if (clientEmail && !EMAIL_RE.test(clientEmail)) {
     throw new PublicBookingError(400, "Informe um e-mail válido ou deixe em branco.");

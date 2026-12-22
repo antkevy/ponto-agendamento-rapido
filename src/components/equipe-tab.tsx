@@ -3,6 +3,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
+import { preparedRpc } from "@/lib/untyped-db";
 import { WEEKDAYS_PT } from "@/lib/booking";
 import { optimizedImageUrl } from "@/lib/image";
 import { ViewToggle } from "@/components/view-toggle";
@@ -848,7 +849,7 @@ function EmployeeBlocksTab({ employee }: { employee: Employee }) {
   } = useQuery({
     queryKey: ["employee-blocks", employee.id],
     queryFn: async () => {
-      const rpc = await supabase.rpc("get_my_employee_bloqueios", {
+      const rpc = await preparedRpc<EmployeeBlockRow[]>("get_my_employee_bloqueios", {
         p_employee_id: employee.id,
       });
       if (!rpc.error) return rpc.data as EmployeeBlockRow[];

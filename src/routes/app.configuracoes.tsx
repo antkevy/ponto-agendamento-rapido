@@ -22,10 +22,7 @@ import { DepositSettings } from "@/components/deposit-settings";
 import { ProductOrderSettings } from "@/components/product-order-settings";
 import { SaasPlanSettings } from "@/components/saas-plan-settings";
 import { DepositHelp } from "@/components/deposit-help";
-import {
-  LocationMapPicker,
-  type LatLng,
-} from "@/components/location-map-picker";
+import { LocationMapPicker, type LatLng } from "@/components/location-map-picker";
 import type { ProfessionalTheme } from "@/lib/appearance";
 
 /* Abas visíveis, numa fileira só. Localização & Contato fundiu no Perfil
@@ -46,9 +43,7 @@ type ConfigTab = (typeof CONFIG_TABS)[number];
 function resolveTab(tab: string | undefined): ConfigTab {
   if (tab === "localizacao") return "perfil";
   if (tab === "apariencia") return "aparencia";
-  return (CONFIG_TABS as readonly string[]).includes(tab ?? "")
-    ? (tab as ConfigTab)
-    : "perfil";
+  return (CONFIG_TABS as readonly string[]).includes(tab ?? "") ? (tab as ConfigTab) : "perfil";
 }
 
 /* Só Perfil e Mensagens usam o formulário desta página e a barra de
@@ -82,9 +77,7 @@ const FORM_KEYS = [
 ] as const satisfies readonly (keyof FormValues)[];
 
 function isDirtyForm(form: FormValues, baseline: FormValues | null) {
-  return (
-    baseline !== null && FORM_KEYS.some((key) => form[key] !== baseline[key])
-  );
+  return baseline !== null && FORM_KEYS.some((key) => form[key] !== baseline[key]);
 }
 
 /*
@@ -182,8 +175,7 @@ function Page() {
   /* Aba ativa sempre visível na fileira rolável (deep link p/ Segurança
      no mobile, por exemplo). Rola só a lista, nunca a página. */
   useEffect(() => {
-    const list =
-      tabsWrapRef.current?.querySelector<HTMLElement>('[role="tablist"]');
+    const list = tabsWrapRef.current?.querySelector<HTMLElement>('[role="tablist"]');
     const active = list?.querySelector<HTMLElement>('[data-state="active"]');
     if (!list || !active) return;
     list.scrollTo({
@@ -203,9 +195,8 @@ function Page() {
       }
       if (e.key !== "Tab") return;
       // Mantém o foco dentro do diálogo enquanto ele está aberto.
-      const buttons = dialogRef.current?.querySelectorAll<HTMLButtonElement>(
-        "button:not([disabled])",
-      );
+      const buttons =
+        dialogRef.current?.querySelectorAll<HTMLButtonElement>("button:not([disabled])");
       if (!buttons || buttons.length === 0) return;
       const first = buttons[0];
       const last = buttons[buttons.length - 1];
@@ -264,11 +255,7 @@ function Page() {
       qc.invalidateQueries({ queryKey: ["my-professional"] });
     },
     onError: (e: Error) =>
-      toast.error(
-        e.message.includes("duplicate")
-          ? "Este endereço já está em uso."
-          : e.message,
-      ),
+      toast.error(e.message.includes("duplicate") ? "Este endereço já está em uso." : e.message),
   });
 
   function navigateTab(value: ConfigTab) {
@@ -287,9 +274,7 @@ function Page() {
     // próprias com alteração pendente pede confirmação antes.
     if (isDirty && FORM_TABS.includes(activeTab) && !FORM_TABS.includes(next)) {
       returnFocusRef.current =
-        document.activeElement instanceof HTMLElement
-          ? document.activeElement
-          : null;
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setPendingTab(next);
       return;
     }
@@ -309,12 +294,8 @@ function Page() {
     { label: "telefone", done: isValidPhoneBR(form.phone) },
   ];
   const completenessDone = completeness.filter((item) => item.done).length;
-  const completenessPercent = Math.round(
-    (completenessDone / completeness.length) * 100,
-  );
-  const completenessMissing = completeness
-    .filter((item) => !item.done)
-    .map((item) => item.label);
+  const completenessPercent = Math.round((completenessDone / completeness.length) * 100);
+  const completenessMissing = completeness.filter((item) => !item.done).map((item) => item.label);
 
   /* Faixa e ações apontam para a página publicada, não para um slug
      ainda não salvo digitado no Perfil. */
@@ -332,10 +313,7 @@ function Page() {
           className="w-full max-w-3xl space-y-4"
         >
           {activeTab !== "seguranca" && (
-            <div
-              className="skeleton h-[52px] w-full !rounded-full"
-              aria-hidden
-            />
+            <div className="skeleton h-[52px] w-full !rounded-full" aria-hidden />
           )}
           <div className="skeleton h-[52px] w-full !rounded-full" aria-hidden />
           <div className="skeleton h-72 !rounded-3xl" aria-hidden />
@@ -362,20 +340,14 @@ function Page() {
                 type="button"
                 aria-label="Copiar link da página pública"
                 onClick={() => {
-                  void navigator.clipboard.writeText(
-                    `${window.location.origin}/p/${publicSlug}`,
-                  );
+                  void navigator.clipboard.writeText(`${window.location.origin}/p/${publicSlug}`);
                   toast.success("Link copiado!");
                   setCopied(true);
                   window.setTimeout(() => setCopied(false), 2000);
                 }}
                 className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-medal-foreground/15 px-3.5 text-sm font-semibold text-medal-foreground transition-colors duration-150 hover:bg-medal-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-medal-foreground sm:px-4"
               >
-                {copied ? (
-                  <Check className="h-4 w-4" />
-                ) : (
-                  <CopyCheck className="h-4 w-4" />
-                )}
+                {copied ? <Check className="h-4 w-4" /> : <CopyCheck className="h-4 w-4" />}
                 Copiar
               </button>
               <a
@@ -391,11 +363,7 @@ function Page() {
             </div>
           )}
 
-          <Tabs
-            value={activeTab}
-            onValueChange={handleTabChange}
-            className="w-full min-w-0"
-          >
+          <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full min-w-0">
             <div ref={tabsWrapRef} className="min-w-0">
               <TabsList className={pillListCls}>
                 <TabsTrigger value="perfil" className={pillTriggerCls}>
@@ -414,10 +382,7 @@ function Page() {
                   Mensagens
                 </TabsTrigger>
                 {/* Segurança é conta, não negócio: divisor em vez de fileira. */}
-                <span
-                  aria-hidden
-                  className="mx-1 h-6 w-px shrink-0 self-center bg-border"
-                />
+                <span aria-hidden className="mx-1 h-6 w-px shrink-0 self-center bg-border" />
                 <TabsTrigger value="seguranca" className={pillTriggerCls}>
                   Segurança
                 </TabsTrigger>
@@ -428,9 +393,7 @@ function Page() {
               <div className="card-elevated space-y-6 p-5 sm:p-6">
                 <div>
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                    <h3 className="text-lg font-bold tracking-tight">
-                      Perfil do negócio
-                    </h3>
+                    <h3 className="text-lg font-bold tracking-tight">Perfil do negócio</h3>
                     <span className="text-xs font-semibold tabular-nums text-muted-foreground">
                       {completenessPercent === 100
                         ? "Perfil completo"
@@ -458,10 +421,7 @@ function Page() {
                   )}
                 </div>
 
-                <section
-                  aria-labelledby="config-identidade"
-                  className="space-y-5"
-                >
+                <section aria-labelledby="config-identidade" className="space-y-5">
                   <h4 id="config-identidade" className={sectionTitleCls}>
                     Identidade
                   </h4>
@@ -480,17 +440,14 @@ function Page() {
                   <F
                     label="Nome do negócio"
                     help={{
-                      purpose:
-                        "é o nome que o cliente vê na página pública e nas mensagens.",
+                      purpose: "é o nome que o cliente vê na página pública e nas mensagens.",
                       how: "escreva o nome como ele é conhecido, ex.: Barbearia do João.",
                     }}
                   >
                     <input
                       required
                       value={form.business_name}
-                      onChange={(e) =>
-                        setForm({ ...form, business_name: e.target.value })
-                      }
+                      onChange={(e) => setForm({ ...form, business_name: e.target.value })}
                       placeholder="Ex.: Barbearia do João"
                       className={cls}
                     />
@@ -506,9 +463,7 @@ function Page() {
                     <textarea
                       rows={3}
                       value={form.description}
-                      onChange={(e) =>
-                        setForm({ ...form, description: e.target.value })
-                      }
+                      onChange={(e) => setForm({ ...form, description: e.target.value })}
                       className={cls}
                       placeholder="Fale um pouco sobre seu negócio..."
                     />
@@ -520,10 +475,7 @@ function Page() {
                   className="space-y-5 border-t border-border pt-6"
                 >
                   <div>
-                    <h4
-                      id="config-endereco-publico"
-                      className={sectionTitleCls}
-                    >
+                    <h4 id="config-endereco-publico" className={sectionTitleCls}>
                       Endereço público
                     </h4>
                     <p className="mt-1 text-xs text-muted-foreground">
@@ -533,8 +485,7 @@ function Page() {
                   <F
                     label="Endereço da página"
                     help={{
-                      purpose:
-                        "é o link que você divulga para os clientes agendarem online.",
+                      purpose: "é o link que você divulga para os clientes agendarem online.",
                       how: "use letras minúsculas, números e hífen, sem espaços nem acentos, ex.: barbearia-do-joao. Se mudar, o link antigo para de funcionar.",
                     }}
                     hint={`agendai.com.br/p/${form.slug || "seu-negocio"}`}
@@ -545,9 +496,7 @@ function Page() {
                       autoCorrect="off"
                       spellCheck={false}
                       value={form.slug}
-                      onChange={(e) =>
-                        setForm({ ...form, slug: e.target.value })
-                      }
+                      onChange={(e) => setForm({ ...form, slug: e.target.value })}
                       placeholder="meu-negocio"
                       className={cls}
                     />
@@ -559,10 +508,7 @@ function Page() {
                   aria-labelledby="config-localizacao-titulo"
                   className="scroll-mt-24 space-y-5 border-t border-border pt-6"
                 >
-                  <h4
-                    id="config-localizacao-titulo"
-                    className={sectionTitleCls}
-                  >
+                  <h4 id="config-localizacao-titulo" className={sectionTitleCls}>
                     Localização & contato
                   </h4>
                   <F
@@ -575,9 +521,7 @@ function Page() {
                   >
                     <input
                       value={form.address}
-                      onChange={(e) =>
-                        setForm({ ...form, address: e.target.value })
-                      }
+                      onChange={(e) => setForm({ ...form, address: e.target.value })}
                       placeholder="Rua, número, bairro, cidade - UF"
                       className={cls}
                     />
@@ -684,17 +628,14 @@ function Page() {
                 <F
                   label="Agendado"
                   help={{
-                    purpose:
-                      "mensagem enviada ao cliente quando o agendamento é confirmado.",
+                    purpose: "mensagem enviada ao cliente quando o agendamento é confirmado.",
                     how: "escreva como você falaria no WhatsApp e use {nome}, {data}, {horario}, {servico} e {valor} onde quiser os dados do agendamento.",
                   }}
                 >
                   <textarea
                     rows={4}
                     value={form.msg_confirmed}
-                    onChange={(e) =>
-                      setForm({ ...form, msg_confirmed: e.target.value })
-                    }
+                    onChange={(e) => setForm({ ...form, msg_confirmed: e.target.value })}
                     className={cls}
                     placeholder={
                       "Olá {nome}! Seu agendamento na {negocio} está agendado!\n\nData: {data}\nHorário: {horario}\nServiço: {servico}\nValor: {valor}"
@@ -704,17 +645,14 @@ function Page() {
                 <F
                   label="Cancelado"
                   help={{
-                    purpose:
-                      "mensagem enviada ao cliente quando um agendamento é cancelado.",
+                    purpose: "mensagem enviada ao cliente quando um agendamento é cancelado.",
                     how: "escreva um texto curto e educado, convidando a remarcar. Pode usar {nome} e {negocio}.",
                   }}
                 >
                   <textarea
                     rows={4}
                     value={form.msg_cancelled}
-                    onChange={(e) =>
-                      setForm({ ...form, msg_cancelled: e.target.value })
-                    }
+                    onChange={(e) => setForm({ ...form, msg_cancelled: e.target.value })}
                     className={cls}
                     placeholder={
                       "Olá {nome}! Notamos que você cancelou seu agendamento na {negocio}.\n\nSe precisar de ajuda ou quiser remarcar, é só nos chamar!"
@@ -734,14 +672,8 @@ function Page() {
               rodapé do conteúdo no desktop. */}
           {showSaveBar && (
             <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 flex min-w-0 animate-in items-center gap-3 rounded-full bg-medal py-1.5 pl-4 pr-1.5 text-medal-foreground shadow-[var(--shadow-card)] duration-200 fade-in-0 slide-in-from-bottom-2 sm:static">
-              <span
-                aria-hidden
-                className="h-2 w-2 shrink-0 rounded-full bg-medal-foreground"
-              />
-              <span
-                aria-live="polite"
-                className="min-w-0 flex-1 truncate text-sm font-medium"
-              >
+              <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-medal-foreground" />
+              <span aria-live="polite" className="min-w-0 flex-1 truncate text-sm font-medium">
                 Alterações não salvas
               </span>
               <button
@@ -769,19 +701,16 @@ function Page() {
                 onClick={(e) => e.stopPropagation()}
               >
                 <div>
-                  <h3
-                    id="config-unsaved-title"
-                    className="text-lg font-bold tracking-tight"
-                  >
+                  <h3 id="config-unsaved-title" className="text-lg font-bold tracking-tight">
                     Alterações não salvas
                   </h3>
                   <p
                     id="config-unsaved-description"
                     className="mt-1 text-sm leading-relaxed text-muted-foreground"
                   >
-                    Você alterou o Perfil ou as Mensagens e ainda não salvou. Se
-                    trocar de aba agora, as alterações ficam aguardando: volte
-                    para Perfil ou Mensagens para salvar.
+                    Você alterou o Perfil ou as Mensagens e ainda não salvou. Se trocar de aba
+                    agora, as alterações ficam aguardando: volte para Perfil ou Mensagens para
+                    salvar.
                   </p>
                 </div>
                 <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
@@ -825,8 +754,7 @@ const pillTriggerCls =
 
 /* Largura única para todas as abas (max-w-3xl no formulário): o conteúdo
    não pula ao trocar de aba. */
-const tabContentCls =
-  "mt-4 min-w-0 space-y-4 outline-none sm:mt-6 sm:space-y-6";
+const tabContentCls = "mt-4 min-w-0 space-y-4 outline-none sm:mt-6 sm:space-y-6";
 const sectionTitleCls = "text-base font-bold tracking-tight";
 
 const cls =
@@ -846,15 +774,11 @@ function F({
     <label className="block">
       <span className="inline-flex max-w-full items-center gap-0.5">
         <span className="text-sm font-medium">{label}</span>
-        {help && (
-          <HelpTip label={label} purpose={help.purpose} how={help.how} />
-        )}
+        {help && <HelpTip label={label} purpose={help.purpose} how={help.how} />}
       </span>
       {children}
       {hint && (
-        <span className="mt-1 block break-all font-mono text-xs text-muted-foreground">
-          {hint}
-        </span>
+        <span className="mt-1 block break-all font-mono text-xs text-muted-foreground">{hint}</span>
       )}
     </label>
   );

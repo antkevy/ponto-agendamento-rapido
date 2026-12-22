@@ -64,11 +64,111 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-// Tabelas novas ainda não estão nos tipos gerados; acesso sem tipagem aqui,
-// sempre atrás da verificação de admin.
+// Tabelas novas ainda não estão nos tipos gerados; ponte tipada por linha
+// (sem editar os tipos gerados), sempre atrás da verificação de admin.
+type StripeAccountRow = {
+  professional_id: string;
+  stripe_account_id: string;
+  account_status: string | null;
+  charges_enabled: boolean;
+  payouts_enabled: boolean;
+  details_submitted: boolean;
+  requirements: unknown;
+  last_error: unknown;
+  connected_at: string | null;
+  updated_at: string | null;
+};
+
+type SaasSubscriptionRow = {
+  id: string;
+  professional_id: string;
+  saas_plan_id: string;
+  status: string;
+  trial_ends_at: string | null;
+  current_period_start: string | null;
+  current_period_end: string | null;
+  failure_count: number;
+  canceled_at: string | null;
+  created_at: string;
+};
+
+type SaasPlanRow = {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  monthly_price_cents: number;
+  annual_price_cents: number | null;
+  trial_days: number;
+  is_active: boolean;
+  created_at: string;
+};
+
+type AppointmentRow = {
+  professional_id: string;
+  starts_at: string;
+  created_at: string;
+  status: string;
+};
+
+type WebhookEventRow = {
+  id: string;
+  provider: string | null;
+  type: string;
+  status: string;
+  attempts: number;
+  last_error: unknown;
+  created_at: string;
+  processed_at: string | null;
+};
+
+type PlatformAdminRow = {
+  user_id: string;
+  email: string | null;
+  created_at: string;
+  created_by: string | null;
+};
+
+type UserSecurityRow = { user_id: string; role: string | null };
+
+type SaasPaymentRow = {
+  id: string;
+  subscription_id: string;
+  status: string;
+  amount_cents: number;
+  billing_type: string | null;
+  due_date: string | null;
+  paid_at: string | null;
+  created_at: string;
+};
+
+type AuditLogRow = {
+  id: string;
+  admin_user_id: string;
+  action: string;
+  professional_id: string | null;
+  details: unknown;
+  created_at: string;
+};
+
+type DbError = { message: string; code?: string };
+type QueryResult<T> = PromiseLike<{ data: T | null; error: DbError | null; count: number | null }>;
+type QueryBuilder<Row> = QueryResult<Row[]> & {
+  select: (
+    cols?: string,
+    opts?: { count?: "exact" | "planned" | "estimated"; head?: boolean },
+  ) => QueryBuilder<Row>;
+  eq: (col: string, value: unknown) => QueryBuilder<Row>;
+  neq: (col: string, value: unknown) => QueryBuilder<Row>;
+  order: (col: string, opts?: { ascending?: boolean }) => QueryBuilder<Row>;
+  limit: (n: number) => QueryBuilder<Row>;
+  maybeSingle: () => QueryResult<Row | null>;
+  insert: (row: Record<string, unknown>) => QueryBuilder<Row>;
+};
+
 const db = () =>
   supabaseAdmin as unknown as {
-    from: (table: string) => any;
+    from: <Row>(table: string) => QueryBuilder<Row>;
     auth: typeof supabaseAdmin.auth;
   };
 
@@ -81,7 +181,7 @@ async function requirePlatformAdmin(request: Request) {
   const user = data.user;
 
   const { data: row, error: tableError } = await db()
-    .from("platform_admins")
+    .from<Pick<PlatformAdminRow, "user_id">>("platform_admins")
     .select("user_id")
     .eq("user_id", user.id)
     .maybeSingle();
@@ -128,31 +228,33 @@ async function ownerEmails(): Promise<Map<string, string>> {
 async function loadAll() {
   const [pros, stripes, subs, plans, appts, webhooks, emails] = await Promise.all([
     db()
-      .from("profissionais")
+      .from<ProfessionalRow>("profissionais")
       .select("id,business_name,slug,user_id,owner_name,email,phone,city,category,created_at")
       .order("created_at", { ascending: false })
       .limit(1000),
     db()
-      .from("stripe_accounts")
+      .from<StripeAccountRow>("stripe_accounts")
       .select(
         "professional_id,stripe_account_id,account_status,charges_enabled,payouts_enabled,details_submitted,requirements,last_error,connected_at",
       )
       .limit(1000),
     db()
-      .from("saas_subscriptions")
+      .from<SaasSubscriptionRow>("saas_subscriptions")
       .select(
         "professional_id,saas_plan_id,status,trial_ends_at,current_period_start,current_period_end,failure_count,canceled_at,created_at",
       )
       .order("created_at", { ascending: false })
       .limit(1000),
-    db().from("saas_plans").select("id,name,slug,monthly_price_cents,annual_price_cents,is_active"),
     db()
-      .from("agendamentos")
+      .from<SaasPlanRow>("saas_plans")
+      .select("id,name,slug,monthly_price_cents,annual_price_cents,is_active"),
+    db()
+      .from<AppointmentRow>("agendamentos")
       .select("professional_id,starts_at,created_at,status")
       .order("starts_at", { ascending: false })
       .limit(5000),
     db()
-      .from("webhook_events")
+      .from<WebhookEventRow>("webhook_events")
       .select("id,type,status,attempts,last_error,created_at,processed_at")
       .neq("status", "processed")
       .order("created_at", { ascending: false })
@@ -163,7 +265,7 @@ async function loadAll() {
     if (r.error) throw new PlatformAdminError(500, "Não foi possível carregar os dados.");
   }
   return {
-    pros: (pros.data ?? []) as ProfessionalRow[],
+    pros: pros.data ?? [],
     stripes: stripes.data ?? [],
     subs: subs.data ?? [],
     plans: plans.data ?? [],
@@ -179,9 +281,9 @@ function summarize(data: Awaited<ReturnType<typeof loadAll>>, revealContacts = f
   const thirtyDaysAgo = now.getTime() - 30 * 24 * 60 * 60 * 1000;
   const in7Days = now.getTime() + 7 * 24 * 60 * 60 * 1000;
 
-  const planById = new Map(data.plans.map((p: any) => [p.id, p]));
-  const stripeByPro = new Map(data.stripes.map((s: any) => [s.professional_id, s]));
-  const subByPro = new Map<string, any>();
+  const planById = new Map(data.plans.map((p) => [p.id, p] as const));
+  const stripeByPro = new Map(data.stripes.map((s) => [s.professional_id, s] as const));
+  const subByPro = new Map<string, SaasSubscriptionRow>();
   for (const s of data.subs)
     if (!subByPro.has(s.professional_id)) subByPro.set(s.professional_id, s);
 
@@ -273,7 +375,7 @@ function summarize(data: Awaited<ReturnType<typeof loadAll>>, revealContacts = f
       alerts,
     },
     establishments,
-    webhookFailures: data.webhooks.map((w: any) => ({
+    webhookFailures: data.webhooks.map((w) => ({
       id: w.id,
       type: w.type,
       status: w.status,
@@ -287,23 +389,32 @@ function summarize(data: Awaited<ReturnType<typeof loadAll>>, revealContacts = f
 const LIST_LIMIT = 200;
 
 async function proNames(): Promise<Map<string, { name: string; slug: string }>> {
-  const { data } = await db().from("profissionais").select("id,business_name,slug").limit(1000);
-  return new Map((data ?? []).map((p: any) => [p.id, { name: p.business_name, slug: p.slug }]));
+  const { data } = await db()
+    .from<Pick<ProfessionalRow, "id" | "business_name" | "slug">>("profissionais")
+    .select("id,business_name,slug")
+    .limit(1000);
+  return new Map((data ?? []).map((p) => [p.id, { name: p.business_name, slug: p.slug }] as const));
 }
 
 async function handleUsers() {
   const [{ data: authData, error: authError }, pros, admins, security] = await Promise.all([
     supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: LIST_LIMIT }),
-    db().from("profissionais").select("id,business_name,slug,user_id").limit(1000),
-    db().from("platform_admins").select("user_id,email").limit(100),
-    db().from("user_security").select("user_id,role").limit(1000),
+    db()
+      .from<Pick<ProfessionalRow, "id" | "business_name" | "slug" | "user_id">>("profissionais")
+      .select("id,business_name,slug,user_id")
+      .limit(1000),
+    db()
+      .from<Pick<PlatformAdminRow, "user_id" | "email">>("platform_admins")
+      .select("user_id,email")
+      .limit(100),
+    db().from<UserSecurityRow>("user_security").select("user_id,role").limit(1000),
   ]);
   if (authError) throw new PlatformAdminError(500, "Não foi possível carregar os usuários.");
-  const proByUser = new Map((pros.data ?? []).map((p: any) => [p.user_id, p]));
-  const adminIds = new Set((admins.data ?? []).map((a: any) => a.user_id));
-  const roleByUser = new Map((security.data ?? []).map((s: any) => [s.user_id, s.role]));
+  const proByUser = new Map((pros.data ?? []).map((p) => [p.user_id, p] as const));
+  const adminIds = new Set((admins.data ?? []).map((a) => a.user_id));
+  const roleByUser = new Map((security.data ?? []).map((s) => [s.user_id, s.role] as const));
   const users = authData.users.map((u) => {
-    const pro = proByUser.get(u.id) as any;
+    const pro = proByUser.get(u.id);
     // Admin só pela tabela platform_admins (sem fallback por e-mail).
     const isAdmin = adminIds.has(u.id);
     return {
@@ -332,20 +443,22 @@ async function handleUsers() {
 async function handleSubscriptions() {
   const [subs, plans, pros] = await Promise.all([
     db()
-      .from("saas_subscriptions")
+      .from<SaasSubscriptionRow>("saas_subscriptions")
       .select(
         "id,professional_id,saas_plan_id,status,current_period_start,current_period_end,trial_ends_at,failure_count,canceled_at,created_at",
       )
       .order("created_at", { ascending: false })
       .limit(LIST_LIMIT),
-    db().from("saas_plans").select("id,name,monthly_price_cents"),
+    db()
+      .from<Pick<SaasPlanRow, "id" | "name" | "monthly_price_cents">>("saas_plans")
+      .select("id,name,monthly_price_cents"),
     proNames(),
   ]);
   if (subs.error) throw new PlatformAdminError(500, "Não foi possível carregar as assinaturas.");
-  const planById = new Map((plans.data ?? []).map((p: any) => [p.id, p]));
+  const planById = new Map((plans.data ?? []).map((p) => [p.id, p] as const));
   return jsonResponse({
     ok: true,
-    subscriptions: (subs.data ?? []).map((s: any) => ({
+    subscriptions: (subs.data ?? []).map((s) => ({
       id: s.id,
       businessName: pros.get(s.professional_id)?.name ?? "Estabelecimento removido",
       businessSlug: pros.get(s.professional_id)?.slug ?? null,
@@ -365,17 +478,21 @@ async function handleSubscriptions() {
 async function handlePayments() {
   const [payments, subs, pros] = await Promise.all([
     db()
-      .from("saas_payments")
+      .from<SaasPaymentRow>("saas_payments")
       .select("id,subscription_id,status,amount_cents,billing_type,due_date,paid_at,created_at")
       .order("created_at", { ascending: false })
       .limit(LIST_LIMIT),
-    db().from("saas_subscriptions").select("id,professional_id").limit(1000),
+    db()
+      .from<Pick<SaasSubscriptionRow, "id" | "professional_id">>("saas_subscriptions")
+      .select("id,professional_id")
+      .limit(1000),
     proNames(),
   ]);
   if (payments.error) throw new PlatformAdminError(500, "Não foi possível carregar os pagamentos.");
-  const proBySub = new Map((subs.data ?? []).map((s: any) => [s.id, s.professional_id]));
-  const rows = (payments.data ?? []).map((p: any) => {
-    const pro = pros.get(proBySub.get(p.subscription_id));
+  const proBySub = new Map((subs.data ?? []).map((s) => [s.id, s.professional_id] as const));
+  const rows = (payments.data ?? []).map((p) => {
+    const proId = proBySub.get(p.subscription_id);
+    const pro = proId ? pros.get(proId) : undefined;
     return {
       id: p.id,
       businessName: pro?.name ?? "Estabelecimento removido",
@@ -392,14 +509,14 @@ async function handlePayments() {
   });
   const totals = {
     receivedCents: rows
-      .filter((r: any) => r.status === "received" || r.status === "confirmed")
-      .reduce((sum: number, r: any) => sum + r.amountCents, 0),
+      .filter((r) => r.status === "received" || r.status === "confirmed")
+      .reduce((sum, r) => sum + r.amountCents, 0),
     pendingCents: rows
-      .filter((r: any) => r.status === "pending")
-      .reduce((sum: number, r: any) => sum + r.amountCents, 0),
+      .filter((r) => r.status === "pending")
+      .reduce((sum, r) => sum + r.amountCents, 0),
     overdueCents: rows
-      .filter((r: any) => r.status === "overdue")
-      .reduce((sum: number, r: any) => sum + r.amountCents, 0),
+      .filter((r) => r.status === "overdue")
+      .reduce((sum, r) => sum + r.amountCents, 0),
   };
   return jsonResponse({ ok: true, payments: rows, totals });
 }
@@ -407,13 +524,16 @@ async function handlePayments() {
 async function handlePlans() {
   const [plans, subs] = await Promise.all([
     db()
-      .from("saas_plans")
+      .from<SaasPlanRow>("saas_plans")
       .select(
         "id,name,slug,description,monthly_price_cents,annual_price_cents,trial_days,is_active,created_at",
       )
       .order("monthly_price_cents", { ascending: true })
       .limit(LIST_LIMIT),
-    db().from("saas_subscriptions").select("saas_plan_id,status").limit(1000),
+    db()
+      .from<Pick<SaasSubscriptionRow, "saas_plan_id" | "status">>("saas_subscriptions")
+      .select("saas_plan_id,status")
+      .limit(1000),
   ]);
   if (plans.error) throw new PlatformAdminError(500, "Não foi possível carregar os planos.");
   const counts = new Map<string, number>();
@@ -424,7 +544,7 @@ async function handlePlans() {
   }
   return jsonResponse({
     ok: true,
-    plans: (plans.data ?? []).map((p: any) => ({
+    plans: (plans.data ?? []).map((p) => ({
       id: p.id,
       name: p.name,
       slug: p.slug,
@@ -442,14 +562,14 @@ async function handlePlans() {
 async function handleHealth() {
   const [stripes, webhooks, pros] = await Promise.all([
     db()
-      .from("stripe_accounts")
+      .from<StripeAccountRow>("stripe_accounts")
       .select(
         "professional_id,stripe_account_id,account_status,charges_enabled,payouts_enabled,details_submitted,requirements,connected_at,updated_at",
       )
       .order("updated_at", { ascending: false })
       .limit(LIST_LIMIT),
     db()
-      .from("webhook_events")
+      .from<WebhookEventRow>("webhook_events")
       .select("id,provider,type,status,attempts,last_error,created_at")
       .neq("status", "processed")
       .order("created_at", { ascending: false })
@@ -460,7 +580,7 @@ async function handleHealth() {
     throw new PlatformAdminError(500, "Não foi possível carregar a saúde da plataforma.");
   return jsonResponse({
     ok: true,
-    stripeAccounts: (stripes.data ?? []).map((s: any) => {
+    stripeAccounts: (stripes.data ?? []).map((s) => {
       const pending = sanitizeRequirements(s.requirements).currently_due.slice(0, 10);
       const pro = pros.get(s.professional_id);
       return {
@@ -476,7 +596,7 @@ async function handleHealth() {
         updatedAt: s.updated_at,
       };
     }),
-    webhookFailures: (webhooks.data ?? []).map((w: any) => ({
+    webhookFailures: (webhooks.data ?? []).map((w) => ({
       id: w.id,
       provider: w.provider,
       type: w.type,
@@ -491,18 +611,21 @@ async function handleHealth() {
 async function handleAudit() {
   const [logs, admins, pros] = await Promise.all([
     db()
-      .from("platform_audit_log")
+      .from<AuditLogRow>("platform_audit_log")
       .select("id,admin_user_id,action,professional_id,details,created_at")
       .order("created_at", { ascending: false })
       .limit(LIST_LIMIT),
-    db().from("platform_admins").select("user_id,email").limit(100),
+    db()
+      .from<Pick<PlatformAdminRow, "user_id" | "email">>("platform_admins")
+      .select("user_id,email")
+      .limit(100),
     proNames(),
   ]);
   if (logs.error) throw new PlatformAdminError(500, "Não foi possível carregar a auditoria.");
-  const emailById = new Map((admins.data ?? []).map((a: any) => [a.user_id, a.email]));
+  const emailById = new Map((admins.data ?? []).map((a) => [a.user_id, a.email] as const));
   return jsonResponse({
     ok: true,
-    entries: (logs.data ?? []).map((l: any) => ({
+    entries: (logs.data ?? []).map((l) => ({
       id: l.id,
       adminEmail: emailById.get(l.admin_user_id) ?? null,
       action: l.action,
@@ -515,14 +638,14 @@ async function handleAudit() {
 
 async function handleAdmins() {
   const { data, error } = await db()
-    .from("platform_admins")
+    .from<PlatformAdminRow>("platform_admins")
     .select("user_id,email,created_at,created_by")
     .order("created_at", { ascending: true })
     .limit(100);
   if (error) throw new PlatformAdminError(500, "Não foi possível carregar os admins.");
   return jsonResponse({
     ok: true,
-    admins: (data ?? []).map((a: any) => ({
+    admins: (data ?? []).map((a) => ({
       email: a.email,
       createdAt: a.created_at,
       createdBy: a.created_by,
@@ -561,7 +684,7 @@ async function auditRead(
 ): Promise<void> {
   const insert = (async () => {
     const { error } = await db()
-      .from("platform_audit_log")
+      .from<AuditLogRow>("platform_audit_log")
       .insert({
         admin_user_id: adminUserId,
         action: `read:${tab}`,
@@ -626,23 +749,23 @@ export async function handlePlatformAdmin(request: Request, pathname: string): P
 
       const [services, employees, clients, appointments] = await Promise.all([
         db()
-          .from("servicos")
+          .from<{ id: string }>("servicos")
           .select("id", { count: "exact", head: true })
           .eq("professional_id", id),
         db()
-          .from("funcionarios")
+          .from<{ id: string }>("funcionarios")
           .select("id", { count: "exact", head: true })
           .eq("professional_id", id),
         db()
-          .from("clientes")
+          .from<{ id: string }>("clientes")
           .select("id", { count: "exact", head: true })
           .eq("professional_id", id),
         db()
-          .from("agendamentos")
+          .from<{ id: string }>("agendamentos")
           .select("id", { count: "exact", head: true })
           .eq("professional_id", id),
       ]);
-      const stripe = data.stripes.find((s: any) => s.professional_id === id) as any;
+      const stripe = data.stripes.find((s) => s.professional_id === id);
       response = jsonResponse({
         ok: true,
         establishment,

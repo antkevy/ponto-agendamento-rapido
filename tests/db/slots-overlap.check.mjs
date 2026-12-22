@@ -139,10 +139,7 @@ test("busy do funcionário inclui o agendamento sem responsável", async () => {
 test("funcionários diferentes em paralelo; mesmo funcionário não", async () => {
   await insert({ employee: JOAO, start: "11:00", end: "11:40" });
   await insert({ employee: MARIA, start: "11:15", end: "11:55" }); // paralelo: ok
-  await expectConflict(
-    insert({ employee: JOAO, start: "11:15", end: "11:55" }),
-    "João sobre João",
-  );
+  await expectConflict(insert({ employee: JOAO, start: "11:15", end: "11:55" }), "João sobre João");
   await expectConflict(
     insert({ employee: null, start: "11:15", end: "11:55" }),
     "sem-responsável sobre funcionário",
@@ -158,10 +155,11 @@ test("cancelado não ocupa; outro estabelecimento não interfere", async () => {
 test("reagendamento (UPDATE) para cima de sem-responsável é rejeitado", async () => {
   const id = await insert({ employee: MARIA, start: "16:00", end: "16:40" });
   await expectConflict(
-    db.query(
-      "UPDATE public.agendamentos SET starts_at = $2, ends_at = $3 WHERE id = $1",
-      [id, `${DAY} 09:15:00+00`, `${DAY} 09:55:00+00`],
-    ),
+    db.query("UPDATE public.agendamentos SET starts_at = $2, ends_at = $3 WHERE id = $1", [
+      id,
+      `${DAY} 09:15:00+00`,
+      `${DAY} 09:55:00+00`,
+    ]),
     "UPDATE sobre sem-responsável",
   );
   // Concluir/cancelar continua permitido mesmo com vizinhos ocupados.

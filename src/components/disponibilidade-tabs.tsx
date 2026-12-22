@@ -3,6 +3,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
+import { preparedRpc } from "@/lib/untyped-db";
 import { WEEKDAYS_PT } from "@/lib/booking";
 import { AlertTriangle, CalendarOff, Check, Plus, Trash2, X } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
@@ -37,7 +38,7 @@ export function BloqueiosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }
     enabled: !!pro.id,
     queryFn: async () => {
       // RPC definer: reason não é mais legível direto da tabela.
-      const rpc = await supabase.rpc("get_my_bloqueios", {
+      const rpc = await preparedRpc<Block[]>("get_my_bloqueios", {
         p_professional_id: pro.id,
       });
       if (!rpc.error) return rpc.data as Block[];

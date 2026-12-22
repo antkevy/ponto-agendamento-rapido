@@ -51,6 +51,7 @@ import {
   isThinNotificationType,
   resolvePlatformThinEvent,
   webhookHttpStatusForError,
+  type FullEventLike,
   type ThinNotificationLike,
 } from "./stripe-webhook-event";
 import {
@@ -2254,11 +2255,7 @@ export async function handleProductOrderCheckout(request: Request): Promise<Resp
   // dono configurou) ou "outros" (preço cheio). Ausente = fluxo antigo,
   // métodos da conta Connect sem restrição.
   const paymentChoice: PaymentChoice | null =
-    body.payment_method === "pix"
-      ? "pix"
-      : body.payment_method === "outros"
-        ? "outros"
-        : null;
+    body.payment_method === "pix" ? "pix" : body.payment_method === "outros" ? "outros" : null;
   const couponCode = normalizeCouponCode(body.coupon_code);
 
   if (!slug) throw new StripeBillingError(400, "Estabelecimento inválido.");
@@ -3292,8 +3289,13 @@ async function handleWebhook(request: Request, scope: WebhookScope): Promise<Res
       thin,
       PLATFORM_EVENT_TYPES,
       async () => {
-        if (typeof thin.fetchEvent === "function") return thin.fetchEvent();
-        return stripe.events.retrieve(notification.id);
+        const event =
+          typeof thin.fetchEvent === "function"
+            ? await thin.fetchEvent()
+            : await stripe.events.retrieve(notification.id);
+        // Stripe.Event.data.object é um tipo concreto sem index signature;
+        // estruturalmente ele é o FullEventLike que o resolvedor consome.
+        return event as unknown as FullEventLike;
       },
       async () => {
         if (typeof thin.fetchRelatedObject === "function") return thin.fetchRelatedObject();

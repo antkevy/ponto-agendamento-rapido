@@ -32,7 +32,10 @@ export function preparedRpc<T>(
     | "save_customer_plan"
     | "client_subscription_dashboard"
     | "owner_subscription_dashboard"
-    | "faturamento_overview",
+    | "faturamento_overview"
+    | "get_my_bloqueios"
+    | "get_my_employee_bloqueios"
+    | "get_my_employees",
   args: Record<string, unknown>,
 ): QueryResult<T> {
   return (

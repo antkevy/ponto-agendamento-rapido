@@ -103,7 +103,11 @@ describe("resolvePlatformThinEvent", () => {
   });
 
   test("tipo thin fora da lista é ignorado", async () => {
-    for (const type of ["v1.invoice.created", "v1.payment_intent.succeeded", "v2.billing.meter.created"]) {
+    for (const type of [
+      "v1.invoice.created",
+      "v1.payment_intent.succeeded",
+      "v2.billing.meter.created",
+    ]) {
       const resolution = await resolvePlatformThinEvent(
         { id: "evt_x", type },
         PLATFORM,

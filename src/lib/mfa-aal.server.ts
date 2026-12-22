@@ -35,9 +35,22 @@ export async function assertAal2IfMfaEnabled(input: {
   if (aal === "aal2") return;
 
   // user_security pode não estar nos tipos gerados em todos os ambientes;
-  // mesmo padrão de acesso sem tipagem do platform-admin.server.ts.
+  // ponte tipada mínima, mesmo padrão do platform-admin.server.ts.
+  type SecurityRow = { mfa_enabled: boolean | null };
   const db = supabaseAdmin as unknown as {
-    from: (table: string) => any;
+    from: (table: string) => {
+      select: (cols: string) => {
+        eq: (
+          col: string,
+          value: unknown,
+        ) => {
+          maybeSingle: () => PromiseLike<{
+            data: SecurityRow | null;
+            error: { message: string; code?: string } | null;
+          }>;
+        };
+      };
+    };
     auth: typeof supabaseAdmin.auth;
   };
 

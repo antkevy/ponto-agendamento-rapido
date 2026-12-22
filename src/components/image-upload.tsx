@@ -2,11 +2,7 @@ import { useRef, useState } from "react";
 import { Upload, Link as LinkIcon, X, ImageIcon, RotateCw } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import {
-  IMAGE_ACCEPT,
-  imageFileProblem,
-  prepareImageForUpload,
-} from "@/lib/image-file";
+import { IMAGE_ACCEPT, imageFileProblem, prepareImageForUpload } from "@/lib/image-file";
 import { optimizedImageUrl } from "@/lib/image";
 import { HelpTip } from "@/components/help-tip";
 
@@ -65,13 +61,11 @@ export function ImageUpload({
       );
       const ext = (prepared.name.split(".").pop() || "png").toLowerCase();
       const path = `${uid}/${folder}/${crypto.randomUUID()}.${ext}`;
-      const { error: upErr } = await supabase.storage
-        .from("brand-assets")
-        .upload(path, prepared, {
-          cacheControl: "31536000",
-          upsert: false,
-          contentType: prepared.type,
-        });
+      const { error: upErr } = await supabase.storage.from("brand-assets").upload(path, prepared, {
+        cacheControl: "31536000",
+        upsert: false,
+        contentType: prepared.type,
+      });
       if (upErr) throw upErr;
       uploadedPathRef.current = path;
       const { data: signed, error: signErr } = await supabase.storage
@@ -99,9 +93,7 @@ export function ImageUpload({
     <div className="space-y-2">
       <span className="inline-flex max-w-full items-center gap-0.5">
         <span className="text-sm font-medium">{label}</span>
-        {help && (
-          <HelpTip label={label} purpose={help.purpose} how={help.how} />
-        )}
+        {help && <HelpTip label={label} purpose={help.purpose} how={help.how} />}
       </span>
       <div className="flex items-start gap-3 pt-3">
         {preview ? (
@@ -156,9 +148,7 @@ export function ImageUpload({
                 ref={fileRef}
                 type="file"
                 accept={IMAGE_ACCEPT}
-                onChange={(e) =>
-                  e.target.files?.[0] && void handleFile(e.target.files[0])
-                }
+                onChange={(e) => e.target.files?.[0] && void handleFile(e.target.files[0])}
                 className="hidden"
               />
               <button
@@ -181,16 +171,12 @@ export function ImageUpload({
                 )}
               </button>
               {failedFile && !uploading && (
-                <p
-                  role="alert"
-                  className="text-xs text-destructive mt-1 break-all"
-                >
+                <p role="alert" className="text-xs text-destructive mt-1 break-all">
                   Falhou ao enviar {failedFile.name}. Tente novamente.
                 </p>
               )}
               <p className="text-xs text-muted-foreground mt-1">
-                PNG, JPG ou WEBP — até 3 MB. A imagem é otimizada
-                automaticamente ao enviar.
+                PNG, JPG ou WEBP — até 3 MB. A imagem é otimizada automaticamente ao enviar.
               </p>
             </div>
           ) : (

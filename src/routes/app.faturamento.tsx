@@ -46,11 +46,9 @@ import {
   parseDateKey,
   shiftKey,
 } from "@/lib/faturamento-dates";
-import {
-  OverviewBlock,
-  RevenueMedals,
-} from "@/components/faturamento/overview";
+import { OverviewBlock, RevenueMedals } from "@/components/faturamento/overview";
 import { useFaturamentoOverview } from "@/hooks/use-faturamento-overview";
+import { preparedRpc } from "@/lib/untyped-db";
 
 // Import estático: o calendário tem só ~7 KB de fonte; o lazy() economizava
 // pouco no carregamento e cobrava uma requisição extra exatamente no clique
@@ -107,15 +105,10 @@ const PERIODS: { key: PeriodKey; label: string }[] = [
   { key: "custom", label: "Período" },
 ];
 
-function anchorKey(
-  todayKey: string,
-  period: PeriodKey,
-  offset: number,
-): string {
+function anchorKey(todayKey: string, period: PeriodKey, offset: number): string {
   if (offset === 0 || period === "custom") return todayKey;
   const [year, month, day] = todayKey.split("-").map(Number);
-  if (period === "week")
-    return dateKey(civilDate(year, month, day + offset * 7));
+  if (period === "week") return dateKey(civilDate(year, month, day + offset * 7));
   if (period === "year") return `${year + offset}-${pad(month)}-${pad(day)}`;
   const total = year * 12 + (month - 1) + offset;
   return `${Math.floor(total / 12)}-${pad((total % 12) + 1)}-01`;
@@ -161,8 +154,7 @@ function periodBounds(
     };
   }
 
-  const back =
-    (weekdayInTimeZone(civilDate(year, month, day), timeZone) + 6) % 7;
+  const back = (weekdayInTimeZone(civilDate(year, month, day), timeZone) + 6) % 7;
   const monday = civilDate(year, month, day - back);
   const sunday = civilDate(year, month, day - back + 6);
   return {
@@ -185,17 +177,15 @@ function formatRange(start: Date, end: Date, timeZone: string | null): string {
   const startKey = zonedDateKey(start, timeZone);
   const endKey = zonedDateKey(new Date(end.getTime() - 1), timeZone);
   const format = (key: string, opts: Intl.DateTimeFormatOptions) =>
-    civilDate(
-      ...(key.split("-").map(Number) as [number, number, number]),
-    ).toLocaleDateString("pt-BR", { timeZone: "UTC", ...opts });
-  return `${format(startKey, { day: "2-digit", month: "short" })} — ${format(
-    endKey,
-    {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    },
-  )}`;
+    civilDate(...(key.split("-").map(Number) as [number, number, number])).toLocaleDateString(
+      "pt-BR",
+      { timeZone: "UTC", ...opts },
+    );
+  return `${format(startKey, { day: "2-digit", month: "short" })} — ${format(endKey, {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  })}`;
 }
 
 function buildBuckets(
@@ -211,16 +201,8 @@ function buildBuckets(
   const buckets = new Map<string, Bucket>();
 
   if (byMonth) {
-    let cursor = civilDate(
-      Number(startKey.slice(0, 4)),
-      Number(startKey.slice(5, 7)),
-      1,
-    );
-    const last = civilDate(
-      Number(lastKey.slice(0, 4)),
-      Number(lastKey.slice(5, 7)),
-      1,
-    );
+    let cursor = civilDate(Number(startKey.slice(0, 4)), Number(startKey.slice(5, 7)), 1);
+    const last = civilDate(Number(lastKey.slice(0, 4)), Number(lastKey.slice(5, 7)), 1);
     while (cursor <= last) {
       const key = `${cursor.getUTCFullYear()}-${pad(cursor.getUTCMonth() + 1)}`;
       buckets.set(key, {
@@ -339,9 +321,7 @@ function RevenueChart({
             const isSelected = selected === bucket.key;
             const forecast = isForecast(bucket);
             const isZero = bucket.receita === 0;
-            const height = isZero
-              ? 3
-              : Math.max((bucket.receita / max) * 100, 8);
+            const height = isZero ? 3 : Math.max((bucket.receita / max) * 100, 8);
             const isPeak = !isZero && bucket.receita === max;
             return (
               <button
@@ -399,30 +379,22 @@ function RevenueChart({
                     : "text-center"
               } ${selected === bucket.key ? "text-accent" : "text-muted-foreground"}`}
             >
-              {index % step === 0 || index === buckets.length - 1
-                ? bucket.label
-                : ""}
+              {index % step === 0 || index === buckets.length - 1 ? bucket.label : ""}
             </span>
           ))}
         </div>
       </div>
       <div className="mt-5 grid grid-cols-1 gap-2.5 border-t border-border/60 pt-4 min-[420px]:grid-cols-3 min-[420px]:gap-3 sm:gap-4">
         <div className="min-w-0">
-          <p className="truncate text-[11px] font-medium text-muted-foreground">
-            Média por {unit}
-          </p>
+          <p className="truncate text-[11px] font-medium text-muted-foreground">Média por {unit}</p>
           <p className="mt-1 truncate text-sm font-bold tabular-nums text-foreground">
             {formatBRL(average)}
           </p>
         </div>
         <div className="min-w-0">
-          <p className="truncate text-[11px] font-medium text-muted-foreground">
-            Melhor {unit}
-          </p>
+          <p className="truncate text-[11px] font-medium text-muted-foreground">Melhor {unit}</p>
           <p className="mt-1 truncate text-sm font-bold tabular-nums text-foreground">
-            {best
-              ? `${best.label} · ${formatBRL(Math.round(best.receita))}`
-              : "—"}
+            {best ? `${best.label} · ${formatBRL(Math.round(best.receita))}` : "—"}
           </p>
         </div>
         <div className="min-w-0">
@@ -430,18 +402,14 @@ function RevenueChart({
             Menor {unit} com receita
           </p>
           <p className="mt-1 truncate text-sm font-bold tabular-nums text-foreground">
-            {worst
-              ? `${worst.label} · ${formatBRL(Math.round(worst.receita))}`
-              : "—"}
+            {worst ? `${worst.label} · ${formatBRL(Math.round(worst.receita))}` : "—"}
           </p>
         </div>
       </div>
       {active && (
         <p className="mt-3 text-xs text-muted-foreground">
           {active.label} selecionado:{" "}
-          <span className="font-bold text-accent">
-            {formatBRL(Math.round(active.receita))}
-          </span>
+          <span className="font-bold text-accent">{formatBRL(Math.round(active.receita))}</span>
           {isForecast(active) ? " (previsto)" : ""}
         </p>
       )}
@@ -553,12 +521,7 @@ function Page() {
     isError,
     refetch,
   } = useQuery({
-    queryKey: [
-      "faturamento",
-      pro?.id,
-      bounds.start.toISOString(),
-      bounds.end.toISOString(),
-    ],
+    queryKey: ["faturamento", pro?.id, bounds.start.toISOString(), bounds.end.toISOString()],
     // No período personalizado, só busca com o intervalo fechado: tocar na
     // 1ª data não dispara uma consulta pesada de 1 dia antes da 2ª.
     enabled: !!pro?.id && (period !== "custom" || (!!from && !!to)),
@@ -612,7 +575,7 @@ function Page() {
         // RPC definer: commission_percent não é mais legível direto da
         // tabela (grant por coluna). Antes da migração, cai no select.
         (async () => {
-          const rpc = await supabase.rpc("get_my_employees", {
+          const rpc = await preparedRpc<EmployeeRow[]>("get_my_employees", {
             p_professional_id: proId,
           });
           if (!rpc.error) return rpc;
@@ -640,9 +603,7 @@ function Page() {
           MAX_PAGES,
         );
         const pages = await Promise.all(
-          Array.from({ length: pageCount }, (_, page) =>
-            fetchApptPage(page * PAGE),
-          ),
+          Array.from({ length: pageCount }, (_, page) => fetchApptPage(page * PAGE)),
         );
         appts = pages.flat();
       }
@@ -652,8 +613,7 @@ function Page() {
       if (withCommission.error) {
         const code = withCommission.error.code ?? "";
         const missingColumn =
-          code === "42703" ||
-          /commission_percent/i.test(withCommission.error.message);
+          code === "42703" || /commission_percent/i.test(withCommission.error.message);
         if (!missingColumn) throw withCommission.error;
         commissionReady = false;
         const fallback = await supabase
@@ -678,10 +638,7 @@ function Page() {
 
   // Visão fixa (hoje / 7 dias / mês / histórico) + medalhas de faturamento.
   // Compartilhada com o painel via mesma queryKey (cache unificado).
-  const { data: overview, isError: overviewError } = useFaturamentoOverview(
-    pro?.id,
-    timeZone,
-  );
+  const { data: overview, isError: overviewError } = useFaturamentoOverview(pro?.id, timeZone);
 
   const saveCommission = useMutation({
     mutationFn: async ({ id, percent }: { id: string; percent: number }) => {
@@ -698,9 +655,7 @@ function Page() {
       void queryClient.invalidateQueries({ queryKey: ["faturamento"] });
     },
     onError: (error) => {
-      toast.error(
-        `Não foi possível salvar a comissão da equipe. ${error.message}`,
-      );
+      toast.error(`Não foi possível salvar a comissão da equipe. ${error.message}`);
     },
   });
 
@@ -711,20 +666,10 @@ function Page() {
     // Atendimentos incluídos em plano (billing_source='subscription') têm
     // service_snapshot_price_cents=0 e NÃO somam receita avulsa nem comissão;
     // a receita recorrente vem de payment_transactions (Stripe) separadamente.
-    const singleOnly = active.filter(
-      (a) => (a.billing_source ?? "single") !== "subscription",
-    );
-    const gross = singleOnly.reduce(
-      (sum, a) => sum + a.service_snapshot_price_cents,
-      0,
-    );
-    const coveredByPlans = active.reduce(
-      (sum, a) => sum + (a.covered_amount_cents ?? 0),
-      0,
-    );
-    const subscriptionVisits = active.filter(
-      (a) => a.billing_source === "subscription",
-    ).length;
+    const singleOnly = active.filter((a) => (a.billing_source ?? "single") !== "subscription");
+    const gross = singleOnly.reduce((sum, a) => sum + a.service_snapshot_price_cents, 0);
+    const coveredByPlans = active.reduce((sum, a) => sum + (a.covered_amount_cents ?? 0), 0);
+    const subscriptionVisits = active.filter((a) => a.billing_source === "subscription").length;
     const byEmployee = new Map<string, EmployeeTotal>();
     for (const employee of raw.employees) {
       byEmployee.set(employee.id, {
@@ -739,9 +684,7 @@ function Page() {
     let unassignedCount = 0;
     let unassignedRevenue = 0;
     for (const appt of active) {
-      const employee = appt.employee_id
-        ? byEmployee.get(appt.employee_id)
-        : null;
+      const employee = appt.employee_id ? byEmployee.get(appt.employee_id) : null;
       if (employee) {
         employee.atendimentos += 1;
         employee.receita += appt.service_snapshot_price_cents;
@@ -775,8 +718,7 @@ function Page() {
   }, [raw]);
 
   const buckets = useMemo(
-    () =>
-      raw ? buildBuckets(raw.appts, bounds.start, bounds.end, timeZone) : null,
+    () => (raw ? buildBuckets(raw.appts, bounds.start, bounds.end, timeZone) : null),
     [raw, bounds.start, bounds.end, timeZone],
   );
 
@@ -797,8 +739,7 @@ function Page() {
     );
   }
 
-  const commissionRate =
-    summary && summary.gross ? (summary.commissions / summary.gross) * 100 : 0;
+  const commissionRate = summary && summary.gross ? (summary.commissions / summary.gross) * 100 : 0;
   const periodLabel = formatRange(bounds.start, bounds.end, timeZone);
 
   return (
@@ -978,9 +919,7 @@ function Page() {
                   Entradas {formatBRL(summary.gross)}
                 </span>
                 <span className="max-w-full rounded-full bg-medal-foreground/15 px-2.5 py-1 text-[11px] font-semibold tabular-nums">
-                  <span className="hidden min-[420px]:inline">
-                    Comissão da equipe{" "}
-                  </span>
+                  <span className="hidden min-[420px]:inline">Comissão da equipe </span>
                   <span className="min-[420px]:hidden">Comissão </span>−
                   {formatBRL(summary.commissions)}
                 </span>
@@ -1037,16 +976,11 @@ function Page() {
                 Evolução do faturamento
               </h2>
               <p className="text-xs leading-snug text-muted-foreground">
-                Barras sólidas: realizado · hachuradas: previsto · toque numa
-                barra para destacar
+                Barras sólidas: realizado · hachuradas: previsto · toque numa barra para destacar
               </p>
             </div>
             <p className="shrink-0 text-sm font-bold tabular-nums text-foreground">
-              {formatBRL(
-                Math.round(
-                  buckets.buckets.reduce((sum, b) => sum + b.receita, 0),
-                ),
-              )}
+              {formatBRL(Math.round(buckets.buckets.reduce((sum, b) => sum + b.receita, 0)))}
             </p>
           </div>
           {buckets.buckets.every((b) => b.receita === 0) ? (
@@ -1057,11 +991,7 @@ function Page() {
               className="border-0 py-5 sm:py-8"
             />
           ) : (
-            <RevenueChart
-              buckets={buckets.buckets}
-              byMonth={buckets.byMonth}
-              todayKey={todayKey}
-            />
+            <RevenueChart buckets={buckets.buckets} byMonth={buckets.byMonth} todayKey={todayKey} />
           )}
         </section>
       )}
@@ -1087,8 +1017,7 @@ function Page() {
                 Demonstrativo da equipe
               </h2>
               <p className="text-xs leading-snug text-muted-foreground">
-                Toque no percentual para definir a comissão da equipe de cada
-                profissional
+                Toque no percentual para definir a comissão da equipe de cada profissional
               </p>
             </div>
           </div>
@@ -1112,10 +1041,7 @@ function Page() {
                 aria-label="Carregando demonstrativo da equipe"
               >
                 {Array.from({ length: 3 }).map((_, index) => (
-                  <div
-                    key={index}
-                    className="flex items-center gap-3 rounded-2xl px-2 py-2.5"
-                  >
+                  <div key={index} className="flex items-center gap-3 rounded-2xl px-2 py-2.5">
                     <div className="skeleton h-10 w-10 shrink-0 rounded-full" />
                     <div className="min-w-0 flex-1">
                       <div className="skeleton h-4 w-32" />
@@ -1136,14 +1062,9 @@ function Page() {
               <>
                 <ul className="divide-y divide-border/60">
                   {summary.employees.map((employee) => {
-                    const due = Math.round(
-                      (employee.receita * employee.commission) / 100,
-                    );
+                    const due = Math.round((employee.receita * employee.commission) / 100);
                     return (
-                      <li
-                        key={employee.id}
-                        className="min-w-0 py-3 first:pt-0 last:pb-0"
-                      >
+                      <li key={employee.id} className="min-w-0 py-3 first:pt-0 last:pb-0">
                         <div className="flex min-w-0 items-center gap-3">
                           <span
                             aria-hidden
@@ -1158,8 +1079,7 @@ function Page() {
                                 className="h-full w-full object-cover"
                               />
                             ) : (
-                              employee.name.trim().charAt(0).toUpperCase() ||
-                              "?"
+                              employee.name.trim().charAt(0).toUpperCase() || "?"
                             )}
                           </span>
                           <div className="min-w-0 flex-1">
@@ -1174,9 +1094,7 @@ function Page() {
                             </p>
                           </div>
                           <div className="shrink-0 text-right">
-                            <p className="text-[11px] font-medium text-muted-foreground">
-                              A pagar
-                            </p>
+                            <p className="text-[11px] font-medium text-muted-foreground">A pagar</p>
                             <p className="truncate text-sm font-bold tabular-nums text-foreground">
                               {formatBRL(due)}
                             </p>
@@ -1197,9 +1115,7 @@ function Page() {
                             pending={saveCommission.isPending}
                             onStart={() => {
                               setEditing(employee.id);
-                              setDraft(
-                                String(employee.commission).replace(".", ","),
-                              );
+                              setDraft(String(employee.commission).replace(".", ","));
                             }}
                             onDraft={setDraft}
                             onCommit={() => commitCommission(employee)}
@@ -1245,16 +1161,9 @@ function Page() {
             </div>
 
             {!summary ? (
-              <div
-                className="mt-5 space-y-4"
-                role="status"
-                aria-label="Carregando fechamento"
-              >
+              <div className="mt-5 space-y-4" role="status" aria-label="Carregando fechamento">
                 {Array.from({ length: 4 }).map((_, index) => (
-                  <div
-                    key={index}
-                    className="flex items-center justify-between gap-4"
-                  >
+                  <div key={index} className="flex items-center justify-between gap-4">
                     <div className="skeleton h-4 w-32" />
                     <div className="skeleton h-4 w-20" />
                   </div>
@@ -1263,25 +1172,15 @@ function Page() {
             ) : (
               <>
                 <dl className="mt-5 space-y-3.5">
-                  <LedgerRow
-                    label="Receita bruta"
-                    value={formatBRL(summary.gross)}
-                  />
+                  <LedgerRow label="Receita bruta" value={formatBRL(summary.gross)} />
                   <LedgerRow
                     label="Comissão da equipe"
                     value={`− ${formatBRL(summary.commissions)}`}
                     danger
                   />
-                  <LedgerRow
-                    label="Taxa do Agendaí"
-                    value={`− ${formatBRL(0)}`}
-                  />
+                  <LedgerRow label="Taxa do Agendaí" value={`− ${formatBRL(0)}`} />
                   <div className="border-t border-border/60 pt-3.5">
-                    <LedgerRow
-                      label="Resultado líquido"
-                      value={formatBRL(summary.net)}
-                      strong
-                    />
+                    <LedgerRow label="Resultado líquido" value={formatBRL(summary.net)} strong />
                   </div>
                 </dl>
                 <div className="mt-5">
@@ -1301,9 +1200,8 @@ function Page() {
                   </div>
                 </div>
                 <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
-                  As taxas da Stripe, quando há cobrança por assinatura ou
-                  sinal, são descontadas direto pela Stripe do estabelecimento e
-                  não entram neste fechamento avulso.
+                  As taxas da Stripe, quando há cobrança por assinatura ou sinal, são descontadas
+                  direto pela Stripe do estabelecimento e não entram neste fechamento avulso.
                 </p>
               </>
             )}
@@ -1316,12 +1214,9 @@ function Page() {
       <details className="group stat-card mb-3 min-w-0 rounded-3xl lg:mb-4">
         <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-3 p-4 sm:p-5 [&::-webkit-details-marker]:hidden">
           <div className="min-w-0">
-            <h2 className="text-base font-semibold tracking-tight text-foreground">
-              Histórico
-            </h2>
+            <h2 className="text-base font-semibold tracking-tight text-foreground">Histórico</h2>
             <p className="text-xs leading-snug text-muted-foreground">
-              Hoje, semana, mês, total e medalhas, independente do período
-              selecionado
+              Hoje, semana, mês, total e medalhas, independente do período selecionado
             </p>
           </div>
           <span className="flex shrink-0 items-center gap-2">
@@ -1390,10 +1285,7 @@ function Page() {
 
       {/* Receita por serviço saiu daqui: o ranking vive no Relatório
           ("Serviços mais vendidos"), sem repetir o mesmo dado em 3 telas. */}
-      <details
-        className="group stat-card min-w-0 rounded-3xl"
-        aria-label="Regras do cálculo"
-      >
+      <details className="group stat-card min-w-0 rounded-3xl" aria-label="Regras do cálculo">
         <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-3 p-4 sm:p-5 [&::-webkit-details-marker]:hidden">
           <span
             aria-hidden
@@ -1412,24 +1304,18 @@ function Page() {
         <div className="px-4 pb-4 sm:px-5 sm:pb-5">
           <div className="grid gap-4 text-sm leading-relaxed text-muted-foreground sm:grid-cols-2">
             <p>
-              <span className="font-semibold text-foreground">Entradas:</span>{" "}
-              soma dos agendamentos confirmados e concluídos no período, no fuso
-              do negócio. Atendimentos cobertos por plano não somam receita
-              avulsa.
+              <span className="font-semibold text-foreground">Entradas:</span> soma dos agendamentos
+              confirmados e concluídos no período, no fuso do negócio. Atendimentos cobertos por
+              plano não somam receita avulsa.
             </p>
             <p>
-              <span className="font-semibold text-foreground">
-                Comissão da equipe:
-              </span>{" "}
-              percentual definido para cada profissional, aplicado à receita dos
-              atendimentos atribuídos a ele.
+              <span className="font-semibold text-foreground">Comissão da equipe:</span> percentual
+              definido para cada profissional, aplicado à receita dos atendimentos atribuídos a ele.
             </p>
             <p>
-              <span className="font-semibold text-foreground">
-                Cancelamentos
-              </span>{" "}
-              não entram em nenhum cálculo. Alterar o percentual da equipe exige
-              papel de admin ou editor; a gravação é protegida por RLS.
+              <span className="font-semibold text-foreground">Cancelamentos</span> não entram em
+              nenhum cálculo. Alterar o percentual da equipe exige papel de admin ou editor; a
+              gravação é protegida por RLS.
             </p>
           </div>
         </div>

@@ -1,11 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 /**
@@ -82,16 +75,12 @@ export function HelpTip({
     const desiredLeft = align === "end" ? rect.right - width : rect.left;
     const left = Math.min(
       Math.max(desiredLeft, offsetLeft + VIEWPORT_MARGIN),
-      Math.max(
-        offsetLeft + VIEWPORT_MARGIN,
-        offsetLeft + vw - width - VIEWPORT_MARGIN,
-      ),
+      Math.max(offsetLeft + VIEWPORT_MARGIN, offsetLeft + vw - width - VIEWPORT_MARGIN),
     );
     // Altura natural do conteúdo (sem o limite anterior).
     panel.style.maxHeight = "none";
     const naturalHeight = panel.offsetHeight;
-    const spaceBelow =
-      offsetTop + vh - bottomSafe - rect.bottom - PANEL_GAP;
+    const spaceBelow = offsetTop + vh - bottomSafe - rect.bottom - PANEL_GAP;
     const spaceAbove = rect.top - PANEL_GAP - offsetTop - VIEWPORT_MARGIN;
     let top: number;
     let maxHeight: number;
@@ -132,10 +121,7 @@ export function HelpTip({
     if (!open) return;
     const onPointerDown = (e: PointerEvent) => {
       const target = e.target as Node;
-      if (
-        !wrapRef.current?.contains(target) &&
-        !panelRef.current?.contains(target)
-      ) {
+      if (!wrapRef.current?.contains(target) && !panelRef.current?.contains(target)) {
         close();
       }
     };
@@ -154,10 +140,7 @@ export function HelpTip({
   }, [open, close]);
 
   return (
-    <span
-      ref={wrapRef}
-      className="pointer-events-none relative inline-flex shrink-0 align-middle"
-    >
+    <span ref={wrapRef} className="pointer-events-none relative inline-flex shrink-0 align-middle">
       <span
         ref={buttonRef}
         role="button"
@@ -226,15 +209,11 @@ export function HelpTip({
               {label}
             </span>
             <span className="mt-1.5 block break-words text-[13px] leading-relaxed text-muted-foreground">
-              <strong className="font-semibold text-foreground">
-                Para que serve:{" "}
-              </strong>
+              <strong className="font-semibold text-foreground">Para que serve: </strong>
               {purpose}
             </span>
             <span className="mt-1 block break-words text-[13px] leading-relaxed text-muted-foreground">
-              <strong className="font-semibold text-foreground">
-                Como preencher:{" "}
-              </strong>
+              <strong className="font-semibold text-foreground">Como preencher: </strong>
               {how}
             </span>
           </span>,

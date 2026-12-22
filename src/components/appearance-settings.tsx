@@ -23,22 +23,9 @@ function notifyChange() {
 }
 
 /** Campos que uma cor predefinida altera na página de agendamento. */
-const PRESET_KEYS = [
-  "primary",
-  "accent",
-  "button",
-  "icon",
-  "link",
-  "badge",
-] as const;
+const PRESET_KEYS = ["primary", "accent", "button", "icon", "link", "badge"] as const;
 
-function AppearancePreview({
-  colors,
-  mode,
-}: {
-  colors: Appearance;
-  mode: "light" | "dark";
-}) {
+function AppearancePreview({ colors, mode }: { colors: Appearance; mode: "light" | "dark" }) {
   // Mantém a composição original, só corrigindo a base dos temas: branco no
   // claro e preto puro no escuro, sem fundo azulado herdado de presets antigos.
   const previewColors: Appearance =
@@ -71,9 +58,7 @@ function AppearancePreview({
           purpose="mostra como sua página pública fica para o cliente com a cor escolhida."
           how="troque a cor ou o tema e confira botões, preços e seleções aqui antes de divulgar o link."
         />
-        <span className="text-xs text-muted-foreground">
-          como fica na página de agendamento
-        </span>
+        <span className="text-xs text-muted-foreground">como fica na página de agendamento</span>
       </div>
 
       <div className="mx-auto w-full max-w-xs lg:mx-0">
@@ -89,8 +74,7 @@ function AppearancePreview({
             <div
               className="px-4 pt-4 pb-2 rounded-t-3xl"
               style={{
-                backgroundColor:
-                  "color-mix(in oklab, var(--header-color) 55%, transparent)",
+                backgroundColor: "color-mix(in oklab, var(--header-color) 55%, transparent)",
               }}
             >
               <div className="flex items-center gap-3">
@@ -110,9 +94,7 @@ function AppearancePreview({
             <div className="space-y-3 p-4">
               {/* Hero sólido na cor da marca, igual ao topo da página pública */}
               <div className="rounded-2xl bg-primary p-3 text-primary-foreground">
-                <p className="text-sm font-bold leading-tight">
-                  Agende seu horário
-                </p>
+                <p className="text-sm font-bold leading-tight">Agende seu horário</p>
                 <span className="mt-2 inline-flex rounded-full bg-primary-foreground px-3 py-1.5 text-xs font-bold text-primary">
                   Agendar agora
                 </span>
@@ -124,9 +106,7 @@ function AppearancePreview({
               <div className="ui-notice">
                 <CheckCircle2 className="h-5 w-5 shrink-0 ui-accent-text mt-0.5" />
                 <div className="min-w-0">
-                  <p className="font-semibold text-foreground text-sm">
-                    Confirmação automática
-                  </p>
+                  <p className="font-semibold text-foreground text-sm">Confirmação automática</p>
                   <p className="text-sm text-muted-foreground leading-relaxed mt-0.5">
                     Aviso do estabelecimento
                   </p>
@@ -176,11 +156,7 @@ function AppearancePreview({
               </div>
 
               {/* Campo de preenchimento */}
-              <input
-                className="ui-field-input"
-                placeholder="Seu nome e WhatsApp..."
-                readOnly
-              />
+              <input className="ui-field-input" placeholder="Seu nome e WhatsApp..." readOnly />
 
               {/* Link */}
               <span className="ui-link inline-flex items-center gap-1 text-xs">
@@ -199,8 +175,7 @@ function AppearancePreview({
         </div>
 
         <p className="mt-4 text-center text-xs text-muted-foreground px-2">
-          A cor da marca aparece em botões, preços, ícones, links e seleções da
-          página pública.
+          A cor da marca aparece em botões, preços, ícones, links e seleções da página pública.
         </p>
       </div>
     </div>
@@ -224,9 +199,7 @@ export function AppearanceSettings({
   // Monta os dois temas (claro/escuro). As cores salvas no banco têm prioridade
   // sobre o localStorage, garantindo que o painel mostre o que o público vê.
   useEffect(() => {
-    const current = document.documentElement.classList.contains("dark")
-      ? "dark"
-      : "light";
+    const current = document.documentElement.classList.contains("dark") ? "dark" : "light";
     setMode(current);
     const l = loadAppearance("light", initialTheme?.light);
     const d = loadAppearance("dark", initialTheme?.dark);
@@ -298,10 +271,7 @@ export function AppearanceSettings({
   }
 
   const activePreset = COLOR_PRESETS.find((p) =>
-    PRESET_KEYS.every(
-      (k) =>
-        colors[k] === (mode === "dark" ? (p.darkColor ?? p.color) : p.color),
-    ),
+    PRESET_KEYS.every((k) => colors[k] === (mode === "dark" ? (p.darkColor ?? p.color) : p.color)),
   );
 
   return (
@@ -330,9 +300,8 @@ export function AppearanceSettings({
       />
 
       <p className="text-sm text-muted-foreground -mt-2 mb-5">
-        Escolha a cor da sua marca. Ela é aplicada na hora na sua página pública
-        de agendamento, nos temas claro e escuro. O painel continua Preto &
-        Branco.
+        Escolha a cor da sua marca. Ela é aplicada na hora na sua página pública de agendamento, nos
+        temas claro e escuro. O painel continua Preto & Branco.
       </p>
 
       <p className="mb-1.5">
@@ -394,25 +363,20 @@ export function AppearanceSettings({
                     }}
                   >
                     {selected && (
-                      <Check
-                        className="h-4 w-4"
-                        style={{ color: foregroundFor(p.color) }}
-                      />
+                      <Check className="h-4 w-4" style={{ color: foregroundFor(p.color) }} />
                     )}
                   </span>
                   <span className="min-w-0 flex-1 break-words text-left text-sm font-medium leading-snug">
                     {p.name}
                   </span>
-                  {selected && (
-                    <Check className="ml-auto h-4 w-4 ui-accent-text" />
-                  )}
+                  {selected && <Check className="ml-auto h-4 w-4 ui-accent-text" />}
                 </button>
               );
             })}
           </div>
           <p className="text-xs text-muted-foreground mt-4">
-            A cor escolhida é salva no servidor e vale para todos os visitantes
-            da sua página de agendamento.
+            A cor escolhida é salva no servidor e vale para todos os visitantes da sua página de
+            agendamento.
           </p>
         </div>
       </div>

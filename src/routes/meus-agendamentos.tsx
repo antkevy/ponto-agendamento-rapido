@@ -435,7 +435,9 @@ function AppointmentList({
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-semibold truncate text-base">{r.professional_business_name}</p>
-                <p className="text-sm text-muted-foreground truncate">{displayServiceName(r.service_name)}</p>
+                <p className="text-sm text-muted-foreground truncate">
+                  {displayServiceName(r.service_name)}
+                </p>
                 <div className="flex flex-wrap items-center gap-2 mt-1 text-sm">
                   <span className="inline-flex items-center gap-1">
                     <CalendarClock className="h-3 w-3" />{" "}
@@ -500,7 +502,9 @@ function AppointmentList({
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div className="min-w-0">
                       <p className="font-semibold truncate">{r.professional_business_name}</p>
-                      <p className="text-sm text-muted-foreground truncate">{displayServiceName(r.service_name)}</p>
+                      <p className="text-sm text-muted-foreground truncate">
+                        {displayServiceName(r.service_name)}
+                      </p>
                       <div className="flex flex-wrap items-center gap-2 mt-1 text-sm">
                         <span className="inline-flex items-center gap-1">
                           <CalendarClock className="h-3 w-3" />{" "}
@@ -718,7 +722,9 @@ function RescheduleModal({
       <div className="flex items-start justify-between gap-3 p-5 pb-3">
         <div className="min-w-0">
           <h3 className="text-lg font-bold tracking-tight">Reagendar</h3>
-          <p className="text-sm text-muted-foreground truncate mt-0.5">{displayServiceName(row.service_name)}</p>
+          <p className="text-sm text-muted-foreground truncate mt-0.5">
+            {displayServiceName(row.service_name)}
+          </p>
           <p className="text-xs text-muted-foreground truncate mt-0.5">
             Horário atual:{" "}
             {new Date(row.starts_at).toLocaleString("pt-BR", {

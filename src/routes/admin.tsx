@@ -448,10 +448,8 @@ function EstablishmentRow({
 
 function DetailView({ detail }: { detail: AdminDetail }) {
   const e = detail.establishment;
-  const requirements = detail.stripe?.requirements ?? {};
-  const pending = Array.isArray(requirements.currently_due)
-    ? (requirements.currently_due as string[])
-    : [];
+  const requirements = detail.stripe?.requirements;
+  const pending = Array.isArray(requirements?.currently_due) ? requirements.currently_due : [];
   return (
     <div className="space-y-4">
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">

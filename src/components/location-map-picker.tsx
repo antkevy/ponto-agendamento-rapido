@@ -1,14 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  Check,
-  ExternalLink,
-  Loader2,
-  MapPin,
-  Minus,
-  Plus,
-  Search,
-  Trash2,
-} from "lucide-react";
+import { Check, ExternalLink, Loader2, MapPin, Minus, Plus, Search, Trash2 } from "lucide-react";
 
 export type LatLng = { lat: number; lng: number };
 
@@ -20,9 +11,7 @@ const DEFAULT_CENTER: LatLng = { lat: -14.235, lng: -51.9253 };
 
 function project(p: LatLng, zoom: number) {
   const scale = TILE * 2 ** zoom;
-  const sin = Math.sin(
-    (Math.max(-85.0511, Math.min(85.0511, p.lat)) * Math.PI) / 180,
-  );
+  const sin = Math.sin((Math.max(-85.0511, Math.min(85.0511, p.lat)) * Math.PI) / 180);
   return {
     x: ((p.lng + 180) / 360) * scale,
     y: (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * scale,
@@ -158,10 +147,7 @@ function extractState(value: string): { text: string; state: string } {
   return { text: value, state: "" };
 }
 
-function parseAddress(
-  address: string,
-  profileCity?: string | null,
-): ParsedAddress {
+function parseAddress(address: string, profileCity?: string | null): ParsedAddress {
   const raw = address.trim().replace(/\s+/g, " ");
   const postcodeMatch = raw.match(/\b\d{5}-?\d{3}\b/);
   const postcode = postcodeMatch ? postcodeMatch[0].replace("-", "") : "";
@@ -246,10 +232,7 @@ function parseAddress(
 function buildSearchAttempts(parsed: ParsedAddress): SearchAttempt[] {
   const attempts: SearchAttempt[] = [];
   const seen = new Set<string>();
-  const add = (
-    precision: SearchAttempt["precision"],
-    params: Record<string, string>,
-  ) => {
+  const add = (precision: SearchAttempt["precision"], params: Record<string, string>) => {
     const cleaned = Object.fromEntries(
       Object.entries(params).filter(([, value]) => value.trim() !== ""),
     );
@@ -260,8 +243,7 @@ function buildSearchAttempts(parsed: ParsedAddress): SearchAttempt[] {
     }
   };
   const locality = [parsed.city, parsed.state].filter(Boolean).join(", ");
-  const withBrazil = (parts: string[]) =>
-    [...parts.filter(Boolean), "Brasil"].join(", ");
+  const withBrazil = (parts: string[]) => [...parts.filter(Boolean), "Brasil"].join(", ");
 
   if (parsed.city) {
     add("house", {
@@ -275,9 +257,7 @@ function buildSearchAttempts(parsed: ParsedAddress): SearchAttempt[] {
   add("house", {
     q: withBrazil([
       parsed.raw,
-      normalizeText(parsed.raw).includes(normalizeText(parsed.city))
-        ? ""
-        : parsed.city,
+      normalizeText(parsed.raw).includes(normalizeText(parsed.city)) ? "" : parsed.city,
       parsed.state,
     ]),
   });
@@ -296,9 +276,7 @@ function buildSearchAttempts(parsed: ParsedAddress): SearchAttempt[] {
   /* Endereço sem "Rua" na frente ("Antônio Gerônimo da Silva, 78"):
      a consulta estruturada pode não casar; tenta com o prefixo. */
   if (
-    !/^(rua|r\.|avenida|av\.|travessa|alameda|estrada|rodovia|praça|praca)\b/i.test(
-      parsed.street,
-    )
+    !/^(rua|r\.|avenida|av\.|travessa|alameda|estrada|rodovia|praça|praca)\b/i.test(parsed.street)
   ) {
     add("street", {
       q: withBrazil([`Rua ${parsed.street}`, parsed.neighborhood, locality]),
@@ -371,12 +349,10 @@ function scoreCandidate(
     return null;
   }
   const addr = result.address ?? {};
-  if (addr.country_code && addr.country_code.toLowerCase() !== "br")
-    return null;
+  if (addr.country_code && addr.country_code.toLowerCase() !== "br") return null;
 
   const road = addr.road ?? addr.pedestrian ?? addr.footway ?? addr.path;
-  const resultCity =
-    addr.city ?? addr.town ?? addr.village ?? addr.municipality ?? addr.county;
+  const resultCity = addr.city ?? addr.town ?? addr.village ?? addr.municipality ?? addr.county;
   const resultNeighborhood =
     addr.suburb ?? addr.neighbourhood ?? addr.quarter ?? addr.city_district;
   const houseExact = Boolean(
@@ -384,15 +360,10 @@ function scoreCandidate(
     addr.house_number &&
     normalizeText(parsed.houseNumber) === normalizeText(addr.house_number),
   );
-  const roadExact = Boolean(
-    road && streetCore(parsed.street) === streetCore(road),
-  );
+  const roadExact = Boolean(road && streetCore(parsed.street) === streetCore(road));
   const roadOverlap = tokenOverlap(parsed.street, road);
   const cityMatch = textMatches(parsed.city, resultCity);
-  const neighborhoodMatch = textMatches(
-    parsed.neighborhood,
-    resultNeighborhood,
-  );
+  const neighborhoodMatch = textMatches(parsed.neighborhood, resultNeighborhood);
   const stateMatch = Boolean(
     parsed.state &&
     (textMatches(UF_NAMES[parsed.state], addr.state) ||
@@ -410,8 +381,7 @@ function scoreCandidate(
   let score = Math.min(10, (result.importance ?? 0) * 20);
   if (result.class === "building" || result.type === "house") score += 35;
   else if (result.class === "highway") score += 25;
-  else if (result.type === "neighbourhood" || result.type === "suburb")
-    score += 8;
+  else if (result.type === "neighbourhood" || result.type === "suburb") score += 8;
   else if (["city", "town", "village"].includes(result.type ?? "")) score -= 15;
 
   if (houseExact) score += 45;
@@ -424,10 +394,7 @@ function scoreCandidate(
   if (parsed.city) score += cityMatch ? 30 : -45;
   if (parsed.state) score += stateMatch ? 15 : -45;
   if (parsed.postcode && addr.postcode) {
-    score +=
-      normalizeText(parsed.postcode) === normalizeText(addr.postcode)
-        ? 20
-        : -10;
+    score += normalizeText(parsed.postcode) === normalizeText(addr.postcode) ? 20 : -10;
   }
   score +=
     precision === "house"
@@ -438,9 +405,7 @@ function scoreCandidate(
           ? -40
           : 0;
 
-  const isCityResult = ["city", "town", "village", "municipality"].includes(
-    result.type ?? "",
-  );
+  const isCityResult = ["city", "town", "village", "municipality"].includes(result.type ?? "");
   const centerOnly = Boolean(
     precision === "city" ||
     (isCityResult && !road) ||
@@ -452,9 +417,7 @@ function scoreCandidate(
     !centerOnly &&
     houseExact &&
     (roadExact || roadOverlap >= 0.6) &&
-    (cityMatch ||
-      neighborhoodMatch ||
-      (!parsed.city && !parsed.neighborhood)) &&
+    (cityMatch || neighborhoodMatch || (!parsed.city && !parsed.neighborhood)) &&
     score >= 95,
   );
   const precisionLabel = houseExact
@@ -513,9 +476,7 @@ export function LocationMapPicker({
   useEffect(() => {
     const el = boxRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() =>
-      setSize({ w: el.clientWidth, h: el.clientHeight }),
-    );
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -649,13 +610,10 @@ export function LocationMapPicker({
         const timeout = setTimeout(() => controller.abort(), 8000);
         let data: NominatimResult[] = [];
         try {
-          const res = await fetch(
-            `https://nominatim.openstreetmap.org/search?${params}`,
-            {
-              headers: { Accept: "application/json" },
-              signal: controller.signal,
-            },
-          );
+          const res = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, {
+            headers: { Accept: "application/json" },
+            signal: controller.signal,
+          });
           if (res.status === 429) {
             rateLimited = true;
             break;
@@ -677,9 +635,7 @@ export function LocationMapPicker({
           }
         }
 
-        const ranked = [...foundByKey.values()].sort(
-          (a, b) => b.score - a.score,
-        );
+        const ranked = [...foundByKey.values()].sort((a, b) => b.score - a.score);
         const top = ranked[0];
         const margin = top ? top.score - (ranked[1]?.score ?? 0) : 0;
         if (top?.confident && (ranked.length === 1 || margin >= 20)) {
@@ -691,12 +647,7 @@ export function LocationMapPicker({
         }
         /* Rua forte na cidade certa já basta para mostrar/centralizar:
            não precisa gastar as demais variações (1s cada). */
-        if (
-          top &&
-          !top.centerOnly &&
-          top.score >= 110 &&
-          (ranked.length === 1 || margin >= 20)
-        ) {
+        if (top && !top.centerOnly && top.score >= 110 && (ranked.length === 1 || margin >= 20)) {
           break;
         }
       }
@@ -710,9 +661,7 @@ export function LocationMapPicker({
           deduped.set(nearKey, candidate);
         }
       }
-      const ranked = [...deduped.values()]
-        .sort((a, b) => b.score - a.score)
-        .slice(0, 5);
+      const ranked = [...deduped.values()].sort((a, b) => b.score - a.score).slice(0, 5);
       if (ranked.length) {
         setCandidates(ranked);
         /* Centraliza no melhor resultado para a cidade/rua aparecer no
@@ -739,8 +688,7 @@ export function LocationMapPicker({
   }
 
   const centerPx = project(center, zoom);
-  const tiles: Array<{ key: string; src: string; left: number; top: number }> =
-    [];
+  const tiles: Array<{ key: string; src: string; left: number; top: number }> = [];
   if (size.w > 0) {
     const maxTile = 2 ** zoom;
     const x0 = Math.floor((centerPx.x - size.w / 2) / TILE);
@@ -773,16 +721,10 @@ export function LocationMapPicker({
       <div className="flex flex-wrap items-center gap-2">
         <span
           className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold ${
-            value
-              ? "bg-foreground text-background"
-              : "bg-muted text-muted-foreground"
+            value ? "bg-foreground text-background" : "bg-muted text-muted-foreground"
           }`}
         >
-          {value ? (
-            <Check className="h-3.5 w-3.5" />
-          ) : (
-            <MapPin className="h-3.5 w-3.5" />
-          )}
+          {value ? <Check className="h-3.5 w-3.5" /> : <MapPin className="h-3.5 w-3.5" />}
           {value ? "Local exato definido" : "Local exato não definido"}
         </span>
         <button
@@ -826,9 +768,7 @@ export function LocationMapPicker({
 
       {candidates.length > 0 && (
         <div className="space-y-2" aria-label="Resultados possíveis da busca">
-          <p className="text-sm font-medium">
-            Qual destes é o local do negócio?
-          </p>
+          <p className="text-sm font-medium">Qual destes é o local do negócio?</p>
           {candidates.map((candidate) => (
             <button
               key={candidate.key}
@@ -848,8 +788,7 @@ export function LocationMapPicker({
             </button>
           ))}
           <p className="text-xs text-muted-foreground">
-            Nenhum é o local certo? Não escolha nenhum: arraste o mapa e clique
-            no ponto exato.
+            Nenhum é o local certo? Não escolha nenhum: arraste o mapa e clique no ponto exato.
           </p>
         </div>
       )}
@@ -905,10 +844,7 @@ export function LocationMapPicker({
           </button>
         )}
 
-        <div
-          data-map-control
-          className="absolute right-3 top-3 z-10 flex flex-col gap-2"
-        >
+        <div data-map-control className="absolute right-3 top-3 z-10 flex flex-col gap-2">
           <button
             type="button"
             aria-label="Aproximar mapa"

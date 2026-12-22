@@ -439,15 +439,22 @@ BEGIN
     RAISE EXCEPTION '§14.2: booking anon entrou em estabelecimento pausado';
   EXCEPTION WHEN raise_exception THEN NULL;
   END;
-  -- Booking legítimo no estabelecimento ativo continua entrando.
-  INSERT INTO public.agendamentos
-    (professional_id, service_id, client_name, client_phone, starts_at, ends_at,
-     status, service_snapshot_name, service_snapshot_price_cents,
-     billing_source, covered_amount_cents)
-  VALUES
-    ('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001',
-     'Cliente Sec', '11977770000', now() + interval '20 days',
-     now() + interval '20 days 30 minutes', 'confirmed', 'Corte A', 5000, 'single', 0);
+  -- Desde 20261222010000 não há mais policy pública de insert: anon não
+  -- insere direto nem no estabelecimento ativo (RLS). O booking público
+  -- legítimo entra via POST /api/booking/create (service_role, abaixo),
+  -- que confere Turnstile + pausa no servidor.
+  BEGIN
+    INSERT INTO public.agendamentos
+      (professional_id, service_id, client_name, client_phone, starts_at, ends_at,
+       status, service_snapshot_name, service_snapshot_price_cents,
+       billing_source, covered_amount_cents)
+    VALUES
+      ('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001',
+       'Cliente Sec', '11977770000', now() + interval '20 days',
+       now() + interval '20 days 30 minutes', 'confirmed', 'Corte A', 5000, 'single', 0);
+    RAISE EXCEPTION '§14.2: insert anon direto entrou no estabelecimento ativo';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
   -- anon não consulta o boolean de assinatura de ninguém.
   BEGIN
     PERFORM public.saas_access_allowed('10000000-0000-0000-0000-000000000001');
@@ -458,6 +465,16 @@ END $$;
 RESET ROLE;
 SET ROLE service_role;
 SELECT set_config('request.jwt.claim.role', 'service_role', false);
+-- Caminho legítimo do booking público (POST /api/booking/create): insert
+-- service_role no estabelecimento ativo entra. (+19d: +20d é do §15.)
+INSERT INTO public.agendamentos
+  (professional_id, service_id, client_name, client_phone, starts_at, ends_at,
+   status, service_snapshot_name, service_snapshot_price_cents,
+   billing_source, covered_amount_cents)
+VALUES
+  ('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001',
+   'Cliente Sec', '11977770000', now() + interval '19 days',
+   now() + interval '19 days 30 minutes', 'confirmed', 'Corte A', 5000, 'single', 0);
 INSERT INTO public.agendamentos
   (professional_id, service_id, client_name, client_phone, starts_at, ends_at,
    status, service_snapshot_name, service_snapshot_price_cents,

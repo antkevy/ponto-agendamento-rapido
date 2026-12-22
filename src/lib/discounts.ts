@@ -146,8 +146,7 @@ export type CouponRejection =
   | "limite_cliente";
 
 export type CouponValidation =
-  | { ok: true }
-  | { ok: false; reason: CouponRejection; message: string };
+  { ok: true } | { ok: false; reason: CouponRejection; message: string };
 
 /**
  * Valida um cupom para uma compra de produtos. `totalUses`/`clientUses`
