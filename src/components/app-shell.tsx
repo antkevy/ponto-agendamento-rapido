@@ -1,4 +1,4 @@
-import { Link, useRouter } from "@tanstack/react-router";
+import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchIsPlatformAdmin } from "@/lib/platform-admin-api";
@@ -134,6 +134,13 @@ export function AppShell({
   // staleTime de 5 min) e defer para não competir com o primeiro paint:
   // nenhuma busca pesada nova por tela.
   const { data: pro, isLoading: proLoading } = useMyProfessional();
+  const { pathname } = useLocation();
+  // Admin da plataforma SEM negócio: só usa o Admin da plataforma, então
+  // o menu esconde as funções do negócio (pedido do Antony, 2026-12-21).
+  // Quem tem negócio (inclusive admin com negócio) vê tudo como antes.
+  // Enquanto carrega ou se a checagem falhar, comportamento atual.
+  const adminOnly = isPlatformAdmin === true && !proLoading && !pro;
+  const isBusinessRoute = pathname === "/app" || pathname.startsWith("/app/");
   const overviewQuery = useFaturamentoOverview(pro?.id, pro?.timezone ?? null, {
     defer: true,
   });
@@ -142,11 +149,17 @@ export function AppShell({
     if (!loading && !user) router.navigate({ to: "/entrar" });
   }, [loading, user, router]);
 
+  // Guarda central: admin sem negócio que abrir rota do negócio direto
+  // (/app/*) volta para o /admin, sem tela vazia nem onboarding.
+  useEffect(() => {
+    if (adminOnly && isBusinessRoute) router.navigate({ to: "/admin" });
+  }, [adminOnly, isBusinessRoute, router]);
+
   // Prefetch das abas do menu em idle: preload="intent" no mobile só
   // dispara no toque, tarde demais. Uma vez por sessão, fora do caminho
   // crítico, baixa os chunks das outras abas para a troca ser instantânea.
   useEffect(() => {
-    if (!user || prefetchedMenuRoutes) return;
+    if (!user || prefetchedMenuRoutes || adminOnly) return;
     prefetchedMenuRoutes = true;
     const idle =
       typeof window !== "undefined" && "requestIdleCallback" in window
@@ -157,7 +170,7 @@ export function AppShell({
         void router.preloadRoute({ to: l.to as never }).catch(() => undefined);
       }
     });
-  }, [user, router]);
+  }, [user, router, adminOnly]);
 
   // Esc fecha o drawer mobile.
   useEffect(() => {
@@ -177,7 +190,7 @@ export function AppShell({
   // Com a sessão em cache (use-auth), trocar de aba já chega aqui com
   // user preenchido e loading=false: sem skeleton. O skeleton só aparece
   // na primeira carga ou enquanto redireciona para /entrar sem sessão.
-  if (loading || !user) {
+  if (loading || !user || (adminOnly && isBusinessRoute)) {
     return (
       <div className="grid min-h-screen place-items-center bg-background">
         <div className="skeleton h-6 w-40" role="status" aria-label="Carregando" />
@@ -228,7 +241,7 @@ export function AppShell({
           superior direito da linha do título (abaixo), então aqui o
           header inteiro é lg:hidden e não há pill duplicada visível. */}
       <header className="sticky top-0 z-40 flex h-14 items-center gap-1.5 border-b border-border bg-background/95 px-3 backdrop-blur lg:hidden">
-        <BrandLogo to="/app" size="sm" className="shrink-0" />
+        <BrandLogo to={adminOnly ? "/admin" : "/app"} size="sm" className="shrink-0" />
         <div className="flex min-w-0 flex-1 items-center justify-center">
           {pro && !overviewQuery.isError ? (
             <RevenueMedalTopbarPill
@@ -273,25 +286,34 @@ export function AppShell({
           className={`fixed inset-x-0 bottom-0 top-14 z-30 flex w-64 max-w-[85vw] flex-col overflow-y-auto border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xl transition-transform duration-200 ease-out lg:sticky lg:inset-auto lg:top-0 lg:h-screen lg:w-60 lg:translate-x-0 lg:shadow-none ${open ? "translate-x-0" : "pointer-events-none -translate-x-full lg:pointer-events-auto"}`}
         >
           <div className="hidden h-20 items-center justify-between border-b border-sidebar-border px-6 lg:flex">
-            <BrandLogo to="/app" />
+            <BrandLogo to={adminOnly ? "/admin" : "/app"} />
             {themeButton}
           </div>
 
           <nav aria-label="Menu do painel" className="flex-1 px-3 py-4">
-            {navGroups.map((group) => (
-              <div key={group.label} className="mb-5 last:mb-0">
+            {adminOnly ? (
+              <div className="mb-5">
                 <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-sidebar-foreground/45">
-                  {group.label}
+                  Plataforma
                 </p>
-                <div className="space-y-0.5">{group.links.map(renderLink)}</div>
+                <div className="space-y-0.5">{renderLink(platformAdminLink)}</div>
               </div>
-            ))}
+            ) : (
+              navGroups.map((group) => (
+                <div key={group.label} className="mb-5 last:mb-0">
+                  <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-sidebar-foreground/45">
+                    {group.label}
+                  </p>
+                  <div className="space-y-0.5">{group.links.map(renderLink)}</div>
+                </div>
+              ))
+            )}
           </nav>
 
           {/* Rodapé da conta: configurações, tema (mobile) e sair */}
           <div className="border-t border-sidebar-border px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 lg:pb-3">
-            {isPlatformAdmin && renderLink(platformAdminLink)}
-            {renderLink(accountLink)}
+            {!adminOnly && isPlatformAdmin && renderLink(platformAdminLink)}
+            {!adminOnly && renderLink(accountLink)}
             <button
               type="button"
               onClick={handleSignOut}
@@ -358,9 +380,9 @@ export function AppShell({
         aria-label="Navegação principal"
         aria-hidden={open || undefined}
         inert={isMobile && open}
-        className={`fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 grid grid-cols-4 gap-1 rounded-full border border-border bg-card p-1.5 shadow-[var(--shadow-overlay)] transition-[transform,opacity] duration-200 ease-out lg:hidden ${open ? "pointer-events-none translate-y-[calc(100%+1rem)] opacity-0" : ""}`}
+        className={`fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 grid ${adminOnly ? "grid-cols-2" : "grid-cols-4"} gap-1 rounded-full border border-border bg-card p-1.5 shadow-[var(--shadow-overlay)] transition-[transform,opacity] duration-200 ease-out lg:hidden ${open ? "pointer-events-none translate-y-[calc(100%+1rem)] opacity-0" : ""}`}
       >
-        {mobileLinks.map((l) => (
+        {(adminOnly ? [{ ...platformAdminLink, label: "Admin" }] : mobileLinks).map((l) => (
           <Link
             key={l.to}
             to={l.to as string}
@@ -373,6 +395,16 @@ export function AppShell({
             <span className="max-w-full truncate">{l.label}</span>
           </Link>
         ))}
+        {adminOnly && (
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[11px] font-medium text-muted-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          >
+            <LogOut className="h-5 w-5 shrink-0" strokeWidth={2} />
+            <span className="max-w-full truncate">Sair</span>
+          </button>
+        )}
       </nav>
     </div>
   );
