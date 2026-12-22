@@ -31,6 +31,17 @@ import {
   type ProductSaleConfig,
 } from "./product-orders";
 import {
+  computeDiscounts,
+  couponValueLabel,
+  isValidCouponCode,
+  MIN_ORDER_TOTAL_CENTS,
+  normalizeCouponCode,
+  parseCoupon,
+  validateCoupon,
+  type Coupon,
+  type PaymentChoice,
+} from "./discounts.ts";
+import {
   assertCaptcha,
   assertSaasPublicPageActive,
   assertScheduleAvailable,
@@ -1911,22 +1922,28 @@ type ProductSaleConfigRow = {
   delivery_area_text?: string | null;
 };
 
-async function readProductSaleConfig(professionalId: string): Promise<ProductSaleConfig> {
-  try {
-    const row = await restOne<ProductSaleConfigRow>("profissionais", {
-      select:
-        "product_sales_enabled,delivery_enabled,delivery_fee_cents,delivery_free_above_cents,delivery_eta_text,delivery_area_text",
-      id: `eq.${professionalId}`,
-    });
-    return parseProductSaleConfig(row as Record<string, unknown> | null);
-  } catch {
-    // Migração de pedidos ainda não aplicada: venda desligada.
-    return { ...PRODUCT_SALE_DISABLED };
-  }
-}
-
 const PRODUCT_SALE_COLUMNS =
   "product_sales_enabled,delivery_enabled,delivery_fee_cents,delivery_free_above_cents,delivery_eta_text,delivery_area_text";
+const DISCOUNT_COLUMNS =
+  "pix_discount_enabled,pix_discount_percent,qty_discount_enabled,qty_discount_min_quantity,qty_discount_type,qty_discount_value";
+
+async function readProductSaleConfig(professionalId: string): Promise<ProductSaleConfig> {
+  // Com as colunas de desconto; sem a migração de descontos, cai para as
+  // colunas base (venda segue, só sem desconto).
+  for (const columns of [`${PRODUCT_SALE_COLUMNS},${DISCOUNT_COLUMNS}`, PRODUCT_SALE_COLUMNS]) {
+    try {
+      const row = await restOne<ProductSaleConfigRow>("profissionais", {
+        select: columns,
+        id: `eq.${professionalId}`,
+      });
+      return parseProductSaleConfig(row as Record<string, unknown> | null);
+    } catch {
+      // tenta o próximo conjunto de colunas
+    }
+  }
+  // Migração de pedidos ainda não aplicada: venda desligada.
+  return { ...PRODUCT_SALE_DISABLED };
+}
 const DEPOSIT_COLUMNS = "deposit_enabled,deposit_type,deposit_value,deposit_cancel_hours";
 
 async function readConfigRow(
@@ -1966,15 +1983,252 @@ export async function handlePublicStoreConfig(request: Request): Promise<Respons
     slug: `eq.${slug}`,
   });
   if (!pro) throw new StripeBillingError(404, "Estabelecimento não encontrado.");
-  const [productSale, deposit] = await Promise.all([
-    readConfigRow(pro.id, PRODUCT_SALE_COLUMNS),
+  const [productSaleWithDiscounts, deposit] = await Promise.all([
+    readConfigRow(pro.id, `${PRODUCT_SALE_COLUMNS},${DISCOUNT_COLUMNS}`),
     readConfigRow(pro.id, DEPOSIT_COLUMNS),
   ]);
+  // Sem a migração de descontos a leitura combinada falha inteira:
+  // relê só as colunas base para a venda não cair no "desligado".
+  const productSale =
+    productSaleWithDiscounts ?? (await readConfigRow(pro.id, PRODUCT_SALE_COLUMNS));
   return jsonResponse({ product_sale: productSale, deposit });
 }
 
 function cleanText(value: unknown, max: number): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+
+// ---------------------------------------------------------------------------
+// Cupons (validação no servidor; uso registrado só após pagamento)
+// ---------------------------------------------------------------------------
+
+function isMissingSchemaMessage(message: string): boolean {
+  return /42P01|42703|PGRST202|PGRST204|PGRST205|does not exist|could not find/i.test(message);
+}
+
+/** Contagem exata via PostgREST (Content-Range), sem baixar as linhas. */
+async function countRows(table: string, params: Record<string, string>): Promise<number> {
+  const key = requireEnv("SUPABASE_SERVICE_ROLE_KEY");
+  const url = new URL(`${baseUrl()}/rest/v1/${table}`);
+  for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
+  url.searchParams.set("select", "id");
+  const headers: Record<string, string> = {
+    apikey: key,
+    prefer: "count=exact",
+    range: "0-0",
+  };
+  if (!key.startsWith("sb_secret_") && !key.startsWith("sb_publishable_")) {
+    headers.authorization = `Bearer ${key}`;
+  }
+  const response = await fetch(url, { method: "GET", headers });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(`Supabase REST ${table} falhou (${response.status}): ${detail.slice(0, 300)}`);
+  }
+  const range = response.headers.get("content-range") ?? "";
+  const total = Number(range.split("/")[1]);
+  return Number.isFinite(total) ? total : 0;
+}
+
+const COUPON_RESERVATION_WINDOW_MS = 35 * 60 * 1000;
+
+/**
+ * Usos que contam para os limites: pagos (cupom_usos) + reservas de
+ * pedidos pending recentes com o mesmo cupom (checkout aberto). A
+ * reserva evita duas compras simultâneas furarem o limite; o registro
+ * definitivo, atômico, só nasce na confirmação (register_coupon_use).
+ */
+async function couponUseCounts(
+  coupon: Coupon,
+  clientPhone: string,
+  clientEmail: string,
+): Promise<{ totalUses: number; clientUses: number }> {
+  const paidTotal = await countRows("cupom_usos", { coupon_id: `eq.${coupon.id}` });
+  let paidClient = 0;
+  if (clientPhone || clientEmail) {
+    const orParts = [
+      clientPhone ? `client_phone.eq.${clientPhone}` : "",
+      clientEmail ? `client_email.eq.${clientEmail}` : "",
+    ].filter(Boolean);
+    paidClient = await countRows("cupom_usos", {
+      coupon_id: `eq.${coupon.id}`,
+      or: `(${orParts.join(",")})`,
+    });
+  }
+  const since = new Date(Date.now() - COUPON_RESERVATION_WINDOW_MS).toISOString();
+  const pending = await restList<{ client_phone: string | null; client_email: string | null }>(
+    "pedidos",
+    {
+      select: "client_phone,client_email",
+      coupon_id: `eq.${coupon.id}`,
+      payment_status: "eq.pending",
+      created_at: `gte.${since}`,
+      limit: "500",
+    },
+  );
+  const pendingClient = pending.filter(
+    (row) =>
+      (clientPhone && row.client_phone === clientPhone) ||
+      (clientEmail && (row.client_email ?? "").toLowerCase() === clientEmail),
+  ).length;
+  return {
+    totalUses: paidTotal + pending.length,
+    clientUses: paidClient + pendingClient,
+  };
+}
+
+/**
+ * Resolve e valida o cupom digitado. Código vazio = sem cupom. Qualquer
+ * problema vira erro claro para o cliente (nunca desconto silencioso
+ * nem preço cheio sem avisar que o cupom não valeu).
+ */
+async function resolveCoupon(input: {
+  professionalId: string;
+  code: string;
+  subtotalCents: number;
+  clientPhone: string;
+  clientEmail: string;
+}): Promise<Coupon | null> {
+  if (!input.code) return null;
+  if (!isValidCouponCode(input.code)) {
+    throw new StripeBillingError(400, "Cupom inválido.");
+  }
+  let rows: Record<string, unknown>[];
+  try {
+    rows = await restList<Record<string, unknown>>("cupons", {
+      select: "*",
+      professional_id: `eq.${input.professionalId}`,
+      // Case-insensitive; "_" é curinga no ilike, por isso o escape.
+      code: `ilike.${input.code.replace(/_/g, "\\_")}`,
+      limit: "1",
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (isMissingSchemaMessage(message)) {
+      throw new StripeBillingError(409, "Cupons ainda não foram instalados neste estabelecimento.");
+    }
+    throw error;
+  }
+  const coupon = parseCoupon(rows[0] ?? null);
+  const counts = coupon
+    ? await couponUseCounts(coupon, input.clientPhone, input.clientEmail)
+    : { totalUses: 0, clientUses: 0 };
+  const validation = validateCoupon(coupon, {
+    now: new Date(),
+    subtotalCents: input.subtotalCents,
+    totalUses: counts.totalUses,
+    clientUses: counts.clientUses,
+    clientKnown: Boolean(input.clientPhone || input.clientEmail),
+  });
+  if (!validation.ok) throw new StripeBillingError(400, validation.message);
+  return coupon;
+}
+
+function parseCheckoutItems(body: Record<string, unknown>): Map<string, number> {
+  const rawItems = Array.isArray(body.items) ? body.items : [];
+  const itemMap = new Map<string, number>();
+  for (const raw of rawItems) {
+    if (!raw || typeof raw !== "object") continue;
+    const item = raw as Record<string, unknown>;
+    const productId = typeof item.product_id === "string" ? item.product_id : "";
+    const quantity =
+      typeof item.quantity === "number" && Number.isFinite(item.quantity)
+        ? Math.round(item.quantity)
+        : 0;
+    if (!UUID_KEY_RE.test(productId) || quantity < 1 || quantity > 99) continue;
+    itemMap.set(productId, Math.min(99, (itemMap.get(productId) ?? 0) + quantity));
+  }
+  return itemMap;
+}
+
+type CheckoutProductRow = {
+  id: string;
+  name: string;
+  price_cents: number;
+  stock_quantity?: number | null;
+};
+
+async function fetchCheckoutProducts(
+  professionalId: string,
+  productIds: string[],
+): Promise<CheckoutProductRow[]> {
+  try {
+    return await restList<CheckoutProductRow>("produtos", {
+      select: "id,name,price_cents,stock_quantity",
+      professional_id: `eq.${professionalId}`,
+      is_active: "eq.true",
+      id: `in.(${productIds.join(",")})`,
+    });
+  } catch (error) {
+    // Migração de estoque ainda não aplicada: sem controle, venda segue.
+    const message = error instanceof Error ? error.message : "";
+    if (!/stock_quantity|42703|PGRST204/i.test(message)) throw error;
+    return restList<CheckoutProductRow>("produtos", {
+      select: "id,name,price_cents",
+      professional_id: `eq.${professionalId}`,
+      is_active: "eq.true",
+      id: `in.(${productIds.join(",")})`,
+    });
+  }
+}
+
+/**
+ * Prévia do cupom no carrinho: valida código/validade/limites/escopo/
+ * mínimo e devolve o desconto na ordem quantidade → cupom. Não reserva
+ * nada; o checkout revalida e o uso só conta após o pagamento.
+ */
+export async function handleCouponValidate(request: Request): Promise<Response> {
+  if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
+  assertSameOrigin(request);
+  const body = await readJson(request);
+  const slug = cleanText(body.slug, 120);
+  const code = normalizeCouponCode(body.coupon_code);
+  const clientPhone =
+    typeof body.client_phone === "string" ? normalizeBRNumber(body.client_phone) : "";
+  const clientEmail = cleanText(body.client_email, 160).toLowerCase();
+  const itemMap = parseCheckoutItems(body);
+  const productIds = [...itemMap.keys()];
+  if (!slug || productIds.length === 0 || productIds.length > 30) {
+    throw new StripeBillingError(400, "Selecione pelo menos um produto.");
+  }
+  const pro = await restOne<ProfessionalRow>("profissionais", {
+    select: "id,slug,business_name,user_id",
+    slug: `eq.${slug}`,
+  });
+  if (!pro) throw new StripeBillingError(404, "Estabelecimento não encontrado.");
+  const config = await readProductSaleConfig(pro.id);
+  const products = await fetchCheckoutProducts(pro.id, productIds);
+  if (products.length !== productIds.length) {
+    throw new StripeBillingError(400, "Produto inválido.");
+  }
+  const subtotalCents = productIds.reduce((sum, id) => {
+    const product = products.find((item) => item.id === id)!;
+    return sum + product.price_cents * itemMap.get(id)!;
+  }, 0);
+  const totalQuantity = [...itemMap.values()].reduce((sum, qty) => sum + qty, 0);
+  const coupon = await resolveCoupon({
+    professionalId: pro.id,
+    code,
+    subtotalCents,
+    clientPhone: /^[0-9]{10,11}$/.test(clientPhone) ? clientPhone : "",
+    clientEmail,
+  });
+  if (!coupon) throw new StripeBillingError(400, "Informe o código do cupom.");
+  const breakdown = computeDiscounts({
+    subtotalCents,
+    totalQuantity,
+    deliveryFeeCents: 0,
+    config: config.discounts,
+    coupon,
+    paymentChoice: "outros",
+  });
+  return jsonResponse({
+    code: coupon.code,
+    label: couponValueLabel(coupon),
+    type: coupon.type,
+    value: coupon.value,
+    couponDiscountCents: breakdown.couponDiscountCents,
+  });
 }
 
 /**
@@ -1994,20 +2248,18 @@ export async function handleProductOrderCheckout(request: Request): Promise<Resp
     typeof body.client_phone === "string" ? normalizeBRNumber(body.client_phone) : "";
   const clientEmail = cleanText(body.client_email, 160).toLowerCase();
 
-  const rawItems = Array.isArray(body.items) ? body.items : [];
-  const itemMap = new Map<string, number>();
-  for (const raw of rawItems) {
-    if (!raw || typeof raw !== "object") continue;
-    const item = raw as Record<string, unknown>;
-    const productId = typeof item.product_id === "string" ? item.product_id : "";
-    const quantity =
-      typeof item.quantity === "number" && Number.isFinite(item.quantity)
-        ? Math.round(item.quantity)
-        : 0;
-    if (!UUID_KEY_RE.test(productId) || quantity < 1 || quantity > 99) continue;
-    itemMap.set(productId, Math.min(99, (itemMap.get(productId) ?? 0) + quantity));
-  }
+  const itemMap = parseCheckoutItems(body);
   const productIds = [...itemMap.keys()];
+  // Escolha do cliente: "pix" (sessão restrita a Pix, com desconto se o
+  // dono configurou) ou "outros" (preço cheio). Ausente = fluxo antigo,
+  // métodos da conta Connect sem restrição.
+  const paymentChoice: PaymentChoice | null =
+    body.payment_method === "pix"
+      ? "pix"
+      : body.payment_method === "outros"
+        ? "outros"
+        : null;
+  const couponCode = normalizeCouponCode(body.coupon_code);
 
   if (!slug) throw new StripeBillingError(400, "Estabelecimento inválido.");
   if (productIds.length === 0 || productIds.length > 30) {
@@ -2061,31 +2313,7 @@ export async function handleProductOrderCheckout(request: Request): Promise<Resp
     }
   }
 
-  type CheckoutProductRow = {
-    id: string;
-    name: string;
-    price_cents: number;
-    stock_quantity?: number | null;
-  };
-  let products: CheckoutProductRow[];
-  try {
-    products = await restList<CheckoutProductRow>("produtos", {
-      select: "id,name,price_cents,stock_quantity",
-      professional_id: `eq.${pro.id}`,
-      is_active: "eq.true",
-      id: `in.(${productIds.join(",")})`,
-    });
-  } catch (error) {
-    // Migração de estoque ainda não aplicada: sem controle, venda segue.
-    const message = error instanceof Error ? error.message : "";
-    if (!/stock_quantity|42703|PGRST204/i.test(message)) throw error;
-    products = await restList<CheckoutProductRow>("produtos", {
-      select: "id,name,price_cents",
-      professional_id: `eq.${pro.id}`,
-      is_active: "eq.true",
-      id: `in.(${productIds.join(",")})`,
-    });
-  }
+  const products = await fetchCheckoutProducts(pro.id, productIds);
   if (products.length !== productIds.length) {
     throw new StripeBillingError(400, "Produto inválido.");
   }
@@ -2115,32 +2343,72 @@ export async function handleProductOrderCheckout(request: Request): Promise<Resp
     method,
     items.map((item) => ({ priceCents: item.product.price_cents, quantity: item.quantity })),
   );
-  if (totals.totalCents < 100) {
-    throw new StripeBillingError(409, "O pedido é menor que o mínimo de R$ 1,00.");
+  // Descontos recalculados no servidor, na ordem quantidade → cupom →
+  // Pix sobre o restante; entrega fora; piso de R$ 0,50 no total.
+  const coupon = await resolveCoupon({
+    professionalId: pro.id,
+    code: couponCode,
+    subtotalCents: totals.subtotalCents,
+    clientPhone,
+    clientEmail,
+  });
+  const breakdown = computeDiscounts({
+    subtotalCents: totals.subtotalCents,
+    totalQuantity: items.reduce((sum, item) => sum + item.quantity, 0),
+    deliveryFeeCents: totals.deliveryFeeCents,
+    config: config.discounts,
+    coupon,
+    paymentChoice: paymentChoice ?? "outros",
+  });
+  if (breakdown.totalCents < MIN_ORDER_TOTAL_CENTS) {
+    throw new StripeBillingError(409, "O pedido é menor que o mínimo de R$ 0,50.");
   }
 
   const orderId = crypto.randomUUID();
+  const orderBase = {
+    id: orderId,
+    professional_id: pro.id,
+    client_name: clientName,
+    client_phone: clientPhone,
+    client_email: clientEmail || null,
+    method,
+    address_street: method === "entrega" ? address.street : null,
+    address_number: method === "entrega" ? address.number : null,
+    address_neighborhood: method === "entrega" ? address.neighborhood : null,
+    address_complement: method === "entrega" ? address.complement || null : null,
+    address_reference: method === "entrega" ? address.reference || null : null,
+    address_city: method === "entrega" ? address.city : null,
+    address_state: method === "entrega" ? address.state : null,
+    subtotal_cents: totals.subtotalCents,
+    delivery_fee_cents: totals.deliveryFeeCents,
+    total_cents: breakdown.totalCents,
+    payment_status: "pending",
+    status: "novo",
+  };
   try {
-    await insertRow("pedidos", {
-      id: orderId,
-      professional_id: pro.id,
-      client_name: clientName,
-      client_phone: clientPhone,
-      client_email: clientEmail || null,
-      method,
-      address_street: method === "entrega" ? address.street : null,
-      address_number: method === "entrega" ? address.number : null,
-      address_neighborhood: method === "entrega" ? address.neighborhood : null,
-      address_complement: method === "entrega" ? address.complement || null : null,
-      address_reference: method === "entrega" ? address.reference || null : null,
-      address_city: method === "entrega" ? address.city : null,
-      address_state: method === "entrega" ? address.state : null,
-      subtotal_cents: totals.subtotalCents,
-      delivery_fee_cents: totals.deliveryFeeCents,
-      total_cents: totals.totalCents,
-      payment_status: "pending",
-      status: "novo",
-    });
+    try {
+      await insertRow("pedidos", {
+        ...orderBase,
+        // Snapshot dos descontos: o pedido não muda se a configuração
+        // ou o cupom forem editados depois.
+        qty_discount_cents: breakdown.qtyDiscountCents,
+        coupon_id: coupon?.id ?? null,
+        coupon_code: coupon?.code ?? null,
+        coupon_discount_cents: breakdown.couponDiscountCents,
+        pix_discount_cents: breakdown.pixDiscountCents,
+        discount_total_cents: breakdown.discountTotalCents,
+        payment_choice: paymentChoice,
+      });
+    } catch (error) {
+      // Migração de descontos ainda não aplicada: sem as colunas, o
+      // desconto calculado é zero (config/cupom não existem), então o
+      // pedido base é idêntico. Com desconto > 0 não há fallback.
+      const message = error instanceof Error ? error.message : "";
+      if (!isMissingSchemaMessage(message) || breakdown.discountTotalCents > 0 || coupon) {
+        throw error;
+      }
+      await insertRow("pedidos", orderBase);
+    }
     for (const item of items) {
       await insertRow("pedido_itens", {
         pedido_id: orderId,
@@ -2162,47 +2430,125 @@ export async function handleProductOrderCheckout(request: Request): Promise<Resp
   }
 
   const stripe = await getStripe();
-  const session = await stripe.checkout.sessions.create(
-    {
-      mode: "payment",
-      // Métodos (Pix, cartão, boleto) vêm da configuração da conta Connect.
-      line_items: [
-        ...items.map((item) => ({
+  // Com desconto, uma linha única já líquida (line_items não aceita
+  // valor negativo); sem desconto, mantém o detalhe item a item.
+  const productLineItems =
+    breakdown.discountTotalCents > 0
+      ? [
+          {
+            quantity: 1,
+            price_data: {
+              currency: "brl",
+              unit_amount: totals.subtotalCents - breakdown.discountTotalCents,
+              product_data: {
+                name: `Produtos · ${pro.business_name}`.slice(0, 120),
+                description: items
+                  .map((item) => `${item.quantity}× ${item.product.name}`)
+                  .join(", ")
+                  .slice(0, 500),
+              },
+            },
+          },
+        ]
+      : items.map((item) => ({
           quantity: item.quantity,
           price_data: {
             currency: "brl",
             unit_amount: item.product.price_cents,
             product_data: { name: item.product.name.slice(0, 120) },
           },
-        })),
-        ...(totals.deliveryFeeCents > 0
-          ? [
-              {
-                quantity: 1,
-                price_data: {
-                  currency: "brl",
-                  unit_amount: totals.deliveryFeeCents,
-                  product_data: { name: "Entrega" },
-                },
+        }));
+  const sessionParams: Record<string, unknown> = {
+    mode: "payment",
+    line_items: [
+      ...productLineItems,
+      ...(totals.deliveryFeeCents > 0
+        ? [
+            {
+              quantity: 1,
+              price_data: {
+                currency: "brl",
+                unit_amount: totals.deliveryFeeCents,
+                product_data: { name: "Entrega" },
               },
-            ]
-          : []),
-      ],
-      metadata: { kind: "product_order", order_id: orderId },
-      payment_intent_data: { metadata: { kind: "product_order", order_id: orderId } },
-      success_url: `${siteUrl(request)}/p/${pro.slug}?pedido=success&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${siteUrl(request)}/p/${pro.slug}?pedido=cancel`,
+            },
+          ]
+        : []),
+    ],
+    metadata: {
+      kind: "product_order",
+      order_id: orderId,
+      ...(coupon ? { coupon_code: coupon.code } : {}),
+      ...(paymentChoice ? { payment_choice: paymentChoice } : {}),
     },
-    { stripeAccount: account.stripe_account_id },
-  );
-  if (!session.url) throw new StripeBillingError(500, "Não foi possível iniciar o pagamento.");
+    payment_intent_data: { metadata: { kind: "product_order", order_id: orderId } },
+    success_url: `${siteUrl(request)}/p/${pro.slug}?pedido=success&session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${siteUrl(request)}/p/${pro.slug}?pedido=cancel`,
+  };
+  // Restrição de método na API atual do Checkout (payment_method_types
+  // não é mais aceito na criação): allowed_payment_method_types limita
+  // aos métodos listados; excluded_payment_method_types tira um método
+  // dos dinâmicos da conta. Desconto Pix só existe em sessão só-Pix —
+  // nunca desconto com cartão/boleto.
+  const pixDiscountActive = config.discounts.pixEnabled && config.discounts.pixPercent > 0;
+  if (paymentChoice === "pix") {
+    sessionParams.allowed_payment_method_types = ["pix"];
+  } else if (paymentChoice === "outros" && pixDiscountActive) {
+    sessionParams.excluded_payment_method_types = ["pix"];
+  }
+
+  let session: Stripe.Checkout.Session;
+  try {
+    session = await stripe.checkout.sessions.create(
+      sessionParams as Stripe.Checkout.SessionCreateParams,
+      { stripeAccount: account.stripe_account_id },
+    );
+  } catch (error) {
+    // Libera as reservas (estoque/cupom) do pedido que nem abriu.
+    await updateRow("pedidos", orderId, { payment_status: "expired" }).catch(() => {});
+    if (paymentChoice === "pix") {
+      throw new StripeBillingError(
+        409,
+        "O Pix não está disponível para este estabelecimento agora. Escolha outros métodos de pagamento.",
+      );
+    }
+    if (paymentChoice === "outros" && pixDiscountActive) {
+      throw new StripeBillingError(
+        409,
+        "Outros métodos não estão disponíveis agora. Pague com Pix para concluir.",
+      );
+    }
+    throw error;
+  }
+  // A resposta lista os métodos compatíveis que sobraram: se o Pix foi
+  // filtrado (não habilitado na conta Connect), a sessão não pode ser
+  // usada com o desconto — expira e avisa, em vez de cobrar errado.
+  const offeredMethods = session.payment_method_types ?? [];
+  const methodUnavailable =
+    (paymentChoice === "pix" && !offeredMethods.includes("pix")) ||
+    (paymentChoice === "outros" &&
+      pixDiscountActive &&
+      (offeredMethods.length === 0 || offeredMethods.every((type) => type === "pix")));
+  if (methodUnavailable || !session.url) {
+    await stripe.checkout.sessions
+      .expire(session.id, undefined, { stripeAccount: account.stripe_account_id })
+      .catch(() => {});
+    await updateRow("pedidos", orderId, { payment_status: "expired" }).catch(() => {});
+    throw new StripeBillingError(
+      409,
+      paymentChoice === "pix"
+        ? "O Pix não está disponível para este estabelecimento agora. Escolha outros métodos de pagamento."
+        : "Não foi possível iniciar o pagamento. Tente novamente.",
+    );
+  }
   await updateRow("pedidos", orderId, { stripe_checkout_session_id: session.id });
 
   return jsonResponse({
     url: session.url,
     sessionId: session.id,
     orderId,
-    totalCents: totals.totalCents,
+    totalCents: breakdown.totalCents,
+    discountTotalCents: breakdown.discountTotalCents,
   });
 }
 
@@ -2325,6 +2671,31 @@ async function finalizeProductOrderPayment(
   // Mesmo se já estava paid (webhook repetido ou crash entre marcar pago
   // e baixar): a RPC é idempotente e garante a baixa exatamente uma vez.
   await decrementOrderStock(order.id);
+  await registerCouponUse(order.id);
+}
+
+/**
+ * Registra o uso do cupom só após o pagamento confirmado, via RPC
+ * atômica (lock do cupom + limites + único por pedido). Sem a migração
+ * de descontos a RPC não existe e nada acontece. Se uma corrida furar
+ * o limite, a RPC marca coupon_attention no pedido (selo em Pedidos)
+ * em vez de contar além do limite.
+ */
+async function registerCouponUse(orderId: string): Promise<void> {
+  try {
+    const result = await rpcOne<{ ok: boolean; reason: string }>("register_coupon_use", {
+      p_pedido_id: orderId,
+    });
+    if (result && result.ok === false) {
+      console.error("[store] uso de cupom além do limite", orderId, result.reason);
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (/register_coupon_use|PGRST202|42883|does not exist/i.test(message)) {
+      return; // migração de descontos ainda não aplicada
+    }
+    console.error("[store] falha ao registrar uso de cupom", orderId, message.slice(0, 300));
+  }
 }
 
 async function failProductOrderPayment(

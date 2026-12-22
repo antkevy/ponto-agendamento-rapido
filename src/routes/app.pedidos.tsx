@@ -62,6 +62,15 @@ type Pedido = {
   created_at: string;
   /** Pago mas sem estoque para baixar: repor ou reembolsar. */
   stock_attention?: boolean;
+  /** Snapshot dos descontos (migração de descontos/cupons). */
+  qty_discount_cents?: number;
+  coupon_code?: string | null;
+  coupon_discount_cents?: number;
+  pix_discount_cents?: number;
+  discount_total_cents?: number;
+  payment_choice?: string | null;
+  /** Pago além do limite do cupom: honrar ou reembolsar. */
+  coupon_attention?: boolean;
 };
 
 type PedidoItem = {
@@ -115,11 +124,21 @@ function Page() {
     queryFn: async () => {
       const baseCols =
         "id,client_name,client_phone,client_email,method,address_street,address_number,address_neighborhood,address_complement,address_reference,address_city,address_state,subtotal_cents,delivery_fee_cents,total_cents,payment_status,status,created_at";
+      const discountCols =
+        "qty_discount_cents,coupon_code,coupon_discount_cents,pix_discount_cents,discount_total_cents,payment_choice,coupon_attention";
       let result = await untypedFrom<Pedido[]>("pedidos")
-        .select(`${baseCols},stock_attention`)
+        .select(`${baseCols},stock_attention,${discountCols}`)
         .eq("professional_id", pro!.id)
         .order("created_at", { ascending: false })
         .limit(100);
+      if (result.error && isMissingSchemaError(result.error)) {
+        // Migração de descontos ainda não aplicada.
+        result = await untypedFrom<Pedido[]>("pedidos")
+          .select(`${baseCols},stock_attention`)
+          .eq("professional_id", pro!.id)
+          .order("created_at", { ascending: false })
+          .limit(100);
+      }
       if (result.error && isMissingSchemaError(result.error)) {
         // Migração de estoque ainda não aplicada.
         result = await untypedFrom<Pedido[]>("pedidos")
@@ -286,6 +305,12 @@ function Page() {
                         <span className="inline-flex min-h-[28px] items-center rounded-full border border-border px-2.5 text-foreground">
                           {ORDER_STATUS_LABEL[pedido.status]}
                         </span>
+                        {pedido.coupon_attention && (
+                          <span className="inline-flex min-h-[28px] items-center gap-1 rounded-full bg-destructive px-2.5 text-destructive-foreground">
+                            <AlertTriangle className="h-3.5 w-3.5" />
+                            Cupom além do limite — honrar ou reembolsar
+                          </span>
+                        )}
                         {pedido.stock_attention && (
                           <span className="inline-flex min-h-[28px] items-center gap-1 rounded-full bg-destructive px-2.5 text-destructive-foreground">
                             <AlertTriangle className="h-3.5 w-3.5" />
@@ -313,6 +338,32 @@ function Page() {
                             </span>
                           </li>
                         ))}
+                        {(pedido.qty_discount_cents ?? 0) > 0 && (
+                          <li className="flex items-baseline justify-between gap-3">
+                            <span className="text-muted-foreground">Desconto por quantidade</span>
+                            <span className="tabular-nums text-muted-foreground">
+                              −{formatBRL(pedido.qty_discount_cents ?? 0)}
+                            </span>
+                          </li>
+                        )}
+                        {(pedido.coupon_discount_cents ?? 0) > 0 && (
+                          <li className="flex items-baseline justify-between gap-3">
+                            <span className="text-muted-foreground">
+                              Cupom {pedido.coupon_code ?? ""}
+                            </span>
+                            <span className="tabular-nums text-muted-foreground">
+                              −{formatBRL(pedido.coupon_discount_cents ?? 0)}
+                            </span>
+                          </li>
+                        )}
+                        {(pedido.pix_discount_cents ?? 0) > 0 && (
+                          <li className="flex items-baseline justify-between gap-3">
+                            <span className="text-muted-foreground">Desconto Pix</span>
+                            <span className="tabular-nums text-muted-foreground">
+                              −{formatBRL(pedido.pix_discount_cents ?? 0)}
+                            </span>
+                          </li>
+                        )}
                         {pedido.delivery_fee_cents > 0 && (
                           <li className="flex items-baseline justify-between gap-3">
                             <span className="text-muted-foreground">Entrega</span>

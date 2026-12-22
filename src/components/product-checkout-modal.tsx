@@ -9,9 +9,12 @@ import {
   MessageCircle,
   Minus,
   Plus,
+  QrCode,
   ShoppingBag,
   Store,
+  Ticket,
   User,
+  X,
 } from "lucide-react";
 import { Modal } from "@/components/modal";
 import { PhoneInput } from "@/components/phone-input";
@@ -28,9 +31,13 @@ import {
   stockLabel,
   stockShortageMessage,
   stockState,
+  validateCouponPreview,
+  type CouponPreviewResult,
   type FulfillmentMethod,
+  type PaymentChoice,
   type ProductSaleConfig,
 } from "@/lib/product-orders";
+import { computeDiscounts, normalizeCouponCode, trimPercent, type Coupon } from "@/lib/discounts";
 import { cn } from "@/lib/utils";
 
 export type CheckoutProduct = {
@@ -70,6 +77,14 @@ export function ProductCheckoutModal({
     };
   });
   const [method, setMethod] = useState<FulfillmentMethod>("retirada");
+  const pixDiscountActive = config.discounts.pixEnabled && config.discounts.pixPercent > 0;
+  const [paymentChoice, setPaymentChoice] = useState<PaymentChoice>(
+    pixDiscountActive ? "pix" : "outros",
+  );
+  const [couponText, setCouponText] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<CouponPreviewResult | null>(null);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [applyingCoupon, setApplyingCoupon] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -120,6 +135,70 @@ export function ProductCheckoutModal({
       quantity: item.quantity,
     })),
   );
+  // Prévia dos descontos na ordem quantidade → cupom → Pix (o servidor
+  // recalcula e revalida o cupom no checkout).
+  const couponForMath: Coupon | null = appliedCoupon
+    ? {
+        id: "",
+        code: appliedCoupon.code,
+        type: appliedCoupon.type,
+        value: appliedCoupon.value,
+        startsAt: null,
+        endsAt: null,
+        usageLimit: null,
+        perClientLimit: null,
+        minSubtotalCents: 0,
+        scope: "produtos",
+        isActive: true,
+      }
+    : null;
+  const totalQuantity = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+  const breakdownFor = (choice: PaymentChoice) =>
+    computeDiscounts({
+      subtotalCents: totals.subtotalCents,
+      totalQuantity,
+      deliveryFeeCents: totals.deliveryFeeCents,
+      config: config.discounts,
+      coupon: couponForMath,
+      paymentChoice: choice,
+    });
+  const breakdown = breakdownFor(paymentChoice);
+  const pixBreakdown = breakdownFor("pix");
+  const otherBreakdown = breakdownFor("outros");
+
+  async function applyCoupon() {
+    const code = normalizeCouponCode(couponText);
+    if (!code) {
+      setCouponError("Informe o código do cupom.");
+      return;
+    }
+    if (cartItems.length === 0) {
+      setCouponError("Selecione pelo menos um produto.");
+      return;
+    }
+    setApplyingCoupon(true);
+    setCouponError(null);
+    try {
+      const result = await validateCouponPreview({
+        slug,
+        coupon_code: code,
+        items: cartItems.map((item) => ({
+          product_id: item.product.id,
+          quantity: item.quantity,
+        })),
+        client_phone: phone || undefined,
+        client_email: email.trim() || undefined,
+      });
+      setAppliedCoupon(result);
+      setCouponText(result.code);
+      toast.success(`Cupom ${result.code} aplicado.`);
+    } catch (error) {
+      setAppliedCoupon(null);
+      setCouponError(error instanceof Error ? error.message : "Cupom inválido.");
+    } finally {
+      setApplyingCoupon(false);
+    }
+  }
 
   function setQuantity(productId: string, quantity: number) {
     const product = products.find((item) => item.id === productId);
@@ -174,6 +253,10 @@ export function ProductCheckoutModal({
         client_email: email.trim() || undefined,
         address: method === "entrega" ? address : null,
         captchaToken,
+        // Sem desconto Pix configurado, mantém o fluxo antigo (métodos
+        // da conta, sem restrição).
+        payment_method: pixDiscountActive ? paymentChoice : undefined,
+        coupon_code: appliedCoupon?.code,
       });
       window.location.href = result.url;
     },
@@ -190,8 +273,7 @@ export function ProductCheckoutModal({
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-foreground">Comprar produtos</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {businessName} · pague com Pix ou cartão pelo Stripe. Seus dados de pagamento não passam
-            por este site.
+            {businessName} · pague pelo Stripe. Seus dados de pagamento não passam por este site.
           </p>
         </div>
 
@@ -388,6 +470,108 @@ export function ProductCheckoutModal({
           />
         </div>
 
+        <div className="space-y-2">
+          <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
+            <Ticket className="h-4 w-4" /> Cupom de desconto
+          </p>
+          {appliedCoupon ? (
+            <div className="flex min-h-[52px] items-center gap-2 rounded-2xl border border-foreground px-3 py-2">
+              <span className="min-w-0 flex-1 truncate text-sm font-bold">
+                {appliedCoupon.code}
+                <span className="ml-2 font-semibold text-muted-foreground">
+                  {appliedCoupon.label}
+                </span>
+              </span>
+              <span className="shrink-0 text-sm font-bold tabular-nums">
+                −{formatBRL(breakdown.couponDiscountCents)}
+              </span>
+              <button
+                type="button"
+                aria-label="Remover cupom"
+                onClick={() => {
+                  setAppliedCoupon(null);
+                  setCouponText("");
+                  setCouponError(null);
+                }}
+                className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full text-muted-foreground"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          ) : (
+            <div className="flex gap-2">
+              <input
+                value={couponText}
+                onChange={(e) => setCouponText(e.target.value.toUpperCase())}
+                placeholder="Código do cupom"
+                autoCapitalize="characters"
+                autoComplete="off"
+                className="ui-field-input min-w-0 flex-1 uppercase"
+                aria-label="Código do cupom"
+              />
+              <button
+                type="button"
+                disabled={applyingCoupon || !couponText.trim()}
+                onClick={() => void applyCoupon()}
+                className="min-h-[52px] shrink-0 rounded-full border border-border px-5 text-sm font-bold text-foreground disabled:opacity-50"
+              >
+                {applyingCoupon ? "Conferindo..." : "Aplicar"}
+              </button>
+            </div>
+          )}
+          {couponError && (
+            <p role="alert" className="text-sm font-semibold text-destructive">
+              {couponError}
+            </p>
+          )}
+        </div>
+
+        {pixDiscountActive && (
+          <div>
+            <p className="mb-2 text-sm font-semibold text-foreground">Como você paga?</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                aria-pressed={paymentChoice === "pix"}
+                onClick={() => setPaymentChoice("pix")}
+                className={cn(
+                  "min-h-[64px] rounded-2xl border px-3 py-2 text-left text-sm font-semibold transition-colors",
+                  paymentChoice === "pix"
+                    ? "border-foreground bg-foreground text-background"
+                    : "border-border text-foreground",
+                )}
+              >
+                <QrCode className="mb-1 h-4 w-4" />
+                Pix · {trimPercent(config.discounts.pixPercent)}% OFF
+                <span className="block text-base font-bold tabular-nums">
+                  {formatBRL(pixBreakdown.totalCents)}
+                </span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={paymentChoice === "outros"}
+                onClick={() => setPaymentChoice("outros")}
+                className={cn(
+                  "min-h-[64px] rounded-2xl border px-3 py-2 text-left text-sm font-semibold transition-colors",
+                  paymentChoice === "outros"
+                    ? "border-foreground bg-foreground text-background"
+                    : "border-border text-foreground",
+                )}
+              >
+                <CreditCard className="mb-1 h-4 w-4" />
+                Outros métodos
+                <span className="block text-base font-bold tabular-nums">
+                  {formatBRL(otherBreakdown.totalCents)}
+                </span>
+              </button>
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              No Pix o desconto já entra no total e a tela de pagamento abre só com Pix. Nos outros
+              métodos vale o preço sem o desconto Pix.
+            </p>
+          </div>
+        )}
+
         <div className="space-y-1.5 rounded-2xl border border-border p-4 text-sm">
           <p className="flex items-center justify-between gap-3">
             <span className="inline-flex items-center gap-1.5 text-muted-foreground">
@@ -395,6 +579,37 @@ export function ProductCheckoutModal({
             </span>
             <span className="tabular-nums">{formatBRL(totals.subtotalCents)}</span>
           </p>
+          {breakdown.missingQuantity > 0 && (
+            <p className="text-xs font-semibold text-muted-foreground">
+              Faltam {breakdown.missingQuantity}{" "}
+              {breakdown.missingQuantity === 1 ? "unidade" : "unidades"} para o desconto por
+              quantidade
+              {config.discounts.qtyType === "percent"
+                ? ` de ${trimPercent(config.discounts.qtyValue)}%`
+                : ` de ${formatBRL(config.discounts.qtyValue)}`}
+              .
+            </p>
+          )}
+          {breakdown.qtyDiscountCents > 0 && (
+            <p className="flex items-center justify-between gap-3">
+              <span className="text-muted-foreground">Desconto por quantidade</span>
+              <span className="tabular-nums">−{formatBRL(breakdown.qtyDiscountCents)}</span>
+            </p>
+          )}
+          {breakdown.couponDiscountCents > 0 && appliedCoupon && (
+            <p className="flex items-center justify-between gap-3">
+              <span className="text-muted-foreground">Cupom {appliedCoupon.code}</span>
+              <span className="tabular-nums">−{formatBRL(breakdown.couponDiscountCents)}</span>
+            </p>
+          )}
+          {breakdown.pixDiscountCents > 0 && (
+            <p className="flex items-center justify-between gap-3">
+              <span className="text-muted-foreground">
+                Desconto Pix ({trimPercent(config.discounts.pixPercent)}%)
+              </span>
+              <span className="tabular-nums">−{formatBRL(breakdown.pixDiscountCents)}</span>
+            </p>
+          )}
           {method === "entrega" && (
             <p className="flex items-center justify-between gap-3">
               <span className="text-muted-foreground">Entrega</span>
@@ -405,7 +620,7 @@ export function ProductCheckoutModal({
           )}
           <p className="flex items-center justify-between gap-3 border-t border-border pt-2 text-base font-bold">
             <span>Total</span>
-            <span className="tabular-nums">{formatBRL(totals.totalCents)}</span>
+            <span className="tabular-nums">{formatBRL(breakdown.totalCents)}</span>
           </p>
         </div>
 
@@ -428,7 +643,11 @@ export function ProductCheckoutModal({
         >
           {checkout.isPending
             ? "Abrindo pagamento..."
-            : `Pagar ${formatBRL(totals.totalCents)} com Pix ou cartão`}
+            : pixDiscountActive
+              ? paymentChoice === "pix"
+                ? `Pagar ${formatBRL(breakdown.totalCents)} no Pix`
+                : `Pagar ${formatBRL(breakdown.totalCents)}`
+              : `Pagar ${formatBRL(breakdown.totalCents)} com Pix ou cartão`}
         </UIButton>
         <button
           type="button"

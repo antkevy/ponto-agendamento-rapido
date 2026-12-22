@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Bike, Loader2, ShoppingBag } from "lucide-react";
+import { Bike, Layers, Loader2, QrCode, ShoppingBag } from "lucide-react";
 import { useMyProfessional } from "@/hooks/use-my-professional";
 import { untypedFrom } from "@/lib/untyped-db";
 import { supabase } from "@/integrations/supabase/client";
@@ -12,6 +12,7 @@ import {
   type ProductSaleConfig,
 } from "@/lib/product-orders";
 import { Switch } from "@/components/ui/switch";
+import { discountConfigInstalled, trimPercent } from "@/lib/discounts";
 import { formatBRL } from "@/lib/booking";
 import { cn } from "@/lib/utils";
 import { HelpLabel } from "@/components/help-tip";
@@ -40,6 +41,10 @@ export function ProductOrderSettings() {
   const [installed, setInstalled] = useState<boolean | null>(null);
   const [feeText, setFeeText] = useState("0,00");
   const [freeAboveText, setFreeAboveText] = useState("");
+  const [discountsInstalled, setDiscountsInstalled] = useState<boolean | null>(null);
+  const [pixPercentText, setPixPercentText] = useState("");
+  const [qtyMinText, setQtyMinText] = useState("");
+  const [qtyValueText, setQtyValueText] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -56,10 +61,22 @@ export function ProductOrderSettings() {
         return;
       }
       setInstalled(true);
+      setDiscountsInstalled(discountConfigInstalled(row));
       const parsed = parseProductSaleConfig(row);
       setConfig(parsed);
       setFeeText(centsToText(parsed.deliveryFeeCents));
       setFreeAboveText(centsToText(parsed.deliveryFreeAboveCents));
+      setPixPercentText(
+        parsed.discounts.pixPercent ? trimPercent(parsed.discounts.pixPercent) : "",
+      );
+      setQtyMinText(parsed.discounts.qtyMinQuantity ? String(parsed.discounts.qtyMinQuantity) : "");
+      setQtyValueText(
+        parsed.discounts.qtyValue
+          ? parsed.discounts.qtyType === "percent"
+            ? trimPercent(parsed.discounts.qtyValue)
+            : centsToText(parsed.discounts.qtyValue)
+          : "",
+      );
     })();
     return () => {
       cancelled = true;
@@ -78,6 +95,48 @@ export function ProductOrderSettings() {
       toast.error("Informe um valor válido para entrega grátis, ou deixe em branco.");
       return;
     }
+    // Descontos: percentual aceita casas decimais (ex.: 7,5); valor
+    // fixo da quantidade é em reais. Só grava se a migração existir.
+    const discounts = config.discounts;
+    const parsePercent = (text: string): number | null => {
+      const clean = text.trim().replace(",", ".");
+      if (!/^\d{1,3}(\.\d{1,2})?$/.test(clean)) return null;
+      const value = Number(clean);
+      return value > 0 && value <= 90 ? value : null;
+    };
+    let pixPercent = discounts.pixPercent;
+    if (discounts.pixEnabled) {
+      const parsed = parsePercent(pixPercentText);
+      if (parsed === null) {
+        toast.error("Informe o desconto Pix em %, por exemplo 10 ou 7,5 (até 90%).");
+        return;
+      }
+      pixPercent = parsed;
+    }
+    let qtyMin = discounts.qtyMinQuantity;
+    let qtyValue = discounts.qtyValue;
+    if (discounts.qtyEnabled) {
+      if (!/^\d{1,3}$/.test(qtyMinText.trim()) || Number(qtyMinText) < 2) {
+        toast.error("Informe a quantidade mínima de unidades (2 ou mais).");
+        return;
+      }
+      qtyMin = Number(qtyMinText);
+      if (discounts.qtyType === "percent") {
+        const parsed = parsePercent(qtyValueText);
+        if (parsed === null) {
+          toast.error("Informe o desconto por quantidade em %, por exemplo 10 (até 90%).");
+          return;
+        }
+        qtyValue = parsed;
+      } else {
+        const parsed = parsePriceBRL(qtyValueText);
+        if (parsed === null || parsed <= 0) {
+          toast.error("Informe o desconto por quantidade em reais, por exemplo 15,00.");
+          return;
+        }
+        qtyValue = parsed;
+      }
+    }
     setSaving(true);
     try {
       const { error } = await untypedFrom("profissionais")
@@ -88,6 +147,16 @@ export function ProductOrderSettings() {
           delivery_free_above_cents: freeAbove,
           delivery_eta_text: config.deliveryEtaText.trim().slice(0, 120),
           delivery_area_text: config.deliveryAreaText.trim().slice(0, 200),
+          ...(discountsInstalled
+            ? {
+                pix_discount_enabled: config.enabled && discounts.pixEnabled,
+                pix_discount_percent: pixPercent,
+                qty_discount_enabled: config.enabled && discounts.qtyEnabled,
+                qty_discount_min_quantity: qtyMin,
+                qty_discount_type: discounts.qtyType,
+                qty_discount_value: qtyValue,
+              }
+            : {}),
         })
         .eq("id", pro.id);
       if (error) throw error;
@@ -107,6 +176,12 @@ export function ProductOrderSettings() {
         ...config,
         deliveryFeeCents: fee,
         deliveryFreeAboveCents: freeAbove,
+        discounts: {
+          ...discounts,
+          pixPercent,
+          qtyMinQuantity: qtyMin,
+          qtyValue,
+        },
       });
       toast.success("Venda de produtos salva.");
     } catch {
@@ -261,6 +336,164 @@ export function ProductOrderSettings() {
               </p>
             </div>
           )}
+          <div className="space-y-3">
+            <p className="text-sm font-semibold">Descontos</p>
+            {discountsInstalled === false ? (
+              <p className="rounded-xl border border-border bg-muted/60 p-3 text-xs text-muted-foreground">
+                Descontos ainda não instalados no banco. Aplique a migração de descontos e cupons no
+                Supabase para ativar desconto Pix, por quantidade e cupons.
+              </p>
+            ) : (
+              <>
+                <div className="rounded-2xl border border-border p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="inline-flex items-center gap-2 text-sm font-semibold">
+                        <QrCode className="h-4 w-4 ui-icon-color" />
+                        <HelpLabel
+                          label="Desconto no Pix"
+                          className="text-sm font-semibold"
+                          purpose="quem escolhe pagar no Pix ganha o desconto; nos outros métodos paga o preço cheio."
+                          how="ligue a chave e informe o percentual. No carrinho o cliente escolhe Pix com desconto ou outros métodos, e a tela de pagamento abre só com o método escolhido."
+                        />
+                      </p>
+                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                        Vale sobre o valor dos produtos já com os outros descontos. A taxa de
+                        entrega não entra no desconto.
+                      </p>
+                    </div>
+                    <Switch
+                      checked={config.discounts.pixEnabled}
+                      onCheckedChange={(checked: boolean) =>
+                        setConfig({
+                          ...config,
+                          discounts: {
+                            ...config.discounts,
+                            pixEnabled: checked,
+                          },
+                        })
+                      }
+                      aria-label="Ativar desconto no Pix"
+                    />
+                  </div>
+                  {config.discounts.pixEnabled && (
+                    <label className="mt-3 block max-w-[220px]">
+                      <span className="mb-1.5 block text-sm font-semibold">Desconto (%)</span>
+                      <input
+                        value={pixPercentText}
+                        onChange={(e) => setPixPercentText(e.target.value)}
+                        inputMode="decimal"
+                        placeholder="10"
+                        className="ui-field-input"
+                      />
+                    </label>
+                  )}
+                </div>
+
+                <div className="rounded-2xl border border-border p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="inline-flex items-center gap-2 text-sm font-semibold">
+                        <Layers className="h-4 w-4 ui-icon-color" />
+                        <HelpLabel
+                          label="Desconto por quantidade"
+                          className="text-sm font-semibold"
+                          purpose="quem leva a quantidade mínima de unidades ganha desconto no carrinho."
+                          how="ligue a chave, informe a quantidade mínima e o desconto em % ou valor fixo. O carrinho avisa quantas unidades faltam."
+                        />
+                      </p>
+                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                        Conta a soma das unidades do carrinho. É o primeiro desconto aplicado, antes
+                        do cupom e do Pix.
+                      </p>
+                    </div>
+                    <Switch
+                      checked={config.discounts.qtyEnabled}
+                      onCheckedChange={(checked: boolean) =>
+                        setConfig({
+                          ...config,
+                          discounts: {
+                            ...config.discounts,
+                            qtyEnabled: checked,
+                          },
+                        })
+                      }
+                      aria-label="Ativar desconto por quantidade"
+                    />
+                  </div>
+                  {config.discounts.qtyEnabled && (
+                    <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                      <label className="block">
+                        <span className="mb-1.5 block text-sm font-semibold">
+                          A partir de (unidades)
+                        </span>
+                        <input
+                          value={qtyMinText}
+                          onChange={(e) => setQtyMinText(e.target.value)}
+                          inputMode="numeric"
+                          placeholder="3"
+                          className="ui-field-input"
+                        />
+                      </label>
+                      <div>
+                        <span className="mb-1.5 block text-sm font-semibold">Tipo</span>
+                        <div className="grid grid-cols-2 gap-1 rounded-full border border-border p-1">
+                          {(
+                            [
+                              { id: "percent", label: "%" },
+                              { id: "fixed", label: "R$" },
+                            ] as const
+                          ).map((option) => (
+                            <button
+                              key={option.id}
+                              type="button"
+                              aria-pressed={config.discounts.qtyType === option.id}
+                              onClick={() => {
+                                setConfig({
+                                  ...config,
+                                  discounts: {
+                                    ...config.discounts,
+                                    qtyType: option.id,
+                                  },
+                                });
+                                setQtyValueText("");
+                              }}
+                              className={cn(
+                                "min-h-[40px] rounded-full text-sm font-semibold",
+                                config.discounts.qtyType === option.id
+                                  ? "bg-foreground text-background"
+                                  : "text-muted-foreground",
+                              )}
+                            >
+                              {option.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <label className="block">
+                        <span className="mb-1.5 block text-sm font-semibold">
+                          {config.discounts.qtyType === "percent"
+                            ? "Desconto (%)"
+                            : "Desconto (R$)"}
+                        </span>
+                        <input
+                          value={qtyValueText}
+                          onChange={(e) => setQtyValueText(e.target.value)}
+                          inputMode="decimal"
+                          placeholder={config.discounts.qtyType === "percent" ? "10" : "15,00"}
+                          className="ui-field-input"
+                        />
+                      </label>
+                    </div>
+                  )}
+                </div>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Ordem dos descontos: quantidade, depois cupom, depois Pix — sempre sobre o que
+                  restou, sem descontar a entrega. Cupons você cria em Cupons, no menu.
+                </p>
+              </>
+            )}
+          </div>
         </>
       )}
 

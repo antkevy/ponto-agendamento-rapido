@@ -7,6 +7,7 @@ import { buildTooManyResponse, clientIp, GLOBAL_LIMIT, rateLimitRequest } from "
 import { setPublicRuntimeEnv } from "./lib/runtime-env";
 import {
   handleDepositCheckout,
+  handleCouponValidate,
   handleDepositStatus,
   handleProductOrderCheckout,
   handleProductOrderStatus,
@@ -258,6 +259,8 @@ async function dispatchStripeRoute(request: Request, pathname: string): Promise<
         return await handleDepositStatus(request);
       case "/api/store/config":
         return await handlePublicStoreConfig(request);
+      case "/api/store/coupon/validate":
+        return await handleCouponValidate(request);
       case "/api/store/checkout":
         return await handleProductOrderCheckout(request);
       case "/api/store/status":
@@ -309,6 +312,7 @@ const CREATION_LIMITS: Record<string, { scope: string; limit: number; windowMs: 
   "/api/subscriptions/book": { scope: "subscription-book", limit: 20, windowMs: 5 * 60_000 },
   "/api/deposit/checkout": { scope: "deposit-checkout", limit: 20, windowMs: 5 * 60_000 },
   "/api/store/checkout": { scope: "store-checkout", limit: 20, windowMs: 5 * 60_000 },
+  "/api/store/coupon/validate": { scope: "coupon-validate", limit: 30, windowMs: 5 * 60_000 },
   "/api/stripe/checkout": { scope: "plan-checkout", limit: 20, windowMs: 5 * 60_000 },
 };
 

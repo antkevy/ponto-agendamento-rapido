@@ -694,18 +694,25 @@ function BookingPage() {
       try {
         return await fetchPublicStoreConfigRows(pro.slug);
       } catch {
-        const [sale, deposit] = await Promise.all([
+        const saleCols =
+          "product_sales_enabled,delivery_enabled,delivery_fee_cents,delivery_free_above_cents,delivery_eta_text,delivery_area_text";
+        const discountCols =
+          "pix_discount_enabled,pix_discount_percent,qty_discount_enabled,qty_discount_min_quantity,qty_discount_type,qty_discount_value";
+        const readSale = (cols: string) =>
           untypedFrom<Record<string, unknown>[]>(db.profissionais)
-            .select(
-              "product_sales_enabled,delivery_enabled,delivery_fee_cents,delivery_free_above_cents,delivery_eta_text,delivery_area_text",
-            )
+            .select(cols)
             .eq("id", pro.id)
-            .limit(1),
+            .limit(1);
+        const [saleWithDiscounts, deposit] = await Promise.all([
+          readSale(`${saleCols},${discountCols}`),
           untypedFrom<Record<string, unknown>[]>(db.profissionais)
             .select("deposit_enabled,deposit_type,deposit_value,deposit_cancel_hours")
             .eq("id", pro.id)
             .limit(1),
         ]);
+        // Sem a migração de descontos, a leitura combinada falha:
+        // relê só as colunas base.
+        const sale = saleWithDiscounts.error ? await readSale(saleCols) : saleWithDiscounts;
         return {
           productSaleRow: sale.error ? null : (sale.data?.[0] ?? null),
           depositRow: deposit.error ? null : (deposit.data?.[0] ?? null),

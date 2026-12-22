@@ -26,6 +26,14 @@ const config: ProductSaleConfig = {
   deliveryFreeAboveCents: 8000,
   deliveryEtaText: "Hoje até 18h",
   deliveryAreaText: "Centro",
+  discounts: {
+    pixEnabled: false,
+    pixPercent: 0,
+    qtyEnabled: false,
+    qtyMinQuantity: 0,
+    qtyType: "percent",
+    qtyValue: 0,
+  },
 };
 
 describe("parseProductSaleConfig", () => {

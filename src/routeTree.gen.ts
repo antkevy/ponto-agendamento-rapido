@@ -20,6 +20,7 @@ import { Route as AppIndexRouteImport } from './routes/app.index'
 import { Route as AppAgendamentosRouteImport } from './routes/app.agendamentos'
 import { Route as AppAssinantesRouteImport } from './routes/app.assinantes'
 import { Route as AppPedidosRouteImport } from './routes/app.pedidos'
+import { Route as AppCuponsRouteImport } from './routes/app.cupons'
 import { Route as AppClientesRouteImport } from './routes/app.clientes'
 import { Route as AppConfiguracoesRouteImport } from './routes/app.configuracoes'
 import { Route as AppDisponibilidadeRouteImport } from './routes/app.disponibilidade'
@@ -86,6 +87,11 @@ const AppPedidosRoute = AppPedidosRouteImport.update({
   path: '/app/pedidos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppCuponsRoute = AppCuponsRouteImport.update({
+  id: '/app/cupons',
+  path: '/app/cupons',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppClientesRoute = AppClientesRouteImport.update({
   id: '/app/clientes',
   path: '/app/clientes',
@@ -149,6 +155,7 @@ export interface FileRoutesByFullPath {
   '/app/agendamentos': typeof AppAgendamentosRoute
   '/app/assinantes': typeof AppAssinantesRoute
   '/app/pedidos': typeof AppPedidosRoute
+  '/app/cupons': typeof AppCuponsRoute
   '/app/clientes': typeof AppClientesRoute
   '/app/configuracoes': typeof AppConfiguracoesRoute
   '/app/disponibilidade': typeof AppDisponibilidadeRoute
@@ -172,6 +179,7 @@ export interface FileRoutesByTo {
   '/app/agendamentos': typeof AppAgendamentosRoute
   '/app/assinantes': typeof AppAssinantesRoute
   '/app/pedidos': typeof AppPedidosRoute
+  '/app/cupons': typeof AppCuponsRoute
   '/app/clientes': typeof AppClientesRoute
   '/app/configuracoes': typeof AppConfiguracoesRoute
   '/app/disponibilidade': typeof AppDisponibilidadeRoute
@@ -196,6 +204,7 @@ export interface FileRoutesById {
   '/app/agendamentos': typeof AppAgendamentosRoute
   '/app/assinantes': typeof AppAssinantesRoute
   '/app/pedidos': typeof AppPedidosRoute
+  '/app/cupons': typeof AppCuponsRoute
   '/app/clientes': typeof AppClientesRoute
   '/app/configuracoes': typeof AppConfiguracoesRoute
   '/app/disponibilidade': typeof AppDisponibilidadeRoute
@@ -221,6 +230,7 @@ export interface FileRouteTypes {
     | '/app/agendamentos'
     | '/app/assinantes'
     | '/app/pedidos'
+    | '/app/cupons'
     | '/app/clientes'
     | '/app/configuracoes'
     | '/app/disponibilidade'
@@ -244,6 +254,7 @@ export interface FileRouteTypes {
     | '/app/agendamentos'
     | '/app/assinantes'
     | '/app/pedidos'
+    | '/app/cupons'
     | '/app/clientes'
     | '/app/configuracoes'
     | '/app/disponibilidade'
@@ -267,6 +278,7 @@ export interface FileRouteTypes {
     | '/app/agendamentos'
     | '/app/assinantes'
     | '/app/pedidos'
+    | '/app/cupons'
     | '/app/clientes'
     | '/app/configuracoes'
     | '/app/disponibilidade'
@@ -291,6 +303,7 @@ export interface RootRouteChildren {
   AppAgendamentosRoute: typeof AppAgendamentosRoute
   AppAssinantesRoute: typeof AppAssinantesRoute
   AppPedidosRoute: typeof AppPedidosRoute
+  AppCuponsRoute: typeof AppCuponsRoute
   AppClientesRoute: typeof AppClientesRoute
   AppConfiguracoesRoute: typeof AppConfiguracoesRoute
   AppDisponibilidadeRoute: typeof AppDisponibilidadeRoute
@@ -383,6 +396,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPedidosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/app/cupons': {
+      id: '/app/cupons'
+      path: '/app/cupons'
+      fullPath: '/app/cupons'
+      preLoaderRoute: typeof AppCuponsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/app/clientes': {
       id: '/app/clientes'
       path: '/app/clientes'
@@ -467,6 +487,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppAgendamentosRoute: AppAgendamentosRoute,
   AppAssinantesRoute: AppAssinantesRoute,
   AppPedidosRoute: AppPedidosRoute,
+  AppCuponsRoute: AppCuponsRoute,
   AppClientesRoute: AppClientesRoute,
   AppConfiguracoesRoute: AppConfiguracoesRoute,
   AppDisponibilidadeRoute: AppDisponibilidadeRoute,

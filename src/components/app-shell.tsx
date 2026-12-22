@@ -26,6 +26,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   Sun,
+  Ticket,
   Users,
   Wallet,
   X,
@@ -51,6 +52,7 @@ const navGroups: NavGroup[] = [
       { to: "/app/agendamentos", label: "Agendamentos", icon: Calendar },
       { to: "/app/assinantes", label: "Assinantes", icon: Repeat },
       { to: "/app/pedidos", label: "Pedidos", icon: ShoppingBag },
+      { to: "/app/cupons", label: "Cupons", icon: Ticket },
     ],
   },
   {

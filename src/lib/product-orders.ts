@@ -4,6 +4,15 @@
  * mesmo padrão de deposit.ts. Sem Supabase/Stripe aqui.
  */
 
+import {
+  DISCOUNTS_DISABLED,
+  parseDiscountConfig,
+  type DiscountConfig,
+  type PaymentChoice,
+} from "./discounts.ts";
+
+export type { DiscountConfig, PaymentChoice };
+
 export type ProductSaleConfig = {
   /** Dono ativou a venda avulsa de produtos na página pública. */
   enabled: boolean;
@@ -14,6 +23,8 @@ export type ProductSaleConfig = {
   deliveryFreeAboveCents: number | null;
   deliveryEtaText: string;
   deliveryAreaText: string;
+  /** Desconto Pix + quantidade mínima (discounts.ts). */
+  discounts: DiscountConfig;
 };
 
 export const PRODUCT_SALE_DISABLED: ProductSaleConfig = {
@@ -23,6 +34,7 @@ export const PRODUCT_SALE_DISABLED: ProductSaleConfig = {
   deliveryFreeAboveCents: null,
   deliveryEtaText: "",
   deliveryAreaText: "",
+  discounts: { ...DISCOUNTS_DISABLED },
 };
 
 function intOr(value: unknown, fallback: number): number {
@@ -49,6 +61,7 @@ export function parseProductSaleConfig(
       typeof row.delivery_eta_text === "string" ? row.delivery_eta_text.slice(0, 120) : "",
     deliveryAreaText:
       typeof row.delivery_area_text === "string" ? row.delivery_area_text.slice(0, 200) : "",
+    discounts: parseDiscountConfig(row),
   };
 }
 
@@ -156,6 +169,10 @@ export type ProductOrderCheckoutInput = {
     state: string;
   } | null;
   captchaToken?: string | null;
+  /** "pix" = sessão restrita a Pix (com desconto se configurado);
+   * "outros" = preço cheio, sem Pix na sessão. Ausente = como antes. */
+  payment_method?: PaymentChoice;
+  coupon_code?: string;
 };
 
 export type ProductOrderCheckoutResult = {
@@ -163,7 +180,33 @@ export type ProductOrderCheckoutResult = {
   sessionId: string;
   orderId: string;
   totalCents: number;
+  discountTotalCents?: number;
 };
+
+/** Prévia do cupom no carrinho (o checkout revalida tudo no servidor). */
+export type CouponPreviewResult = {
+  code: string;
+  label: string;
+  type: "percent" | "fixed";
+  value: number;
+  /** Desconto do cupom já na ordem quantidade → cupom (sem o Pix). */
+  couponDiscountCents: number;
+};
+
+export async function validateCouponPreview(body: {
+  slug: string;
+  coupon_code: string;
+  items: Array<{ product_id: string; quantity: number }>;
+  client_phone?: string;
+  client_email?: string;
+}): Promise<CouponPreviewResult> {
+  const response = await fetch("/api/store/coupon/validate", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return readPayload<CouponPreviewResult>(response);
+}
 
 export type ProductOrderStatus = {
   status: string;
