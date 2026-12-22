@@ -42,19 +42,13 @@ export function parseProductSaleConfig(
     deliveryEnabled: row.delivery_enabled === true,
     deliveryFeeCents: intOr(row.delivery_fee_cents, 0),
     deliveryFreeAboveCents:
-      typeof freeAbove === "number" &&
-      Number.isFinite(freeAbove) &&
-      freeAbove > 0
+      typeof freeAbove === "number" && Number.isFinite(freeAbove) && freeAbove > 0
         ? Math.round(freeAbove)
         : null,
     deliveryEtaText:
-      typeof row.delivery_eta_text === "string"
-        ? row.delivery_eta_text.slice(0, 120)
-        : "",
+      typeof row.delivery_eta_text === "string" ? row.delivery_eta_text.slice(0, 120) : "",
     deliveryAreaText:
-      typeof row.delivery_area_text === "string"
-        ? row.delivery_area_text.slice(0, 200)
-        : "",
+      typeof row.delivery_area_text === "string" ? row.delivery_area_text.slice(0, 200) : "",
   };
 }
 
@@ -67,10 +61,7 @@ export function deliveryFeeCents(
   subtotalCents: number,
 ): number {
   if (method !== "entrega" || !config.deliveryEnabled) return 0;
-  if (
-    config.deliveryFreeAboveCents !== null &&
-    subtotalCents >= config.deliveryFreeAboveCents
-  ) {
+  if (config.deliveryFreeAboveCents !== null && subtotalCents >= config.deliveryFreeAboveCents) {
     return 0;
   }
   return Math.max(0, Math.round(config.deliveryFeeCents));
@@ -89,9 +80,7 @@ export function orderTotals(
 ): OrderTotals {
   const subtotalCents = items.reduce(
     (sum, item) =>
-      sum +
-      Math.max(0, Math.round(item.priceCents)) *
-        Math.max(0, Math.round(item.quantity)),
+      sum + Math.max(0, Math.round(item.priceCents)) * Math.max(0, Math.round(item.quantity)),
     0,
   );
   const fee = deliveryFeeCents(config, method, subtotalCents);
@@ -102,8 +91,7 @@ export function orderTotals(
   };
 }
 
-export type OrderPaymentStatus =
-  "pending" | "paid" | "failed" | "expired" | "refunded";
+export type OrderPaymentStatus = "pending" | "paid" | "failed" | "expired" | "refunded";
 export type OrderStatus =
   | "novo"
   | "preparando"
@@ -124,18 +112,12 @@ export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
 };
 
 /** Próximos status operacionais permitidos a partir do atual. */
-export function nextOrderStatuses(
-  status: OrderStatus,
-  method: FulfillmentMethod,
-): OrderStatus[] {
+export function nextOrderStatuses(status: OrderStatus, method: FulfillmentMethod): OrderStatus[] {
   switch (status) {
     case "novo":
       return ["preparando", "cancelado"];
     case "preparando":
-      return [
-        method === "entrega" ? "saiu_para_entrega" : "pronto_para_retirada",
-        "cancelado",
-      ];
+      return [method === "entrega" ? "saiu_para_entrega" : "pronto_para_retirada", "cancelado"];
     case "saiu_para_entrega":
       return ["entregue"];
     case "pronto_para_retirada":
@@ -220,4 +202,146 @@ export async function getProductOrderStatus(
   const params = new URLSearchParams({ session_id: sessionId, slug });
   const response = await fetch(`/api/store/status?${params.toString()}`);
   return readPayload<ProductOrderStatus>(response);
+}
+
+// ---------------------------------------------------------------------------
+// Estoque de produtos
+// ---------------------------------------------------------------------------
+// stock_quantity null/ausente = migração de estoque ainda não aplicada:
+// sem controle (não quebra a venda). Depois da migração, produtos antigos
+// nascem com 0 = esgotado até o dono preencher o estoque no painel.
+
+export const LOW_STOCK_THRESHOLD = 3;
+export const MAX_ORDER_QUANTITY = 99;
+
+/** Normaliza stock_quantity do banco; null = sem controle de estoque. */
+export function parseStockQuantity(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  return Math.max(0, Math.floor(value));
+}
+
+export type StockState = "uncontrolled" | "out" | "low" | "ok";
+
+export function stockState(stock: number | null | undefined): StockState {
+  const parsed = parseStockQuantity(stock);
+  if (parsed === null) return "uncontrolled";
+  if (parsed === 0) return "out";
+  if (parsed <= LOW_STOCK_THRESHOLD) return "low";
+  return "ok";
+}
+
+/**
+ * Disponível para nova compra: estoque menos o reservado por pedidos
+ * pending recentes. null = sem controle.
+ */
+export function availableStock(stock: number | null | undefined, reserved = 0): number | null {
+  const parsed = parseStockQuantity(stock);
+  if (parsed === null) return null;
+  return Math.max(0, parsed - Math.max(0, Math.floor(reserved) || 0));
+}
+
+/** Teto de quantidade no carrinho (99 sem controle; estoque se controlado). */
+export function maxPurchasable(stock: number | null | undefined, reserved = 0): number {
+  const available = availableStock(stock, reserved);
+  if (available === null) return MAX_ORDER_QUANTITY;
+  return Math.min(MAX_ORDER_QUANTITY, available);
+}
+
+export function clampQuantity(
+  quantity: number,
+  stock: number | null | undefined,
+  reserved = 0,
+): number {
+  const qty = Number.isFinite(quantity) ? Math.floor(quantity) : 0;
+  return Math.min(maxPurchasable(stock, reserved), Math.max(0, qty));
+}
+
+/** Selo curto de estoque para painel/página pública; null = não mostrar. */
+export function stockLabel(stock: number | null | undefined): string | null {
+  const parsed = parseStockQuantity(stock);
+  if (parsed === null) return null;
+  if (parsed === 0) return "Esgotado";
+  if (parsed <= LOW_STOCK_THRESHOLD) return parsed === 1 ? "Resta 1" : `Restam ${parsed}`;
+  return `Estoque: ${parsed}`;
+}
+
+export type StockItemCheck = {
+  name: string;
+  quantity: number;
+  stock: number | null | undefined;
+  reserved?: number;
+};
+
+/**
+ * Mensagem de falta de estoque do primeiro item inviável, ou null se o
+ * pedido inteiro cabe no disponível. Usada no carrinho e no servidor.
+ */
+export function stockShortageMessage(items: StockItemCheck[]): string | null {
+  for (const item of items) {
+    const available = availableStock(item.stock, item.reserved ?? 0);
+    if (available === null) continue;
+    if (item.quantity > available) {
+      return available === 0
+        ? `"${item.name}" está esgotado.`
+        : `Estoque insuficiente para "${item.name}": restam ${available}.`;
+    }
+  }
+  return null;
+}
+
+/** Validação do campo Estoque do painel: obrigatório, inteiro >= 0. */
+export function validateStockInput(
+  text: string,
+): { ok: true; value: number } | { ok: false; message: string } {
+  const clean = text.trim();
+  if (clean === "")
+    return {
+      ok: false,
+      message: "Informe o estoque do produto (0 se estiver esgotado).",
+    };
+  if (!/^\d+$/.test(clean))
+    return {
+      ok: false,
+      message: "O estoque precisa ser um número inteiro, sem casas decimais.",
+    };
+  const value = Number(clean);
+  if (!Number.isSafeInteger(value) || value > 999_999)
+    return { ok: false, message: "Informe um estoque de até 999999." };
+  return { ok: true, value };
+}
+
+// ---------------------------------------------------------------------------
+// Configuração pública da loja (venda de produtos + sinal)
+// ---------------------------------------------------------------------------
+// Lida pelo servidor (/api/store/config, service_role) e NÃO direto do
+// Supabase pelo navegador: os grants por coluna de profissionais foram
+// concedidos só ao papel anon, então um visitante LOGADO (papel
+// authenticated, ex.: o próprio dono testando a página) recebia
+// "permission denied", a leitura caía no fallback desligado e a página
+// tratava a venda como desativada mesmo com a chave ligada nas
+// Configurações. O endpoint devolve as colunas cruas; os parsers de
+// sempre (parseProductSaleConfig/parseDepositConfig) fazem o resto.
+
+export type PublicStoreConfigRows = {
+  productSaleRow: Record<string, unknown> | null;
+  depositRow: Record<string, unknown> | null;
+};
+
+export function parsePublicStoreConfigRows(payload: unknown): PublicStoreConfigRows {
+  const root = payload && typeof payload === "object" ? (payload as Record<string, unknown>) : {};
+  const row = (value: unknown): Record<string, unknown> | null =>
+    value && typeof value === "object" && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : null;
+  return {
+    productSaleRow: row(root.product_sale),
+    depositRow: row(root.deposit),
+  };
+}
+
+export async function fetchPublicStoreConfigRows(slug: string): Promise<PublicStoreConfigRows> {
+  const params = new URLSearchParams({ slug });
+  const response = await fetch(`/api/store/config?${params.toString()}`);
+  if (!response.ok) throw new Error("store_config_unavailable");
+  return parsePublicStoreConfigRows(await response.json().catch(() => null));
 }

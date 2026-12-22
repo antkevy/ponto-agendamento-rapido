@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Wallet } from "lucide-react";
 import { useMyProfessional } from "@/hooks/use-my-professional";
-import { isMissingSchemaError, untypedFrom } from "@/lib/untyped-db";
+import { untypedFrom } from "@/lib/untyped-db";
 import {
   DEPOSIT_DISABLED,
   depositAmountCents,
@@ -45,18 +45,18 @@ export function DepositSettings() {
     if (!pro?.id) return;
     let cancelled = false;
     void (async () => {
-      const { data, error } = await untypedFrom<Record<string, unknown>[]>("profissionais")
-        .select("deposit_enabled,deposit_type,deposit_value,deposit_cancel_hours")
-        .eq("id", pro.id)
-        .limit(1);
+      // pro vem do RPC get_my_professional (linha completa). Ler as
+      // colunas deposit_* direto falhava para authenticated (grant só
+      // para anon) e a tela abria como desligado.
+      const row = pro as unknown as Record<string, unknown>;
       if (cancelled) return;
-      if (error) {
-        setInstalled(isMissingSchemaError(error) ? false : null);
+      if (!("deposit_enabled" in row)) {
+        setInstalled(false);
         setConfig({ ...DEPOSIT_DISABLED });
         return;
       }
       setInstalled(true);
-      const parsed = parseDepositConfig(data?.[0]);
+      const parsed = parseDepositConfig(row);
       setConfig(parsed);
       setValueText(
         parsed.type === "percent"
@@ -67,7 +67,7 @@ export function DepositSettings() {
     return () => {
       cancelled = true;
     };
-  }, [pro?.id]);
+  }, [pro]);
 
   async function save() {
     if (!pro?.id || !config) return;
@@ -92,7 +92,7 @@ export function DepositSettings() {
         .eq("id", pro.id);
       if (error) throw error;
       await qc.invalidateQueries({ queryKey: ["my-professional"] });
-      await qc.invalidateQueries({ queryKey: ["deposit-config"] });
+      await qc.invalidateQueries({ queryKey: ["public-store-config"] });
       setConfig({ ...config, value });
       toast.success("Configuração do sinal salva.");
     } catch {

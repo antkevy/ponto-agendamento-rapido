@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
+  AlertTriangle,
   Bike,
   CheckCircle2,
   Clock,
@@ -59,6 +60,8 @@ type Pedido = {
   payment_status: string;
   status: OrderStatus;
   created_at: string;
+  /** Pago mas sem estoque para baixar: repor ou reembolsar. */
+  stock_attention?: boolean;
 };
 
 type PedidoItem = {
@@ -103,21 +106,29 @@ function addressLine(pedido: Pedido): string {
 
 function Page() {
   const { data: pro, isLoading: loadingProfessional } = useMyProfessional();
-  const [filter, setFilter] =
-    useState<(typeof FILTERS)[number]["id"]>("ativos");
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("ativos");
   const qc = useQueryClient();
 
   const query = useQuery({
     queryKey: ["pedidos", pro?.id],
     enabled: !!pro?.id,
     queryFn: async () => {
-      const { data, error } = await untypedFrom<Pedido[]>("pedidos")
-        .select(
-          "id,client_name,client_phone,client_email,method,address_street,address_number,address_neighborhood,address_complement,address_reference,address_city,address_state,subtotal_cents,delivery_fee_cents,total_cents,payment_status,status,created_at",
-        )
+      const baseCols =
+        "id,client_name,client_phone,client_email,method,address_street,address_number,address_neighborhood,address_complement,address_reference,address_city,address_state,subtotal_cents,delivery_fee_cents,total_cents,payment_status,status,created_at";
+      let result = await untypedFrom<Pedido[]>("pedidos")
+        .select(`${baseCols},stock_attention`)
         .eq("professional_id", pro!.id)
         .order("created_at", { ascending: false })
         .limit(100);
+      if (result.error && isMissingSchemaError(result.error)) {
+        // Migração de estoque ainda não aplicada.
+        result = await untypedFrom<Pedido[]>("pedidos")
+          .select(baseCols)
+          .eq("professional_id", pro!.id)
+          .order("created_at", { ascending: false })
+          .limit(100);
+      }
+      const { data, error } = result;
       if (error) {
         if (isMissingSchemaError(error))
           return {
@@ -125,9 +136,7 @@ function Page() {
             pedidos: [] as Pedido[],
             itens: [] as PedidoItem[],
           };
-        throw new Error(
-          "Não foi possível consultar os pedidos. Tente novamente.",
-        );
+        throw new Error("Não foi possível consultar os pedidos. Tente novamente.");
       }
       const pedidos = data ?? [];
       let itens: PedidoItem[] = [];
@@ -148,9 +157,7 @@ function Page() {
 
   const advance = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: OrderStatus }) => {
-      const { error } = await untypedFrom("pedidos")
-        .update({ status })
-        .eq("id", id);
+      const { error } = await untypedFrom("pedidos").update({ status }).eq("id", id);
       if (error) throw new Error("Não foi possível atualizar o pedido.");
     },
     onSuccess: () => {
@@ -177,15 +184,8 @@ function Page() {
     >
       <div className="min-w-0 space-y-3 sm:space-y-4">
         {loadingProfessional || (pro && query.isPending) ? (
-          <div
-            role="status"
-            aria-label="Carregando pedidos"
-            className="space-y-3"
-          >
-            <div
-              className="skeleton h-11 w-full !rounded-full sm:w-96"
-              aria-hidden
-            />
+          <div role="status" aria-label="Carregando pedidos" className="space-y-3">
+            <div className="skeleton h-11 w-full !rounded-full sm:w-96" aria-hidden />
             <div className="skeleton h-44 !rounded-3xl" aria-hidden />
             <div className="skeleton h-44 !rounded-3xl" aria-hidden />
           </div>
@@ -244,14 +244,9 @@ function Page() {
                     (item) => item.pedido_id === pedido.id,
                   );
                   const paid = pedido.payment_status === "paid";
-                  const next = paid
-                    ? nextOrderStatuses(pedido.status, pedido.method)
-                    : [];
+                  const next = paid ? nextOrderStatuses(pedido.status, pedido.method) : [];
                   return (
-                    <article
-                      key={pedido.id}
-                      className="card-elevated min-w-0 space-y-3 p-4 sm:p-5"
-                    >
+                    <article key={pedido.id} className="card-elevated min-w-0 space-y-3 p-4 sm:p-5">
                       <div className="flex min-w-0 items-start justify-between gap-3">
                         <div className="min-w-0">
                           <h3 className="truncate font-bold text-foreground">
@@ -259,15 +254,12 @@ function Page() {
                           </h3>
                           <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                             <Clock className="h-3.5 w-3.5" />
-                            {new Date(pedido.created_at).toLocaleString(
-                              "pt-BR",
-                              {
-                                day: "2-digit",
-                                month: "2-digit",
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              },
-                            )}
+                            {new Date(pedido.created_at).toLocaleString("pt-BR", {
+                              day: "2-digit",
+                              month: "2-digit",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
                           </p>
                         </div>
                         <span className="shrink-0 text-base font-bold tabular-nums text-foreground">
@@ -289,12 +281,17 @@ function Page() {
                           ) : (
                             <Clock className="h-3.5 w-3.5" />
                           )}
-                          {PAYMENT_LABEL[pedido.payment_status] ??
-                            pedido.payment_status}
+                          {PAYMENT_LABEL[pedido.payment_status] ?? pedido.payment_status}
                         </span>
                         <span className="inline-flex min-h-[28px] items-center rounded-full border border-border px-2.5 text-foreground">
                           {ORDER_STATUS_LABEL[pedido.status]}
                         </span>
+                        {pedido.stock_attention && (
+                          <span className="inline-flex min-h-[28px] items-center gap-1 rounded-full bg-destructive px-2.5 text-destructive-foreground">
+                            <AlertTriangle className="h-3.5 w-3.5" />
+                            Pago sem estoque — repor ou reembolsar
+                          </span>
+                        )}
                         <span className="inline-flex min-h-[28px] items-center gap-1 rounded-full border border-border px-2.5 text-foreground">
                           {pedido.method === "entrega" ? (
                             <Bike className="h-3.5 w-3.5" />
@@ -307,10 +304,7 @@ function Page() {
 
                       <ul className="space-y-1 text-sm">
                         {itens.map((item) => (
-                          <li
-                            key={item.id}
-                            className="flex items-baseline justify-between gap-3"
-                          >
+                          <li key={item.id} className="flex items-baseline justify-between gap-3">
                             <span className="min-w-0 truncate text-foreground">
                               {item.quantity}× {item.name}
                             </span>
@@ -321,9 +315,7 @@ function Page() {
                         ))}
                         {pedido.delivery_fee_cents > 0 && (
                           <li className="flex items-baseline justify-between gap-3">
-                            <span className="text-muted-foreground">
-                              Entrega
-                            </span>
+                            <span className="text-muted-foreground">Entrega</span>
                             <span className="tabular-nums text-muted-foreground">
                               {formatBRL(pedido.delivery_fee_cents)}
                             </span>
@@ -355,9 +347,7 @@ function Page() {
                             key={status}
                             type="button"
                             disabled={advance.isPending}
-                            onClick={() =>
-                              advance.mutate({ id: pedido.id, status })
-                            }
+                            onClick={() => advance.mutate({ id: pedido.id, status })}
                             className={cn(
                               "inline-flex min-h-[44px] items-center rounded-full px-4 text-sm font-semibold disabled:opacity-60",
                               status === "cancelado"

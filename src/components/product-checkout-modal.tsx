@@ -21,8 +21,13 @@ import { formatBRL } from "@/lib/booking";
 import { isValidPhoneBR } from "@/lib/phone";
 import { publicRuntimeEnv } from "@/lib/runtime-env";
 import {
+  clampQuantity,
+  maxPurchasable,
   orderTotals,
   startProductOrderCheckout,
+  stockLabel,
+  stockShortageMessage,
+  stockState,
   type FulfillmentMethod,
   type ProductSaleConfig,
 } from "@/lib/product-orders";
@@ -33,6 +38,8 @@ export type CheckoutProduct = {
   name: string;
   price_cents: number;
   image_url: string | null;
+  /** null/ausente = sem controle de estoque (migração não aplicada). */
+  stock_quantity?: number | null;
 };
 
 /**
@@ -56,8 +63,11 @@ export function ProductCheckoutModal({
   config: ProductSaleConfig;
   onClose: () => void;
 }) {
-  const [quantities, setQuantities] = useState<Record<string, number>>({
-    [initialProductId]: 1,
+  const [quantities, setQuantities] = useState<Record<string, number>>(() => {
+    const initial = products.find((product) => product.id === initialProductId);
+    return {
+      [initialProductId]: initial ? clampQuantity(1, initial.stock_quantity) : 1,
+    };
   });
   const [method, setMethod] = useState<FulfillmentMethod>("retirada");
   const [name, setName] = useState("");
@@ -79,11 +89,7 @@ export function ProductCheckoutModal({
     fetch("/api/site-config")
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { turnstileSiteKey?: string | null } | null) => {
-        if (
-          active &&
-          typeof data?.turnstileSiteKey === "string" &&
-          data.turnstileSiteKey
-        ) {
+        if (active && typeof data?.turnstileSiteKey === "string" && data.turnstileSiteKey) {
           setRemoteSiteKey(data.turnstileSiteKey);
         }
       })
@@ -116,19 +122,27 @@ export function ProductCheckoutModal({
   );
 
   function setQuantity(productId: string, quantity: number) {
+    const product = products.find((item) => item.id === productId);
     setQuantities((prev) => ({
       ...prev,
-      [productId]: Math.min(99, Math.max(0, quantity)),
+      // Quantidade nunca passa do estoque disponível.
+      [productId]: clampQuantity(quantity, product?.stock_quantity),
     }));
   }
 
   const checkout = useMutation({
     mutationFn: async () => {
-      if (cartItems.length === 0)
-        throw new Error("Selecione pelo menos um produto.");
+      if (cartItems.length === 0) throw new Error("Selecione pelo menos um produto.");
+      const shortage = stockShortageMessage(
+        cartItems.map((item) => ({
+          name: item.product.name,
+          quantity: item.quantity,
+          stock: item.product.stock_quantity,
+        })),
+      );
+      if (shortage) throw new Error(shortage);
       if (name.trim().length < 2) throw new Error("Informe seu nome.");
-      if (!isValidPhoneBR(phone))
-        throw new Error("Informe um WhatsApp válido.");
+      if (!isValidPhoneBR(phone)) throw new Error("Informe um WhatsApp válido.");
       if (email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) {
         throw new Error("E-mail inválido.");
       }
@@ -146,9 +160,7 @@ export function ProductCheckoutModal({
         }
       }
       if (import.meta.env.PROD && captchaSiteKey && !captchaToken) {
-        throw new Error(
-          "Conclua a verificação de segurança antes de continuar.",
-        );
+        throw new Error("Conclua a verificação de segurança antes de continuar.");
       }
       const result = await startProductOrderCheckout({
         slug,
@@ -173,37 +185,37 @@ export function ProductCheckoutModal({
   });
 
   return (
-    <Modal
-      onClose={onClose}
-      hideFooter
-      variant="sheet"
-      ariaLabel="Comprar produtos"
-    >
+    <Modal onClose={onClose} hideFooter variant="sheet" ariaLabel="Comprar produtos">
       <div className="space-y-5">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight text-foreground">
-            Comprar produtos
-          </h2>
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">Comprar produtos</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {businessName} · pague com Pix ou cartão pelo Stripe. Seus dados de
-            pagamento não passam por este site.
+            {businessName} · pague com Pix ou cartão pelo Stripe. Seus dados de pagamento não passam
+            por este site.
           </p>
         </div>
 
         <div className="space-y-2">
           {products.map((product) => {
             const quantity = quantities[product.id] ?? 0;
+            const outOfStock = stockState(product.stock_quantity) === "out";
+            const maxQuantity = maxPurchasable(product.stock_quantity);
+            const label = stockLabel(product.stock_quantity);
             return (
               <div
                 key={product.id}
-                className="flex min-w-0 items-center gap-3 rounded-2xl border border-border p-3"
+                className={cn(
+                  "flex min-w-0 items-center gap-3 rounded-2xl border border-border p-3",
+                  outOfStock && "opacity-60",
+                )}
               >
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-foreground">
-                    {product.name}
-                  </p>
+                  <p className="truncate text-sm font-semibold text-foreground">{product.name}</p>
                   <p className="text-sm tabular-nums text-muted-foreground">
                     {formatBRL(product.price_cents)}
+                    {label && stockState(product.stock_quantity) !== "ok" ? (
+                      <span className="ml-2 text-xs font-semibold">{label}</span>
+                    ) : null}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
@@ -216,14 +228,13 @@ export function ProductCheckoutModal({
                   >
                     <Minus className="h-4 w-4" />
                   </button>
-                  <span className="w-8 text-center text-sm font-bold tabular-nums">
-                    {quantity}
-                  </span>
+                  <span className="w-8 text-center text-sm font-bold tabular-nums">{quantity}</span>
                   <button
                     type="button"
                     aria-label={`Adicionar ${product.name}`}
+                    disabled={quantity >= maxQuantity}
                     onClick={() => setQuantity(product.id, quantity + 1)}
-                    className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full border border-border text-foreground"
+                    className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full border border-border text-foreground disabled:opacity-40"
                   >
                     <Plus className="h-4 w-4" />
                   </button>
@@ -234,9 +245,7 @@ export function ProductCheckoutModal({
         </div>
 
         <div>
-          <p className="mb-2 text-sm font-semibold text-foreground">
-            Como você recebe?
-          </p>
+          <p className="mb-2 text-sm font-semibold text-foreground">Como você recebe?</p>
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
@@ -267,9 +276,7 @@ export function ProductCheckoutModal({
               <Bike className="mb-1 h-4 w-4" />
               Entrega
               {!config.deliveryEnabled && (
-                <span className="block text-xs font-normal">
-                  Não disponível
-                </span>
+                <span className="block text-xs font-normal">Não disponível</span>
               )}
             </button>
           </div>
@@ -279,14 +286,11 @@ export function ProductCheckoutModal({
               Retire em {businessAddress}
             </p>
           )}
-          {method === "entrega" &&
-            (config.deliveryEtaText || config.deliveryAreaText) && (
-              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                {[config.deliveryEtaText, config.deliveryAreaText]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-            )}
+          {method === "entrega" && (config.deliveryEtaText || config.deliveryAreaText) && (
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+              {[config.deliveryEtaText, config.deliveryAreaText].filter(Boolean).join(" · ")}
+            </p>
+          )}
         </div>
 
         {method === "entrega" && (
@@ -296,9 +300,7 @@ export function ProductCheckoutModal({
                 label="Rua"
                 required
                 value={address.street}
-                onChange={(e) =>
-                  setAddress({ ...address, street: e.target.value })
-                }
+                onChange={(e) => setAddress({ ...address, street: e.target.value })}
                 autoComplete="street-address"
                 placeholder="Nome da rua"
               />
@@ -306,9 +308,7 @@ export function ProductCheckoutModal({
                 label="Número"
                 required
                 value={address.number}
-                onChange={(e) =>
-                  setAddress({ ...address, number: e.target.value })
-                }
+                onChange={(e) => setAddress({ ...address, number: e.target.value })}
                 placeholder="123"
               />
             </div>
@@ -316,26 +316,20 @@ export function ProductCheckoutModal({
               label="Bairro"
               required
               value={address.neighborhood}
-              onChange={(e) =>
-                setAddress({ ...address, neighborhood: e.target.value })
-              }
+              onChange={(e) => setAddress({ ...address, neighborhood: e.target.value })}
               placeholder="Seu bairro"
             />
             <div className="grid grid-cols-2 gap-3">
               <UIInput
                 label="Complemento"
                 value={address.complement}
-                onChange={(e) =>
-                  setAddress({ ...address, complement: e.target.value })
-                }
+                onChange={(e) => setAddress({ ...address, complement: e.target.value })}
                 placeholder="Apto, bloco..."
               />
               <UIInput
                 label="Referência"
                 value={address.reference}
-                onChange={(e) =>
-                  setAddress({ ...address, reference: e.target.value })
-                }
+                onChange={(e) => setAddress({ ...address, reference: e.target.value })}
                 placeholder="Perto de..."
               />
             </div>
@@ -344,9 +338,7 @@ export function ProductCheckoutModal({
                 label="Cidade"
                 required
                 value={address.city}
-                onChange={(e) =>
-                  setAddress({ ...address, city: e.target.value })
-                }
+                onChange={(e) => setAddress({ ...address, city: e.target.value })}
                 autoComplete="address-level2"
                 placeholder="Sua cidade"
               />
@@ -378,16 +370,10 @@ export function ProductCheckoutModal({
             placeholder="Seu nome completo"
           />
           <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-foreground">
-              WhatsApp
-            </span>
+            <span className="mb-2 block text-sm font-semibold text-foreground">WhatsApp</span>
             <span className="ui-field">
               <MessageCircle className="ui-field-icon" />
-              <PhoneInput
-                value={phone}
-                onChange={setPhone}
-                className="ui-field-input pl-11"
-              />
+              <PhoneInput value={phone} onChange={setPhone} className="ui-field-input pl-11" />
             </span>
           </label>
           <UIInput
@@ -407,17 +393,13 @@ export function ProductCheckoutModal({
             <span className="inline-flex items-center gap-1.5 text-muted-foreground">
               <ShoppingBag className="h-4 w-4" /> Produtos
             </span>
-            <span className="tabular-nums">
-              {formatBRL(totals.subtotalCents)}
-            </span>
+            <span className="tabular-nums">{formatBRL(totals.subtotalCents)}</span>
           </p>
           {method === "entrega" && (
             <p className="flex items-center justify-between gap-3">
               <span className="text-muted-foreground">Entrega</span>
               <span className="tabular-nums">
-                {totals.deliveryFeeCents === 0
-                  ? "Grátis"
-                  : formatBRL(totals.deliveryFeeCents)}
+                {totals.deliveryFeeCents === 0 ? "Grátis" : formatBRL(totals.deliveryFeeCents)}
               </span>
             </p>
           )}
@@ -432,11 +414,7 @@ export function ProductCheckoutModal({
             <p className="mb-2 text-center text-xs font-semibold text-muted-foreground">
               Verificação de segurança
             </p>
-            <Turnstile
-              key={captchaKey}
-              siteKey={captchaSiteKey}
-              onToken={setCaptchaToken}
-            />
+            <Turnstile key={captchaKey} siteKey={captchaSiteKey} onToken={setCaptchaToken} />
           </div>
         )}
 

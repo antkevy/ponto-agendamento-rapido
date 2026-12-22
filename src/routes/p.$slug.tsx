@@ -59,9 +59,12 @@ import {
   type DepositConfig,
 } from "@/lib/deposit";
 import {
+  fetchPublicStoreConfigRows,
   getProductOrderStatus,
   parseProductSaleConfig,
-  PRODUCT_SALE_DISABLED,
+  parseStockQuantity,
+  stockLabel,
+  stockState,
   type ProductSaleConfig,
 } from "@/lib/product-orders";
 import { ProductCheckoutModal } from "@/components/product-checkout-modal";
@@ -215,7 +218,9 @@ export const Route = createFileRoute("/p/$slug")({
         { property: "og:title", content: `Agendar com ${p.business_name}` },
         {
           property: "og:description",
-          content: p.description ? description : `Marque seu horário online com ${p.business_name}.`,
+          content: p.description
+            ? description
+            : `Marque seu horário online com ${p.business_name}.`,
         },
         { property: "og:type", content: "website" },
         { property: "og:url", content: url },
@@ -280,6 +285,8 @@ type Produto = {
   description: string | null;
   price_cents: number;
   image_url: string | null;
+  /** null/ausente = migração de estoque não aplicada (sem controle). */
+  stock_quantity?: number | null;
 };
 
 type Step = "landing" | "service" | "employee" | "when" | "form" | "done";
@@ -672,38 +679,46 @@ function BookingPage() {
     },
   });
 
-  // Sinal via Pix: configuração pública do estabelecimento. Sem a migração
-  // aplicada o recurso fica desligado (nunca quebra o agendamento).
-  const { data: depositConfig } = useQuery({
-    queryKey: ["deposit-config", pro.id],
+  // Sinal Pix + venda avulsa de produtos: configuração pública lida pelo
+  // servidor (/api/store/config). Ler direto do Supabase quebrava para
+  // visitante logado: os grants por coluna dessas configurações só
+  // existiam para anon, o papel authenticated recebia permission denied
+  // e a página tratava a venda como desligada (exigia serviço) mesmo com
+  // a chave ligada nas Configurações. Fallback direto mantém a página
+  // viva se o endpoint falhar.
+  const { data: storeConfigRows } = useQuery({
+    queryKey: ["public-store-config", pro.slug],
     enabled: catalogEnabled,
-    staleTime: 5 * 60 * 1000,
-    queryFn: async (): Promise<DepositConfig> => {
-      const { data, error } = await untypedFrom<Record<string, unknown>[]>("profissionais")
-        .select("deposit_enabled,deposit_type,deposit_value,deposit_cancel_hours")
-        .eq("id", pro.id)
-        .limit(1);
-      if (error) return DEPOSIT_DISABLED;
-      return parseDepositConfig(data?.[0]);
+    staleTime: 60 * 1000,
+    queryFn: async () => {
+      try {
+        return await fetchPublicStoreConfigRows(pro.slug);
+      } catch {
+        const [sale, deposit] = await Promise.all([
+          untypedFrom<Record<string, unknown>[]>(db.profissionais)
+            .select(
+              "product_sales_enabled,delivery_enabled,delivery_fee_cents,delivery_free_above_cents,delivery_eta_text,delivery_area_text",
+            )
+            .eq("id", pro.id)
+            .limit(1),
+          untypedFrom<Record<string, unknown>[]>(db.profissionais)
+            .select("deposit_enabled,deposit_type,deposit_value,deposit_cancel_hours")
+            .eq("id", pro.id)
+            .limit(1),
+        ]);
+        return {
+          productSaleRow: sale.error ? null : (sale.data?.[0] ?? null),
+          depositRow: deposit.error ? null : (deposit.data?.[0] ?? null),
+        };
+      }
     },
   });
-
-  // Venda avulsa de produtos + entrega: sem a migração, fica desligada.
-  const { data: productSaleConfig } = useQuery({
-    queryKey: ["product-sale-config", pro.id],
-    enabled: catalogEnabled,
-    staleTime: 5 * 60 * 1000,
-    queryFn: async (): Promise<ProductSaleConfig> => {
-      const { data, error } = await untypedFrom<Record<string, unknown>[]>("profissionais")
-        .select(
-          "product_sales_enabled,delivery_enabled,delivery_fee_cents,delivery_free_above_cents,delivery_eta_text,delivery_area_text",
-        )
-        .eq("id", pro.id)
-        .limit(1);
-      if (error) return PRODUCT_SALE_DISABLED;
-      return parseProductSaleConfig(data?.[0]);
-    },
-  });
+  const depositConfig: DepositConfig = storeConfigRows
+    ? parseDepositConfig(storeConfigRows.depositRow)
+    : DEPOSIT_DISABLED;
+  const productSaleConfig: ProductSaleConfig | undefined = storeConfigRows
+    ? parseProductSaleConfig(storeConfigRows.productSaleRow)
+    : undefined;
   const productSaleEnabled = productSaleConfig?.enabled === true;
 
   // Benefício de assinatura: o cliente se identifica na etapa de serviços e a
@@ -770,15 +785,24 @@ function BookingPage() {
     enabled: catalogEnabled,
     staleTime: 5 * 60 * 1000,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from(db.produtos)
-        .select("id,name,description,price_cents,image_url")
+      const base = "id,name,description,price_cents,image_url";
+      let result = await untypedFrom<Produto[]>(db.produtos)
+        .select(`${base},stock_quantity`)
         .eq("professional_id", pro.id)
         .eq("is_active", true)
         .order("created_at");
-      if (error) throw error;
-      return ((data ?? []) as Produto[]).map((item) => ({
+      if (result.error && isMissingSchemaError(result.error)) {
+        // Migração de estoque ainda não aplicada: sem controle.
+        result = await untypedFrom<Produto[]>(db.produtos)
+          .select(base)
+          .eq("professional_id", pro.id)
+          .eq("is_active", true)
+          .order("created_at");
+      }
+      if (result.error) throw result.error;
+      return ((result.data ?? []) as Produto[]).map((item) => ({
         ...item,
+        stock_quantity: parseStockQuantity(item.stock_quantity),
         name: displayName(item.name),
         description: item.description ? displayName(item.description) : item.description,
       }));
@@ -846,6 +870,7 @@ function BookingPage() {
   }
 
   function toggleProduct(p: Produto) {
+    if (stockState(p.stock_quantity) === "out") return;
     setSelectedBenefitKey(null);
     setSelectedProducts((prev) =>
       prev.some((x) => x.id === p.id) ? prev.filter((x) => x.id !== p.id) : [...prev, p],
@@ -892,8 +917,8 @@ function BookingPage() {
         <main className="w-full max-w-md rounded-[1.75rem] border border-border bg-card p-6 text-center shadow-[var(--shadow-card)]">
           <h1 className="text-xl font-bold tracking-tight text-foreground">{pro.business_name}</h1>
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-            Os agendamentos online estão temporariamente indisponíveis. Tente novamente mais
-            tarde ou fale direto com o estabelecimento.
+            Os agendamentos online estão temporariamente indisponíveis. Tente novamente mais tarde
+            ou fale direto com o estabelecimento.
           </p>
           {pro.phone && (
             <a
@@ -942,7 +967,9 @@ function BookingPage() {
             {pro.description && (
               <p className="text-xs sm:text-sm mt-0.5 line-clamp-1 flex items-center gap-1.5">
                 <BadgeCheck className="h-3.5 w-3.5 shrink-0 ui-icon-color" />
-                <span className="text-muted-foreground truncate">{displaySlogan(pro.description)}</span>
+                <span className="text-muted-foreground truncate">
+                  {displaySlogan(pro.description)}
+                </span>
               </p>
             )}
             {(pro.address || (pro.lat != null && pro.lng != null)) && (
@@ -1420,9 +1447,10 @@ function BookingPage() {
                   )}
                   {selectedBenefit && (
                     <UINotice icon={Check} title="Benefício selecionado">
-                      Você usará 1 utilização do plano <strong>{displayName(selectedBenefit.planName)}</strong>{" "}
-                      para <strong>{displayName(selectedBenefit.serviceName)}</strong>, sem cobrar o serviço
-                      novamente.
+                      Você usará 1 utilização do plano{" "}
+                      <strong>{displayName(selectedBenefit.planName)}</strong> para{" "}
+                      <strong>{displayName(selectedBenefit.serviceName)}</strong>, sem cobrar o
+                      serviço novamente.
                     </UINotice>
                   )}
                   {[...new Map(benefits.map((b) => [b.subscriptionId, b.planName])).entries()].map(
@@ -1436,7 +1464,9 @@ function BookingPage() {
                         disabled={benefitPortal.isPending}
                         onClick={() => benefitPortal.mutate(subscriptionId)}
                       >
-                        {benefitPortal.isPending ? "Abrindo..." : `Gerenciar ${displayName(planName)}`}
+                        {benefitPortal.isPending
+                          ? "Abrindo..."
+                          : `Gerenciar ${displayName(planName)}`}
                       </UIButton>
                     ),
                   )}
@@ -1527,7 +1557,9 @@ function BookingPage() {
                                 )}
                               </div>
                               <div className="flex-1 min-w-0">
-                                <p className="font-bold text-foreground truncate">{displayName(s.name)}</p>
+                                <p className="font-bold text-foreground truncate">
+                                  {displayName(s.name)}
+                                </p>
                                 {s.description && (
                                   <p className="text-sm text-muted-foreground mt-0.5 line-clamp-1">
                                     {displayName(s.description)}
@@ -1599,7 +1631,9 @@ function BookingPage() {
                               )}
                             </div>
                             <div className="p-3.5 flex flex-col gap-1.5 flex-1">
-                              <p className="font-bold truncate text-sm text-foreground">{displayName(s.name)}</p>
+                              <p className="font-bold truncate text-sm text-foreground">
+                                {displayName(s.name)}
+                              </p>
                               <p className="text-lg font-bold tabular-nums tracking-tight text-foreground">
                                 {formatBRL(s.price_cents)}
                               </p>
@@ -1719,8 +1753,8 @@ function BookingPage() {
                         </h3>
                         <p className="mb-4 text-sm text-muted-foreground">
                           {productSaleEnabled
-                            ? "Compre avulso com Pix ou cartão, para retirar ou receber em casa."
-                            : "Toque para adicionar ao seu pedido."}
+                            ? "Compre só o produto, sem precisar agendar: Pix ou cartão, para retirar ou receber em casa."
+                            : "Produtos são itens adicionais do agendamento: toque para adicionar ao seu pedido junto com um serviço."}
                         </p>
                       </div>
                       <div className="shrink-0">
@@ -1740,6 +1774,8 @@ function BookingPage() {
                     >
                       {produtos.map((p, i) => {
                         const selected = selectedProducts.some((x) => x.id === p.id);
+                        const outOfStock = stockState(p.stock_quantity) === "out";
+                        const lowStock = stockState(p.stock_quantity) === "low";
                         return (
                           <SelectableItemCard
                             key={p.id}
@@ -1748,16 +1784,24 @@ function BookingPage() {
                             priceCents={p.price_cents}
                             image={p.image_url}
                             chip="Produto"
+                            metaLabel={lowStock ? stockLabel(p.stock_quantity) : null}
+                            disabled={outOfStock}
                             selected={productSaleEnabled ? false : selected}
                             actionLabel={
-                              productSaleEnabled
-                                ? "Comprar"
-                                : selected
-                                  ? "Adicionado"
-                                  : "Adicionar produto"
+                              outOfStock
+                                ? "Esgotado"
+                                : productSaleEnabled
+                                  ? "Comprar"
+                                  : selected
+                                    ? "Adicionado"
+                                    : "Adicionar produto"
                             }
                             onToggle={() =>
-                              productSaleEnabled ? setBuyProduct(p) : toggleProduct(p)
+                              outOfStock
+                                ? undefined
+                                : productSaleEnabled
+                                  ? setBuyProduct(p)
+                                  : toggleProduct(p)
                             }
                             icon={ShoppingBag}
                             layout={productView === "list" ? "list" : "grid"}
@@ -1778,11 +1822,27 @@ function BookingPage() {
                       className="rounded-2xl border border-dashed p-4 text-center"
                       style={{ borderColor: "color-mix(in oklab, var(--border) 90%, transparent)" }}
                     >
-                      <p className="text-sm text-muted-foreground">Nenhum serviço selecionado</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        Adicione um serviço para continuar — produtos são itens adicionais do
-                        agendamento
-                      </p>
+                      {productSaleEnabled ? (
+                        <>
+                          <p className="text-sm text-muted-foreground">
+                            Quer só um produto? Não precisa agendar serviço.
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            Toque em Comprar no produto desejado e pague com Pix ou cartão. Para
+                            agendar, escolha um serviço acima.
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="text-sm text-muted-foreground">
+                            Nenhum serviço selecionado
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            Adicione um serviço para continuar — produtos são itens adicionais do
+                            agendamento
+                          </p>
+                        </>
+                      )}
                     </div>
                   ) : (
                     <div className="flex items-center justify-between gap-3 text-sm flex-wrap">
@@ -1806,7 +1866,9 @@ function BookingPage() {
                         {selectedPlan && (
                           <>
                             {(selectedServices.length > 0 || selectedProducts.length > 0) && " · "}
-                            <strong className="text-foreground">{displayName(selectedPlan.name)}</strong>
+                            <strong className="text-foreground">
+                              {displayName(selectedPlan.name)}
+                            </strong>
                           </>
                         )}
                       </span>
@@ -1822,12 +1884,12 @@ function BookingPage() {
                   {selectedServices.length === 0 &&
                     selectedProducts.length > 0 &&
                     !productSaleEnabled && (
-                    <p role="status" className="text-xs text-muted-foreground">
-                      {selectedPlan
-                        ? "Produto(s) só entram no pedido junto com um serviço agendado; na assinatura do plano sozinha eles não são cobrados."
-                        : "Total parcial acima. Produtos são itens adicionais: adicione um serviço para continuar o agendamento."}
-                    </p>
-                  )}
+                      <p role="status" className="text-xs text-muted-foreground">
+                        {selectedPlan
+                          ? "Produto(s) só entram no pedido junto com um serviço agendado; na assinatura do plano sozinha eles não são cobrados."
+                          : "Total parcial acima. Produtos são itens adicionais: adicione um serviço para continuar o agendamento."}
+                      </p>
+                    )}
                   {selectedServices.length === 0 && selectedPlan ? (
                     <UIButton
                       size="lg"
@@ -1836,6 +1898,21 @@ function BookingPage() {
                       onClick={() => setSubscribePlan(selectedPlan)}
                     >
                       Assinar plano <ArrowRight className="h-5 w-5" />
+                    </UIButton>
+                  ) : productSaleEnabled &&
+                    selectedServices.length === 0 &&
+                    selectedProducts.length === 0 ? (
+                    <UIButton
+                      size="lg"
+                      fullWidth
+                      icon={ShoppingBag}
+                      onClick={() =>
+                        document
+                          .getElementById("catalogo-produtos")
+                          ?.scrollIntoView({ behavior: "smooth", block: "start" })
+                      }
+                    >
+                      Comprar produto sem agendar
                     </UIButton>
                   ) : (
                     <UIButton
@@ -1849,7 +1926,6 @@ function BookingPage() {
                     </UIButton>
                   )}
                 </div>
-
               </>
             )}
           </section>
@@ -1861,7 +1937,9 @@ function BookingPage() {
               Escolha o profissional
             </h2>
             <p className="mb-4 inline-flex max-w-full items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-xs font-semibold text-foreground">
-              <span className="truncate">{selectedServices.map((s) => displayName(s.name)).join(" + ")}</span>
+              <span className="truncate">
+                {selectedServices.map((s) => displayName(s.name)).join(" + ")}
+              </span>
               <span className="shrink-0 tabular-nums">
                 · {selectedServices.reduce((a, s) => a + s.duration_minutes, 0)} min
               </span>
@@ -1996,7 +2074,9 @@ function BookingPage() {
               </button>
             </div>
             <div className="space-y-3 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
-              <h3 className="text-xl font-bold tracking-tight">{displayName(detailService.name)}</h3>
+              <h3 className="text-xl font-bold tracking-tight">
+                {displayName(detailService.name)}
+              </h3>
               <div className="flex items-center gap-4 text-sm">
                 <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                   <Clock className="h-4 w-4" /> {detailService.duration_minutes} minutos
@@ -2043,6 +2123,7 @@ function BookingPage() {
               name: displayName(item.name),
               price_cents: item.price_cents,
               image_url: item.image_url,
+              stock_quantity: item.stock_quantity ?? null,
             }))}
             initialProductId={buyProduct.id}
             config={productSaleConfig}
@@ -2072,6 +2153,8 @@ function SelectableItemCard({
   priceCents,
   image,
   chip,
+  metaLabel,
+  disabled = false,
   selected,
   actionLabel,
   onToggle,
@@ -2085,6 +2168,10 @@ function SelectableItemCard({
   priceCents: number;
   image?: string | null;
   chip: string;
+  /** Selo curto extra (ex.: "Restam 2" no estoque baixo). */
+  metaLabel?: string | null;
+  /** Esgotado: card visível, mas não compra/adiciona. */
+  disabled?: boolean;
   selected: boolean;
   actionLabel: string;
   onToggle: () => void;
@@ -2095,14 +2182,17 @@ function SelectableItemCard({
 }) {
   const interactiveProps = {
     role: "button" as const,
-    tabIndex: 0,
-    onClick: onToggle,
-    onKeyDown: (e: React.KeyboardEvent) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        onToggle();
-      }
-    },
+    tabIndex: disabled ? -1 : 0,
+    "aria-disabled": disabled || undefined,
+    onClick: disabled ? undefined : onToggle,
+    onKeyDown: disabled
+      ? undefined
+      : (e: React.KeyboardEvent) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onToggle();
+          }
+        },
     "data-selected": selected || undefined,
     style,
   };
@@ -2110,9 +2200,7 @@ function SelectableItemCard({
     <span
       className={cn(
         "inline-flex min-h-[32px] items-center gap-1 whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-bold transition-colors",
-        selected
-          ? "bg-primary text-primary-foreground"
-          : "border border-border text-foreground",
+        selected ? "bg-primary text-primary-foreground" : "border border-border text-foreground",
       )}
     >
       {selected && <Check className="h-3 w-3" />}
@@ -2125,7 +2213,8 @@ function SelectableItemCard({
       <div
         {...interactiveProps}
         className={cn(
-          "ui-card w-full rounded-[1.75rem] text-left cursor-pointer p-4 transition-colors active:scale-[0.99] data-[selected]:border-primary data-[selected]:ring-2 data-[selected]:ring-primary",
+          "ui-card w-full rounded-[1.75rem] text-left p-4 transition-colors data-[selected]:border-primary data-[selected]:ring-2 data-[selected]:ring-primary",
+          disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer active:scale-[0.99]",
           className,
         )}
       >
@@ -2147,7 +2236,10 @@ function SelectableItemCard({
           </div>
           <div className="flex-1 min-w-0">
             <p className="font-bold text-foreground truncate">{displayName(name)}</p>
-            <p className="mt-0.5 text-[11px] font-semibold text-muted-foreground">{chip}</p>
+            <p className="mt-0.5 text-[11px] font-semibold text-muted-foreground">
+              {chip}
+              {metaLabel ? ` · ${metaLabel}` : ""}
+            </p>
             {description && (
               <p className="text-sm text-muted-foreground mt-0.5 line-clamp-1">
                 {displayName(description)}
@@ -2169,7 +2261,8 @@ function SelectableItemCard({
     <div
       {...interactiveProps}
       className={cn(
-        "ui-card w-full h-full rounded-[1.75rem] text-left cursor-pointer overflow-hidden transition-colors active:scale-[0.99] flex flex-col data-[selected]:border-primary data-[selected]:ring-2 data-[selected]:ring-primary",
+        "ui-card w-full h-full rounded-[1.75rem] text-left overflow-hidden transition-colors flex flex-col data-[selected]:border-primary data-[selected]:ring-2 data-[selected]:ring-primary",
+        disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer active:scale-[0.99]",
         className,
       )}
     >
@@ -2184,6 +2277,7 @@ function SelectableItemCard({
         />
         <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-background/95 px-2.5 py-1 text-[11px] font-bold text-foreground border border-border">
           {chip}
+          {metaLabel ? ` · ${metaLabel}` : ""}
         </span>
         {selected && (
           <span className="absolute top-2 right-2 h-7 w-7 rounded-full grid place-items-center bg-primary text-primary-foreground animate-check-in">
@@ -2245,7 +2339,12 @@ function PlanCheckoutModal({
   });
 
   return (
-    <Modal onClose={onClose} hideFooter variant="sheet" ariaLabel={`Assinar ${displayName(plan.name)}`}>
+    <Modal
+      onClose={onClose}
+      hideFooter
+      variant="sheet"
+      ariaLabel={`Assinar ${displayName(plan.name)}`}
+    >
       <button
         type="button"
         onClick={onClose}
@@ -2256,7 +2355,9 @@ function PlanCheckoutModal({
       </button>
       <div className="space-y-4 pr-12">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight text-foreground">Assinar {displayName(plan.name)}</h2>
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">
+            Assinar {displayName(plan.name)}
+          </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {professionalName} · {formatBRL(plan.price_cents)} por ciclo. O pagamento é feito no
             Stripe; seus dados de cartão não passam por este site.
@@ -2719,8 +2820,8 @@ function WhenStep({
                         </p>
                       ) : (
                         <p role="status" className="text-xs text-muted-foreground">
-                          O horário anterior ({formatTime(initialWhen, pro.timezone)}) não está
-                          mais disponível. Escolha outro horário.
+                          O horário anterior ({formatTime(initialWhen, pro.timezone)}) não está mais
+                          disponível. Escolha outro horário.
                         </p>
                       ))}
                     {[
@@ -3245,8 +3346,8 @@ function FormStep({
                 <CreditCard className="h-4 w-4 ui-icon-color" /> Assinatura do plano
               </p>
               <p className="text-xs text-muted-foreground">
-                Quer assinar <strong>{displayName(selectedPlan.name)}</strong>? O pagamento é feito com segurança
-                no Stripe; seus dados de cartão não ficam salvos aqui.
+                Quer assinar <strong>{displayName(selectedPlan.name)}</strong>? O pagamento é feito
+                com segurança no Stripe; seus dados de cartão não ficam salvos aqui.
               </p>
               <UIButton
                 type="button"
@@ -3539,7 +3640,9 @@ function OrderSummary({
                 icon={Tag}
               />
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-foreground truncate">{displayName(s.name)}</p>
+                <p className="text-sm font-semibold text-foreground truncate">
+                  {displayName(s.name)}
+                </p>
                 <p className="text-xs text-muted-foreground">
                   {s.duration_minutes} min
                   {s.id === benefitServiceId && benefitLabel && (
@@ -3563,7 +3666,9 @@ function OrderSummary({
                 icon={plan && plan.id === item.id ? Sparkles : ShoppingBag}
               />
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-foreground truncate">{displayName(item.name)}</p>
+                <p className="text-sm font-semibold text-foreground truncate">
+                  {displayName(item.name)}
+                </p>
                 <p className="text-xs text-muted-foreground">
                   {item.meta}
                   {plan && plan.id === item.id && (
@@ -3581,7 +3686,9 @@ function OrderSummary({
         <div className="mt-4 pt-3 border-t border-border space-y-2">
           {when && (
             <UISummaryRow icon={CalendarIcon}>
-              <span className="inline-block first-letter:uppercase">{formatLongDate(when, timeZone)}</span>
+              <span className="inline-block first-letter:uppercase">
+                {formatLongDate(when, timeZone)}
+              </span>
             </UISummaryRow>
           )}
           {when && <UISummaryRow icon={Clock}>{formatTime(when, timeZone)}</UISummaryRow>}

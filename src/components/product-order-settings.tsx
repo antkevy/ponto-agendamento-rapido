@@ -3,7 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Bike, Loader2, ShoppingBag } from "lucide-react";
 import { useMyProfessional } from "@/hooks/use-my-professional";
-import { isMissingSchemaError, untypedFrom } from "@/lib/untyped-db";
+import { untypedFrom } from "@/lib/untyped-db";
+import { supabase } from "@/integrations/supabase/client";
 import { parsePriceBRL } from "@/lib/deposit";
 import {
   parseProductSaleConfig,
@@ -15,8 +16,18 @@ import { formatBRL } from "@/lib/booking";
 import { cn } from "@/lib/utils";
 import { HelpLabel } from "@/components/help-tip";
 
-const COLUMNS =
-  "product_sales_enabled,delivery_enabled,delivery_fee_cents,delivery_free_above_cents,delivery_eta_text,delivery_area_text";
+/**
+ * Linha completa do dono via RPC get_my_professional (SECURITY DEFINER).
+ * Ler as colunas de venda direto de profissionais falhava para o papel
+ * authenticated (grant só para anon + allowlist de colunas públicas):
+ * a tela abria como "desligado" mesmo com a venda ativada.
+ */
+async function readMyProfessionalRow(): Promise<Record<string, unknown> | null> {
+  const { data, error } = await supabase.rpc("get_my_professional");
+  if (error) return null;
+  const rows = data as unknown as Record<string, unknown>[] | null;
+  return rows?.[0] ?? null;
+}
 
 function centsToText(cents: number | null): string {
   return cents === null ? "" : (cents / 100).toFixed(2).replace(".", ",");
@@ -35,20 +46,17 @@ export function ProductOrderSettings() {
     if (!pro?.id) return;
     let cancelled = false;
     void (async () => {
-      const { data, error } = await untypedFrom<Record<string, unknown>[]>(
-        "profissionais",
-      )
-        .select(COLUMNS)
-        .eq("id", pro.id)
-        .limit(1);
+      // pro já vem do RPC (linha completa); se as colunas de venda não
+      // estiverem nele, a migração ainda não foi aplicada.
+      const row = (pro as unknown as Record<string, unknown>) ?? (await readMyProfessionalRow());
       if (cancelled) return;
-      if (error) {
-        setInstalled(isMissingSchemaError(error) ? false : null);
+      if (!row || !("product_sales_enabled" in row)) {
+        setInstalled(false);
         setConfig({ ...PRODUCT_SALE_DISABLED });
         return;
       }
       setInstalled(true);
-      const parsed = parseProductSaleConfig(data?.[0]);
+      const parsed = parseProductSaleConfig(row);
       setConfig(parsed);
       setFeeText(centsToText(parsed.deliveryFeeCents));
       setFreeAboveText(centsToText(parsed.deliveryFreeAboveCents));
@@ -56,23 +64,18 @@ export function ProductOrderSettings() {
     return () => {
       cancelled = true;
     };
-  }, [pro?.id]);
+  }, [pro]);
 
   async function save() {
     if (!pro?.id || !config) return;
     const fee = feeText.trim() === "" ? 0 : parsePriceBRL(feeText);
     if (fee === null) {
-      toast.error(
-        "Informe uma taxa de entrega válida, por exemplo 8,00 (ou 0,00 para grátis).",
-      );
+      toast.error("Informe uma taxa de entrega válida, por exemplo 8,00 (ou 0,00 para grátis).");
       return;
     }
-    const freeAbove =
-      freeAboveText.trim() === "" ? null : parsePriceBRL(freeAboveText);
+    const freeAbove = freeAboveText.trim() === "" ? null : parsePriceBRL(freeAboveText);
     if (freeAboveText.trim() !== "" && (freeAbove === null || freeAbove <= 0)) {
-      toast.error(
-        "Informe um valor válido para entrega grátis, ou deixe em branco.",
-      );
+      toast.error("Informe um valor válido para entrega grátis, ou deixe em branco.");
       return;
     }
     setSaving(true);
@@ -88,8 +91,18 @@ export function ProductOrderSettings() {
         })
         .eq("id", pro.id);
       if (error) throw error;
+      // UPDATE sem RETURNING pode afetar 0 linhas em silêncio (RLS):
+      // relê pelo RPC e confirma que a chave gravou de verdade.
+      const savedRow = await readMyProfessionalRow();
+      if (
+        savedRow &&
+        "product_sales_enabled" in savedRow &&
+        (savedRow.product_sales_enabled === true) !== config.enabled
+      ) {
+        throw new Error("save_not_applied");
+      }
       await qc.invalidateQueries({ queryKey: ["my-professional"] });
-      await qc.invalidateQueries({ queryKey: ["product-sale-config"] });
+      await qc.invalidateQueries({ queryKey: ["public-store-config"] });
       setConfig({
         ...config,
         deliveryFeeCents: fee,
@@ -97,9 +110,7 @@ export function ProductOrderSettings() {
       });
       toast.success("Venda de produtos salva.");
     } catch {
-      toast.error(
-        "Não foi possível salvar. O recurso pode não estar instalado no banco.",
-      );
+      toast.error("Não foi possível salvar. O recurso pode não estar instalado no banco.");
     } finally {
       setSaving(false);
     }
@@ -109,10 +120,7 @@ export function ProductOrderSettings() {
   const disabled = installed === false;
 
   return (
-    <div
-      id="config-produtos"
-      className="card-elevated scroll-mt-24 space-y-4 p-5 sm:p-6"
-    >
+    <div id="config-produtos" className="card-elevated scroll-mt-24 space-y-4 p-5 sm:p-6">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="inline-flex items-center gap-2 font-bold">
@@ -125,25 +133,22 @@ export function ProductOrderSettings() {
             />
           </p>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            O cliente compra o produto na sua página, paga pelo Stripe (Pix ou
-            cartão) e o valor cai na sua conta Connect. Você acompanha em
-            Pedidos.
+            O cliente compra o produto na sua página, paga pelo Stripe (Pix ou cartão) e o valor cai
+            na sua conta Connect. Você acompanha em Pedidos.
           </p>
         </div>
         <Switch
           checked={config.enabled}
           disabled={disabled}
-          onCheckedChange={(checked: boolean) =>
-            setConfig({ ...config, enabled: checked })
-          }
+          onCheckedChange={(checked: boolean) => setConfig({ ...config, enabled: checked })}
           aria-label="Ativar venda de produtos na página pública"
         />
       </div>
 
       {installed === false && (
         <p className="rounded-xl border border-border bg-muted/60 p-3 text-xs text-muted-foreground">
-          Recurso ainda não instalado no banco. Aplique a migração de pedidos de
-          produto no Supabase para ativar.
+          Recurso ainda não instalado no banco. Aplique a migração de pedidos de produto no Supabase
+          para ativar.
         </p>
       )}
 
@@ -222,9 +227,7 @@ export function ProductOrderSettings() {
                 </span>
                 <input
                   value={config.deliveryEtaText}
-                  onChange={(e) =>
-                    setConfig({ ...config, deliveryEtaText: e.target.value })
-                  }
+                  onChange={(e) => setConfig({ ...config, deliveryEtaText: e.target.value })}
                   maxLength={120}
                   placeholder="Hoje até 18h"
                   className="ui-field-input"
@@ -241,9 +244,7 @@ export function ProductOrderSettings() {
                 </span>
                 <input
                   value={config.deliveryAreaText}
-                  onChange={(e) =>
-                    setConfig({ ...config, deliveryAreaText: e.target.value })
-                  }
+                  onChange={(e) => setConfig({ ...config, deliveryAreaText: e.target.value })}
                   maxLength={200}
                   placeholder="Centro e bairros próximos"
                   className="ui-field-input"

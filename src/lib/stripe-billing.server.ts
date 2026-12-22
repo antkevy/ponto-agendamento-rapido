@@ -24,7 +24,9 @@ import {
 import {
   orderTotals,
   parseProductSaleConfig,
+  parseStockQuantity,
   PRODUCT_SALE_DISABLED,
+  stockShortageMessage,
   type FulfillmentMethod,
   type ProductSaleConfig,
 } from "./product-orders";
@@ -422,7 +424,6 @@ function unixToIso(value: number | null | undefined): string | null {
 // ---------------------------------------------------------------------------
 // Connect: criar conta e link de onboarding (Stripe-hosted)
 // ---------------------------------------------------------------------------
-
 
 async function createConnectAccount(
   stripe: Stripe,
@@ -1897,7 +1898,6 @@ async function finalizeDepositPayment(
   return { ...base, conflict: false };
 }
 
-
 // ---------------------------------------------------------------------------
 // Pedidos de produto (Pix/cartão via Stripe + entrega opcional)
 // ---------------------------------------------------------------------------
@@ -1923,6 +1923,54 @@ async function readProductSaleConfig(professionalId: string): Promise<ProductSal
     // Migração de pedidos ainda não aplicada: venda desligada.
     return { ...PRODUCT_SALE_DISABLED };
   }
+}
+
+const PRODUCT_SALE_COLUMNS =
+  "product_sales_enabled,delivery_enabled,delivery_fee_cents,delivery_free_above_cents,delivery_eta_text,delivery_area_text";
+const DEPOSIT_COLUMNS = "deposit_enabled,deposit_type,deposit_value,deposit_cancel_hours";
+
+async function readConfigRow(
+  professionalId: string,
+  columns: string,
+): Promise<Record<string, unknown> | null> {
+  try {
+    const row = await restOne<Record<string, unknown>>("profissionais", {
+      select: columns,
+      id: `eq.${professionalId}`,
+    });
+    return row ?? null;
+  } catch {
+    // Migração ainda não aplicada: configuração ausente = recurso desligado.
+    return null;
+  }
+}
+
+/**
+ * Configuração pública da loja para a página /p/:slug (venda de produtos
+ * + sinal Pix), lida com service_role.
+ *
+ * Por que não ler direto do Supabase no navegador: os grants por coluna
+ * dessas configurações foram concedidos só ao papel anon; visitante
+ * logado (papel authenticated, ex.: o dono testando a própria página)
+ * recebia permission denied, a leitura caía no fallback "desligado" e a
+ * página exigia serviço mesmo com a venda ativada nas Configurações.
+ * Aqui a resposta é a mesma para anônimo e logado, sem depender de grant.
+ * Só colunas de configuração pública saem daqui — nada privado.
+ */
+export async function handlePublicStoreConfig(request: Request): Promise<Response> {
+  if (request.method !== "GET") return jsonResponse({ error: "method_not_allowed" }, 405);
+  const slug = cleanText(new URL(request.url).searchParams.get("slug"), 120);
+  if (!slug) throw new StripeBillingError(400, "Estabelecimento inválido.");
+  const pro = await restOne<ProfessionalRow>("profissionais", {
+    select: "id,slug,business_name,user_id",
+    slug: `eq.${slug}`,
+  });
+  if (!pro) throw new StripeBillingError(404, "Estabelecimento não encontrado.");
+  const [productSale, deposit] = await Promise.all([
+    readConfigRow(pro.id, PRODUCT_SALE_COLUMNS),
+    readConfigRow(pro.id, DEPOSIT_COLUMNS),
+  ]);
+  return jsonResponse({ product_sale: productSale, deposit });
 }
 
 function cleanText(value: unknown, max: number): string {
@@ -2013,15 +2061,31 @@ export async function handleProductOrderCheckout(request: Request): Promise<Resp
     }
   }
 
-  const products = await restList<{ id: string; name: string; price_cents: number }>(
-    "produtos",
-    {
+  type CheckoutProductRow = {
+    id: string;
+    name: string;
+    price_cents: number;
+    stock_quantity?: number | null;
+  };
+  let products: CheckoutProductRow[];
+  try {
+    products = await restList<CheckoutProductRow>("produtos", {
+      select: "id,name,price_cents,stock_quantity",
+      professional_id: `eq.${pro.id}`,
+      is_active: "eq.true",
+      id: `in.(${productIds.join(",")})`,
+    });
+  } catch (error) {
+    // Migração de estoque ainda não aplicada: sem controle, venda segue.
+    const message = error instanceof Error ? error.message : "";
+    if (!/stock_quantity|42703|PGRST204/i.test(message)) throw error;
+    products = await restList<CheckoutProductRow>("produtos", {
       select: "id,name,price_cents",
       professional_id: `eq.${pro.id}`,
       is_active: "eq.true",
       id: `in.(${productIds.join(",")})`,
-    },
-  );
+    });
+  }
   if (products.length !== productIds.length) {
     throw new StripeBillingError(400, "Produto inválido.");
   }
@@ -2029,6 +2093,23 @@ export async function handleProductOrderCheckout(request: Request): Promise<Resp
     const product = products.find((p) => p.id === id)!;
     return { product, quantity: itemMap.get(id)! };
   });
+
+  // Estoque: quantidade precisa caber no disponível, descontando o que
+  // pedidos pending recentes já reservaram (checkout aberto pagando Pix).
+  // É uma checagem de cortesia/anti-oversell comum; a garantia final é a
+  // baixa atômica na confirmação do pagamento (decrement_product_stock),
+  // que nunca deixa o estoque negativo e marca o pedido para atenção se
+  // uma corrida/boleto tardio vender além do estoque.
+  const reservedByProduct = await reservedStockByProduct(pro.id, productIds);
+  const shortage = stockShortageMessage(
+    items.map((item) => ({
+      name: item.product.name,
+      quantity: item.quantity,
+      stock: parseStockQuantity(item.product.stock_quantity),
+      reserved: reservedByProduct.get(item.product.id) ?? 0,
+    })),
+  );
+  if (shortage) throw new StripeBillingError(409, shortage);
   const totals = orderTotals(
     config,
     method,
@@ -2071,7 +2152,10 @@ export async function handleProductOrderCheckout(request: Request): Promise<Resp
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
-    if (/pedidos|pedido_itens/.test(message) && /404|42P01|PGRST205|does not exist/i.test(message)) {
+    if (
+      /pedidos|pedido_itens/.test(message) &&
+      /404|42P01|PGRST205|does not exist/i.test(message)
+    ) {
       throw new StripeBillingError(409, "A venda de produtos ainda não foi instalada.");
     }
     throw error;
@@ -2132,16 +2216,96 @@ type ProductOrderRow = {
   stripe_checkout_session_id: string | null;
 };
 
+/**
+ * Quantidade reservada por pedidos pending recentes (janela de 35 min:
+ * tempo típico de pagar o Pix/abandonar o checkout). Pedido pending mais
+ * velho que isso não segura estoque — se pagar depois (boleto), a baixa
+ * atômica decide e marca atenção se faltar.
+ */
+const STOCK_RESERVATION_WINDOW_MS = 35 * 60 * 1000;
+
+async function reservedStockByProduct(
+  professionalId: string,
+  productIds: string[],
+): Promise<Map<string, number>> {
+  const reserved = new Map<string, number>();
+  try {
+    const since = new Date(Date.now() - STOCK_RESERVATION_WINDOW_MS).toISOString();
+    const pending = await restList<{ id: string }>("pedidos", {
+      select: "id",
+      professional_id: `eq.${professionalId}`,
+      payment_status: "eq.pending",
+      created_at: `gte.${since}`,
+      limit: "200",
+    });
+    if (pending.length === 0) return reserved;
+    const rows = await restList<{ product_id: string | null; quantity: number }>("pedido_itens", {
+      select: "product_id,quantity",
+      pedido_id: `in.(${pending.map((row) => row.id).join(",")})`,
+      product_id: `in.(${productIds.join(",")})`,
+      limit: "1000",
+    });
+    for (const row of rows) {
+      if (!row.product_id) continue;
+      reserved.set(
+        row.product_id,
+        (reserved.get(row.product_id) ?? 0) + Math.max(0, Math.round(row.quantity) || 0),
+      );
+    }
+  } catch {
+    // Sem tabelas de pedido a venda nem chega aqui; reserva é best-effort.
+    return new Map();
+  }
+  return reserved;
+}
+
+/**
+ * Baixa o estoque do pedido pago via RPC atômica (tudo ou nada,
+ * idempotente). Sem a migração de estoque, a RPC não existe e a venda
+ * segue sem controle — nunca quebra a confirmação do pagamento.
+ * Se faltar estoque, a RPC marca stock_attention no pedido (selo em
+ * Pedidos para o dono repor ou reembolsar).
+ */
+async function decrementOrderStock(orderId: string): Promise<void> {
+  try {
+    const result = await rpcOne<{ ok: boolean; missing: unknown }>("decrement_product_stock", {
+      p_pedido_id: orderId,
+    });
+    if (result && result.ok === false) {
+      console.error(
+        "[store] pedido pago sem estoque suficiente",
+        orderId,
+        JSON.stringify(result.missing).slice(0, 300),
+      );
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (/decrement_product_stock|PGRST202|42883|does not exist/i.test(message)) {
+      return; // migração de estoque ainda não aplicada
+    }
+    // Falha inesperada não desfaz o pagamento; marca atenção se der.
+    console.error("[store] falha ao baixar estoque", orderId, message.slice(0, 300));
+    try {
+      await updateRow("pedidos", orderId, {
+        stock_attention: true,
+        stock_attention_reason: "Falha ao baixar o estoque automaticamente.",
+      });
+    } catch {
+      // coluna de atenção também pode não existir ainda
+    }
+  }
+}
+
 /** Marca o pedido como pago (idempotente) a partir da sessão confirmada. */
 async function finalizeProductOrderPayment(
   session: Stripe.Checkout.Session,
   accountId: string,
 ): Promise<void> {
-  const orderId =
-    typeof session.metadata?.order_id === "string" ? session.metadata.order_id : "";
+  const orderId = typeof session.metadata?.order_id === "string" ? session.metadata.order_id : "";
   if (!orderId || !UUID_KEY_RE.test(orderId)) return;
   const order = await restOne<ProductOrderRow>("pedidos", {
-    select: "id,professional_id,method,total_cents,payment_status,status,stripe_checkout_session_id",
+    select:
+      "id,professional_id,method,total_cents,payment_status,status,stripe_checkout_session_id",
     id: `eq.${orderId}`,
   });
   if (!order) return;
@@ -2150,13 +2314,17 @@ async function finalizeProductOrderPayment(
     logTenantMismatch("product_order.finalize");
     return;
   }
-  if (order.payment_status === "paid") return;
-  await updateRow("pedidos", order.id, {
-    payment_status: "paid",
-    paid_at: new Date().toISOString(),
-    stripe_checkout_session_id: session.id,
-    stripe_payment_intent_id: stripeIdFrom(session.payment_intent),
-  });
+  if (order.payment_status !== "paid") {
+    await updateRow("pedidos", order.id, {
+      payment_status: "paid",
+      paid_at: new Date().toISOString(),
+      stripe_checkout_session_id: session.id,
+      stripe_payment_intent_id: stripeIdFrom(session.payment_intent),
+    });
+  }
+  // Mesmo se já estava paid (webhook repetido ou crash entre marcar pago
+  // e baixar): a RPC é idempotente e garante a baixa exatamente uma vez.
+  await decrementOrderStock(order.id);
 }
 
 async function failProductOrderPayment(
@@ -2164,11 +2332,11 @@ async function failProductOrderPayment(
   accountId: string,
   paymentStatus: "failed" | "expired",
 ): Promise<void> {
-  const orderId =
-    typeof session.metadata?.order_id === "string" ? session.metadata.order_id : "";
+  const orderId = typeof session.metadata?.order_id === "string" ? session.metadata.order_id : "";
   if (!orderId || !UUID_KEY_RE.test(orderId)) return;
   const order = await restOne<ProductOrderRow>("pedidos", {
-    select: "id,professional_id,method,total_cents,payment_status,status,stripe_checkout_session_id",
+    select:
+      "id,professional_id,method,total_cents,payment_status,status,stripe_checkout_session_id",
     id: `eq.${orderId}`,
   });
   if (!order || order.payment_status === "paid") return;
@@ -2200,13 +2368,13 @@ export async function handleProductOrderStatus(request: Request): Promise<Respon
   const session = await stripe.checkout.sessions.retrieve(sessionId, undefined, {
     stripeAccount: account.stripe_account_id,
   });
-  const orderId =
-    typeof session.metadata?.order_id === "string" ? session.metadata.order_id : "";
+  const orderId = typeof session.metadata?.order_id === "string" ? session.metadata.order_id : "";
   if (!orderId || session.metadata?.kind !== "product_order") {
     throw new StripeBillingError(404, "Pedido não encontrado.");
   }
   const order = await restOne<ProductOrderRow>("pedidos", {
-    select: "id,professional_id,method,total_cents,payment_status,status,stripe_checkout_session_id",
+    select:
+      "id,professional_id,method,total_cents,payment_status,status,stripe_checkout_session_id",
     id: `eq.${orderId}`,
   });
   if (!order || order.professional_id !== pro.id) {

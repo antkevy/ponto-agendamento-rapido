@@ -10,6 +10,7 @@ import {
   handleDepositStatus,
   handleProductOrderCheckout,
   handleProductOrderStatus,
+  handlePublicStoreConfig,
   handleStripeCheckout,
   handleStripeCheckoutStatus,
   handleStripeConnectStart,
@@ -255,6 +256,8 @@ async function dispatchStripeRoute(request: Request, pathname: string): Promise<
         return await handleDepositCheckout(request);
       case "/api/deposit/status":
         return await handleDepositStatus(request);
+      case "/api/store/config":
+        return await handlePublicStoreConfig(request);
       case "/api/store/checkout":
         return await handleProductOrderCheckout(request);
       case "/api/store/status":

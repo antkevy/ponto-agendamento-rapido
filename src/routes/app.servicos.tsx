@@ -13,6 +13,7 @@ import { formatBRL } from "@/lib/booking";
 import { publishStripePlans } from "@/lib/stripe-api";
 import { Button } from "@/components/ui/button";
 import { isMissingSchemaError, preparedRpc, untypedFrom } from "@/lib/untyped-db";
+import { stockLabel, stockState, validateStockInput } from "@/lib/product-orders";
 import { planDraftSchema, type PlanBenefitDraft } from "@/lib/subscription-model";
 import { optimizedImageUrl, storagePathFromUrl } from "@/lib/image";
 import { imageFileProblem, prepareImageForUpload } from "@/lib/image-file";
@@ -109,6 +110,8 @@ type Produto = {
   price_cents: number;
   image_url: string | null;
   is_active: boolean;
+  /** null/ausente = migração de estoque não aplicada. */
+  stock_quantity?: number | null;
   updated_at?: string | null;
 };
 
@@ -685,6 +688,13 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
   );
 }
 
+/** Selo de estoque do produto na lista (Esgotado/estoque baixo/estoque). */
+function stockMeta(p: Produto): string[] {
+  const label = stockLabel(p.stock_quantity);
+  if (!label) return [];
+  return [stockState(p.stock_quantity) === "low" ? `Estoque baixo · ${label}` : label];
+}
+
 function ProdutosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
   const qc = useQueryClient();
   const [editing, setEditing] = useState<Partial<Produto> | null>(null);
@@ -734,41 +744,64 @@ function ProdutosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
         if (signErr) throw signErr;
         image_url = signed.signedUrl;
       }
+      // Estoque entra no payload; se a migração ainda não foi aplicada,
+      // salva sem a coluna (e avisa) em vez de quebrar o cadastro.
+      const stock = p.stock_quantity ?? 0;
+      let stockSkipped = false;
       if (p.id) {
-        // Concorrência otimista (mesmo motivo do serviço).
-        let query = supabase
-          .from(db.produtos)
-          .update({
-            name: p.name!,
-            price_cents: p.price_cents ?? 0,
-            description: p.description ?? null,
-            image_url,
-            is_active: p.is_active ?? true,
-          })
-          .eq("id", p.id)
-          .eq("professional_id", pro.id);
-        if (p.updated_at) query = query.eq("updated_at", p.updated_at);
-        const { data: updated, error } = await query.select("id");
+        const doUpdate = async (withStock: boolean) => {
+          // Concorrência otimista (mesmo motivo do serviço).
+          let query = untypedFrom<{ id: string }[]>(db.produtos)
+            .update({
+              name: p.name!,
+              price_cents: p.price_cents ?? 0,
+              description: p.description ?? null,
+              image_url,
+              is_active: p.is_active ?? true,
+              ...(withStock ? { stock_quantity: stock } : {}),
+            })
+            .eq("id", p.id!)
+            .eq("professional_id", pro.id);
+          if (p.updated_at) query = query.eq("updated_at", p.updated_at);
+          return query.select("id");
+        };
+        let { data: updated, error } = await doUpdate(true);
+        if (error && isMissingSchemaError(error)) {
+          stockSkipped = true;
+          ({ data: updated, error } = await doUpdate(false));
+        }
         if (error) throw error;
         if (!updated || updated.length === 0) {
           throw new Error("Este produto foi alterado em outra sessão. Recarregue antes de salvar.");
         }
       } else {
-        const { error } = await supabase.from(db.produtos).insert({
-          id: produtoId,
-          professional_id: pro.id,
-          name: p.name!,
-          price_cents: p.price_cents ?? 0,
-          description: p.description ?? null,
-          image_url,
-        });
+        const doInsert = (withStock: boolean) =>
+          untypedFrom(db.produtos).insert({
+            id: produtoId,
+            professional_id: pro.id,
+            name: p.name!,
+            price_cents: p.price_cents ?? 0,
+            description: p.description ?? null,
+            image_url,
+            ...(withStock ? { stock_quantity: stock } : {}),
+          });
+        let { error } = await doInsert(true);
+        if (error && isMissingSchemaError(error)) {
+          stockSkipped = true;
+          ({ error } = await doInsert(false));
+        }
         if (error) throw error;
       }
+      return { stockSkipped };
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
       qc.invalidateQueries({ queryKey: ["produtos"] });
       setEditing(null);
-      toast.success("Produto salvo!");
+      toast.success(
+        result?.stockSkipped
+          ? "Produto salvo! O estoque será gravado depois da migração do banco."
+          : "Produto salvo!",
+      );
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -837,7 +870,7 @@ function ProdutosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
             <CatalogRow
               eager={i < 6}
               key={p.id}
-              item={p}
+              item={{ ...p, meta: stockMeta(p) }}
               readOnly={readOnly}
               onEdit={() => setEditing(p)}
               onDelete={() => {
@@ -852,7 +885,7 @@ function ProdutosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
             <CatalogCard
               eager={i < 6}
               key={p.id}
-              item={p}
+              item={{ ...p, meta: stockMeta(p) }}
               readOnly={readOnly}
               onEdit={() => setEditing(p)}
               onDelete={() => {
@@ -1258,7 +1291,12 @@ function ServiceForm({
         <span className="text-sm font-medium">Foto (opcional)</span>
         {preview ? (
           <div className="relative mt-1.5 h-36 w-full overflow-hidden rounded-3xl border border-border">
-            <img src={preview} alt="Preview" decoding="async" className="w-full h-full bg-muted object-cover" />
+            <img
+              src={preview}
+              alt="Preview"
+              decoding="async"
+              className="w-full h-full bg-muted object-cover"
+            />
             <button
               type="button"
               onClick={clearImage}
@@ -1457,7 +1495,12 @@ function PlanoForm({
         <span className="text-sm font-medium">Imagem (opcional)</span>
         {preview ? (
           <div className="relative mt-1.5 h-36 w-full overflow-hidden rounded-3xl border border-border">
-            <img src={preview} alt="Preview" decoding="async" className="w-full h-full bg-muted object-cover" />
+            <img
+              src={preview}
+              alt="Preview"
+              decoding="async"
+              className="w-full h-full bg-muted object-cover"
+            />
             <button
               type="button"
               onClick={clearImage}
@@ -1621,6 +1664,10 @@ function ProdutoForm({
     ((initial.price_cents ?? 0) / 100).toString().replace(".", ","),
   );
   const [description, setDescription] = useState(initial.description ?? "");
+  const [stockText, setStockText] = useState(
+    initial.stock_quantity != null ? String(initial.stock_quantity) : "",
+  );
+  const [stockError, setStockError] = useState<string | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [preview, setPreview] = useState(initial.image_url ?? "");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -1647,12 +1694,22 @@ function ProdutoForm({
           toast.error("Informe um preço válido (ex.: 49,90).");
           return;
         }
+        const stock = validateStockInput(stockText);
+        if (!stock.ok) {
+          setStockError(stock.message);
+          toast.error(stock.message);
+          return;
+        }
+        setStockError(null);
         onSubmit({
           id: initial.id,
           name,
           price_cents: cents,
           description: description || null,
           image_url: initial.image_url,
+          is_active: initial.is_active,
+          stock_quantity: stock.value,
+          updated_at: initial.updated_at,
           image: imageFile ?? undefined,
         });
       }}
@@ -1666,7 +1723,12 @@ function ProdutoForm({
         <span className="text-sm font-medium">Foto (opcional)</span>
         {preview ? (
           <div className="relative mt-1.5 h-36 w-full overflow-hidden rounded-3xl border border-border">
-            <img src={preview} alt="Preview" decoding="async" className="w-full h-full bg-muted object-cover" />
+            <img
+              src={preview}
+              alt="Preview"
+              decoding="async"
+              className="w-full h-full bg-muted object-cover"
+            />
             <button
               type="button"
               onClick={clearImage}
@@ -1714,6 +1776,32 @@ function ProdutoForm({
           placeholder="0,00"
           className={inputCls}
         />
+      </label>
+      <label className="block">
+        <span className="text-sm font-medium">Estoque (obrigatório)</span>
+        <input
+          required
+          inputMode="numeric"
+          pattern="[0-9]*"
+          value={stockText}
+          onChange={(e) => {
+            setStockText(e.target.value.replace(/[^0-9]/g, ""));
+            setStockError(null);
+          }}
+          placeholder="Ex.: 12"
+          aria-invalid={stockError ? true : undefined}
+          className={inputCls}
+        />
+        {stockError ? (
+          <span role="alert" className="mt-1 block text-xs font-medium text-destructive">
+            {stockError}
+          </span>
+        ) : (
+          <span className="mt-1 block text-xs text-muted-foreground">
+            Quantidade disponível para vender na página pública. 0 = esgotado. A baixa acontece
+            quando o cliente paga.
+          </span>
+        )}
       </label>
       <label className="block">
         <span className="text-sm font-medium">Descrição do produto (opcional)</span>
