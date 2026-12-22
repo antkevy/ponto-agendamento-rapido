@@ -848,6 +848,10 @@ function EmployeeBlocksTab({ employee }: { employee: Employee }) {
   } = useQuery({
     queryKey: ["employee-blocks", employee.id],
     queryFn: async () => {
+      const rpc = await supabase.rpc("get_my_employee_bloqueios", {
+        p_employee_id: employee.id,
+      });
+      if (!rpc.error) return rpc.data as EmployeeBlockRow[];
       const { data, error } = await supabase
         .from(db.bloqueiosFuncionario)
         .select("id, starts_at, ends_at, reason")

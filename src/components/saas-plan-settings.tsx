@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Check } from "lucide-react";
 import { useSaasStatus } from "@/hooks/use-saas-status";
-import { openSaasPortal, startSaasCheckout } from "@/lib/saas-api";
+import { openSaasPortal, reconcileSaasCheckout, startSaasCheckout } from "@/lib/saas-api";
 
 function brl(cents: number): string {
   return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -29,20 +29,41 @@ export function SaasPlanSettings() {
   const qc = useQueryClient();
   const [busy, setBusy] = useState<string | null>(null);
 
-  // Retorno do Checkout: o estado real vem do servidor/Stripe, nunca da URL.
+  // Retorno do Checkout: o estado real vem do servidor/Stripe, nunca da
+  // URL. Antes o toast de sucesso saía só pelo parâmetro `saas=success`
+  // mesmo sem ativação gravada (webhook não chegou). Agora o servidor
+  // reconcilia com a Stripe primeiro; só então confirma.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const result = params.get("saas");
     if (!result) return;
+    const sessionId = params.get("session_id");
+    params.delete("saas");
+    params.delete("session_id");
+    const qs = params.toString();
+    window.history.replaceState({}, "", window.location.pathname + (qs ? `?${qs}` : ""));
     if (result === "success") {
-      toast.success("Assinatura confirmada! Seu plano já está ativo.");
-      void qc.invalidateQueries({ queryKey: ["saas-status"] });
+      void (async () => {
+        try {
+          const reconciled = await reconcileSaasCheckout(sessionId);
+          await qc.invalidateQueries({ queryKey: ["saas-status"] });
+          if (reconciled.reconciled) {
+            toast.success("Assinatura confirmada! Seu plano já está ativo.");
+          } else {
+            toast.info(
+              "Pagamento recebido. A ativação pode levar alguns instantes — recarregue esta página se o plano não atualizar.",
+            );
+          }
+        } catch {
+          await qc.invalidateQueries({ queryKey: ["saas-status"] });
+          toast.info(
+            "Pagamento recebido. A ativação pode levar alguns instantes — recarregue esta página se o plano não atualizar.",
+          );
+        }
+      })();
     } else if (result === "cancel") {
       toast.info("Checkout cancelado. Nenhuma cobrança foi feita.");
     }
-    params.delete("saas");
-    const qs = params.toString();
-    window.history.replaceState({}, "", window.location.pathname + (qs ? `?${qs}` : ""));
   }, [qc]);
 
   async function subscribe(slug: string) {

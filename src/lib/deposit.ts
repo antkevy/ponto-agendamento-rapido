@@ -80,6 +80,8 @@ export type DepositCheckoutInput = {
   client_phone: string;
   client_email?: string;
   notes?: string;
+  /** Turnstile verificado no servidor na mesma requisição (uso único). */
+  captchaToken?: string | null;
 };
 
 export type DepositCheckoutResult = {

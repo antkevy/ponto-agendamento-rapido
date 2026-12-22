@@ -36,6 +36,11 @@ export function BloqueiosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }
     queryKey: ["blocks", pro.id],
     enabled: !!pro.id,
     queryFn: async () => {
+      // RPC definer: reason não é mais legível direto da tabela.
+      const rpc = await supabase.rpc("get_my_bloqueios", {
+        p_professional_id: pro.id,
+      });
+      if (!rpc.error) return rpc.data as Block[];
       const { data, error } = await supabase
         .from(db.bloqueios)
         .select("*")
