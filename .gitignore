@@ -10,20 +10,7 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
-.output
-.vinxi
-.tanstack/**
-.nitro
 *.local
-
-# Variáveis de ambiente (nunca versionar)
-.env
-.env.local
-.env.*.local
-
-# Wrangler / Cloudflare
-.wrangler/
-.dev.vars
 
 # Editor directories and files
 .vscode/*
@@ -36,5 +23,17 @@ dist-ssr
 *.sln
 *.sw?
 
-# checkout local do REA (reposit�rio externo clonado)
-rea/
+# Env
+.env
+.env.*
+!.env.example
+
+# Backups locais de código (nunca versionar)
+.backups/
+
+# Saída do Playwright
+test-results/
+playwright-report/
+
+# Snapshot legado do banco (cadeia oficial: supabase/migrations/)
+migration_completa.sql
