@@ -28,7 +28,7 @@ import {
 } from "./lib/subscription-booking.server";
 import { handleTeamInvite, TeamError } from "./lib/team.server";
 import { handlePlatformAdmin, PlatformAdminError } from "./lib/platform-admin.server";
-import { handleSaas, SaasBillingError } from "./lib/saas-billing.server";
+import { describeStripeError, handleSaas, SaasBillingError } from "./lib/saas-billing.server";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -408,12 +408,20 @@ export default {
         } catch (error) {
           const known = error instanceof SaasBillingError;
           const status = known ? error.status : 500;
-          console.error("[saas]", url.pathname, error);
+          // Log estruturado (tipo/código/status/param da Stripe), sem segredo.
+          console.error(
+            "[saas]",
+            url.pathname,
+            JSON.stringify({
+              ...describeStripeError(error),
+              name: error instanceof Error ? error.name : undefined,
+            }),
+          );
           return withSecurityHeaders(
             jsonResponse(
               {
                 error:
-                  known && status < 500
+                  known && (status < 500 || error.expose)
                     ? error.message
                     : "Serviço temporariamente indisponível. Tente novamente em instantes.",
               },

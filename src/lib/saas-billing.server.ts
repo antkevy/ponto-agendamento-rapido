@@ -19,9 +19,58 @@ export class SaasBillingError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** Mensagem segura p/ mostrar mesmo em 500 (diagnóstico p/ admin). */
+    readonly expose = false,
   ) {
     super(message);
   }
+}
+
+/** Resumo estruturado de erro Stripe p/ log, sem segredo nem payload. */
+export function describeStripeError(error: unknown): Record<string, unknown> {
+  const e = (error ?? {}) as {
+    type?: unknown;
+    code?: unknown;
+    statusCode?: unknown;
+    param?: unknown;
+    requestId?: unknown;
+    message?: unknown;
+  };
+  return {
+    type: typeof e.type === "string" ? e.type : undefined,
+    code: typeof e.code === "string" ? e.code : undefined,
+    statusCode: typeof e.statusCode === "number" ? e.statusCode : undefined,
+    param: typeof e.param === "string" ? e.param : undefined,
+    requestId: typeof e.requestId === "string" ? e.requestId : undefined,
+    message: typeof e.message === "string" ? e.message.slice(0, 300) : undefined,
+  };
+}
+
+function isStripeError(error: unknown): boolean {
+  const e = (error ?? {}) as { type?: unknown; statusCode?: unknown };
+  return typeof e.type === "string" && typeof e.statusCode === "number";
+}
+
+/**
+ * Traduz erro Stripe conhecido em diagnóstico acionável (sem segredo).
+ * Só é exposto ao admin da plataforma; usuário comum vê o genérico.
+ */
+function stripeConfigHint(error: unknown): string | null {
+  const d = describeStripeError(error);
+  const msg = String(d.message ?? "").toLowerCase();
+  if (d.statusCode === 401 || d.type === "StripeAuthenticationError") {
+    return "Stripe recusou a autenticação (401): confira se STRIPE_SECRET_KEY no Worker é a chave secreta padrão (sk_test_/sk_live_) da conta/sandbox da plataforma.";
+  }
+  if (d.statusCode === 403 || msg.includes("permission") || msg.includes("restricted")) {
+    return "Stripe recusou por permissão (403): a STRIPE_SECRET_KEY parece restricted key sem escrita em Products/Prices/Checkout Sessions/Customers/Subscriptions. Troque pela chave secreta padrão da conta/sandbox da plataforma nos secrets do Worker (Lovable).";
+  }
+  if (d.code === "resource_missing" || msg.includes("no such")) {
+    return `Stripe não encontrou o recurso (${String(d.param ?? "sem param")}): preço/cliente pode ser de outra conta ou modo (teste/live) que o da STRIPE_SECRET_KEY.`;
+  }
+  if (d.type === "StripeInvalidRequestError") {
+    return `Stripe recusou o parâmetro ${String(d.param ?? "?")} (${String(d.code ?? d.type)}): ${String(d.message ?? "")}`;
+  }
+  return null;
 }
 
 function env(name: string): string | undefined {
@@ -301,19 +350,40 @@ export async function handleSaasStatus(request: Request): Promise<Response> {
  */
 async function ensureStripePrice(stripe: Stripe, plan: PlanRow): Promise<string> {
   const lookupKey = `agendai_saas_${plan.slug}_mensal`;
+  const usable = (p: Stripe.Price | undefined): p is Stripe.Price =>
+    Boolean(
+      p &&
+        p.active &&
+        p.unit_amount === plan.monthly_price_cents &&
+        p.currency === "brl" &&
+        p.recurring?.interval === "month",
+    );
+  // Mesmo padrão provado dos planos do estabelecimento: reusa o price_id
+  // gravado, validando valor/intervalo, antes de procurar/criar outro.
+  if (plan.stripe_price_id) {
+    const stored = await stripe.prices.retrieve(plan.stripe_price_id).catch(() => undefined);
+    if (usable(stored)) return stored.id;
+  }
   const existing = await stripe.prices.list({ lookup_keys: [lookupKey], active: true, limit: 1 });
-  if (existing.data[0]) return existing.data[0].id;
-  const product = await stripe.products.create({
-    name: `Agendaí ${plan.name}`,
-    description: plan.description ?? undefined,
-    metadata: { kind: "saas", plan_slug: plan.slug },
-  });
+  if (usable(existing.data[0])) return existing.data[0].id;
+  const productId =
+    plan.stripe_product_id ??
+    (
+      await stripe.products.create({
+        name: `Agendaí ${plan.name}`,
+        description: plan.description ?? undefined,
+        metadata: { kind: "saas", plan_slug: plan.slug },
+      })
+    ).id;
+  const product = { id: productId };
   const price = await stripe.prices.create({
     product: product.id,
     currency: "brl",
     unit_amount: plan.monthly_price_cents,
     recurring: { interval: "month" },
     lookup_key: lookupKey,
+    // Se já havia preço com a lookup_key (valor antigo), transfere p/ o novo.
+    transfer_lookup_key: Boolean(existing.data[0]),
     metadata: { kind: "saas", plan_slug: plan.slug },
   });
   await rest(
@@ -337,7 +407,7 @@ async function ensureStripePrice(stripe: Stripe, plan: PlanRow): Promise<string>
 export async function handleSaasCheckout(request: Request): Promise<Response> {
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   assertSameOrigin(request);
-  const { pro, email } = await authenticatedPro(request);
+  const { pro, email, isPlatformAdmin } = await authenticatedPro(request);
   const body = (await request.json().catch(() => ({}))) as { planSlug?: string };
   const slug = body.planSlug as SaasPlanSlug | undefined;
   if (slug !== "essencial" && slug !== "profissional") {
@@ -346,83 +416,103 @@ export async function handleSaasCheckout(request: Request): Promise<Response> {
   const plans = await ensurePlans();
   const plan = plans.find((p) => p.slug === slug);
   if (!plan) throw new SaasBillingError(500, "Plano não configurado.");
-  const sub = await ensureTrial(pro, plans);
-  const stripe = await getStripe();
-  const priceId = await ensureStripePrice(stripe, plan);
+  try {
+    const sub = await ensureTrial(pro, plans);
+    const stripe = await getStripe();
+    const priceId = await ensureStripePrice(stripe, plan);
 
-  if (sub.stripe_subscription_id && (sub.status === "active" || sub.status === "past_due")) {
-    const current = await stripe.subscriptions.retrieve(sub.stripe_subscription_id);
-    const item = current.items.data[0];
-    if (!item) throw new SaasBillingError(500, "Assinatura sem item para trocar de plano.");
-    await stripe.subscriptions.update(sub.stripe_subscription_id, {
-      items: [{ id: item.id, price: priceId }],
-      proration_behavior: "create_prorations",
+    if (sub.stripe_subscription_id && (sub.status === "active" || sub.status === "past_due")) {
+      const current = await stripe.subscriptions.retrieve(sub.stripe_subscription_id);
+      const item = current.items.data[0];
+      if (!item) throw new SaasBillingError(500, "Assinatura sem item para trocar de plano.");
+      await stripe.subscriptions.update(sub.stripe_subscription_id, {
+        items: [{ id: item.id, price: priceId }],
+        proration_behavior: "create_prorations",
+        metadata: {
+          kind: "saas",
+          professional_id: pro.id,
+          plan_slug: slug,
+          saas_subscription_id: sub.id,
+        },
+      });
+      await rest(
+        "saas_subscriptions",
+        { id: `eq.${sub.id}` },
+        {
+          method: "PATCH",
+          prefer: "return=minimal",
+          body: { saas_plan_id: plan.id, updated_at: new Date().toISOString() },
+        },
+      );
+      return json({ ok: true, changed: true });
+    }
+
+    const session = await stripe.checkout.sessions.create({
+      mode: "subscription",
+      // Mesmo padrão provado dos planos do estabelecimento (stripe-billing):
+      // a API atual (SDK v23) não aceita payment_method_types no Checkout e
+      // o modo hospedado é ui_mode "hosted_page". Métodos vêm da config da
+      // conta da plataforma no Dashboard (cartão p/ assinatura recorrente;
+      // Pix não sustenta cobrança recorrente automática).
+      ui_mode: "hosted_page",
+      allowed_payment_method_types: ["card"],
+      line_items: [{ price: priceId, quantity: 1 }],
+      customer: sub.stripe_customer_id ?? undefined,
+      customer_email: sub.stripe_customer_id ? undefined : (email ?? undefined),
+      client_reference_id: sub.id,
       metadata: {
         kind: "saas",
         professional_id: pro.id,
         plan_slug: slug,
         saas_subscription_id: sub.id,
       },
+      subscription_data: {
+        metadata: {
+          kind: "saas",
+          professional_id: pro.id,
+          plan_slug: slug,
+          saas_subscription_id: sub.id,
+        },
+      },
+      success_url: `${siteUrl(request)}/app/configuracoes?tab=plano&saas=success`,
+      cancel_url: `${siteUrl(request)}/app/configuracoes?tab=plano&saas=cancel`,
+      locale: "pt-BR",
     });
-    await rest(
-      "saas_subscriptions",
-      { id: `eq.${sub.id}` },
-      {
-        method: "PATCH",
-        prefer: "return=minimal",
-        body: { saas_plan_id: plan.id, updated_at: new Date().toISOString() },
-      },
-    );
-    return json({ ok: true, changed: true });
+    if (!session.url) throw new SaasBillingError(500, "Não foi possível abrir o checkout.");
+    return json({ url: session.url });
+  } catch (error) {
+    if (error instanceof SaasBillingError) throw error;
+    console.error("[saas] checkout", JSON.stringify(describeStripeError(error)));
+    const hint = isStripeError(error) ? stripeConfigHint(error) : null;
+    if (hint && isPlatformAdmin) throw new SaasBillingError(500, hint, true);
+    throw error;
   }
-
-  const session = await stripe.checkout.sessions.create({
-    mode: "subscription",
-    // Cartão: Pix não sustenta cobrança recorrente automática de assinatura.
-    payment_method_types: ["card"],
-    line_items: [{ price: priceId, quantity: 1 }],
-    customer: sub.stripe_customer_id ?? undefined,
-    customer_email: sub.stripe_customer_id ? undefined : (email ?? undefined),
-    client_reference_id: sub.id,
-    metadata: {
-      kind: "saas",
-      professional_id: pro.id,
-      plan_slug: slug,
-      saas_subscription_id: sub.id,
-    },
-    subscription_data: {
-      metadata: {
-        kind: "saas",
-        professional_id: pro.id,
-        plan_slug: slug,
-        saas_subscription_id: sub.id,
-      },
-    },
-    success_url: `${siteUrl(request)}/app/configuracoes?tab=plano&saas=success`,
-    cancel_url: `${siteUrl(request)}/app/configuracoes?tab=plano&saas=cancel`,
-    locale: "pt-BR",
-  });
-  if (!session.url) throw new SaasBillingError(500, "Não foi possível abrir o checkout.");
-  return json({ url: session.url });
 }
 
 /** POST /api/saas/portal — portal do cliente (trocar cartão, cancelar, faturas). */
 export async function handleSaasPortal(request: Request): Promise<Response> {
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   assertSameOrigin(request);
-  const { pro } = await authenticatedPro(request);
+  const { pro, isPlatformAdmin } = await authenticatedPro(request);
   const plans = await ensurePlans();
   const sub = await ensureTrial(pro, plans);
   if (!sub.stripe_customer_id) {
     throw new SaasBillingError(400, "Assine um plano primeiro para gerenciar a cobrança.");
   }
   const stripe = await getStripe();
-  const session = await stripe.billingPortal.sessions.create({
-    customer: sub.stripe_customer_id,
-    return_url: `${siteUrl(request)}/app/configuracoes?tab=plano`,
-    locale: "pt-BR",
-  });
-  return json({ url: session.url });
+  try {
+    const session = await stripe.billingPortal.sessions.create({
+      customer: sub.stripe_customer_id,
+      return_url: `${siteUrl(request)}/app/configuracoes?tab=plano`,
+      locale: "pt-BR",
+    });
+    return json({ url: session.url });
+  } catch (error) {
+    console.error("[saas] portal", JSON.stringify(describeStripeError(error)));
+    const hint = isStripeError(error) ? stripeConfigHint(error) : null;
+    if (hint && isPlatformAdmin) throw new SaasBillingError(500, hint, true);
+    throw error;
+  }
 }
 
 /**
