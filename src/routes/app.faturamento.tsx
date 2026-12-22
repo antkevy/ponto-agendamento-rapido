@@ -609,10 +609,18 @@ function Page() {
           .eq("professional_id", proId)
           .gte("starts_at", bounds.start.toISOString())
           .lt("starts_at", bounds.end.toISOString()),
-        supabase
-          .from(db.funcionarios)
-          .select("id, name, photo_url, is_active, commission_percent")
-          .eq("professional_id", proId),
+        // RPC definer: commission_percent não é mais legível direto da
+        // tabela (grant por coluna). Antes da migração, cai no select.
+        (async () => {
+          const rpc = await supabase.rpc("get_my_employees", {
+            p_professional_id: proId,
+          });
+          if (!rpc.error) return rpc;
+          return supabase
+            .from(db.funcionarios)
+            .select("id, name, photo_url, is_active, commission_percent")
+            .eq("professional_id", proId);
+        })(),
       ]);
 
       let appts: ApptRow[];

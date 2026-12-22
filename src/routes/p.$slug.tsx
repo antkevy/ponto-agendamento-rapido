@@ -36,6 +36,7 @@ import { Turnstile } from "@/components/turnstile";
 import { publicRuntimeEnv } from "@/lib/runtime-env";
 import { copyText } from "@/lib/clipboard";
 import { fetchPublicPagePaused } from "@/lib/saas-api";
+import { createPublicBooking } from "@/lib/booking-api";
 import { clearDraft } from "@/lib/draft";
 import { clearBenefitAccess, loadBenefitAccess, saveBenefitAccess } from "@/lib/benefit-access";
 import { useDraft } from "@/hooks/use-draft";
@@ -2757,29 +2758,20 @@ function FormStep({
     () => selectedServices.reduce((a, s) => a + s.duration_minutes, 0),
     [selectedServices],
   );
-  const combinedName = useMemo(
-    () => selectedServices.map((s) => displayName(s.name)).join(" + "),
-    [selectedServices],
-  );
   // Sinal via Pix (0 quando desligado ou quando o atendimento é coberto por benefício).
   const depositCents = useMemo(
     () => (benefit ? 0 : depositAmountCents(depositConfig, combinedPrice)),
     [benefit, depositConfig, combinedPrice],
   );
 
-  async function verifyCaptchaIfRequired(): Promise<void> {
+  // O token vai na MESMA requisição que cria o agendamento/checkout e o
+  // servidor verifica lá (uso único). Não chamar endpoint de verificação
+  // separado: ele consumiria o token sem amarrar nada ao insert.
+  function requireCaptchaToken(): void {
     if (!captchaRequired) return;
     if (captchaUnavailable)
       throw new Error("Verificação de segurança indisponível. Contate o estabelecimento.");
     if (!captchaToken) throw new Error("Conclua a verificação de segurança antes de continuar.");
-    const response = await fetch("/api/turnstile-verify", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ token: captchaToken }),
-    });
-    if (!response.ok) throw new Error("Não foi possível validar a verificação. Tente novamente.");
-    const result = (await response.json()) as { ok?: boolean };
-    if (!result.ok) throw new Error("Verificação de segurança expirada. Tente novamente.");
   }
 
   const create = useMutation({
@@ -2804,12 +2796,7 @@ function FormStep({
           );
         if (email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()))
           throw new Error("Informe um e-mail válido ou deixe em branco.");
-        if (captchaRequired) {
-          if (captchaUnavailable)
-            throw new Error("Verificação de segurança indisponível. Contate o estabelecimento.");
-          if (!captchaToken)
-            throw new Error("Conclua a verificação de segurança antes de continuar.");
-        }
+        requireCaptchaToken();
         return await bookWithSubscription({
           slug: pro.slug,
           contact: benefitPhone,
@@ -2827,10 +2814,12 @@ function FormStep({
         });
       }
 
-      // Agendamento avulso: fluxo original, preservado integralmente.
-      await verifyCaptchaIfRequired();
-      // Gera uma única vez por tentativa e reaproveita em retries.
-      const isRetry = bookingAttempt.current !== null;
+      // Agendamento avulso: criação no servidor (Turnstile + pausa do SaaS
+      // + tenant/preço/janela validados lá). Nada de insert direto anon.
+      requireCaptchaToken();
+      // Gera uma única vez por tentativa e reaproveita em retries: se a
+      // resposta se perder, o servidor reconhece a própria linha pelo
+      // id + telefone + código em vez de duplicar.
       const attempt = (bookingAttempt.current ??= {
         id: crypto.randomUUID(),
         // Código de confirmação: prova de posse para consultar/cancelar depois
@@ -2839,58 +2828,21 @@ function FormStep({
           "0",
         ),
       });
-      const appointmentId = attempt.id;
-      const accessCode = attempt.accessCode;
-      const { error } = await supabase.from(db.agendamentos).insert({
-        id: appointmentId,
-        professional_id: pro.id,
-        service_id: selectedServices[0].id,
+      return await createPublicBooking({
+        slug: pro.slug,
+        service_ids: selectedServices.map((s) => s.id),
+        product_ids: selectedProducts.map((p) => p.id),
         employee_id: employee?.id ?? null,
         starts_at: when.toISOString(),
         ends_at: ends.toISOString(),
         client_name: name.trim(),
         client_phone: phone,
-        client_email: email.trim() || null,
-        notes: notes.trim() || null,
-        service_snapshot_name: combinedName,
-        service_snapshot_price_cents: combinedPrice,
-        // Detalhamento que o snapshot achatado não preserva (ver migração de itens_snapshot).
-        itens_snapshot: [
-          ...selectedServices.slice(1).map((s) => ({
-            tipo: "servico",
-            id: s.id,
-            nome: displayName(s.name),
-            preco_cents: s.price_cents,
-          })),
-          ...selectedProducts.map((p) => ({
-            tipo: "produto",
-            id: p.id,
-            nome: displayName(p.name),
-            preco_cents: p.price_cents,
-          })),
-        ],
-        access_code: accessCode,
+        client_email: email.trim() || undefined,
+        notes: notes.trim() || undefined,
+        attempt_id: attempt.id,
+        access_code: attempt.accessCode,
+        captchaToken: captchaToken ?? undefined,
       });
-      if (error) {
-        // 23505 na PK = uma tentativa anterior já gravou este agendamento
-        // (resposta perdida). O código de acesso é o mesmo, então é sucesso.
-        if (error.code === "23505" && error.message.includes("agendamentos_pkey")) {
-          return { id: appointmentId, accessCode };
-        }
-        // Retry pode colidir com a exclusão de horário da própria linha já
-        // gravada: não afirmamos que o horário é de outra pessoa.
-        if (
-          isRetry &&
-          (error.message.includes("no_conflito_agendamentos") ||
-            error.message.includes("exclusion"))
-        ) {
-          throw new Error(
-            `Não foi possível confirmar o agendamento. Consulte "Meus agendamentos" com o código ${accessCode}.`,
-          );
-        }
-        throw error;
-      }
-      return { id: appointmentId, accessCode };
     },
     onSuccess: ({ id, accessCode }) => {
       clearDraft(draftKey);
@@ -2945,7 +2897,7 @@ function FormStep({
         throw new Error(firstError);
       }
       setFieldErrors({});
-      await verifyCaptchaIfRequired();
+      requireCaptchaToken();
       const result = await startDepositCheckout({
         slug: pro.slug,
         service_ids: selectedServices.map((s) => s.id),
@@ -2957,6 +2909,7 @@ function FormStep({
         client_phone: phone,
         client_email: email.trim() || undefined,
         notes: notes.trim() || undefined,
+        captchaToken: captchaToken ?? undefined,
       });
       window.location.href = result.url;
     },

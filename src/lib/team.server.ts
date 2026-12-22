@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "../integrations/supabase/client.server";
+import { assertAal2IfMfaEnabled } from "./mfa-aal.server";
 
 /**
  * Convite de funcionário para a agenda compartilhada.
@@ -102,6 +103,15 @@ export async function handleTeamInvite(request: Request): Promise<Response> {
   if (security?.role !== "admin") {
     throw new TeamError(403, "Apenas administradores podem convidar.");
   }
+
+  // Convite concede acesso à agenda e pode devolver senha temporária:
+  // quem tem MFA só convida com sessão AAL2 (senha roubada em AAL1 não
+  // cria acesso para terceiro).
+  await assertAal2IfMfaEnabled({
+    token,
+    userId: caller.id,
+    makeError: (status, message) => new TeamError(status, message),
+  });
 
   const body = (await request.json().catch(() => ({}))) as { email?: unknown; role?: unknown };
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";

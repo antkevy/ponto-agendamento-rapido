@@ -4,7 +4,6 @@ import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { accessLog, auditLog } from "./lib/audit";
 import { buildTooManyResponse, clientIp, GLOBAL_LIMIT, rateLimitRequest } from "./lib/rate-limit";
-import { verifyTurnstile } from "./lib/turnstile";
 import { setPublicRuntimeEnv } from "./lib/runtime-env";
 import {
   handleDepositCheckout,
@@ -27,6 +26,7 @@ import {
   handleSubscriptionBooking,
 } from "./lib/subscription-booking.server";
 import { handleTeamInvite, TeamError } from "./lib/team.server";
+import { handlePublicBooking, PublicBookingError } from "./lib/public-booking.server";
 import { handlePlatformAdmin, PlatformAdminError } from "./lib/platform-admin.server";
 import { describeStripeError, handleSaas, SaasBillingError } from "./lib/saas-billing.server";
 
@@ -168,40 +168,6 @@ function jsonResponse(payload: unknown, status = 200): Response {
   });
 }
 
-/** Endpoint interno: verifica o token do Turnstile sem expor o secret. */
-async function handleTurnstileVerify(request: Request, ctx: unknown): Promise<Response> {
-  const url = new URL(request.url);
-  const origin = request.headers.get("origin");
-  // Evita que outro site use nosso endpoint como oracle de verificação.
-  if (origin && origin !== url.origin) return jsonResponse({ ok: false }, 403);
-
-  try {
-    const body = (await request.json()) as { token?: unknown };
-    if (typeof body.token !== "string") return jsonResponse({ ok: false }, 400);
-
-    const configured = process.env.APP_SITE_URL;
-    const expectedHost = configured ? new URL(configured).hostname : url.hostname;
-    const result = await verifyTurnstile(
-      body.token,
-      process.env.TURNSTILE_SECRET_KEY,
-      expectedHost,
-    );
-    if (!result.ok) {
-      waitUntil(
-        ctx,
-        auditLog("captcha.failed", "warn", {
-          reason: result.reason,
-          path: url.pathname,
-          h_ip: clientIp(request),
-        }),
-      );
-    }
-    return jsonResponse({ ok: result.ok });
-  } catch {
-    return jsonResponse({ ok: false }, 400);
-  }
-}
-
 /**
  * Proxy da API Pwned Passwords (HIBP). Nunca recebe a senha — apenas o prefixo
  * de 5 caracteres do SHA-1 — e devolve os sufixos para comparação no cliente.
@@ -307,7 +273,9 @@ async function dispatchStripeRoute(request: Request, pathname: string): Promise<
         return jsonResponse({ error: "not_found" }, 404);
     }
   } catch (error) {
-    const known = error instanceof StripeBillingError;
+    // PublicBookingError: captcha/pausa/janela dos guards compartilhados
+    // (depósito, benefício, checkout de plano).
+    const known = error instanceof StripeBillingError || error instanceof PublicBookingError;
     const status = known ? error.status : 500;
     console.error("[stripe]", pathname, error);
     // Nunca devolve detalhe interno. 5xx recebe mensagem genérica e clara.
@@ -318,6 +286,58 @@ async function dispatchStripeRoute(request: Request, pathname: string): Promise<
           ? error.message
           : "Não foi possível concluir a solicitação.";
     return jsonResponse({ error: message }, status);
+  }
+}
+
+/**
+ * Rate limit específico dos caminhos públicos de criação (agendamento
+ * avulso/com benefício, sinal, assinatura de plano): captcha é a barreira
+ * principal; isto corta loop automatizado por IP antes de qualquer escrita
+ * ou chamada ao Stripe. Por isolate, como o limiter global.
+ */
+const CREATION_LIMITS: Record<string, { scope: string; limit: number; windowMs: number }> = {
+  "/api/booking/create": { scope: "booking-create", limit: 20, windowMs: 5 * 60_000 },
+  "/api/subscriptions/book": { scope: "subscription-book", limit: 20, windowMs: 5 * 60_000 },
+  "/api/deposit/checkout": { scope: "deposit-checkout", limit: 20, windowMs: 5 * 60_000 },
+  "/api/stripe/checkout": { scope: "plan-checkout", limit: 20, windowMs: 5 * 60_000 },
+};
+
+function creationRateLimitResponse(request: Request, pathname: string): Response | null {
+  const limit = CREATION_LIMITS[pathname];
+  if (!limit) return null;
+  const result = rateLimitRequest(request, limit);
+  if (result.ok) return null;
+  const response = jsonResponse(
+    { error: "Muitas tentativas. Aguarde alguns minutos e tente novamente." },
+    429,
+  );
+  response.headers.set("retry-after", String(Math.ceil(result.retryAfterMs / 1000)));
+  return withSecurityHeaders(response);
+}
+
+async function dispatchBookingRoute(request: Request, pathname: string): Promise<Response> {
+  try {
+    switch (pathname) {
+      case "/api/booking/create":
+        return await handlePublicBooking(request);
+      default:
+        return jsonResponse({ error: "not_found" }, 404);
+    }
+  } catch (error) {
+    const known = error instanceof PublicBookingError;
+    const status = known ? error.status : 500;
+    console.error("[booking]", pathname, error);
+    return jsonResponse(
+      {
+        // 503 do captcha indisponível é mensagem segura p/ o cliente;
+        // outro 5xx (config/interno) vira genérico, como nas demais rotas.
+        error:
+          known && (status < 500 || status === 503)
+            ? error.message
+            : "Não foi possível confirmar o agendamento. Tente novamente.",
+      },
+      status,
+    );
   }
 }
 
@@ -395,9 +415,19 @@ export default {
         );
       }
 
+      const creationLimited = creationRateLimitResponse(request, url.pathname);
+      if (creationLimited) return creationLimited;
+
+      if (url.pathname.startsWith("/api/booking/")) {
+        return withSecurityHeaders(await dispatchBookingRoute(request, url.pathname));
+      }
+
       if (
         url.pathname.startsWith("/api/stripe/") ||
-        url.pathname.startsWith("/api/subscriptions/")
+        url.pathname.startsWith("/api/subscriptions/") ||
+        // Sem este prefixo, /api/deposit/* caía no SSR (404 HTML) e o sinal
+        // nunca abria; o handler já existia em dispatchStripeRoute.
+        url.pathname.startsWith("/api/deposit/")
       ) {
         return withSecurityHeaders(await dispatchStripeRoute(request, url.pathname));
       }
@@ -454,13 +484,6 @@ export default {
             ),
           );
         }
-      }
-
-      if (url.pathname === "/api/turnstile-verify") {
-        if (request.method !== "POST") {
-          return withSecurityHeaders(jsonResponse({ ok: false }, 405));
-        }
-        return withSecurityHeaders(await handleTurnstileVerify(request, ctx));
       }
 
       // k-anonymity: recebe só 5 chars do SHA-1 e devolve os sufixos da faixa.

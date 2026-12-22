@@ -14,12 +14,18 @@ import Stripe from "stripe";
 import { supabaseAdmin } from "../integrations/supabase/client.server";
 import { normalizeBRNumber } from "./phone";
 import { canRevealNewClientAccessCode } from "./subscription-model";
+import { assertAal2IfMfaEnabled } from "./mfa-aal.server";
 import {
   DEPOSIT_DISABLED,
   depositAmountCents,
   parseDepositConfig,
   type DepositConfig,
 } from "./deposit";
+import {
+  assertCaptcha,
+  assertSaasPublicPageActive,
+  assertScheduleAvailable,
+} from "./public-booking.server";
 
 const STRIPE_API_KEY = "STRIPE_SECRET_KEY";
 // Webhooks com escopos diferentes usam secrets diferentes (um por endpoint).
@@ -299,13 +305,27 @@ async function planAllowancesForContract(planId: string): Promise<AllowanceMap |
   );
 }
 
-async function authenticatedProfessional(request: Request): Promise<ProfessionalRow> {
+async function authenticatedProfessional(
+  request: Request,
+  options: { requireAal2IfMfa?: boolean } = {},
+): Promise<ProfessionalRow> {
   const authorization = request.headers.get("authorization") ?? "";
   const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
   if (!token) throw new StripeBillingError(401, "Entre na sua conta para continuar.");
 
   const { data, error } = await supabaseAdmin.auth.getUser(token);
   if (error || !data.user) throw new StripeBillingError(401, "Sessão inválida. Entre novamente.");
+
+  // Só leitura sensível pede AAL2 (connect/status). Checkout, portal,
+  // publicar planos e cancelar seguem sem esta barreira para não travar
+  // ação/regularização do dono já autenticado em AAL1.
+  if (options.requireAal2IfMfa) {
+    await assertAal2IfMfaEnabled({
+      token,
+      userId: data.user.id,
+      makeError: (status, message) => new StripeBillingError(status, message),
+    });
+  }
 
   const pro = await restOne<ProfessionalRow>("profissionais", {
     select: "id,slug,business_name,user_id",
@@ -447,7 +467,7 @@ export async function handleStripeConnectStart(request: Request): Promise<Respon
 
 export async function handleStripeConnectStatus(request: Request): Promise<Response> {
   if (request.method !== "GET") return jsonResponse({ error: "method_not_allowed" }, 405);
-  const pro = await authenticatedProfessional(request);
+  const pro = await authenticatedProfessional(request, { requireAal2IfMfa: true });
   const account = await getAccountForPro(pro.id);
   if (!account) return jsonResponse({ connected: false, status: "not_connected" });
 
@@ -809,6 +829,8 @@ export async function handleStripeCheckout(request: Request): Promise<Response> 
     id: `eq.${plan.professional_id}`,
   });
   if (!pro) throw new StripeBillingError(404, "Estabelecimento não encontrado.");
+  // Página pausada não vende plano novo pela API direta (a UI já esconde).
+  await assertSaasPublicPageActive(pro.id);
 
   let client = await restOne<ClientRow>("clientes", {
     select: "id,access_code,name,phone",
@@ -1451,6 +1473,12 @@ export async function handleDepositCheckout(request: Request): Promise<Response>
   });
   if (!pro) throw new StripeBillingError(404, "Estabelecimento não encontrado.");
 
+  // Captcha na mesma requisição (antes era oracle separado que consumia o
+  // token sem amarrar ao checkout) + pausa do SaaS: sinal não é desvio
+  // para agendar em estabelecimento pausado.
+  await assertCaptcha(request, body.captchaToken);
+  await assertSaasPublicPageActive(pro.id);
+
   const config = await readDepositConfig(pro.id);
   if (!config.enabled) {
     throw new StripeBillingError(409, "Este estabelecimento não cobra sinal no agendamento.");
@@ -1462,6 +1490,7 @@ export async function handleDepositCheckout(request: Request): Promise<Response>
       select: "id",
       id: `eq.${employeeId}`,
       professional_id: `eq.${pro.id}`,
+      is_active: "eq.true",
     });
     if (!employee) throw new StripeBillingError(400, "Profissional inválido.");
   }
@@ -1475,6 +1504,7 @@ export async function handleDepositCheckout(request: Request): Promise<Response>
   }>("servicos", {
     select: "id,name,price_cents,duration_minutes",
     professional_id: `eq.${pro.id}`,
+    is_active: "eq.true",
     id: `in.(${serviceIds.join(",")})`,
   });
   if (services.length !== serviceIds.length) {
@@ -1487,6 +1517,7 @@ export async function handleDepositCheckout(request: Request): Promise<Response>
       ? await restList<{ id: string; name: string; price_cents: number }>("produtos", {
           select: "id,name,price_cents",
           professional_id: `eq.${pro.id}`,
+          is_active: "eq.true",
           id: `in.(${productIds.join(",")})`,
         })
       : [];
@@ -1507,6 +1538,15 @@ export async function handleDepositCheckout(request: Request): Promise<Response>
   if (depositCents < 100) {
     throw new StripeBillingError(409, "O sinal configurado é menor que o mínimo de R$ 1,00.");
   }
+
+  // Janela de funcionamento/bloqueios (mesma regra da UI e do booking
+  // avulso): sem isso o sinal agendava fora do horário via API direta.
+  await assertScheduleAvailable({
+    professionalId: pro.id,
+    employeeId,
+    startsAt,
+    endsAt,
+  });
 
   // Mesma regra do trigger agendamentos_sem_sobreposicao (migração
   // 20261221000000): agendamento sem responsável ocupa o estabelecimento

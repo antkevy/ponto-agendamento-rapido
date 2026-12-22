@@ -8,7 +8,7 @@
  */
 
 import { reconcileProfessionalSubscriptions, StripeBillingError } from "./stripe-billing.server";
-import { verifyTurnstile } from "./turnstile";
+import { assertCaptcha, assertSaasPublicPageActive } from "./public-booking.server";
 
 type ProfessionalRow = { id: string; slug: string; business_name: string };
 type BenefitRow = {
@@ -278,23 +278,14 @@ export async function handleSubscriptionBooking(request: Request): Promise<Respo
   const contact = requireContact(body.contact);
   const code = requireAccessCode(body.code);
   const pro = await professionalBySlug(slug);
+  // Captcha e pausa do SaaS ANTES da reconciliação com o Stripe: spam não
+  // dispara chamadas ao Stripe, e estabelecimento pausado não recebe nem
+  // agendamento com benefício (a UI escondida não é a barreira).
+  await assertCaptcha(request, body.captchaToken);
+  await assertSaasPublicPageActive(pro.id);
   // Mesma reconciliação da consulta de benefícios: o consumo exige período e
   // status atualizados no banco.
   await reconcileProfessionalSubscriptions(pro.id);
-
-  const captchaToken = typeof body.captchaToken === "string" ? body.captchaToken : "";
-  const captchaRequired = import.meta.env.PROD || env("NODE_ENV") === "production";
-  if (captchaRequired && !captchaToken) {
-    throw new StripeBillingError(400, "Conclua a verificação de segurança antes de continuar.");
-  }
-  if (captchaToken) {
-    const configured = env("APP_SITE_URL");
-    const expectedHost = configured ? new URL(configured).hostname : url.hostname;
-    const result = await verifyTurnstile(captchaToken, env("TURNSTILE_SECRET_KEY"), expectedHost);
-    if (!result.ok) {
-      throw new StripeBillingError(400, "Verificação de segurança expirada. Tente novamente.");
-    }
-  }
 
   const subscriptionId = requireUuid(body.subscription_id, "assinatura");
   const serviceId = requireUuid(body.service_id, "serviço");
