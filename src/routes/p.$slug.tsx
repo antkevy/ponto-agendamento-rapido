@@ -1825,36 +1825,15 @@ function BookingPage() {
                   </div>
                 ) : null}
 
-                <div className="ui-card rounded-[1.75rem] p-4 sm:p-5 space-y-3 sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 shadow-lg">
+                <div className="ui-card rounded-[1.75rem] p-3 sm:p-5 space-y-3 sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 shadow-lg">
                   {selectedServices.length === 0 &&
                   selectedProducts.length === 0 &&
                   !selectedPlan ? (
-                    <div
-                      className="rounded-2xl border border-dashed p-4 text-center"
-                      style={{ borderColor: "color-mix(in oklab, var(--border) 90%, transparent)" }}
-                    >
-                      {productSaleEnabled ? (
-                        <>
-                          <p className="text-sm text-muted-foreground">
-                            Quer só um produto? Não precisa agendar serviço.
-                          </p>
-                          <p className="text-xs text-muted-foreground mt-0.5">
-                            Toque em Comprar no produto desejado e pague com Pix ou cartão. Para
-                            agendar, escolha um serviço acima.
-                          </p>
-                        </>
-                      ) : (
-                        <>
-                          <p className="text-sm text-muted-foreground">
-                            Nenhum serviço selecionado
-                          </p>
-                          <p className="text-xs text-muted-foreground mt-0.5">
-                            Adicione um serviço para continuar — produtos são itens adicionais do
-                            agendamento
-                          </p>
-                        </>
-                      )}
-                    </div>
+                    <p className="px-1 pr-16 text-xs leading-snug text-muted-foreground sm:pr-1 sm:text-sm">
+                      {productSaleEnabled
+                        ? "Quer só um produto? Toque em Comprar, sem agendar serviço."
+                        : "Nenhum serviço selecionado. Adicione um serviço para continuar."}
+                    </p>
                   ) : (
                     <div className="flex items-center justify-between gap-3 text-sm flex-wrap">
                       <span className="text-muted-foreground">
@@ -1914,7 +1893,6 @@ function BookingPage() {
                     selectedServices.length === 0 &&
                     selectedProducts.length === 0 ? (
                     <UIButton
-                      size="lg"
                       fullWidth
                       icon={ShoppingBag}
                       onClick={() =>
