@@ -115,3 +115,127 @@ export function fetchAdminOverview(): Promise<AdminOverview> {
 export function fetchAdminDetail(id: string): Promise<AdminDetail> {
   return getJson<AdminDetail>(`/api/platform-admin/detail?id=${encodeURIComponent(id)}`);
 }
+
+export type AdminUser = {
+  id: string;
+  email: string | null;
+  createdAt: string;
+  lastSignInAt: string | null;
+  emailConfirmed: boolean;
+  role: string | null;
+  isPlatformAdmin: boolean;
+  businessName: string | null;
+  businessSlug: string | null;
+  link: string;
+};
+
+export type AdminSubscription = {
+  id: string;
+  businessName: string;
+  businessSlug: string | null;
+  planName: string;
+  monthlyPriceCents: number | null;
+  status: string;
+  currentPeriodStart: string | null;
+  currentPeriodEnd: string | null;
+  trialEndsAt: string | null;
+  failureCount: number;
+  canceledAt: string | null;
+  createdAt: string;
+};
+
+export type AdminPayment = {
+  id: string;
+  businessName: string;
+  businessSlug: string | null;
+  status: string;
+  amountCents: number;
+  billingType: string | null;
+  invoiceUrl: string | null;
+  dueDate: string | null;
+  paidAt: string | null;
+  createdAt: string;
+};
+
+export type AdminPlan = {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  monthlyPriceCents: number;
+  annualPriceCents: number;
+  trialDays: number;
+  isActive: boolean;
+  subscribers: number;
+  createdAt: string;
+};
+
+export type AdminHealth = {
+  stripeAccounts: Array<{
+    businessName: string;
+    businessSlug: string | null;
+    accountId: string;
+    status: string;
+    chargesEnabled: boolean;
+    payoutsEnabled: boolean;
+    detailsSubmitted: boolean;
+    pendingRequirements: string[];
+    connectedAt: string | null;
+    updatedAt: string;
+  }>;
+  webhookFailures: Array<{
+    id: number;
+    provider: string;
+    type: string;
+    status: string;
+    attempts: number;
+    lastError: string | null;
+    createdAt: string;
+  }>;
+};
+
+export type AdminAuditEntry = {
+  id: string;
+  adminEmail: string | null;
+  action: string;
+  businessName: string | null;
+  details: Record<string, unknown>;
+  createdAt: string;
+};
+
+export type AdminPlatformAdmin = {
+  email: string | null;
+  createdAt: string;
+  createdBy: string | null;
+};
+
+export function fetchAdminUsers(): Promise<{ users: AdminUser[] }> {
+  return getJson("/api/platform-admin/users");
+}
+
+export function fetchAdminSubscriptions(): Promise<{ subscriptions: AdminSubscription[] }> {
+  return getJson("/api/platform-admin/subscriptions");
+}
+
+export function fetchAdminPayments(): Promise<{
+  payments: AdminPayment[];
+  totals: { receivedCents: number; pendingCents: number; overdueCents: number };
+}> {
+  return getJson("/api/platform-admin/payments");
+}
+
+export function fetchAdminPlans(): Promise<{ plans: AdminPlan[] }> {
+  return getJson("/api/platform-admin/plans");
+}
+
+export function fetchAdminHealth(): Promise<AdminHealth> {
+  return getJson("/api/platform-admin/health");
+}
+
+export function fetchAdminAudit(): Promise<{ entries: AdminAuditEntry[] }> {
+  return getJson("/api/platform-admin/audit");
+}
+
+export function fetchAdminAdmins(): Promise<{ admins: AdminPlatformAdmin[] }> {
+  return getJson("/api/platform-admin/admins");
+}

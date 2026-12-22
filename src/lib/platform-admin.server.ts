@@ -247,6 +247,253 @@ function summarize(data: Awaited<ReturnType<typeof loadAll>>) {
   };
 }
 
+const LIST_LIMIT = 200;
+
+async function proNames(): Promise<Map<string, { name: string; slug: string }>> {
+  const { data } = await db().from("profissionais").select("id,business_name,slug").limit(1000);
+  return new Map((data ?? []).map((p: any) => [p.id, { name: p.business_name, slug: p.slug }]));
+}
+
+async function handleUsers() {
+  const [{ data: authData, error: authError }, pros, admins, security] = await Promise.all([
+    supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: LIST_LIMIT }),
+    db().from("profissionais").select("id,business_name,slug,user_id").limit(1000),
+    db().from("platform_admins").select("user_id,email").limit(100),
+    db().from("user_security").select("user_id,role").limit(1000),
+  ]);
+  if (authError) throw new PlatformAdminError(500, "Não foi possível carregar os usuários.");
+  const proByUser = new Map((pros.data ?? []).map((p: any) => [p.user_id, p]));
+  const adminIds = new Set((admins.data ?? []).map((a: any) => a.user_id));
+  const roleByUser = new Map((security.data ?? []).map((s: any) => [s.user_id, s.role]));
+  const users = authData.users.map((u) => {
+    const pro = proByUser.get(u.id) as any;
+    const isAdmin =
+      adminIds.has(u.id) || PLATFORM_ADMIN_EMAILS.has((u.email ?? "").trim().toLowerCase());
+    return {
+      id: u.id,
+      email: u.email ?? null,
+      createdAt: u.created_at,
+      lastSignInAt: u.last_sign_in_at ?? null,
+      emailConfirmed: !!u.email_confirmed_at,
+      role: roleByUser.get(u.id) ?? null,
+      isPlatformAdmin: isAdmin,
+      businessName: pro?.business_name ?? null,
+      businessSlug: pro?.slug ?? null,
+      link: pro
+        ? isAdmin
+          ? "Admin da plataforma · dono de estabelecimento"
+          : "Dono de estabelecimento"
+        : isAdmin
+          ? "Admin da plataforma"
+          : "Sem vínculo",
+    };
+  });
+  return jsonResponse({ ok: true, users });
+}
+
+async function handleSubscriptions() {
+  const [subs, plans, pros] = await Promise.all([
+    db()
+      .from("saas_subscriptions")
+      .select(
+        "id,professional_id,saas_plan_id,status,current_period_start,current_period_end,trial_ends_at,failure_count,canceled_at,created_at",
+      )
+      .order("created_at", { ascending: false })
+      .limit(LIST_LIMIT),
+    db().from("saas_plans").select("id,name,monthly_price_cents"),
+    proNames(),
+  ]);
+  if (subs.error) throw new PlatformAdminError(500, "Não foi possível carregar as assinaturas.");
+  const planById = new Map((plans.data ?? []).map((p: any) => [p.id, p]));
+  return jsonResponse({
+    ok: true,
+    subscriptions: (subs.data ?? []).map((s: any) => ({
+      id: s.id,
+      businessName: pros.get(s.professional_id)?.name ?? "Estabelecimento removido",
+      businessSlug: pros.get(s.professional_id)?.slug ?? null,
+      planName: planById.get(s.saas_plan_id)?.name ?? "Plano removido",
+      monthlyPriceCents: planById.get(s.saas_plan_id)?.monthly_price_cents ?? null,
+      status: s.status,
+      currentPeriodStart: s.current_period_start,
+      currentPeriodEnd: s.current_period_end,
+      trialEndsAt: s.trial_ends_at,
+      failureCount: s.failure_count,
+      canceledAt: s.canceled_at,
+      createdAt: s.created_at,
+    })),
+  });
+}
+
+async function handlePayments() {
+  const [payments, subs, pros] = await Promise.all([
+    db()
+      .from("saas_payments")
+      .select(
+        "id,subscription_id,status,amount_cents,billing_type,invoice_url,due_date,paid_at,created_at",
+      )
+      .order("created_at", { ascending: false })
+      .limit(LIST_LIMIT),
+    db().from("saas_subscriptions").select("id,professional_id").limit(1000),
+    proNames(),
+  ]);
+  if (payments.error) throw new PlatformAdminError(500, "Não foi possível carregar os pagamentos.");
+  const proBySub = new Map((subs.data ?? []).map((s: any) => [s.id, s.professional_id]));
+  const rows = (payments.data ?? []).map((p: any) => {
+    const pro = pros.get(proBySub.get(p.subscription_id));
+    return {
+      id: p.id,
+      businessName: pro?.name ?? "Estabelecimento removido",
+      businessSlug: pro?.slug ?? null,
+      status: p.status,
+      amountCents: p.amount_cents,
+      billingType: p.billing_type,
+      invoiceUrl: p.invoice_url,
+      dueDate: p.due_date,
+      paidAt: p.paid_at,
+      createdAt: p.created_at,
+    };
+  });
+  const totals = {
+    receivedCents: rows
+      .filter((r: any) => r.status === "received" || r.status === "confirmed")
+      .reduce((sum: number, r: any) => sum + r.amountCents, 0),
+    pendingCents: rows
+      .filter((r: any) => r.status === "pending")
+      .reduce((sum: number, r: any) => sum + r.amountCents, 0),
+    overdueCents: rows
+      .filter((r: any) => r.status === "overdue")
+      .reduce((sum: number, r: any) => sum + r.amountCents, 0),
+  };
+  return jsonResponse({ ok: true, payments: rows, totals });
+}
+
+async function handlePlans() {
+  const [plans, subs] = await Promise.all([
+    db()
+      .from("saas_plans")
+      .select(
+        "id,name,slug,description,monthly_price_cents,annual_price_cents,trial_days,is_active,created_at",
+      )
+      .order("monthly_price_cents", { ascending: true })
+      .limit(LIST_LIMIT),
+    db().from("saas_subscriptions").select("saas_plan_id,status").limit(1000),
+  ]);
+  if (plans.error) throw new PlatformAdminError(500, "Não foi possível carregar os planos.");
+  const counts = new Map<string, number>();
+  for (const s of subs.data ?? []) {
+    if (s.status === "active" || s.status === "trialing" || s.status === "past_due") {
+      counts.set(s.saas_plan_id, (counts.get(s.saas_plan_id) ?? 0) + 1);
+    }
+  }
+  return jsonResponse({
+    ok: true,
+    plans: (plans.data ?? []).map((p: any) => ({
+      id: p.id,
+      name: p.name,
+      slug: p.slug,
+      description: p.description,
+      monthlyPriceCents: p.monthly_price_cents,
+      annualPriceCents: p.annual_price_cents,
+      trialDays: p.trial_days,
+      isActive: p.is_active,
+      subscribers: counts.get(p.id) ?? 0,
+      createdAt: p.created_at,
+    })),
+  });
+}
+
+async function handleHealth() {
+  const [stripes, webhooks, pros] = await Promise.all([
+    db()
+      .from("stripe_accounts")
+      .select(
+        "professional_id,stripe_account_id,account_status,charges_enabled,payouts_enabled,details_submitted,requirements,connected_at,updated_at",
+      )
+      .order("updated_at", { ascending: false })
+      .limit(LIST_LIMIT),
+    db()
+      .from("webhook_events")
+      .select("id,provider,type,status,attempts,last_error,created_at")
+      .neq("status", "processed")
+      .order("created_at", { ascending: false })
+      .limit(50),
+    proNames(),
+  ]);
+  if (stripes.error || webhooks.error)
+    throw new PlatformAdminError(500, "Não foi possível carregar a saúde da plataforma.");
+  return jsonResponse({
+    ok: true,
+    stripeAccounts: (stripes.data ?? []).map((s: any) => {
+      const req = (s.requirements ?? {}) as Record<string, unknown>;
+      const pending = Array.isArray(req.currently_due) ? (req.currently_due as string[]) : [];
+      const pro = pros.get(s.professional_id);
+      return {
+        businessName: pro?.name ?? "Estabelecimento removido",
+        businessSlug: pro?.slug ?? null,
+        accountId: s.stripe_account_id,
+        status: s.account_status,
+        chargesEnabled: s.charges_enabled,
+        payoutsEnabled: s.payouts_enabled,
+        detailsSubmitted: s.details_submitted,
+        pendingRequirements: pending.slice(0, 10),
+        connectedAt: s.connected_at,
+        updatedAt: s.updated_at,
+      };
+    }),
+    webhookFailures: (webhooks.data ?? []).map((w: any) => ({
+      id: w.id,
+      provider: w.provider,
+      type: w.type,
+      status: w.status,
+      attempts: w.attempts,
+      lastError: w.last_error ? String(w.last_error).slice(0, 300) : null,
+      createdAt: w.created_at,
+    })),
+  });
+}
+
+async function handleAudit() {
+  const [logs, admins, pros] = await Promise.all([
+    db()
+      .from("platform_audit_log")
+      .select("id,admin_user_id,action,professional_id,details,created_at")
+      .order("created_at", { ascending: false })
+      .limit(LIST_LIMIT),
+    db().from("platform_admins").select("user_id,email").limit(100),
+    proNames(),
+  ]);
+  if (logs.error) throw new PlatformAdminError(500, "Não foi possível carregar a auditoria.");
+  const emailById = new Map((admins.data ?? []).map((a: any) => [a.user_id, a.email]));
+  return jsonResponse({
+    ok: true,
+    entries: (logs.data ?? []).map((l: any) => ({
+      id: l.id,
+      adminEmail: emailById.get(l.admin_user_id) ?? null,
+      action: l.action,
+      businessName: l.professional_id ? (pros.get(l.professional_id)?.name ?? null) : null,
+      details: l.details ?? {},
+      createdAt: l.created_at,
+    })),
+  });
+}
+
+async function handleAdmins() {
+  const { data, error } = await db()
+    .from("platform_admins")
+    .select("user_id,email,created_at,created_by")
+    .order("created_at", { ascending: true })
+    .limit(100);
+  if (error) throw new PlatformAdminError(500, "Não foi possível carregar os admins.");
+  return jsonResponse({
+    ok: true,
+    admins: (data ?? []).map((a: any) => ({
+      email: a.email,
+      createdAt: a.created_at,
+      createdBy: a.created_by,
+    })),
+  });
+}
+
 export async function handlePlatformAdmin(request: Request, pathname: string): Promise<Response> {
   if (request.method !== "GET") return jsonResponse({ error: "method_not_allowed" }, 405);
   const user = await requirePlatformAdmin(request);
@@ -258,6 +505,14 @@ export async function handlePlatformAdmin(request: Request, pathname: string): P
       email: user.email ?? null,
     });
   }
+
+  if (pathname === "/api/platform-admin/users") return handleUsers();
+  if (pathname === "/api/platform-admin/subscriptions") return handleSubscriptions();
+  if (pathname === "/api/platform-admin/payments") return handlePayments();
+  if (pathname === "/api/platform-admin/plans") return handlePlans();
+  if (pathname === "/api/platform-admin/health") return handleHealth();
+  if (pathname === "/api/platform-admin/audit") return handleAudit();
+  if (pathname === "/api/platform-admin/admins") return handleAdmins();
 
   const data = await loadAll();
   const summary = summarize(data);
