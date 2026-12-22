@@ -595,7 +595,7 @@ function UsersTab() {
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Buscar por e-mail ou estabelecimento"
+          placeholder="Buscar por estabelecimento (e-mails mascarados na lista)"
           className="min-h-[44px] w-full rounded-full border border-border bg-card py-2 pl-9 pr-4 text-base text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
         />
       </label>
@@ -749,16 +749,9 @@ function PaymentsTab() {
                     {p.billingType ?? "Cobrança"} · vencimento {fmtDate(p.dueDate)}
                     {p.paidAt ? ` · pago em ${fmtDate(p.paidAt)}` : ""}
                   </p>
-                  {p.invoiceUrl && (
-                    <a
-                      href={p.invoiceUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mt-1 inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-foreground"
-                    >
-                      Fatura <ExternalLink className="h-3.5 w-3.5" />
-                    </a>
-                  )}
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Fatura disponível no painel da Stripe.
+                  </p>
                 </div>
                 <Badge
                   tone={
@@ -923,7 +916,7 @@ function AuditTab() {
       error={query.isError}
       empty={rows.length === 0}
       emptyTitle="Nenhuma ação registrada"
-      emptyText="Quando existirem ações no admin (suspender, estender teste, editar plano), cada uma fica registrada aqui: quem fez, o quê, onde e quando."
+      emptyText="Toda leitura das abas do admin fica registrada aqui (quem leu, qual aba, de qual IP e quando), assim como ações futuras como suspender ou editar plano."
     >
       <div className="space-y-3">
         {rows.map((e) => (

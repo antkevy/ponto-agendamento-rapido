@@ -89,3 +89,50 @@ export async function resolvePlatformThinEvent(
     },
   };
 }
+
+/**
+ * Correção C-08 (auditoria 2026-12-22): assinatura inválida de webhook
+ * retornava 500 (a Stripe retenta por dias, ruído e risco de o endpoint
+ * ser marcado como falhando) e evento thin/v2 com assinatura falsa no
+ * endpoint conectado retornava 200 sem verificar nada.
+ *
+ * Regra: erro de VERIFICAÇÃO de assinatura é 400 (payload não confiável,
+ * retry não resolve); erro de PROCESSAMENTO de evento já verificado
+ * continua 500 para a Stripe retentar. Erro não-assinatura durante a
+ * verificação (ex.: falha interna de crypto) também é 500: não é culpa
+ * do payload e o retry pode resolver.
+ */
+export function isStripeSignatureVerificationError(error: unknown): boolean {
+  const e = (error ?? {}) as { type?: unknown; message?: unknown };
+  if (e.type === "StripeSignatureVerificationError") return true;
+  const message = typeof e.message === "string" ? e.message.toLowerCase() : "";
+  return (
+    message.includes("no signatures found matching") ||
+    message.includes("timestamp outside the tolerance") ||
+    message.includes("unable to extract timestamp and signatures") ||
+    message.includes("signature verification failed")
+  );
+}
+
+export function webhookHttpStatusForError(
+  error: unknown,
+  phase: "verification" | "processing",
+): 400 | 500 {
+  if (phase === "verification" && isStripeSignatureVerificationError(error)) return 400;
+  return 500;
+}
+
+/**
+ * Notificação thin (v1./v2.) só é processada no endpoint da plataforma.
+ * No endpoint conectado ela é ignorada — mas só DEPOIS de verificar a
+ * assinatura com o secret daquele endpoint: 200 sem verificação aceita
+ * qualquer corpo forjado e confirma o comportamento do endpoint.
+ * (Thin assinado com o secret da plataforma e entregue no conectado
+ * falha na verificação e retorna 400, que é o sinal certo de endpoint
+ * mal configurado.)
+ */
+export function decideThinWebhookHandling(
+  scope: "connected" | "platform",
+): "verify_and_process" | "verify_then_ignore" {
+  return scope === "platform" ? "verify_and_process" : "verify_then_ignore";
+}

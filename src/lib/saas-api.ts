@@ -51,7 +51,15 @@ async function post<T>(path: string, body: Record<string, unknown> = {}): Promis
   return payload;
 }
 
-export function startSaasCheckout(planSlug: string): Promise<{ url?: string; changed?: boolean }> {
+export function startSaasCheckout(planSlug: string): Promise<{
+  url?: string;
+  changed?: boolean;
+  /** Troca de plano aguardando pagamento da proration (plano antigo vale). */
+  pending?: boolean;
+  /** Já estava neste plano na Stripe; nada foi cobrado. */
+  already?: boolean;
+  status?: string;
+}> {
   return post("/api/saas/checkout", { planSlug });
 }
 

@@ -17,6 +17,9 @@ import { UIButton, UICard, UIInput, UIPasswordInput, UITitle } from "@/component
 import { isStrongPassword, passwordStrengthHint } from "@/lib/password";
 import { isLeakedPassword, LEAKED_PASSWORD_MESSAGE } from "@/lib/password-breach";
 import { fetchIsPlatformAdmin } from "@/lib/platform-admin-api";
+import { AuthCaptcha, authTurnstileSiteKey, captchaOptions } from "@/components/auth-captcha";
+import { CAPTCHA_MESSAGE, classifyAuthError, resetOutcome } from "@/lib/auth-messages";
+import { readRememberPreference, saveRememberPreference } from "@/lib/auth-storage";
 import authBg from "@/assets/auth-bg.jpg";
 
 export const Route = createFileRoute("/entrar")({
@@ -48,6 +51,8 @@ function SignIn() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(true);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
   const [loading, setLoading] = useState(false);
   const [mode, setMode] = useState<"signin" | "mfa" | "reset">("signin");
   const [mfaCode, setMfaCode] = useState("");
@@ -56,6 +61,11 @@ function SignIn() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [resetLoading, setResetLoading] = useState(false);
+
+  // Preferência salva de "lembrar de mim" (só no cliente, pós-hidratação).
+  useEffect(() => {
+    setRemember(readRememberPreference());
+  }, []);
 
   useEffect(() => {
     const { data: subscription } = supabase.auth.onAuthStateChange((event) => {
@@ -238,14 +248,28 @@ function SignIn() {
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (authTurnstileSiteKey() && !captchaToken) return toast.error(CAPTCHA_MESSAGE);
+    // Preferência antes do signIn: o storage da sessão lê daqui.
+    saveRememberPreference(remember);
     setLoading(true);
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+      options: captchaOptions(captchaToken),
+    });
     setLoading(false);
+    setCaptchaToken(null);
+    setCaptchaReset((n) => n + 1);
     if (error) {
       void supabase.rpc("log_login_failed", { p_contact: email.trim().toLowerCase() }).then(
         () => {},
         () => {},
       );
+      const kind = classifyAuthError(error);
+      if (kind === "captcha") return toast.error(CAPTCHA_MESSAGE);
+      if (kind === "rate-limit") {
+        return toast.error("Muitas tentativas. Aguarde alguns minutos e tente de novo.");
+      }
       return toast.error("Email ou senha inválidos.");
     }
     if (data.user) await handlePostLogin(data.user);
@@ -253,11 +277,17 @@ function SignIn() {
 
   async function onForgot() {
     if (!email) return toast.error("Digite seu email para receber o link de recuperação.");
+    if (authTurnstileSiteKey() && !captchaToken) return toast.error(CAPTCHA_MESSAGE);
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/entrar`,
+      ...captchaOptions(captchaToken),
     });
-    if (error) return toast.error("Não foi possível enviar o link. Verifique o email digitado.");
-    toast.success("Enviamos um link de recuperação para o seu email.");
+    setCaptchaToken(null);
+    setCaptchaReset((n) => n + 1);
+    // Mesma resposta exista ou não a conta (sem enumeração).
+    const outcome = resetOutcome(error);
+    if (outcome.kind === "error") return toast.error(outcome.message);
+    toast.success(outcome.message);
   }
 
   return (
@@ -369,6 +399,8 @@ function SignIn() {
                 Esqueci minha senha
               </button>
             </div>
+
+            <AuthCaptcha onToken={setCaptchaToken} resetKey={captchaReset} />
 
             <UIButton type="submit" size="lg" fullWidth disabled={loading}>
               {loading ? (

@@ -7,6 +7,8 @@ import { AuthLayout, Field } from "./entrar";
 import { slugify } from "@/lib/booking";
 import { isStrongPassword, passwordStrengthHint } from "@/lib/password";
 import { isLeakedPassword, LEAKED_PASSWORD_MESSAGE } from "@/lib/password-breach";
+import { AuthCaptcha, authTurnstileSiteKey, captchaOptions } from "@/components/auth-captcha";
+import { CAPTCHA_MESSAGE, signupOutcome } from "@/lib/auth-messages";
 
 export const Route = createFileRoute("/cadastrar")({
   head: () => ({
@@ -41,11 +43,14 @@ function SignUp() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!isStrongPassword(password)) return toast.error(passwordStrengthHint(password));
     if (await isLeakedPassword(password)) return toast.error(LEAKED_PASSWORD_MESSAGE);
+    if (authTurnstileSiteKey() && !captchaToken) return toast.error(CAPTCHA_MESSAGE);
     setLoading(true);
     try {
       const { data, error } = await supabase.auth.signUp({
@@ -54,14 +59,33 @@ function SignUp() {
         options: {
           emailRedirectTo: window.location.origin + "/app",
           data: { full_name: ownerName },
+          ...captchaOptions(captchaToken),
         },
       });
-      if (error) throw error;
-      const user = data.user;
-      if (!user) throw new Error("Não foi possível criar a conta.");
+      // Sem enumeração (B-06): e-mail já cadastrado, usuário ofuscado
+      // e cadastro aguardando confirmação recebem a MESMA mensagem.
+      const outcome = signupOutcome({
+        error,
+        hasSession: !!data.session,
+        identitiesCount: data.user?.identities?.length ?? null,
+      });
+      if (outcome.kind === "error") {
+        toast.error(outcome.message);
+        return;
+      }
+      if (outcome.kind === "check-email") {
+        toast.success(outcome.message);
+        router.navigate({ to: "/entrar" });
+        return;
+      }
 
-      // Tenta criar o perfil do negócio. Com confirmação de e-mail ativada não
-      // há sessão ainda; nesse caso o onboarding do painel completa o perfil.
+      // Sessão ativa (confirmação de e-mail desligada no painel):
+      // cria o perfil do negócio e segue para o onboarding.
+      const user = data.user;
+      if (!user) {
+        toast.error("Não foi possível criar a conta. Tente novamente.");
+        return;
+      }
       const baseSlug = slugify(businessName) || "meu-negocio";
       let slug = baseSlug;
       let profileReady = false;
@@ -83,13 +107,11 @@ function SignUp() {
         break;
       }
 
-      if (profileReady) {
-        toast.success("Conta criada! Bem-vindo ao Agendaí.");
-      } else {
-        toast.warning(
-          "Conta criada! Confirme seu e-mail e configure seu negócio no primeiro acesso.",
-        );
-      }
+      toast.success(
+        profileReady
+          ? "Conta criada! Bem-vindo ao Agendaí."
+          : "Conta criada! Configure seu negócio no primeiro acesso.",
+      );
       void supabase
         .rpc("log_auth_event", { p_kind: "signup_success", p_contact: email.trim().toLowerCase() })
         .then(
@@ -97,23 +119,13 @@ function SignUp() {
           () => {},
         );
       router.navigate({ to: profileReady ? "/onboarding" : "/app" });
-    } catch (err) {
-      void supabase
-        .rpc("log_auth_event", { p_kind: "signup_failed", p_contact: email.trim().toLowerCase() })
-        .then(
-          () => {},
-          () => {},
-        );
-      const raw = err instanceof Error ? err.message : "";
-      toast.error(
-        /already registered/i.test(raw)
-          ? "Este email já está cadastrado. Faça login."
-          : /rate limit/i.test(raw)
-            ? "Muitas tentativas. Aguarde alguns minutos e tente de novo."
-            : "Não foi possível criar a conta. Tente novamente.",
-      );
+    } catch {
+      toast.error("Não foi possível criar a conta. Tente novamente.");
     } finally {
       setLoading(false);
+      // Token do Turnstile é de uso único: gera outro p/ próxima tentativa.
+      setCaptchaToken(null);
+      setCaptchaReset((n) => n + 1);
     }
   }
 
@@ -166,6 +178,7 @@ function SignUp() {
             className={inputCls}
           />
         </Field>
+        <AuthCaptcha onToken={setCaptchaToken} resetKey={captchaReset} />
         <button
           type="submit"
           disabled={loading}

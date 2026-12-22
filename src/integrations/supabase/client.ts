@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "./types";
 import { brokeredPreviewStorage } from "./previewAuthStorage";
 import { publicRuntimeEnv } from "../../lib/runtime-env";
+import { rememberMeStorage } from "../../lib/auth-storage";
 
 // `VITE_*` é lido no build e pode não existir quando o deploy é feito sem
 // acesso ao .env (Lovable). As mesmas configurações públicas também chegam
@@ -24,7 +25,10 @@ if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
 
 export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
-    storage: brokeredPreviewStorage(),
+    // "Lembrar de mim": adaptador decide entre storage persistente
+    // (broker/localStorage) e sessionStorage da aba. Ver auth-storage.ts.
+    // Se o Lovable regenerar este arquivo, reaplicar esta linha.
+    storage: rememberMeStorage(brokeredPreviewStorage()),
     persistSession: true,
     autoRefreshToken: true,
   },

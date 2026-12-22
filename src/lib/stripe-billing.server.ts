@@ -27,8 +27,10 @@ import {
   assertScheduleAvailable,
 } from "./public-booking.server";
 import {
+  decideThinWebhookHandling,
   isThinNotificationType,
   resolvePlatformThinEvent,
+  webhookHttpStatusForError,
   type ThinNotificationLike,
 } from "./stripe-webhook-event";
 
@@ -2268,15 +2270,33 @@ async function handleWebhook(request: Request, scope: WebhookScope): Promise<Res
   let type: string;
   let payload: Record<string, unknown> = {};
 
+  // Verificação de assinatura: falha de assinatura é 400 nos dois
+  // escopos (C-08) — 500 fazia a Stripe retentar payload forjado por
+  // dias. Erro de processamento de evento verificado continua 500
+  // (catch no fim) para a Stripe retentar de verdade.
+  const verifySignature = async <T>(verify: () => Promise<T>): Promise<T> => {
+    try {
+      return await verify();
+    } catch (error) {
+      if (webhookHttpStatusForError(error, "verification") === 400) {
+        throw new StripeBillingError(400, "Assinatura do webhook inválida.");
+      }
+      throw error;
+    }
+  };
+
   if (looksThin) {
-    // Thin só existe no endpoint da plataforma; no conectado, ignora.
-    if (scope !== "platform") return jsonResponse({ received: true, ignored: true });
-    const notification = await stripe.parseEventNotificationAsync(
-      raw,
-      signature,
-      secret,
-      undefined,
-      cryptoProvider,
+    if (decideThinWebhookHandling(scope) === "verify_then_ignore") {
+      // Thin só é processado no endpoint da plataforma. No conectado,
+      // ignora — mas só DEPOIS de verificar a assinatura com o secret
+      // deste endpoint (antes retornava 200 sem verificar, C-08).
+      await verifySignature(() =>
+        stripe.parseEventNotificationAsync(raw, signature, secret, undefined, cryptoProvider),
+      );
+      return jsonResponse({ received: true, ignored: true });
+    }
+    const notification = await verifySignature(() =>
+      stripe.parseEventNotificationAsync(raw, signature, secret, undefined, cryptoProvider),
     );
     eventId = notification.id;
     const thin = notification as unknown as ThinNotificationLike & {
@@ -2314,12 +2334,8 @@ async function handleWebhook(request: Request, scope: WebhookScope): Promise<Res
       thin: true,
     };
   } else {
-    snapshot = await stripe.webhooks.constructEventAsync(
-      raw,
-      signature,
-      secret,
-      undefined,
-      cryptoProvider,
+    snapshot = await verifySignature(() =>
+      stripe.webhooks.constructEventAsync(raw, signature, secret, undefined, cryptoProvider),
     );
     eventId = snapshot.id;
     type = snapshot.type;

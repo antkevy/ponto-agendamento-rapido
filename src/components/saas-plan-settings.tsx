@@ -71,11 +71,20 @@ export function SaasPlanSettings() {
     try {
       const result = await startSaasCheckout(slug);
       if (result.url) {
+        // Checkout novo ou fatura da proration pendente: pagar lá.
         window.location.href = result.url;
         return;
       }
-      toast.success("Plano atualizado!");
       await qc.invalidateQueries({ queryKey: ["saas-status"] });
+      if (result.pending) {
+        toast.info(
+          "Troca pendente: conclua o pagamento da fatura para o novo plano valer. Até lá, seu plano atual continua ativo.",
+        );
+      } else if (result.already) {
+        toast.info("Você já está neste plano.");
+      } else {
+        toast.success("Plano atualizado!");
+      }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível assinar agora.");
     } finally {

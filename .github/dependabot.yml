@@ -1,0 +1,68 @@
+# Dependabot — Agendaí (correção A6 da auditoria 2026-12-21/22)
+#
+# npm: é o lockfile que o CI instala (npm ci) e o que o grafo de
+# dependências do GitHub lê (alertas de segurança incluíam transitivas).
+# Atualizações semanais agrupadas para não virar enxurrada de PR.
+#
+# ATENÇÃO aos dois lockfiles (ver README da frente): PR do Dependabot
+# atualiza package.json + package-lock.json, mas NÃO o bun.lock que o
+# Lovable usa para publicar. Depois de mergear, sincronizar o bun.lock
+# (bun install) ou o Lovable continua publicando as versões antigas.
+# O bloco "bun" abaixo está comentado de propósito: o Dependabot
+# suporta version updates de bun.lock (texto), mas não security
+# updates desse ecossistema, e dois ecossistemas mexendo no mesmo
+# package.json geram PRs conflitantes. Descomentar só se o Antony
+# decidir manter os dois lockfiles com atualização automática dupla.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "America/Sao_Paulo"
+    open-pull-requests-limit: 5
+    groups:
+      minor-e-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+    commit-message:
+      prefix: "chore(deps)"
+    labels:
+      - "dependencies"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "America/Sao_Paulo"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(ci)"
+    labels:
+      - "dependencies"
+      - "ci"
+
+  # - package-ecosystem: "bun"
+  #   directory: "/"
+  #   schedule:
+  #     interval: "weekly"
+  #     day: "monday"
+  #     time: "10:00"
+  #     timezone: "America/Sao_Paulo"
+  #   open-pull-requests-limit: 3
+  #   groups:
+  #     minor-e-patch:
+  #       patterns:
+  #         - "*"
+  #       update-types:
+  #         - "minor"
+  #         - "patch"
+  #   commit-message:
+  #     prefix: "chore(deps-bun)"

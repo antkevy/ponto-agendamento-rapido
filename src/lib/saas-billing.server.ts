@@ -27,6 +27,16 @@ import {
   validateSaasCheckoutSession,
 } from "./saas-reconcile";
 import { assertAal2IfMfaEnabled } from "./mfa-aal.server";
+import { decidePublicPagePaused } from "./saas-public-status";
+import {
+  buildSaasPlanChangeParams,
+  decideSaasCheckoutAction,
+  isLiveStripeSubscriptionStatus,
+  isPlanChangeApplied,
+  planSlugFromStripePrice,
+  saasCheckoutIdempotencyKey,
+  saasPlanChangeIdempotencyKey,
+} from "./saas-plan-change";
 
 export class SaasBillingError extends Error {
   constructor(
@@ -251,6 +261,16 @@ async function getSubscription(professionalId: string): Promise<SubRow | null> {
  * Todo estabelecimento tem assinatura: quem não tem nasce em trial de
  * 14 dias no Essencial a partir de agora (vale para cadastro novo e
  * para o estabelecimento existente na ativação — sem trava surpresa).
+ *
+ * Só é chamado de rota AUTENTICADA do dono (status/checkout/portal/
+ * reconciliação). Rota pública nunca cria trial (C-07): o trial nasce
+ * no cadastro (trigger saas_create_trial) e aqui é a rede de segurança
+ * do primeiro acesso logado.
+ *
+ * Corrida (A8): dois ensureTrial simultâneos inserem ao mesmo tempo;
+ * com on_conflict=professional_id + ignore-duplicates (unique index
+ * saas_subscriptions_professional_uidx), quem perde relê a linha do
+ * vencedor em vez de violar o unique e retornar 500.
  */
 async function ensureTrial(pro: ProRow, plans: PlanRow[]): Promise<SubRow> {
   const existing = await getSubscription(pro.id);
@@ -261,10 +281,10 @@ async function ensureTrial(pro: ProRow, plans: PlanRow[]): Promise<SubRow> {
   const trialEnds = new Date(now.getTime() + essencial.trial_days * 24 * 60 * 60 * 1000);
   const inserted = await rest<SubRow[]>(
     "saas_subscriptions",
-    {},
+    { on_conflict: "professional_id" },
     {
       method: "POST",
-      prefer: "return=representation",
+      prefer: "return=representation,resolution=ignore-duplicates",
       body: {
         professional_id: pro.id,
         saas_plan_id: essencial.id,
@@ -275,8 +295,12 @@ async function ensureTrial(pro: ProRow, plans: PlanRow[]): Promise<SubRow> {
       },
     },
   );
-  if (!inserted?.[0]) throw new SaasBillingError(500, "Não foi possível iniciar o período grátis.");
-  return inserted[0];
+  if (inserted?.[0]) return inserted[0];
+  // Conflito ignorado: outra chamada simultânea (ou o trigger do
+  // cadastro) criou a assinatura primeiro. Relê e usa a dela.
+  const winner = await getSubscription(pro.id);
+  if (winner) return winner;
+  throw new SaasBillingError(500, "Não foi possível iniciar o período grátis.");
 }
 
 async function authenticatedPro(request: Request): Promise<{
@@ -421,11 +445,124 @@ async function ensureStripePrice(stripe: Stripe, plan: PlanRow): Promise<string>
   return price.id;
 }
 
+/** URL da fatura hospedada (pagar proration pendente), se expandida. */
+function hostedInvoiceUrl(subscription: Stripe.Subscription): string | null {
+  const invoice = subscription.latest_invoice;
+  if (invoice && typeof invoice === "object") return invoice.hosted_invoice_url ?? null;
+  return null;
+}
+
+function isResourceMissing(error: unknown): boolean {
+  return describeStripeError(error).code === "resource_missing";
+}
+
+/**
+ * Assinatura Stripe viva deste estabelecimento, se existir — a verdade
+ * para decidir checkout novo × troca de preço (C-10). Não confiar só
+ * no status local: webhook perdido deixaria local canceled/pending com
+ * a assinatura cobrando na Stripe, e abrir outro checkout duplicaria a
+ * cobrança.
+ *
+ * - Com stripe_subscription_id local: busca na Stripe. resource_missing
+ *   (id de outro modo teste/live ou apagado) = nenhuma viva neste modo,
+ *   pode abrir checkout; outro erro propaga (fail-closed: na dúvida,
+ *   não abrir checkout que pode duplicar).
+ * - Sem id local: procura por metadata (kind=saas + professional_id),
+ *   cobrindo checkout pago cujo webhook/reconciliação não gravaram.
+ *   Achou viva: adota localmente via reconciliação e devolve. Se a
+ *   busca falhar e já houve cobrança (customer conhecido ou status
+ *   fora de trial), propaga; em trial puro sem customer, registra e
+ *   segue — travar o primeiro checkout porque a busca caiu seria pior
+ *   que o risco residual de duplicar (a sessão tem idempotency key e o
+ *   retorno reconcilia).
+ */
+async function findExistingStripeSubscription(
+  stripe: Stripe,
+  pro: ProRow,
+  sub: SubRow,
+): Promise<Stripe.Subscription | null> {
+  if (sub.stripe_subscription_id) {
+    try {
+      const existing = await stripe.subscriptions.retrieve(sub.stripe_subscription_id, {
+        expand: ["latest_invoice"],
+      });
+      const owner = existing.metadata?.professional_id;
+      if (owner && owner !== pro.id) {
+        // Linha local apontando p/ assinatura de outro estabelecimento:
+        // não trocar preço nem abrir checkout por cima. Suporte resolve.
+        throw new SaasBillingError(
+          409,
+          "Encontramos uma inconsistência na sua assinatura. Fale com o suporte do Agendaí para regularizar.",
+        );
+      }
+      return existing;
+    } catch (error) {
+      if (error instanceof SaasBillingError) throw error;
+      if (isResourceMissing(error)) {
+        console.warn("[saas] stripe_subscription_id inexistente no modo atual", sub.id);
+        return null;
+      }
+      throw error;
+    }
+  }
+  try {
+    const found = await stripe.subscriptions.search({
+      query: `metadata['kind']:'saas' AND metadata['professional_id']:'${pro.id}'`,
+      limit: 10,
+    });
+    const live = found.data
+      .filter(
+        (candidate) =>
+          candidate.metadata?.kind === "saas" &&
+          candidate.metadata?.professional_id === pro.id &&
+          isLiveStripeSubscriptionStatus(candidate.status),
+      )
+      .sort((a, b) => (b.created ?? 0) - (a.created ?? 0));
+    if (live.length > 1) {
+      console.warn("[saas] multiplas assinaturas Stripe vivas", pro.id, live.length);
+    }
+    const existing = live[0] ?? null;
+    if (existing) {
+      // Adota a assinatura encontrada (grava ids/status/plano do Price)
+      // para o painel e os webhooks enxergarem o estado real.
+      await reconcileStripeSubscription(stripe, existing);
+      return stripe.subscriptions
+        .retrieve(existing.id, { expand: ["latest_invoice"] })
+        .catch(() => existing);
+    }
+    return null;
+  } catch (error) {
+    console.error(
+      "[saas] busca de assinatura existente",
+      JSON.stringify(describeStripeError(error)),
+    );
+    if (sub.stripe_customer_id || sub.status !== "trialing") throw error;
+    return null;
+  }
+}
+
+const CHECKOUT_BLOCKED_MESSAGES: Record<string, string> = {
+  incomplete:
+    "Há um pagamento de assinatura pendente de confirmação. Conclua esse pagamento ou aguarde ele expirar para assinar de novo.",
+  unpaid:
+    "Sua assinatura está com pagamento não confirmado. Regularize pelo portal de cobrança (Gerenciar cobrança) para trocar de plano.",
+  paused:
+    "Sua assinatura está pausada na Stripe. Retome pelo portal de cobrança (Gerenciar cobrança) para trocar de plano.",
+  past_due_same_plan:
+    "Você já está neste plano, com pagamento em atraso. Regularize pelo portal de cobrança (Gerenciar cobrança).",
+  unknown_status:
+    "Não foi possível confirmar o estado da sua assinatura na Stripe agora. Tente novamente em instantes.",
+};
+
 /**
  * POST /api/saas/checkout { planSlug } — assinar/trocar de plano.
- * Sem assinatura Stripe: Checkout hospedado (cartão; Pix não é meio de
- * assinatura recorrente automática na Stripe BR — documentado).
- * Com assinatura Stripe ativa: troca o preço com proration.
+ * Sem assinatura Stripe viva: Checkout hospedado (cartão; Pix não é
+ * meio de assinatura recorrente automática na Stripe BR — documentado).
+ * Com assinatura viva: troca o preço na mesma assinatura, cobrando a
+ * proration na hora (always_invoice) e só aplicando a troca se pagar
+ * (pending_if_incomplete) — plano novo nunca é gravado antes de pagar
+ * (C-10). A decisão usa o status na Stripe, não o local, para não
+ * abrir checkout duplicado com status local defasado.
  */
 export async function handleSaasCheckout(request: Request): Promise<Response> {
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
@@ -443,43 +580,103 @@ export async function handleSaasCheckout(request: Request): Promise<Response> {
     const sub = await ensureTrial(pro, plans);
     const stripe = await getStripe();
     const priceId = await ensureStripePrice(stripe, plan);
+    const existing = await findExistingStripeSubscription(stripe, pro, sub);
+    const item = existing?.items.data[0];
+    const decision = decideSaasCheckoutAction({
+      stripeStatus: existing?.status ?? null,
+      currentPlanSlug: planSlugFromStripePrice(item?.price, plans),
+      targetPlanSlug: slug,
+      hasPendingUpdate: Boolean(existing?.pending_update),
+    });
 
-    if (sub.stripe_subscription_id && (sub.status === "active" || sub.status === "past_due")) {
-      const current = await stripe.subscriptions.retrieve(sub.stripe_subscription_id);
-      const item = current.items.data[0];
-      if (!item) throw new SaasBillingError(500, "Assinatura sem item para trocar de plano.");
-      await stripe.subscriptions.update(sub.stripe_subscription_id, {
-        items: [{ id: item.id, price: priceId }],
-        proration_behavior: "create_prorations",
-        metadata: {
-          kind: "saas",
-          professional_id: pro.id,
-          plan_slug: slug,
-          saas_subscription_id: sub.id,
-        },
-      });
-      await rest(
-        "saas_subscriptions",
-        { id: `eq.${sub.id}` },
-        {
-          method: "PATCH",
-          prefer: "return=minimal",
-          body: { saas_plan_id: plan.id, updated_at: new Date().toISOString() },
-        },
-      );
-      return json({ ok: true, changed: true });
+    if (decision.action === "blocked") {
+      throw new SaasBillingError(409, CHECKOUT_BLOCKED_MESSAGES[decision.reason]);
     }
 
+    if (decision.action === "already_on_plan" && existing) {
+      await reconcileStripeSubscription(stripe, existing);
+      return json({ ok: true, changed: false, already: true, status: existing.status });
+    }
+
+    if (decision.action === "pending_update" && existing) {
+      // Troca anterior aguardando pagamento da proration: plano antigo
+      // continua valendo. Devolve a fatura p/ pagar, sem nova troca.
+      await reconcileStripeSubscription(stripe, existing);
+      const url = hostedInvoiceUrl(existing);
+      return json({
+        ok: true,
+        changed: false,
+        pending: true,
+        status: existing.status,
+        ...(url ? { url } : {}),
+      });
+    }
+
+    if (decision.action === "change_price" && existing) {
+      if (!item) throw new SaasBillingError(500, "Assinatura sem item para trocar de plano.");
+      if (item.price.id === priceId) {
+        await reconcileStripeSubscription(stripe, existing);
+        return json({ ok: true, changed: false, already: true, status: existing.status });
+      }
+      const updated = await stripe.subscriptions.update(
+        existing.id,
+        buildSaasPlanChangeParams({ itemId: item.id, priceId }),
+        {
+          idempotencyKey: saasPlanChangeIdempotencyKey({
+            stripeSubscriptionId: existing.id,
+            itemId: item.id,
+            fromPriceId: item.price.id,
+            toPriceId: priceId,
+            latestInvoiceId: latestInvoiceId(existing),
+          }),
+        },
+      );
+      // A resposta do update pode não refletir a troca aplicada ainda;
+      // relê antes de sincronizar/decidir (documentação da Stripe).
+      const fresh = await stripe.subscriptions
+        .retrieve(existing.id, { expand: ["latest_invoice"] })
+        .catch(() => updated);
+      // Sincroniza do estado real: plano derivado do Price vigente.
+      // Pagou => Price novo => plano novo. Não pagou => pending_update
+      // mantém Price/plano antigos; nada é gravado antes de pagar.
+      await reconcileStripeSubscription(stripe, fresh);
+      const applied = isPlanChangeApplied({
+        hasPendingUpdate: Boolean(fresh.pending_update),
+        currentPriceId: fresh.items.data[0]?.price.id,
+        targetPriceId: priceId,
+      });
+      const url = applied ? null : hostedInvoiceUrl(fresh);
+      return json({
+        ok: true,
+        changed: applied,
+        pending: !applied,
+        status: fresh.status,
+        ...(url ? { url } : {}),
+      });
+    }
+
+    const stripeCustomerId = sub.stripe_customer_id ?? stripeId(existing?.customer);
     const session = await stripe.checkout.sessions.create(
       buildSaasCheckoutSessionParams({
         priceId,
         planSlug: slug,
         professionalId: pro.id,
         subscriptionId: sub.id,
-        stripeCustomerId: sub.stripe_customer_id,
+        stripeCustomerId,
         email,
         siteUrl: siteUrl(request),
       }),
+      {
+        idempotencyKey: saasCheckoutIdempotencyKey({
+          professionalId: pro.id,
+          subscriptionId: sub.id,
+          planSlug: slug,
+          priceId,
+          stripeCustomerId,
+          email,
+          cycleMarker: sub.current_period_end ?? sub.trial_ends_at ?? sub.status,
+        }),
+      },
     );
     if (!session.url) throw new SaasBillingError(500, "Não foi possível abrir o checkout.");
     return json({ url: session.url });
@@ -521,6 +718,12 @@ export async function handleSaasPortal(request: Request): Promise<Response> {
 /**
  * GET /api/saas/public-status?slug= — a página pública está pausada?
  * Só um booleano: nunca expõe inadimplência ao cliente final.
+ *
+ * SOMENTE LEITURA (C-07): nada de ensurePlans/ensureTrial aqui. Quem
+ * sabe o slug (público, no sitemap) não pode iniciar o trial alheio
+ * nem gerar escrita sem autenticação. O trial nasce no cadastro
+ * (trigger) e no primeiro acesso autenticado do dono; a decisão de
+ * pausar sem assinatura está documentada em saas-public-status.ts.
  */
 export async function handleSaasPublicStatus(request: Request): Promise<Response> {
   if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
@@ -530,11 +733,18 @@ export async function handleSaasPublicStatus(request: Request): Promise<Response
     select: "id,slug,business_name,user_id",
     slug: `eq.${slug}`,
   });
-  if (!pro) return json({ paused: false });
-  const plans = await ensurePlans().catch(() => [] as PlanRow[]);
-  const sub = plans.length ? await ensureTrial(pro, plans).catch(() => null) : null;
-  if (!sub) return json({ paused: false });
-  return json({ paused: !saasAccess(sub).publicPageActive });
+  if (!pro)
+    return json({ paused: decidePublicPagePaused({ proFound: false, subscription: null }).paused });
+  let sub: SubRow | null = null;
+  let readFailed = false;
+  try {
+    sub = await getSubscription(pro.id);
+  } catch (error) {
+    readFailed = true;
+    console.error("[saas] public-status leitura", error instanceof Error ? error.message : error);
+  }
+  const decision = decidePublicPagePaused({ proFound: true, subscription: sub, readFailed });
+  return json({ paused: decision.paused });
 }
 
 // ---------------------------------------------------------------------------
@@ -596,10 +806,19 @@ async function syncSubscription(subscription: Stripe.Subscription): Promise<bool
   const row = await findSubByStripeOrMetadata(subscription.id, subscription.metadata);
   if (!row) return false;
   const item = subscription.items?.data?.[0] as
-    { current_period_start?: number; current_period_end?: number } | undefined;
+    | {
+        current_period_start?: number;
+        current_period_end?: number;
+        price?: { id?: string; lookup_key?: string | null };
+      }
+    | undefined;
   const status = mapStatus(subscription.status);
   const plans = await ensurePlans();
-  const planSlug = subscription.metadata?.plan_slug;
+  // Plano = Price vigente na Stripe (C-10): troca com pagamento pendente
+  // mantém o Price antigo, logo o plano antigo — metadata gravada antes
+  // de pagar não promove ninguém. Metadata só é fallback p/ Price sem
+  // lookup_key reconhecível (ex.: criado à mão no Dashboard).
+  const planSlug = planSlugFromStripePrice(item?.price, plans) ?? subscription.metadata?.plan_slug;
   const plan = planSlug ? plans.find((p) => p.slug === planSlug) : undefined;
   await rest(
     "saas_subscriptions",

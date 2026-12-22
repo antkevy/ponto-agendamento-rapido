@@ -1,5 +1,14 @@
 import { supabaseAdmin } from "../integrations/supabase/client.server";
 import { assertAal2IfMfaEnabled } from "./mfa-aal.server";
+import {
+  clientIpFromHeaders,
+  isUuid,
+  maskEmail,
+  maskPhone,
+  sanitizeAuditDetails,
+  sanitizeErrorText,
+  sanitizeRequirements,
+} from "./platform-admin-masking";
 
 /**
  * Admin da plataforma (Fase 1 — somente leitura).
@@ -18,6 +27,22 @@ import { assertAal2IfMfaEnabled } from "./mfa-aal.server";
  * Quem tem MFA cadastrado só entra com sessão AAL2 (senha + código);
  * sessão AAL1 recebe 403 pedindo para completar o MFA. Quem não tem
  * MFA não é bloqueado por esta checagem.
+ *
+ * Leitura sensível gera auditoria (item 10/C-02): cada aba grava
+ * `read:<aba>` em `platform_audit_log` com o IP em `details.ip`
+ * (a tabela não tem coluna de IP). A gravação corre em paralelo e a
+ * resposta espera no máximo AUDIT_WAIT_MS por ela; falha só loga no
+ * servidor, nunca quebra a leitura. `/me` não audita: é checagem de
+ * menu a cada login, não leitura de dados de terceiros.
+ *
+ * Payloads enxutos (C-03): listas mascaram e-mail/telefone (o
+ * detalhe de um estabelecimento revela), a lista de pagamentos não
+ * carrega `invoice_url` (link hospedado da Stripe funciona como
+ * bearer token) e `details`/`requirements`/`last_error` passam por
+ * truncamento/sanitização em platform-admin-masking.ts. Exceção
+ * deliberada: abas Auditoria e Admins mostram o e-mail dos próprios
+ * admins — mascarar ali destruiria a prestação de contas e não há
+ * "detalhe" para revelar depois.
  */
 
 export class PlatformAdminError extends Error {
@@ -148,7 +173,7 @@ async function loadAll() {
   };
 }
 
-function summarize(data: Awaited<ReturnType<typeof loadAll>>) {
+function summarize(data: Awaited<ReturnType<typeof loadAll>>, revealContacts = false) {
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
   const thirtyDaysAgo = now.getTime() - 30 * 24 * 60 * 60 * 1000;
@@ -188,8 +213,10 @@ function summarize(data: Awaited<ReturnType<typeof loadAll>>) {
       businessName: p.business_name,
       slug: p.slug,
       ownerName: p.owner_name,
-      ownerEmail: data.emails.get(p.user_id) ?? p.email,
-      phone: p.phone,
+      ownerEmail: revealContacts
+        ? (data.emails.get(p.user_id) ?? p.email)
+        : maskEmail(data.emails.get(p.user_id) ?? p.email),
+      phone: revealContacts ? p.phone : maskPhone(p.phone),
       city: p.city,
       category: p.category,
       createdAt: p.created_at,
@@ -251,7 +278,7 @@ function summarize(data: Awaited<ReturnType<typeof loadAll>>) {
       type: w.type,
       status: w.status,
       attempts: w.attempts,
-      lastError: w.last_error ? String(w.last_error).slice(0, 300) : null,
+      lastError: sanitizeErrorText(w.last_error),
       createdAt: w.created_at,
     })),
   };
@@ -281,7 +308,8 @@ async function handleUsers() {
     const isAdmin = adminIds.has(u.id);
     return {
       id: u.id,
-      email: u.email ?? null,
+      // Lista mascarada; e-mail completo só no detalhe do estabelecimento.
+      email: maskEmail(u.email),
       createdAt: u.created_at,
       lastSignInAt: u.last_sign_in_at ?? null,
       emailConfirmed: !!u.email_confirmed_at,
@@ -338,9 +366,7 @@ async function handlePayments() {
   const [payments, subs, pros] = await Promise.all([
     db()
       .from("saas_payments")
-      .select(
-        "id,subscription_id,status,amount_cents,billing_type,invoice_url,due_date,paid_at,created_at",
-      )
+      .select("id,subscription_id,status,amount_cents,billing_type,due_date,paid_at,created_at")
       .order("created_at", { ascending: false })
       .limit(LIST_LIMIT),
     db().from("saas_subscriptions").select("id,professional_id").limit(1000),
@@ -357,7 +383,8 @@ async function handlePayments() {
       status: p.status,
       amountCents: p.amount_cents,
       billingType: p.billing_type,
-      invoiceUrl: p.invoice_url,
+      // Sem invoice_url: o link hospedado da fatura Stripe é bearer
+      // token (quem tem, vê/paga). Fatura se abre no painel Stripe.
       dueDate: p.due_date,
       paidAt: p.paid_at,
       createdAt: p.created_at,
@@ -434,8 +461,7 @@ async function handleHealth() {
   return jsonResponse({
     ok: true,
     stripeAccounts: (stripes.data ?? []).map((s: any) => {
-      const req = (s.requirements ?? {}) as Record<string, unknown>;
-      const pending = Array.isArray(req.currently_due) ? (req.currently_due as string[]) : [];
+      const pending = sanitizeRequirements(s.requirements).currently_due.slice(0, 10);
       const pro = pros.get(s.professional_id);
       return {
         businessName: pro?.name ?? "Estabelecimento removido",
@@ -445,7 +471,7 @@ async function handleHealth() {
         chargesEnabled: s.charges_enabled,
         payoutsEnabled: s.payouts_enabled,
         detailsSubmitted: s.details_submitted,
-        pendingRequirements: pending.slice(0, 10),
+        pendingRequirements: pending,
         connectedAt: s.connected_at,
         updatedAt: s.updated_at,
       };
@@ -456,7 +482,7 @@ async function handleHealth() {
       type: w.type,
       status: w.status,
       attempts: w.attempts,
-      lastError: w.last_error ? String(w.last_error).slice(0, 300) : null,
+      lastError: sanitizeErrorText(w.last_error),
       createdAt: w.created_at,
     })),
   });
@@ -481,7 +507,7 @@ async function handleAudit() {
       adminEmail: emailById.get(l.admin_user_id) ?? null,
       action: l.action,
       businessName: l.professional_id ? (pros.get(l.professional_id)?.name ?? null) : null,
-      details: l.details ?? {},
+      details: sanitizeAuditDetails(l.details),
       createdAt: l.created_at,
     })),
   });
@@ -504,6 +530,55 @@ async function handleAdmins() {
   });
 }
 
+/** Abas auditáveis: caminho -> nome gravado em `read:<aba>`. */
+const AUDITED_TABS: Record<string, string> = {
+  "/api/platform-admin/overview": "overview",
+  "/api/platform-admin/detail": "detail",
+  "/api/platform-admin/users": "users",
+  "/api/platform-admin/subscriptions": "subscriptions",
+  "/api/platform-admin/payments": "payments",
+  "/api/platform-admin/plans": "plans",
+  "/api/platform-admin/health": "health",
+  "/api/platform-admin/audit": "audit",
+  "/api/platform-admin/admins": "admins",
+};
+
+/** Teto de espera pela gravação da auditoria antes de responder. */
+const AUDIT_WAIT_MS = 300;
+
+/**
+ * Grava a leitura em `platform_audit_log` sem atrasar a resposta de
+ * forma relevante e sem quebrar a leitura se a gravação falhar:
+ * dispara o insert, espera no máximo AUDIT_WAIT_MS e só loga o erro.
+ * (O handler não recebe o `ctx` do Worker, então não há waitUntil;
+ * o insert já despachado normalmente conclui mesmo após o teto.)
+ */
+async function auditRead(
+  request: Request,
+  adminUserId: string,
+  tab: string,
+  professionalId: string | null,
+): Promise<void> {
+  const insert = (async () => {
+    const { error } = await db()
+      .from("platform_audit_log")
+      .insert({
+        admin_user_id: adminUserId,
+        action: `read:${tab}`,
+        professional_id: isUuid(professionalId) ? professionalId : null,
+        details: { ip: clientIpFromHeaders(request.headers), tab },
+      });
+    if (error) throw error;
+  })().catch((error: unknown) => {
+    console.error(
+      "[platform-admin] falha ao gravar auditoria de leitura",
+      tab,
+      error instanceof Error ? error.message : error,
+    );
+  });
+  await Promise.race([insert, new Promise<void>((resolve) => setTimeout(resolve, AUDIT_WAIT_MS))]);
+}
+
 export async function handlePlatformAdmin(request: Request, pathname: string): Promise<Response> {
   if (request.method !== "GET") return jsonResponse({ error: "method_not_allowed" }, 405);
   const user = await requirePlatformAdmin(request);
@@ -516,63 +591,84 @@ export async function handlePlatformAdmin(request: Request, pathname: string): P
     });
   }
 
-  if (pathname === "/api/platform-admin/users") return handleUsers();
-  if (pathname === "/api/platform-admin/subscriptions") return handleSubscriptions();
-  if (pathname === "/api/platform-admin/payments") return handlePayments();
-  if (pathname === "/api/platform-admin/plans") return handlePlans();
-  if (pathname === "/api/platform-admin/health") return handleHealth();
-  if (pathname === "/api/platform-admin/audit") return handleAudit();
-  if (pathname === "/api/platform-admin/admins") return handleAdmins();
+  const tab = AUDITED_TABS[pathname];
+  if (!tab) return jsonResponse({ error: "not_found" }, 404);
 
-  const data = await loadAll();
-  const summary = summarize(data);
+  const detailId =
+    pathname === "/api/platform-admin/detail"
+      ? (new URL(request.url).searchParams.get("id") ?? "")
+      : null;
+  // Auditoria em paralelo com a leitura; aguardada (com teto) no fim.
+  const audit = auditRead(request, user.id, tab, detailId);
 
-  if (pathname === "/api/platform-admin/overview") {
-    return jsonResponse({ ok: true, ...summary });
+  let response: Response;
+  if (pathname === "/api/platform-admin/users") response = await handleUsers();
+  else if (pathname === "/api/platform-admin/subscriptions") response = await handleSubscriptions();
+  else if (pathname === "/api/platform-admin/payments") response = await handlePayments();
+  else if (pathname === "/api/platform-admin/plans") response = await handlePlans();
+  else if (pathname === "/api/platform-admin/health") response = await handleHealth();
+  else if (pathname === "/api/platform-admin/audit") response = await handleAudit();
+  else if (pathname === "/api/platform-admin/admins") response = await handleAdmins();
+  else {
+    const data = await loadAll();
+
+    if (pathname === "/api/platform-admin/overview") {
+      response = jsonResponse({ ok: true, ...summarize(data) });
+    } else {
+      // detail: único lugar que revela e-mail/telefone completos.
+      const summary = summarize(data, true);
+      const establishment = summary.establishments.find((e) => e.id === detailId);
+      if (!establishment) {
+        await audit;
+        throw new PlatformAdminError(404, "Estabelecimento não encontrado.");
+      }
+      const id = establishment.id;
+
+      const [services, employees, clients, appointments] = await Promise.all([
+        db()
+          .from("servicos")
+          .select("id", { count: "exact", head: true })
+          .eq("professional_id", id),
+        db()
+          .from("funcionarios")
+          .select("id", { count: "exact", head: true })
+          .eq("professional_id", id),
+        db()
+          .from("clientes")
+          .select("id", { count: "exact", head: true })
+          .eq("professional_id", id),
+        db()
+          .from("agendamentos")
+          .select("id", { count: "exact", head: true })
+          .eq("professional_id", id),
+      ]);
+      const stripe = data.stripes.find((s: any) => s.professional_id === id) as any;
+      response = jsonResponse({
+        ok: true,
+        establishment,
+        counters: {
+          services: services.count ?? 0,
+          employees: employees.count ?? 0,
+          clients: clients.count ?? 0,
+          appointments: appointments.count ?? 0,
+        },
+        stripe: stripe
+          ? {
+              accountId: stripe.stripe_account_id,
+              status: stripe.account_status,
+              chargesEnabled: stripe.charges_enabled,
+              payoutsEnabled: stripe.payouts_enabled,
+              detailsSubmitted: stripe.details_submitted,
+              connectedAt: stripe.connected_at,
+              requirements: sanitizeRequirements(stripe.requirements),
+              lastError: sanitizeErrorText(stripe.last_error),
+            }
+          : null,
+        webhookFailures: summary.webhookFailures.slice(0, 10),
+      });
+    }
   }
 
-  if (pathname === "/api/platform-admin/detail") {
-    const id = new URL(request.url).searchParams.get("id") ?? "";
-    const establishment = summary.establishments.find((e) => e.id === id);
-    if (!establishment) throw new PlatformAdminError(404, "Estabelecimento não encontrado.");
-
-    const [services, employees, clients, appointments] = await Promise.all([
-      db().from("servicos").select("id", { count: "exact", head: true }).eq("professional_id", id),
-      db()
-        .from("funcionarios")
-        .select("id", { count: "exact", head: true })
-        .eq("professional_id", id),
-      db().from("clientes").select("id", { count: "exact", head: true }).eq("professional_id", id),
-      db()
-        .from("agendamentos")
-        .select("id", { count: "exact", head: true })
-        .eq("professional_id", id),
-    ]);
-    const stripe = data.stripes.find((s: any) => s.professional_id === id) as any;
-    return jsonResponse({
-      ok: true,
-      establishment,
-      counters: {
-        services: services.count ?? 0,
-        employees: employees.count ?? 0,
-        clients: clients.count ?? 0,
-        appointments: appointments.count ?? 0,
-      },
-      stripe: stripe
-        ? {
-            accountId: stripe.stripe_account_id,
-            status: stripe.account_status,
-            chargesEnabled: stripe.charges_enabled,
-            payoutsEnabled: stripe.payouts_enabled,
-            detailsSubmitted: stripe.details_submitted,
-            connectedAt: stripe.connected_at,
-            requirements: stripe.requirements ?? {},
-            lastError: stripe.last_error ?? null,
-          }
-        : null,
-      webhookFailures: summary.webhookFailures.slice(0, 10),
-    });
-  }
-
-  return jsonResponse({ error: "not_found" }, 404);
+  await audit;
+  return response;
 }

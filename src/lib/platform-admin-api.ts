@@ -7,7 +7,9 @@ export type AdminEstablishment = {
   businessName: string;
   slug: string;
   ownerName: string | null;
+  /** Mascarado na lista (overview); completo só no detalhe. */
   ownerEmail: string | null;
+  /** Mascarado na lista (overview); completo só no detalhe. */
   phone: string | null;
   city: string | null;
   category: string | null;
@@ -66,8 +68,13 @@ export type AdminDetail = {
     payoutsEnabled: boolean;
     detailsSubmitted: boolean;
     connectedAt: string | null;
-    requirements: Record<string, unknown>;
-    lastError: unknown;
+    requirements: {
+      currently_due: string[];
+      past_due: string[];
+      eventually_due: string[];
+      disabled_reason: string | null;
+    };
+    lastError: string | null;
   } | null;
   webhookFailures: AdminOverview["webhookFailures"];
 };
@@ -118,6 +125,7 @@ export function fetchAdminDetail(id: string): Promise<AdminDetail> {
 
 export type AdminUser = {
   id: string;
+  /** Mascarado na lista de usuários. */
   email: string | null;
   createdAt: string;
   lastSignInAt: string | null;
@@ -151,7 +159,8 @@ export type AdminPayment = {
   status: string;
   amountCents: number;
   billingType: string | null;
-  invoiceUrl: string | null;
+  // Sem invoiceUrl: link hospedado da fatura Stripe é bearer token;
+  // a fatura se abre pelo painel da Stripe, não pela lista.
   dueDate: string | null;
   paidAt: string | null;
   createdAt: string;

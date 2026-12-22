@@ -688,4 +688,228 @@ SELECT set_config('request.jwt.claim.sub', '', false);
 SELECT set_config('request.jwt.claim.role', '', false);
 SELECT set_config('request.jwt.claims', '', false);
 
+\echo '--- §15: RBAC clientes/agendamentos + dono não rebaixável (B-05) ---'
+-- Equipe do estabelecimento A: 'user' (010), 'editor' (011) e
+-- funcionário 'admin' (012). Dono de A é o 001 do fixture.
+INSERT INTO auth.users (id, email) VALUES
+  ('00000000-0000-0000-0000-000000000010', 'team-user@example.com'),
+  ('00000000-0000-0000-0000-000000000011', 'team-editor@example.com'),
+  ('00000000-0000-0000-0000-000000000012', 'team-admin@example.com')
+ON CONFLICT (id) DO NOTHING;
+INSERT INTO public.user_security (user_id, role, mfa_enabled) VALUES
+  ('00000000-0000-0000-0000-000000000010', 'user', false),
+  ('00000000-0000-0000-0000-000000000011', 'editor', false),
+  ('00000000-0000-0000-0000-000000000012', 'admin', false)
+ON CONFLICT (user_id) DO UPDATE SET role = EXCLUDED.role, mfa_enabled = false;
+INSERT INTO public.team_members (professional_id, user_id) VALUES
+  ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001'),
+  ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000010'),
+  ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000011'),
+  ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000012')
+ON CONFLICT DO NOTHING;
+-- Linhas descartáveis do §15 (cliente/agendamento próprios, sem FK de
+-- assinatura, para os DELETEs de admin/dono/service_role).
+INSERT INTO public.clientes (id, professional_id, name, phone, access_code) VALUES
+  ('40000000-0000-0000-0000-000000000010', '10000000-0000-0000-0000-000000000001', 'Cliente RBAC', '(11) 97777-0010', '654321'),
+  ('40000000-0000-0000-0000-000000000011', '10000000-0000-0000-0000-000000000001', 'Cliente RBAC 2', '(11) 97777-0011', '654322'),
+  ('40000000-0000-0000-0000-000000000012', '10000000-0000-0000-0000-000000000001', 'Cliente RBAC 3', '(11) 97777-0012', '654323')
+ON CONFLICT (id) DO NOTHING;
+INSERT INTO public.agendamentos
+  (id, professional_id, service_id, client_name, client_phone, starts_at, ends_at, status, service_snapshot_name, service_snapshot_price_cents, access_code)
+VALUES
+  ('50000000-0000-0000-0000-000000000010', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'Cliente RBAC', '(11) 97777-0010', now() + interval '20 days', now() + interval '20 days 30 minutes', 'confirmed', 'Corte A', 5000, '654321'),
+  ('50000000-0000-0000-0000-000000000011', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'Cliente RBAC', '(11) 97777-0010', now() + interval '21 days', now() + interval '21 days 30 minutes', 'confirmed', 'Corte A', 5000, '654321'),
+  ('50000000-0000-0000-0000-000000000012', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'Cliente RBAC', '(11) 97777-0010', now() + interval '22 days', now() + interval '22 days 30 minutes', 'confirmed', 'Corte A', 5000, '654321')
+ON CONFLICT (id) DO NOTHING;
+
+\echo '--- §15.1: role user lê e cria, mas não altera nem apaga ---'
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000010', false);
+SELECT set_config('request.jwt.claim.role', 'authenticated', false);
+SELECT set_config('request.jwt.claims', '{"role":"authenticated","aal":"aal1"}', false);
+DO $$
+DECLARE n INT;
+BEGIN
+  SELECT count(*) INTO n FROM public.clientes
+   WHERE id = '40000000-0000-0000-0000-000000000010';
+  IF n <> 1 THEN RAISE EXCEPTION '§15.1: user da equipe não leu cliente (%)', n; END IF;
+
+  -- INSERT continua permitido (recepção): cliente novo entra.
+  INSERT INTO public.clientes (professional_id, name, phone)
+  VALUES ('10000000-0000-0000-0000-000000000001', 'Cliente criado por user', '(11) 97777-0099');
+
+  BEGIN
+    UPDATE public.clientes SET name = 'hackeado'
+     WHERE id = '40000000-0000-0000-0000-000000000010';
+    RAISE EXCEPTION '§15.1: user alterou cliente';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+
+  BEGIN
+    DELETE FROM public.clientes
+     WHERE id = '40000000-0000-0000-0000-000000000010';
+    RAISE EXCEPTION '§15.1: user apagou cliente';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+
+  BEGIN
+    UPDATE public.agendamentos SET status = 'cancelled'
+     WHERE id = '50000000-0000-0000-0000-000000000010';
+    RAISE EXCEPTION '§15.1: user alterou agendamento';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+
+  BEGIN
+    DELETE FROM public.agendamentos
+     WHERE id = '50000000-0000-0000-0000-000000000010';
+    RAISE EXCEPTION '§15.1: user apagou agendamento';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+RESET ROLE;
+
+\echo '--- §15.2: editor altera, mas não apaga ---'
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000011', false);
+DO $$
+DECLARE n INT;
+BEGIN
+  UPDATE public.clientes SET name = 'Cliente RBAC editado'
+   WHERE id = '40000000-0000-0000-0000-000000000010';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 1 THEN RAISE EXCEPTION '§15.2: editor não alterou cliente (%)', n; END IF;
+
+  UPDATE public.agendamentos SET notes = 'editor ok'
+   WHERE id = '50000000-0000-0000-0000-000000000010';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 1 THEN RAISE EXCEPTION '§15.2: editor não alterou agendamento (%)', n; END IF;
+
+  BEGIN
+    DELETE FROM public.clientes
+     WHERE id = '40000000-0000-0000-0000-000000000010';
+    RAISE EXCEPTION '§15.2: editor apagou cliente';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+
+  BEGIN
+    DELETE FROM public.agendamentos
+     WHERE id = '50000000-0000-0000-0000-000000000010';
+    RAISE EXCEPTION '§15.2: editor apagou agendamento';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+RESET ROLE;
+
+\echo '--- §15.3: funcionário admin apaga; dono altera e apaga ---'
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000012', false);
+DO $$
+DECLARE n INT;
+BEGIN
+  DELETE FROM public.agendamentos
+   WHERE id = '50000000-0000-0000-0000-000000000011';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 1 THEN RAISE EXCEPTION '§15.3: admin da equipe não apagou agendamento (%)', n; END IF;
+END $$;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+DO $$
+DECLARE n INT;
+BEGIN
+  UPDATE public.agendamentos SET notes = 'dono ok'
+   WHERE id = '50000000-0000-0000-0000-000000000010';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 1 THEN RAISE EXCEPTION '§15.3: dono não alterou agendamento (%)', n; END IF;
+
+  DELETE FROM public.clientes
+   WHERE id = '40000000-0000-0000-0000-000000000011';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 1 THEN RAISE EXCEPTION '§15.3: dono não apagou cliente (%)', n; END IF;
+END $$;
+RESET ROLE;
+
+\echo '--- §15.4: service_role e RPC do cliente não são bloqueados ---'
+-- Booking/webhook server-side: service_role altera e apaga direto.
+SET ROLE service_role;
+SELECT set_config('request.jwt.claim.sub', '', false);
+SELECT set_config('request.jwt.claim.role', 'service_role', false);
+SELECT set_config('request.jwt.claims', '{"role":"service_role"}', false);
+DO $$
+DECLARE n INT;
+BEGIN
+  UPDATE public.agendamentos SET notes = 'service_role ok'
+   WHERE id = '50000000-0000-0000-0000-000000000010';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 1 THEN RAISE EXCEPTION '§15.4: service_role não alterou agendamento (%)', n; END IF;
+
+  DELETE FROM public.clientes
+   WHERE id = '40000000-0000-0000-0000-000000000012';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 1 THEN RAISE EXCEPTION '§15.4: service_role não apagou cliente (%)', n; END IF;
+END $$;
+RESET ROLE;
+-- Cliente final logado com role 'user' cancelando pela RPC definer
+-- (código de acesso): o trigger não pode travar o cancelamento.
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000010', false);
+SELECT set_config('request.jwt.claim.role', 'authenticated', false);
+SELECT set_config('request.jwt.claims', '{"role":"authenticated","aal":"aal1"}', false);
+DO $$
+DECLARE ok BOOLEAN;
+BEGIN
+  SELECT public.client_cancel_appointment(
+    '50000000-0000-0000-0000-000000000012', '11977770010', '654321') INTO ok;
+  IF ok IS DISTINCT FROM true THEN
+    RAISE EXCEPTION '§15.4: cancelamento do cliente via RPC falhou (%)', ok;
+  END IF;
+END $$;
+RESET ROLE;
+SELECT set_config('request.jwt.claim.sub', '', false);
+SELECT set_config('request.jwt.claim.role', '', false);
+SELECT set_config('request.jwt.claims', '', false);
+
+\echo '--- §15.5: funcionário admin não rebaixa o dono (set_user_role) ---'
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000012', false);
+SELECT set_config('request.jwt.claim.role', 'authenticated', false);
+SELECT set_config('request.jwt.claims', '{"role":"authenticated","aal":"aal1"}', false);
+DO $$
+DECLARE ok BOOLEAN;
+BEGIN
+  SELECT public.set_user_role(
+    '00000000-0000-0000-0000-000000000001', 'user') INTO ok;
+  IF ok IS DISTINCT FROM false THEN
+    RAISE EXCEPTION '§15.5: funcionário admin rebaixou o dono (%)', ok;
+  END IF;
+
+  SELECT public.set_user_role(
+    '00000000-0000-0000-0000-000000000001', 'editor') INTO ok;
+  IF ok IS DISTINCT FROM false THEN
+    RAISE EXCEPTION '§15.5: funcionário admin rebaixou o dono p/ editor (%)', ok;
+  END IF;
+
+  -- Membro comum do mesmo negócio continua gerenciável.
+  SELECT public.set_user_role(
+    '00000000-0000-0000-0000-000000000011', 'user') INTO ok;
+  IF ok IS DISTINCT FROM true THEN
+    RAISE EXCEPTION '§15.5: admin não conseguiu ajustar membro comum (%)', ok;
+  END IF;
+END $$;
+RESET ROLE;
+DO $$
+DECLARE r TEXT;
+BEGIN
+  SELECT role INTO r FROM public.user_security
+   WHERE user_id = '00000000-0000-0000-0000-000000000001';
+  IF r IS DISTINCT FROM 'admin' THEN
+    RAISE EXCEPTION '§15.5: dono não continuou admin (role %)', r;
+  END IF;
+  -- Restaura o editor para não vazar estado p/ seções futuras.
+  UPDATE public.user_security SET role = 'editor'
+   WHERE user_id = '00000000-0000-0000-0000-000000000011';
+END $$;
+SELECT set_config('request.jwt.claim.sub', '', false);
+SELECT set_config('request.jwt.claim.role', '', false);
+SELECT set_config('request.jwt.claims', '', false);
+
+
 \echo 'TODOS OS TESTES DE BANCO PASSARAM'
