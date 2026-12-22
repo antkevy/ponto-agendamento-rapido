@@ -294,4 +294,398 @@ BEGIN
 END $$;
 RESET ROLE;
 
+-- =====================================================================
+-- §14 — Correções de segurança SQL/RLS (migração 20261222010000)
+-- Inserir em tests/db/assertions.sql ANTES do echo final
+-- ('TODOS OS TESTES DE BANCO PASSARAM').
+--
+-- Pré-requisito no fixture (tests/db/fixture.sql), depois de inserir os
+-- profissionais A/B — sem assinatura SaaS os triggers de pausa já
+-- bloqueiam as escritas do dono das seções anteriores (§2.3, §5.x),
+-- ou seja, os testes de banco quebraram com a migração
+-- 20261221235900 se o fixture não ganhar isto:
+--
+--   INSERT INTO public.saas_subscriptions
+--     (professional_id, saas_plan_id, status, trial_ends_at,
+--      current_period_start, current_period_end)
+--   SELECT p.id, sp.id, 'trialing', now() + interval '14 days',
+--          now(), now() + interval '14 days'
+--   FROM public.profissionais p
+--   CROSS JOIN public.saas_plans sp
+--   WHERE sp.slug = 'essencial'
+--     AND p.id IN ('10000000-0000-0000-0000-000000000001',
+--                  '10000000-0000-0000-0000-000000000002')
+--   ON CONFLICT (professional_id) DO NOTHING;
+--
+-- (O fixture roda com session_replication_role=replica, então o trigger
+-- de trial ao criar profissional não dispara lá; em produção dispara.)
+-- =====================================================================
+
+\echo '--- §14: setup (A ativo, B pausado, funcionário/bloqueios com segredo) ---'
+SET session_replication_role = replica;
+INSERT INTO public.saas_subscriptions
+  (professional_id, saas_plan_id, status, current_period_start, current_period_end)
+SELECT p.id, sp.id, 'active', now() - interval '1 day', now() + interval '29 days'
+FROM public.profissionais p CROSS JOIN public.saas_plans sp
+WHERE sp.slug = 'essencial' AND p.id = '10000000-0000-0000-0000-000000000001'
+ON CONFLICT (professional_id) DO UPDATE
+  SET status = 'active', current_period_end = now() + interval '29 days',
+      trial_ends_at = NULL, past_due_since = NULL;
+INSERT INTO public.saas_subscriptions
+  (professional_id, saas_plan_id, status, current_period_start, current_period_end)
+SELECT p.id, sp.id, 'canceled', now() - interval '30 days', now() - interval '1 day'
+FROM public.profissionais p CROSS JOIN public.saas_plans sp
+WHERE sp.slug = 'essencial' AND p.id = '10000000-0000-0000-0000-000000000002'
+ON CONFLICT (professional_id) DO UPDATE
+  SET status = 'canceled', current_period_end = now() - interval '1 day',
+      trial_ends_at = NULL, past_due_since = NULL;
+INSERT INTO public.funcionarios (id, professional_id, name, is_active, commission_percent)
+VALUES
+  ('80000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'Func A', true, 25),
+  ('80000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000002', 'Func B', true, 10)
+ON CONFLICT (id) DO UPDATE SET commission_percent = EXCLUDED.commission_percent;
+INSERT INTO public.bloqueios (id, professional_id, starts_at, ends_at, reason)
+VALUES ('81000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001',
+        now() + interval '5 days', now() + interval '6 days', 'Motivo secreto A')
+ON CONFLICT (id) DO UPDATE SET reason = EXCLUDED.reason;
+INSERT INTO public.bloqueios_funcionario (id, employee_id, starts_at, ends_at, reason)
+VALUES ('82000000-0000-0000-0000-000000000001', '80000000-0000-0000-0000-000000000001',
+        now() + interval '5 days', now() + interval '6 days', 'Motivo secreto func A')
+ON CONFLICT (id) DO UPDATE SET reason = EXCLUDED.reason;
+SET session_replication_role = origin;
+
+\echo '--- §14.1: entitlement fail-closed ---'
+-- trial sem data = sem acesso; active vencido há 2d = margem, há 4d = fora;
+-- past_due futuro clampado = dentro da carência; past_due há 8d = fora.
+UPDATE public.saas_subscriptions
+   SET status = 'trialing', trial_ends_at = NULL
+ WHERE professional_id = '10000000-0000-0000-0000-000000000002';
+SET ROLE service_role;
+SELECT set_config('request.jwt.claim.role', 'service_role', false);
+DO $$
+BEGIN
+  IF public.saas_access_allowed('10000000-0000-0000-0000-000000000002') THEN
+    RAISE EXCEPTION '§14.1: trial sem data concedeu acesso';
+  END IF;
+END $$;
+RESET ROLE;
+UPDATE public.saas_subscriptions
+   SET status = 'active', current_period_end = now() - interval '2 days'
+ WHERE professional_id = '10000000-0000-0000-0000-000000000002';
+SET ROLE service_role;
+DO $$
+BEGIN
+  IF NOT public.saas_access_allowed('10000000-0000-0000-0000-000000000002') THEN
+    RAISE EXCEPTION '§14.1: active vencido há 2 dias deveria estar na margem de 3';
+  END IF;
+END $$;
+RESET ROLE;
+UPDATE public.saas_subscriptions
+   SET current_period_end = now() - interval '4 days'
+ WHERE professional_id = '10000000-0000-0000-0000-000000000002';
+SET ROLE service_role;
+DO $$
+BEGIN
+  IF public.saas_access_allowed('10000000-0000-0000-0000-000000000002') THEN
+    RAISE EXCEPTION '§14.1: active vencido há 4 dias concedeu acesso';
+  END IF;
+END $$;
+RESET ROLE;
+UPDATE public.saas_subscriptions
+   SET status = 'past_due', past_due_since = now() + interval '10 days'
+ WHERE professional_id = '10000000-0000-0000-0000-000000000002';
+SET ROLE service_role;
+DO $$
+BEGIN
+  IF NOT public.saas_access_allowed('10000000-0000-0000-0000-000000000002') THEN
+    RAISE EXCEPTION '§14.1: past_due futuro (clampado) deveria estar na carência';
+  END IF;
+END $$;
+RESET ROLE;
+UPDATE public.saas_subscriptions
+   SET past_due_since = now() - interval '8 days'
+ WHERE professional_id = '10000000-0000-0000-0000-000000000002';
+SET ROLE service_role;
+DO $$
+BEGIN
+  IF public.saas_access_allowed('10000000-0000-0000-0000-000000000002') THEN
+    RAISE EXCEPTION '§14.1: past_due há 8 dias concedeu acesso';
+  END IF;
+END $$;
+RESET ROLE;
+-- B volta a pausado para o restante da seção.
+UPDATE public.saas_subscriptions
+   SET status = 'canceled', current_period_end = now() - interval '1 day',
+       past_due_since = NULL
+ WHERE professional_id = '10000000-0000-0000-0000-000000000002';
+SELECT set_config('request.jwt.claim.role', '', false);
+
+\echo '--- §14.2: booking público respeita a pausa; service_role não é bloqueado ---'
+SET ROLE anon;
+SELECT set_config('request.jwt.claim.sub', '', false);
+SELECT set_config('request.jwt.claim.role', 'anon', false);
+SELECT set_config('request.jwt.claims', '{"role":"anon"}', false);
+DO $$
+BEGIN
+  BEGIN
+    INSERT INTO public.agendamentos
+      (professional_id, service_id, client_name, client_phone, starts_at, ends_at,
+       status, service_snapshot_name, service_snapshot_price_cents,
+       billing_source, covered_amount_cents)
+    VALUES
+      ('10000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000002',
+       'Cliente Sec', '11977770000', now() + interval '20 days',
+       now() + interval '20 days 30 minutes', 'confirmed', 'Corte B', 7000, 'single', 0);
+    RAISE EXCEPTION '§14.2: booking anon entrou em estabelecimento pausado';
+  EXCEPTION WHEN raise_exception THEN NULL;
+  END;
+  -- Booking legítimo no estabelecimento ativo continua entrando.
+  INSERT INTO public.agendamentos
+    (professional_id, service_id, client_name, client_phone, starts_at, ends_at,
+     status, service_snapshot_name, service_snapshot_price_cents,
+     billing_source, covered_amount_cents)
+  VALUES
+    ('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001',
+     'Cliente Sec', '11977770000', now() + interval '20 days',
+     now() + interval '20 days 30 minutes', 'confirmed', 'Corte A', 5000, 'single', 0);
+  -- anon não consulta o boolean de assinatura de ninguém.
+  BEGIN
+    PERFORM public.saas_access_allowed('10000000-0000-0000-0000-000000000001');
+    RAISE EXCEPTION '§14.2: anon executou saas_access_allowed';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+RESET ROLE;
+SET ROLE service_role;
+SELECT set_config('request.jwt.claim.role', 'service_role', false);
+INSERT INTO public.agendamentos
+  (professional_id, service_id, client_name, client_phone, starts_at, ends_at,
+   status, service_snapshot_name, service_snapshot_price_cents,
+   billing_source, covered_amount_cents)
+VALUES
+  ('10000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000002',
+   'Cliente Sec SR', '11977770001', now() + interval '21 days',
+   now() + interval '21 days 30 minutes', 'confirmed', 'Corte B', 7000, 'single', 0);
+RESET ROLE;
+SELECT set_config('request.jwt.claim.role', '', false);
+SELECT set_config('request.jwt.claims', '', false);
+
+\echo '--- §14.3: tabelas estendidas + UPDATE de profissionais bloqueados na pausa ---'
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+SELECT set_config('request.jwt.claim.role', 'authenticated', false);
+SELECT set_config('request.jwt.claims', '{"role":"authenticated","aal":"aal1"}', false);
+DO $$
+BEGIN
+  BEGIN
+    INSERT INTO public.plano_servicos (plan_id, servico_id, quantidade)
+    VALUES ('30000000-0000-0000-0000-000000000002',
+            '20000000-0000-0000-0000-000000000002', 1);
+    RAISE EXCEPTION '§14.3: plano_servicos escreveu pausado';
+  EXCEPTION WHEN raise_exception THEN NULL;
+  END;
+  BEGIN
+    INSERT INTO public.servicos_funcionario (employee_id, service_id)
+    VALUES ('80000000-0000-0000-0000-000000000002',
+            '20000000-0000-0000-0000-000000000002');
+    RAISE EXCEPTION '§14.3: servicos_funcionario escreveu pausado';
+  EXCEPTION WHEN raise_exception THEN NULL;
+  END;
+  BEGIN
+    INSERT INTO public.disponibilidade_funcionario
+      (employee_id, weekday, start_time, end_time)
+    VALUES ('80000000-0000-0000-0000-000000000002', 1, '09:00', '18:00');
+    RAISE EXCEPTION '§14.3: disponibilidade_funcionario escreveu pausado';
+  EXCEPTION WHEN raise_exception THEN NULL;
+  END;
+  BEGIN
+    INSERT INTO public.bloqueios_funcionario (employee_id, starts_at, ends_at, reason)
+    VALUES ('80000000-0000-0000-0000-000000000002',
+            now() + interval '3 days', now() + interval '4 days', 'x');
+    RAISE EXCEPTION '§14.3: bloqueios_funcionario escreveu pausado';
+  EXCEPTION WHEN raise_exception THEN NULL;
+  END;
+  BEGIN
+    UPDATE public.profissionais SET business_name = 'Est B pausado'
+     WHERE id = '10000000-0000-0000-0000-000000000002';
+    RAISE EXCEPTION '§14.3: UPDATE de profissionais escreveu pausado';
+  EXCEPTION WHEN raise_exception THEN NULL;
+  END;
+END $$;
+RESET ROLE;
+SELECT set_config('request.jwt.claim.sub', '', false);
+SELECT set_config('request.jwt.claim.role', '', false);
+SELECT set_config('request.jwt.claims', '', false);
+
+\echo '--- §14.4: commission_percent/reason fora da leitura pública ---'
+SET ROLE anon;
+SELECT set_config('request.jwt.claim.role', 'anon', false);
+SELECT set_config('request.jwt.claims', '{"role":"anon"}', false);
+DO $$
+DECLARE n INT;
+BEGIN
+  SELECT count(*) INTO n FROM public.funcionarios
+   WHERE professional_id = '10000000-0000-0000-0000-000000000001';
+  IF n < 1 THEN RAISE EXCEPTION '§14.4: leitura pública de funcionarios quebrou'; END IF;
+  SELECT count(*) INTO n FROM public.bloqueios
+   WHERE professional_id = '10000000-0000-0000-0000-000000000001';
+  IF n < 1 THEN RAISE EXCEPTION '§14.4: leitura pública de bloqueios quebrou'; END IF;
+  BEGIN
+    PERFORM commission_percent FROM public.funcionarios LIMIT 1;
+    RAISE EXCEPTION '§14.4: anon leu commission_percent';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    PERFORM reason FROM public.bloqueios LIMIT 1;
+    RAISE EXCEPTION '§14.4: anon leu bloqueios.reason';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    PERFORM reason FROM public.bloqueios_funcionario LIMIT 1;
+    RAISE EXCEPTION '§14.4: anon leu bloqueios_funcionario.reason';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+RESET ROLE;
+-- authenticated não-dono também não lê direto; dono lê via RPC; outro dono, nada.
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+SELECT set_config('request.jwt.claim.role', 'authenticated', false);
+SELECT set_config('request.jwt.claims', '{"role":"authenticated","aal":"aal1"}', false);
+DO $$
+DECLARE n INT;
+BEGIN
+  BEGIN
+    PERFORM commission_percent FROM public.funcionarios
+     WHERE professional_id = '10000000-0000-0000-0000-000000000001';
+    RAISE EXCEPTION '§14.4: authenticated não-dono leu commission_percent';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  SELECT count(*) INTO n
+  FROM public.get_my_employees('10000000-0000-0000-0000-000000000001');
+  IF n <> 0 THEN RAISE EXCEPTION '§14.4: get_my_employees vazou para outro dono (%)', n; END IF;
+  SELECT count(*) INTO n
+  FROM public.get_my_bloqueios('10000000-0000-0000-0000-000000000001');
+  IF n <> 0 THEN RAISE EXCEPTION '§14.4: get_my_bloqueios vazou para outro dono (%)', n; END IF;
+END $$;
+RESET ROLE;
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+SELECT set_config('request.jwt.claim.role', 'authenticated', false);
+SELECT set_config('request.jwt.claims', '{"role":"authenticated","aal":"aal1"}', false);
+DO $$
+DECLARE v NUMERIC; r TEXT;
+BEGIN
+  SELECT commission_percent INTO v
+  FROM public.get_my_employees('10000000-0000-0000-0000-000000000001')
+  WHERE id = '80000000-0000-0000-0000-000000000001';
+  IF v IS DISTINCT FROM 25 THEN
+    RAISE EXCEPTION '§14.4: dono não leu a comissão via RPC (obteve %)', v;
+  END IF;
+  SELECT reason INTO r
+  FROM public.get_my_bloqueios('10000000-0000-0000-0000-000000000001')
+  WHERE id = '81000000-0000-0000-0000-000000000001';
+  IF r IS DISTINCT FROM 'Motivo secreto A' THEN
+    RAISE EXCEPTION '§14.4: dono não leu bloqueios.reason via RPC (obteve %)', r;
+  END IF;
+  SELECT reason INTO r
+  FROM public.get_my_employee_bloqueios('80000000-0000-0000-0000-000000000001')
+  WHERE id = '82000000-0000-0000-0000-000000000001';
+  IF r IS DISTINCT FROM 'Motivo secreto func A' THEN
+    RAISE EXCEPTION '§14.4: dono não leu bloqueios_funcionario.reason via RPC (obteve %)', r;
+  END IF;
+END $$;
+RESET ROLE;
+SELECT set_config('request.jwt.claim.sub', '', false);
+SELECT set_config('request.jwt.claim.role', '', false);
+SELECT set_config('request.jwt.claims', '', false);
+
+\echo '--- §14.5: leitura privada exige AAL2 de quem tem MFA; sem MFA lê normal ---'
+UPDATE public.user_security SET mfa_enabled = true
+ WHERE user_id = '00000000-0000-0000-0000-000000000001';
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+SELECT set_config('request.jwt.claim.role', 'authenticated', false);
+SELECT set_config('request.jwt.claims', '{"role":"authenticated","aal":"aal1"}', false);
+DO $$
+DECLARE n INT;
+BEGIN
+  SELECT count(*) INTO n FROM public.clientes
+   WHERE professional_id = '10000000-0000-0000-0000-000000000001';
+  IF n <> 0 THEN RAISE EXCEPTION '§14.5: AAL1 com MFA leu clientes (%)', n; END IF;
+  SELECT count(*) INTO n FROM public.agendamentos
+   WHERE professional_id = '10000000-0000-0000-0000-000000000001';
+  IF n <> 0 THEN RAISE EXCEPTION '§14.5: AAL1 com MFA leu agendamentos (%)', n; END IF;
+END $$;
+SELECT set_config('request.jwt.claims', '{"role":"authenticated","aal":"aal2"}', false);
+DO $$
+DECLARE n INT;
+BEGIN
+  SELECT count(*) INTO n FROM public.clientes
+   WHERE professional_id = '10000000-0000-0000-0000-000000000001';
+  IF n < 1 THEN RAISE EXCEPTION '§14.5: AAL2 não leu os próprios clientes'; END IF;
+END $$;
+RESET ROLE;
+UPDATE public.user_security SET mfa_enabled = false
+ WHERE user_id = '00000000-0000-0000-0000-000000000001';
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+SELECT set_config('request.jwt.claim.role', 'authenticated', false);
+SELECT set_config('request.jwt.claims', '{"role":"authenticated","aal":"aal1"}', false);
+DO $$
+DECLARE n INT;
+BEGIN
+  SELECT count(*) INTO n FROM public.clientes
+   WHERE professional_id = '10000000-0000-0000-0000-000000000002';
+  IF n < 1 THEN RAISE EXCEPTION '§14.5: usuário sem MFA foi trancado na leitura'; END IF;
+END $$;
+RESET ROLE;
+SELECT set_config('request.jwt.claim.sub', '', false);
+SELECT set_config('request.jwt.claim.role', '', false);
+SELECT set_config('request.jwt.claims', '', false);
+
+\echo '--- §14.6: trial nasce com o estabelecimento; DELETE do negócio pausado funciona ---'
+INSERT INTO auth.users (id, email)
+VALUES ('00000000-0000-0000-0000-000000000003', 'sec-c@example.com')
+ON CONFLICT (id) DO NOTHING;
+INSERT INTO public.profissionais (id, user_id, slug, business_name, timezone)
+VALUES ('10000000-0000-0000-0000-000000000003',
+        '00000000-0000-0000-0000-000000000003', 'test-est-c', 'Est C', 'America/Sao_Paulo')
+ON CONFLICT (id) DO NOTHING;
+DO $$
+DECLARE s TEXT;
+BEGIN
+  SELECT status INTO s FROM public.saas_subscriptions
+   WHERE professional_id = '10000000-0000-0000-0000-000000000003';
+  IF s IS DISTINCT FROM 'trialing' THEN
+    RAISE EXCEPTION '§14.6: estabelecimento novo não nasceu em trial (status %)', s;
+  END IF;
+END $$;
+SET session_replication_role = replica;
+INSERT INTO public.servicos (id, professional_id, name, duration_minutes, price_cents, is_active)
+VALUES ('20000000-0000-0000-0000-000000000003',
+        '10000000-0000-0000-0000-000000000003', 'Corte C', 30, 1000, true)
+ON CONFLICT (id) DO NOTHING;
+SET session_replication_role = origin;
+UPDATE public.saas_subscriptions
+   SET status = 'canceled', current_period_end = now() - interval '1 day'
+ WHERE professional_id = '10000000-0000-0000-0000-000000000003';
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000003', false);
+SELECT set_config('request.jwt.claim.role', 'authenticated', false);
+SELECT set_config('request.jwt.claims', '{"role":"authenticated","aal":"aal1"}', false);
+DELETE FROM public.profissionais
+ WHERE id = '10000000-0000-0000-0000-000000000003';
+DO $$
+DECLARE n INT;
+BEGIN
+  SELECT count(*) INTO n FROM public.profissionais
+   WHERE id = '10000000-0000-0000-0000-000000000003';
+  IF n <> 0 THEN RAISE EXCEPTION '§14.6: dono pausado não conseguiu apagar o negócio'; END IF;
+END $$;
+RESET ROLE;
+SELECT set_config('request.jwt.claim.sub', '', false);
+SELECT set_config('request.jwt.claim.role', '', false);
+SELECT set_config('request.jwt.claims', '', false);
+
 \echo 'TODOS OS TESTES DE BANCO PASSARAM'

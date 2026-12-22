@@ -69,4 +69,18 @@ INSERT INTO public.subscription_periods (id, subscription_id, period_start, peri
 VALUES
   ('70000000-0000-0000-0000-000000000001', '60000000-0000-0000-0000-000000000001', now() - interval '1 day', now() + interval '29 days', '{"20000000-0000-0000-0000-000000000001": 2}'::jsonb, 'open');
 
+-- Trial SaaS dos profissionais do fixture: sem assinatura, os triggers
+-- de pausa (20261221235900+) bloqueiam as escritas do dono nos testes.
+INSERT INTO public.saas_subscriptions
+  (professional_id, saas_plan_id, status, trial_ends_at,
+   current_period_start, current_period_end)
+SELECT p.id, sp.id, 'trialing', now() + interval '14 days',
+       now(), now() + interval '14 days'
+FROM public.profissionais p
+CROSS JOIN public.saas_plans sp
+WHERE sp.slug = 'essencial'
+  AND p.id IN ('10000000-0000-0000-0000-000000000001',
+               '10000000-0000-0000-0000-000000000002')
+ON CONFLICT (professional_id) DO NOTHING;
+
 COMMIT;
