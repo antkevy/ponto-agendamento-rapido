@@ -128,10 +128,38 @@ const STEPS = [
   },
 ];
 
+const PLANS = [
+  {
+    name: "Essencial",
+    price: "R$ 29,90",
+    desc: "Para quem atende sozinho e quer a agenda online funcionando.",
+    features: [
+      "1 profissional",
+      "Agendamento online 24h",
+      "Página pública do seu negócio",
+      "Serviços, horários e bloqueios",
+      "Clientes agendam sem criar conta",
+    ],
+    highlight: false,
+  },
+  {
+    name: "Profissional",
+    price: "R$ 59,90",
+    desc: "Para equipes que querem vender mais e acompanhar o faturamento.",
+    features: [
+      "Tudo do Essencial",
+      "Equipe ilimitada, cada um com sua agenda",
+      "Planos e produtos para vender",
+      "Faturamento e relatórios",
+    ],
+    highlight: true,
+  },
+];
+
 const FAQ = [
   {
     q: "Preciso pagar para começar?",
-    a: "Não. Você começa gratuitamente e pode explorar todas as funcionalidades essenciais sem informar cartão.",
+    a: "Não. Você testa grátis por 14 dias, sem informar cartão. Depois, escolha o plano ideal: Essencial por R$ 29,90/mês ou Profissional por R$ 59,90/mês. Cancele quando quiser.",
   },
   {
     q: "Meus clientes precisam criar conta?",
@@ -282,6 +310,9 @@ function Landing() {
             <a href="#como-funciona" className="hover:text-foreground transition-colors">
               Como funciona
             </a>
+            <a href="#planos" className="hover:text-foreground transition-colors">
+              Planos
+            </a>
             <a href="#faq" className="hover:text-foreground transition-colors">
               Perguntas
             </a>
@@ -334,6 +365,13 @@ function Landing() {
               onClick={() => setMobileNav(false)}
             >
               Como funciona
+            </a>
+            <a
+              href="#planos"
+              className="min-h-[44px] flex items-center rounded-lg px-3 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+              onClick={() => setMobileNav(false)}
+            >
+              Planos
             </a>
             <a
               href="#faq"
@@ -551,6 +589,95 @@ function Landing() {
               </Reveal>
             ))}
           </div>
+        </div>
+      </section>
+
+      {/* Plans */}
+      <section id="planos" className="py-20 sm:py-28">
+        <div className="max-w-5xl mx-auto px-5 sm:px-8">
+          <Reveal>
+            <div className="text-center">
+              <span className="badge-pill text-xs">
+                <Sparkles className="h-3.5 w-3.5 text-accent" />
+                <span className="font-semibold uppercase tracking-widest text-muted-foreground">
+                  Planos
+                </span>
+              </span>
+              <h2 className="mt-5 text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-foreground">
+                Preço simples, <span className="ui-accent-text">sem surpresa.</span>
+              </h2>
+              <p className="mt-4 text-muted-foreground text-lg max-w-lg mx-auto">
+                Teste grátis por 14 dias, sem cartão. Depois escolha o plano do tamanho do seu
+                negócio.
+              </p>
+            </div>
+          </Reveal>
+          <div className="mt-12 grid gap-5 md:grid-cols-2 items-stretch max-w-3xl mx-auto">
+            {PLANS.map((plan, i) => (
+              <Reveal key={plan.name} delay={i * 110}>
+                <div
+                  className={cn(
+                    "relative flex h-full flex-col card-elevated p-7 sm:p-8 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl",
+                    plan.highlight && "overflow-visible ring-2 ring-foreground",
+                  )}
+                >
+                  {plan.highlight && (
+                    <span className="absolute -top-3 right-6 rounded-full bg-foreground px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-background">
+                      Mais escolhido
+                    </span>
+                  )}
+                  <h3 className="text-lg font-bold tracking-tight text-foreground">{plan.name}</h3>
+                  <p className="mt-1.5 text-sm text-muted-foreground leading-relaxed">
+                    {plan.desc}
+                  </p>
+                  <p className="mt-6 flex items-baseline gap-1.5">
+                    <span className="text-4xl sm:text-5xl font-black tracking-tight text-foreground">
+                      {plan.price}
+                    </span>
+                    <span className="text-sm font-medium text-muted-foreground">/mês</span>
+                  </p>
+                  <ul className="mt-6 space-y-3 text-sm text-foreground">
+                    {plan.features.map((feature) => (
+                      <li key={feature} className="flex items-start gap-2.5">
+                        <Check
+                          className="mt-0.5 h-4 w-4 shrink-0"
+                          style={{ color: "oklch(0.6 0.15 155)" }}
+                          strokeWidth={3}
+                        />
+                        {feature}
+                      </li>
+                    ))}
+                  </ul>
+                  <Link
+                    to="/cadastrar"
+                    className={cn(
+                      "mt-8 inline-flex min-h-[48px] w-full items-center justify-center gap-2 whitespace-nowrap px-4 text-sm",
+                      plan.highlight ? "btn-gradient" : "btn-pill-outline",
+                    )}
+                  >
+                    Começar 14 dias grátis
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+          <Reveal>
+            <ul className="mt-8 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-sm text-muted-foreground">
+              {["14 dias grátis sem cartão", "Cancele quando quiser", "Suporte em português"].map(
+                (item) => (
+                  <li key={item} className="inline-flex items-center gap-2">
+                    <Check
+                      className="h-4 w-4"
+                      style={{ color: "oklch(0.6 0.15 155)" }}
+                      strokeWidth={3}
+                    />
+                    {item}
+                  </li>
+                ),
+              )}
+            </ul>
+          </Reveal>
         </div>
       </section>
 
