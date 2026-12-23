@@ -3,7 +3,9 @@ import { describe, test } from "node:test";
 import {
   environmentMismatchMessage,
   isStripeAccountEnvironmentMismatch,
+  isStripePermissionError,
   stripeKeyMode,
+  stripePermissionMessage,
 } from "../../src/lib/stripe-connect-environment.ts";
 
 describe("stripeKeyMode", () => {
@@ -40,5 +42,21 @@ describe("isStripeAccountEnvironmentMismatch", () => {
   });
   test("mensagem live orienta reconectar", () => {
     assert.match(environmentMismatchMessage("live"), /ambiente de teste/);
+  });
+});
+
+describe("isStripePermissionError", () => {
+  test("403 permission_error da chave restrita é detectado", () => {
+    assert.equal(isStripePermissionError({ type: "permission_error", statusCode: 403 }), true);
+    assert.equal(isStripePermissionError({ statusCode: 403 }), true);
+    assert.equal(isStripePermissionError({ raw: { type: "permission_error" } }), true);
+  });
+  test("outros erros não são permissão", () => {
+    assert.equal(isStripePermissionError({ statusCode: 404, code: "resource_missing" }), false);
+    assert.equal(isStripePermissionError(new Error("boom")), false);
+    assert.equal(isStripePermissionError(null), false);
+  });
+  test("mensagem orienta liberar permissão na chave", () => {
+    assert.match(stripePermissionMessage(), /sem permissão para contas Connect/);
   });
 });

@@ -57,7 +57,9 @@ import {
 import {
   environmentMismatchMessage,
   isStripeAccountEnvironmentMismatch,
+  isStripePermissionError,
   stripeKeyMode,
+  stripePermissionMessage,
 } from "./stripe-connect-environment";
 
 const STRIPE_API_KEY = "STRIPE_SECRET_KEY";
@@ -480,6 +482,9 @@ export async function handleStripeConnectStart(request: Request): Promise<Respon
     try {
       await stripe.v2.core.accounts.retrieve(account.stripe_account_id);
     } catch (error) {
+      if (isStripePermissionError(error)) {
+        throw new StripeBillingError(502, stripePermissionMessage());
+      }
       if (!isStripeAccountEnvironmentMismatch(error)) throw error;
       console.error("[stripe] connect account environment mismatch; reconnecting", {
         professionalId: pro.id,
@@ -574,6 +579,11 @@ export async function handleStripeConnectStatus(request: Request): Promise<Respo
       statusCode: (error as { statusCode?: number })?.statusCode,
       message: error instanceof Error ? error.message : String(error),
     });
+    // Permissão da chave não se resolve esperando: mensagem acionável
+    // em vez do genérico "tente novamente em instantes".
+    if (isStripePermissionError(error)) {
+      throw new StripeBillingError(502, stripePermissionMessage());
+    }
     throw error;
   }
   const merchant = (

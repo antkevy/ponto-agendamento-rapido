@@ -40,3 +40,20 @@ export function environmentMismatchMessage(mode: StripeKeyMode): string {
     ? "Sua conta Stripe foi criada no ambiente de teste. Conecte novamente para criar a conta real e receber pagamentos."
     : "Sua conta Stripe foi criada em outro ambiente. Conecte novamente para continuar.";
 }
+
+/**
+ * Chave restrita sem permissão para contas Connect: a Stripe responde
+ * 403 permission_error. Sem traduzir, o dono só vê "tente mais tarde"
+ * para sempre, sem saber que precisa liberar a permissão na chave.
+ */
+export function isStripePermissionError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const err = error as StripeErrorLike & { type?: unknown; raw?: { type?: unknown } };
+  const type = typeof err.type === "string" ? err.type : err.raw?.type;
+  const status = typeof err.statusCode === "number" ? err.statusCode : err.status;
+  return type === "permission_error" || status === 403;
+}
+
+export function stripePermissionMessage(): string {
+  return "A chave Stripe do Agendaí está sem permissão para contas Connect. No painel da Stripe, libere as permissões de Connect (contas e links de conta) na chave restrita e tente de novo.";
+}

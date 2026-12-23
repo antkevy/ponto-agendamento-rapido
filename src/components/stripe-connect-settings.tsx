@@ -6,7 +6,7 @@ import { HelpLabel, HelpTip } from "@/components/help-tip";
 
 /** Configuração da conta Connect do estabelecimento (direct charges). */
 export function StripeConnectSettings() {
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, error, refetch, isRefetching } = useQuery({
     queryKey: ["stripe-connect-status"],
     queryFn: getStripeConnectStatus,
     retry: 1,
@@ -47,9 +47,37 @@ export function StripeConnectSettings() {
           aria-label="Consultando o Stripe"
         />
       ) : isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          Não foi possível consultar o Stripe agora. Tente novamente em instantes.
-        </p>
+        <div className="space-y-3">
+          <p role="alert" className="text-sm text-destructive">
+            {error instanceof Error && error.message
+              ? error.message
+              : "Não foi possível consultar o Stripe agora."}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => void refetch()}
+              disabled={isRefetching}
+              className="btn-pill-outline inline-flex min-h-[48px] items-center gap-2 rounded-full px-5 disabled:opacity-60"
+            >
+              {isRefetching ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              Tentar de novo
+            </button>
+            <button
+              type="button"
+              onClick={() => onboarding.mutate()}
+              disabled={onboarding.isPending}
+              className="btn-brand inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full px-5 disabled:opacity-60"
+            >
+              {onboarding.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <ExternalLink className="h-4 w-4" />
+              )}
+              Conectar com Stripe
+            </button>
+          </div>
+        </div>
       ) : !data?.connected ? (
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">
