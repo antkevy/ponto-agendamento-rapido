@@ -59,20 +59,31 @@ describe("isStripePermissionError", () => {
     assert.equal(isStripePermissionError(null), false);
   });
   test("mensagem orienta liberar permissão na chave", () => {
-    assert.match(stripePermissionMessage(), /Accounts v2 em Escrita/);
+    assert.match(stripePermissionMessage(), /Accounts e Account Links em Escrita/);
   });
 });
 
 test("mensagem de erro Connect é acionável por causa", () => {
-  assert.match(stripeConnectErrorMessage({ type: "permission_error", statusCode: 403 }), /Accounts v2/);
+  assert.match(
+    stripeConnectErrorMessage({ type: "permission_error", statusCode: 403 }),
+    /Accounts e Account Links/,
+  );
   assert.match(stripeConnectErrorMessage({ statusCode: 401 }), /inválida ou expirou/);
   assert.match(stripeConnectErrorMessage({ statusCode: 429 }), /limitou/);
   assert.doesNotMatch(stripeConnectErrorMessage(new Error("x")), /temporariamente indisponível/);
 });
 
 test("detalhe Stripe mostra código e request sem segredo", () => {
-  const e = { type: "permission_error", statusCode: 403, code: "account_invalid", requestId: "req_abc123" };
-  assert.equal(stripeErrorDetail(e), " (Stripe: 403, account_invalid, permission_error, req_abc123)");
+  const e = {
+    type: "permission_error",
+    statusCode: 403,
+    code: "account_invalid",
+    requestId: "req_abc123",
+  };
+  assert.equal(
+    stripeErrorDetail(e),
+    " (Stripe: 403, account_invalid, permission_error, req_abc123)",
+  );
   assert.match(stripeConnectErrorMessage(e), /req_abc123/);
   assert.equal(stripeErrorDetail(new Error("x")), "");
   assert.doesNotMatch(stripeErrorDetail({ code: "rk_live_secret" }), /secret/);

@@ -62,6 +62,11 @@ import {
   stripeConnectErrorMessage,
   stripePermissionMessage,
 } from "./stripe-connect-environment";
+import {
+  buildAccountLinkParams,
+  buildConnectAccountParams,
+  mapConnectAccountStatus,
+} from "./stripe-connect-v1";
 
 const STRIPE_API_KEY = "STRIPE_SECRET_KEY";
 // Webhooks com escopos diferentes usam secrets diferentes (um por endpoint).
@@ -462,26 +467,14 @@ async function createConnectAccount(
   body: Record<string, unknown>,
 ): Promise<string> {
   const entityType = body.entity_type === "company" ? "company" : "individual";
-  const created = await stripe.v2.core.accounts.create({
-    contact_email: typeof body.contact_email === "string" ? body.contact_email : undefined,
-    display_name: pro.business_name,
-    dashboard: "full",
-    identity: { country: "BR", entity_type: entityType },
-    configuration: {
-      merchant: {
-        capabilities: {
-          card_payments: { requested: true },
-          boleto_payments: { requested: true },
-          pix_payments: { requested: true },
-        },
-      },
-    },
-    defaults: {
-      currency: "brl",
-      responsibilities: { fees_collector: "stripe", losses_collector: "stripe" },
-    },
-    metadata: { professional_id: pro.id },
-  });
+  const created = await stripe.accounts.create(
+    buildConnectAccountParams({
+      businessName: pro.business_name,
+      contactEmail: typeof body.contact_email === "string" ? body.contact_email : undefined,
+      entityType,
+      professionalId: pro.id,
+    }),
+  );
   return created.id;
 }
 
@@ -497,7 +490,7 @@ export async function handleStripeConnectStart(request: Request): Promise<Respon
     // não existe para esta chave: cria a conta do ambiente atual e
     // substitui o vínculo, em vez de falhar para sempre.
     try {
-      await stripe.v2.core.accounts.retrieve(account.stripe_account_id);
+      await stripe.accounts.retrieve(account.stripe_account_id);
     } catch (error) {
       if (isStripePermissionError(error)) {
         throw new StripeBillingError(502, stripePermissionMessage());
@@ -552,17 +545,9 @@ export async function handleStripeConnectStart(request: Request): Promise<Respon
   const returnUrl = `${siteUrl(request)}/app/configuracoes?stripe=return`;
   let link;
   try {
-    link = await stripe.v2.core.accountLinks.create({
-    account: account.stripe_account_id,
-    use_case: {
-      type: "account_onboarding",
-      account_onboarding: {
-        refresh_url: refreshUrl,
-        return_url: returnUrl,
-        collection_options: { fields: "eventually_due" },
-      },
-    },
-    });
+    link = await stripe.accountLinks.create(
+      buildAccountLinkParams({ accountId: account.stripe_account_id, refreshUrl, returnUrl }),
+    );
   } catch (error) {
     throw new StripeBillingError(502, stripeConnectErrorMessage(error));
   }
@@ -579,9 +564,7 @@ export async function handleStripeConnectStatus(request: Request): Promise<Respo
   const stripe = await getStripe();
   let current;
   try {
-    current = await stripe.v2.core.accounts.retrieve(account.stripe_account_id, {
-      include: ["requirements", "configuration.merchant"],
-    });
+    current = await stripe.accounts.retrieve(account.stripe_account_id);
   } catch (error) {
     if (isStripeAccountEnvironmentMismatch(error)) {
       const keyMode = stripeKeyMode(env(STRIPE_API_KEY));
@@ -607,25 +590,16 @@ export async function handleStripeConnectStatus(request: Request): Promise<Respo
     // em vez do genérico "tente novamente em instantes".
     throw new StripeBillingError(502, stripeConnectErrorMessage(error));
   }
-  const merchant = (
-    current as unknown as {
-      configuration?: { merchant?: { capabilities?: Record<string, { status?: string }> } };
-    }
-  ).configuration?.merchant;
-  const cardStatus = merchant?.capabilities?.card_payments?.status ?? "inactive";
-  const chargesEnabled = cardStatus === "active";
-  const requirements = (current as unknown as { requirements?: unknown }).requirements ?? {};
-  const status = chargesEnabled ? "active" : "onboarding";
+  const mapped = mapConnectAccountStatus(current);
+  const { chargesEnabled, requirements, status } = mapped;
 
   // Cache local do status: se a gravação falhar, a leitura da Stripe
   // continua válida — não derruba a tela por causa do cache.
   await updateRow("stripe_accounts", account.id, {
     account_status: status,
     charges_enabled: chargesEnabled,
-    payouts_enabled: chargesEnabled,
-    details_submitted: Boolean(
-      (current as unknown as { details_submitted?: boolean }).details_submitted,
-    ),
+    payouts_enabled: mapped.payoutsEnabled,
+    details_submitted: mapped.detailsSubmitted,
     requirements,
     ...(status === "active" && !account.connected_at
       ? { connected_at: new Date().toISOString() }

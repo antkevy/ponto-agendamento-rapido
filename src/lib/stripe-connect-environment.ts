@@ -63,7 +63,8 @@ export function stripeErrorDetail(error: unknown): string {
   const status = typeof err.statusCode === "number" ? err.statusCode : err.status;
   if (typeof status === "number") parts.push(String(status));
   const code = typeof err.code === "string" ? err.code : err.raw?.code;
-  if (typeof code === "string" && /^[a-z0-9_]+$/i.test(code) && !/^(rk|sk)_/i.test(code)) parts.push(code);
+  if (typeof code === "string" && /^[a-z0-9_]+$/i.test(code) && !/^(rk|sk)_/i.test(code))
+    parts.push(code);
   const type = typeof err.type === "string" ? err.type : err.raw?.type;
   if (typeof type === "string" && /^[a-z0-9_]+$/i.test(type) && type !== code) parts.push(type);
   const req = typeof err.requestId === "string" ? err.requestId : err.raw?.requestId;
@@ -72,11 +73,13 @@ export function stripeErrorDetail(error: unknown): string {
 }
 
 export function stripePermissionMessage(error?: unknown): string {
-  // O fluxo usa Accounts v2 (/v2/core/accounts e /v2/core/account_links),
-  // cuja permissão na chave restrita é "Accounts v2" (escrita) — separada
-  // das permissões v1 "Accounts"/"Account Links" da seção Connect, que
-  // sozinhas não autorizam as chamadas v2 (403 permission_error).
-  return "A chave Stripe do Agendaí está sem a permissão Accounts v2. No painel da Stripe (Desenvolvedores > Chaves de API), edite a chave restrita e libere Accounts v2 em Escrita — é uma permissão separada de Accounts e Account Links. Depois toque em Tentar de novo." + stripeErrorDetail(error);
+  // O fluxo Connect usa a API v1 (/v1/accounts e /v1/account_links):
+  // a chave restrita não oferece Escrita em "Accounts v2", mas oferece
+  // Accounts/Account Links (v1) em Escrita.
+  return (
+    "A chave Stripe do Agendaí está sem permissão para contas Connect. No painel da Stripe (Desenvolvedores > Chaves de API), edite a chave restrita e libere Accounts e Account Links em Escrita. Depois toque em Tentar de novo." +
+    stripeErrorDetail(error)
+  );
 }
 
 /** Mensagem acionável (sem detalhe interno) para falha ao falar com a Stripe. */
@@ -86,13 +89,25 @@ export function stripeConnectErrorMessage(error: unknown): string {
   const status = typeof err.statusCode === "number" ? err.statusCode : err.status;
   const code = typeof err.code === "string" ? err.code : err.raw?.code;
   if (status === 401 || code === "api_key_expired" || err.type === "authentication_error") {
-    return "A chave Stripe do Agendaí é inválida ou expirou. Gere uma nova chave restrita no painel da Stripe, atualize o secret STRIPE_SECRET_KEY e tente de novo." + stripeErrorDetail(error);
+    return (
+      "A chave Stripe do Agendaí é inválida ou expirou. Gere uma nova chave restrita no painel da Stripe, atualize o secret STRIPE_SECRET_KEY e tente de novo." +
+      stripeErrorDetail(error)
+    );
   }
   if (status === 429 || err.type === "rate_limit_error") {
-    return "A Stripe limitou as consultas por alguns instantes. Aguarde um minuto e toque em Tentar de novo." + stripeErrorDetail(error);
+    return (
+      "A Stripe limitou as consultas por alguns instantes. Aguarde um minuto e toque em Tentar de novo." +
+      stripeErrorDetail(error)
+    );
   }
   if (err.type === "api_connection_error" || err.type === "api_error") {
-    return "A Stripe não respondeu à consulta. Toque em Tentar de novo; se persistir, verifique o status da Stripe." + stripeErrorDetail(error);
+    return (
+      "A Stripe não respondeu à consulta. Toque em Tentar de novo; se persistir, verifique o status da Stripe." +
+      stripeErrorDetail(error)
+    );
   }
-  return "A Stripe recusou a consulta da conta Connect. Toque em Tentar de novo; se persistir, confira a permissão Accounts v2 (Escrita) da chave restrita no painel da Stripe." + stripeErrorDetail(error);
+  return (
+    "A Stripe recusou a consulta da conta Connect. Toque em Tentar de novo; se persistir, confira as permissões Accounts e Account Links (Escrita) da chave restrita no painel da Stripe." +
+    stripeErrorDetail(error)
+  );
 }
