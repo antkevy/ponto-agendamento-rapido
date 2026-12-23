@@ -7,6 +7,7 @@ import {
   stripeKeyMode,
   stripeConnectErrorMessage,
   stripePermissionMessage,
+  stripeErrorDetail,
 } from "../../src/lib/stripe-connect-environment.ts";
 
 describe("stripeKeyMode", () => {
@@ -67,4 +68,12 @@ test("mensagem de erro Connect é acionável por causa", () => {
   assert.match(stripeConnectErrorMessage({ statusCode: 401 }), /inválida ou expirou/);
   assert.match(stripeConnectErrorMessage({ statusCode: 429 }), /limitou/);
   assert.doesNotMatch(stripeConnectErrorMessage(new Error("x")), /temporariamente indisponível/);
+});
+
+test("detalhe Stripe mostra código e request sem segredo", () => {
+  const e = { type: "permission_error", statusCode: 403, code: "account_invalid", requestId: "req_abc123" };
+  assert.equal(stripeErrorDetail(e), " (Stripe: 403, account_invalid, permission_error, req_abc123)");
+  assert.match(stripeConnectErrorMessage(e), /req_abc123/);
+  assert.equal(stripeErrorDetail(new Error("x")), "");
+  assert.doesNotMatch(stripeErrorDetail({ code: "rk_live_secret" }), /secret/);
 });
