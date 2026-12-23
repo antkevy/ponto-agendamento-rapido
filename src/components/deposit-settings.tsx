@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Wallet } from "lucide-react";
@@ -40,9 +40,11 @@ export function DepositSettings() {
   const [installed, setInstalled] = useState<boolean | null>(null);
   const [valueText, setValueText] = useState("30");
   const [saving, setSaving] = useState(false);
+  const loadedForRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!pro?.id) return;
+    if (!pro?.id || loadedForRef.current === pro.id) return;
+    loadedForRef.current = pro.id;
     let cancelled = false;
     void (async () => {
       // pro vem do RPC get_my_professional (linha completa). Ler as
@@ -96,13 +98,25 @@ export function DepositSettings() {
       setConfig({ ...config, value });
       toast.success("Configuração do sinal salva.");
     } catch {
-      toast.error("Não foi possível salvar. O recurso pode não estar instalado no banco.");
+      toast.error("Não foi possível salvar o sinal. Tente de novo em instantes.");
     } finally {
       setSaving(false);
     }
   }
 
-  if (!config) return null;
+  if (!config)
+    return (
+      <div
+        className="card-elevated space-y-4 p-5 sm:p-6"
+        role="status"
+        aria-label="Carregando sinal via Pix"
+      >
+        <p className="inline-flex items-center gap-2 font-bold">
+          <Wallet className="h-4 w-4 ui-icon-color" /> Sinal via Pix
+        </p>
+        <div className="skeleton h-16 !rounded-3xl" />
+      </div>
+    );
   const disabled = installed === false;
   const previewCents = depositAmountCents(
     { ...config, value: parsedValue(config.type, valueText) ?? 0 },
@@ -123,8 +137,8 @@ export function DepositSettings() {
             />
           </p>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            Cobre um sinal no agendamento para reduzir faltas. O cliente paga pelo Stripe (Pix)
-            antes do horário ser confirmado; o valor cai na sua conta Connect.
+            O cliente paga o sinal no Pix ao agendar e o horário só confirma depois do pagamento. O
+            valor cai direto na sua conta Stripe.
           </p>
         </div>
         <Switch
@@ -137,8 +151,7 @@ export function DepositSettings() {
 
       {installed === false && (
         <p className="rounded-xl border border-border bg-muted/60 p-3 text-xs text-muted-foreground">
-          Recurso ainda não instalado no banco. Aplique <code>docs/sql/pix_deposit.sql</code> no
-          Supabase para ativar.
+          Sinal via Pix indisponível no momento. Tente de novo mais tarde.
         </p>
       )}
 

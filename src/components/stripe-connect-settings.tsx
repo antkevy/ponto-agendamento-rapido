@@ -30,14 +30,13 @@ export function StripeConnectSettings() {
           <HelpLabel
             label="Stripe Connect"
             className="text-lg font-bold tracking-tight"
-            purpose="conecta sua conta para receber planos e sinal via Pix direto nela, sem comissão do Agendaí sobre as vendas."
+            purpose="conecta sua conta Stripe para você receber planos, sinal e produtos direto nela."
             how="toque em Conectar com Stripe e complete o cadastro na página segura da Stripe com seus dados e conta bancária."
           />
         </h3>
       </div>
       <p className="text-xs text-muted-foreground -mt-3">
-        Seus clientes assinam planos diretamente com seu estabelecimento. A Agendaí não cobra
-        comissão sobre suas vendas; nenhum dado de cartão fica no nosso banco.
+        Receba planos, sinal e produtos direto na sua conta Stripe.
       </p>
 
       {isLoading ? (
@@ -125,22 +124,6 @@ export function StripeConnectSettings() {
               {active ? "Abrir painel Stripe" : "Continuar onboarding"}
             </button>
           </div>
-
-          <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            <HelpLabel
-              label="Taxa do Agendaí por fatura"
-              className="text-sm text-muted-foreground"
-              purpose="valor que o Agendaí descontaria de cada fatura de assinatura paga pelo cliente."
-              how="não precisa preencher: é somente leitura e hoje está em R$ 0,00. As taxas da Stripe são cobradas à parte, na sua conta."
-            />
-            <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold tabular-nums text-foreground">
-              {((data.applicationFeeAmount ?? 0) / 100).toLocaleString("pt-BR", {
-                style: "currency",
-                currency: "BRL",
-              })}
-            </span>
-            <span className="text-xs">somente leitura</span>
-          </p>
         </div>
       )}
     </div>

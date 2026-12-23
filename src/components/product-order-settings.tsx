@@ -185,7 +185,7 @@ export function ProductOrderSettings() {
       });
       toast.success("Venda de produtos salva.");
     } catch {
-      toast.error("Não foi possível salvar. O recurso pode não estar instalado no banco.");
+      toast.error("Não foi possível salvar. Tente de novo em instantes.");
     } finally {
       setSaving(false);
     }
@@ -222,8 +222,7 @@ export function ProductOrderSettings() {
 
       {installed === false && (
         <p className="rounded-xl border border-border bg-muted/60 p-3 text-xs text-muted-foreground">
-          Recurso ainda não instalado no banco. Aplique a migração de pedidos de produto no Supabase
-          para ativar.
+          Venda de produtos indisponível no momento. Tente de novo mais tarde.
         </p>
       )}
 
@@ -340,8 +339,7 @@ export function ProductOrderSettings() {
             <p className="text-sm font-semibold">Descontos</p>
             {discountsInstalled === false ? (
               <p className="rounded-xl border border-border bg-muted/60 p-3 text-xs text-muted-foreground">
-                Descontos ainda não instalados no banco. Aplique a migração de descontos e cupons no
-                Supabase para ativar desconto Pix, por quantidade e cupons.
+                Descontos indisponíveis no momento. Tente de novo mais tarde.
               </p>
             ) : (
               <>

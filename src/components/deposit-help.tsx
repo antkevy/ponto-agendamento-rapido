@@ -1,11 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { BookOpen, Check, ChevronDown, FlaskConical, ListChecks, X } from "lucide-react";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
+import { cn } from "@/lib/utils";
 
 const CHECKLIST = [
   "Documento com foto e CPF (RG ou CNH)",
@@ -17,9 +12,9 @@ const CHECKLIST = [
 
 const ACTIVATION_STEPS = [
   <>
-    Cadastre sua conta de recebimento no cartão <strong className="text-foreground">Stripe</strong>,
-    no início desta aba. É feito aqui mesmo, com a Stripe — a empresa que processa os pagamentos.
-    Leva uns 5 minutos: dados pessoais, documento e a conta do banco onde quer receber.
+    Conecte sua conta no bloco <strong className="text-foreground">Stripe Connect</strong>, no
+    início desta aba. É feito aqui mesmo, com a Stripe — a empresa que processa os pagamentos. Leva
+    uns 5 minutos: dados pessoais, documento e a conta do banco onde quer receber.
   </>,
   <>
     <strong className="text-foreground">Espere a aprovação.</strong> Costuma levar de alguns minutos
@@ -72,12 +67,48 @@ function Bullet({ children }: { children: ReactNode }) {
   );
 }
 
+function HelpSection({
+  id,
+  title,
+  openId,
+  setOpenId,
+  children,
+}: {
+  id: string;
+  title: string;
+  openId: string | null;
+  setOpenId: (id: string | null) => void;
+  children: ReactNode;
+}) {
+  const open = openId === id;
+  return (
+    <div className="border-b border-border/60 last:border-0">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpenId(open ? null : id)}
+        className="flex min-h-[48px] w-full items-center justify-between gap-3 py-3.5 text-left text-sm font-bold"
+      >
+        <span className="min-w-0">{title}</span>
+        <ChevronDown
+          className={cn(
+            "h-4 w-4 shrink-0 text-muted-foreground transition-transform",
+            open && "rotate-180",
+          )}
+        />
+      </button>
+      {open && <div className="pb-4 text-sm">{children}</div>}
+    </div>
+  );
+}
+
 /**
  * Guia "Antes de usar, leia isto" do sinal via Pix (mesmo formato do TTime):
  * introdução sempre visível, tópicos em acordeão e botão para ir à configuração.
  */
 export function DepositHelp() {
   const [open, setOpen] = useState(false);
+  const [openSection, setOpenSection] = useState<string | null>(null);
 
   function goToConfig() {
     setOpen(false);
@@ -143,176 +174,171 @@ export function DepositHelp() {
             </button>
           </div>
 
-          <Accordion
-            type="single"
-            collapsible
-            className="mt-3 rounded-2xl border border-border bg-muted/30 px-4"
-          >
-            <AccordionItem value="o-que-e" className="border-border/60 last:border-0">
-              <AccordionTrigger className="py-3.5 text-sm font-bold hover:no-underline">
-                1. O que é e para que serve
-              </AccordionTrigger>
-              <AccordionContent className="space-y-2.5 leading-relaxed text-muted-foreground">
-                <p>
-                  Com o sinal ligado, o cliente paga uma parte (ou o valor total) via Pix na hora de
-                  agendar.{" "}
-                  <strong className="text-foreground">
-                    O horário só é confirmado depois do pagamento.
-                  </strong>
-                </p>
-                <p>
-                  Isso diminui faltas e agendamentos furados: quem paga antes costuma aparecer, e se
-                  faltar, <strong className="text-foreground">o sinal fica com você</strong>.
-                </p>
-              </AccordionContent>
-            </AccordionItem>
+          <div className="mt-3 rounded-2xl border border-border bg-muted/30 px-4">
+            <HelpSection
+              id="o-que-e"
+              title="1. O que é e para que serve"
+              openId={openSection}
+              setOpenId={setOpenSection}
+            >
+              <p>
+                Com o sinal ligado, o cliente paga uma parte (ou o valor total) via Pix na hora de
+                agendar.{" "}
+                <strong className="text-foreground">
+                  O horário só é confirmado depois do pagamento.
+                </strong>
+              </p>
+              <p>
+                Isso diminui faltas e agendamentos furados: quem paga antes costuma aparecer, e se
+                faltar, <strong className="text-foreground">o sinal fica com você</strong>.
+              </p>
+            </HelpSection>
 
-            <AccordionItem value="como-ativar" className="border-border/60 last:border-0">
-              <AccordionTrigger className="py-3.5 text-sm font-bold hover:no-underline">
-                2. Como ativar (3 passos)
-              </AccordionTrigger>
-              <AccordionContent>
-                <ol className="space-y-3">
-                  {ACTIVATION_STEPS.map((step, i) => (
-                    <Step key={i} n={i + 1}>
-                      {step}
-                    </Step>
+            <HelpSection
+              id="como-ativar"
+              title="2. Como ativar (3 passos)"
+              openId={openSection}
+              setOpenId={setOpenSection}
+            >
+              <ol className="space-y-3">
+                {ACTIVATION_STEPS.map((step, i) => (
+                  <Step key={i} n={i + 1}>
+                    {step}
+                  </Step>
+                ))}
+              </ol>
+              <div className="mt-4 rounded-2xl border border-border bg-muted/50 p-3.5">
+                <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                  <ListChecks className="h-3.5 w-3.5" /> Tenha em mãos
+                </p>
+                <ul className="mt-2 space-y-1.5">
+                  {CHECKLIST.map((item) => (
+                    <li
+                      key={item}
+                      className="flex gap-2 text-sm leading-relaxed text-muted-foreground"
+                    >
+                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--success)]" />
+                      <span>{item}</span>
+                    </li>
                   ))}
-                </ol>
-                <div className="mt-4 rounded-2xl border border-border bg-muted/50 p-3.5">
-                  <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">
-                    <ListChecks className="h-3.5 w-3.5" /> Tenha em mãos
-                  </p>
-                  <ul className="mt-2 space-y-1.5">
-                    {CHECKLIST.map((item) => (
-                      <li
-                        key={item}
-                        className="flex gap-2 text-sm leading-relaxed text-muted-foreground"
-                      >
-                        <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--success)]" />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="mt-2.5 text-xs leading-relaxed text-muted-foreground">
-                    Seus documentos vão direto para a Stripe. A Agendaí não guarda CPF, documentos
-                    nem dados bancários.
-                  </p>
-                </div>
-              </AccordionContent>
-            </AccordionItem>
-
-            <AccordionItem value="quem-paga" className="border-border/60 last:border-0">
-              <AccordionTrigger className="py-3.5 text-sm font-bold hover:no-underline">
-                3. Quem paga o quê
-              </AccordionTrigger>
-              <AccordionContent>
-                <p className="leading-relaxed text-muted-foreground">
-                  O cliente paga <strong className="text-foreground">apenas o sinal</strong> — sem
-                  taxa extra. A tarifa do Pix é cobrada pela Stripe na sua conta, como em qualquer
-                  maquininha.
-                </p>
-                <div className="mt-3 overflow-hidden rounded-2xl border border-border">
-                  <p className="border-b border-border bg-muted/50 px-3.5 py-2.5 text-xs font-bold uppercase tracking-widest text-muted-foreground">
-                    Serviço de R$ 100,00 com sinal de 30%
-                  </p>
-                  <dl className="divide-y divide-border">
-                    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-                      <dt className="text-sm text-muted-foreground">Cliente paga no Pix</dt>
-                      <dd className="text-sm font-bold tabular-nums">R$ 30,00</dd>
-                    </div>
-                    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-                      <dt className="text-sm text-muted-foreground">Cliente paga no atendimento</dt>
-                      <dd className="text-sm font-bold tabular-nums">R$ 70,00</dd>
-                    </div>
-                    <div className="flex items-center justify-between gap-3 bg-[var(--success)]/5 px-3.5 py-2.5">
-                      <dt className="text-sm text-muted-foreground">Você recebe pelo Pix</dt>
-                      <dd className="text-sm font-bold tabular-nums text-[var(--success)]">
-                        R$ 30,00
-                      </dd>
-                    </div>
-                  </dl>
-                </div>
-                <p className="mt-3 leading-relaxed text-muted-foreground">
-                  O dinheiro entra na sua conta Stripe e é transferido para o seu banco depois de
-                  alguns dias. Você acompanha tudo pelo botão{" "}
-                  <strong className="text-foreground">"Abrir painel Stripe"</strong>.
-                </p>
-              </AccordionContent>
-            </AccordionItem>
-
-            <AccordionItem value="confirmacao" className="border-border/60 last:border-0">
-              <AccordionTrigger className="py-3.5 text-sm font-bold hover:no-underline">
-                4. O horário só é confirmado depois do Pix
-              </AccordionTrigger>
-              <AccordionContent className="space-y-2.5 leading-relaxed text-muted-foreground">
-                <p>
-                  Quando o cliente gera o Pix, o agendamento ainda não está confirmado. Assim que o
-                  pagamento cai, a Stripe avisa o sistema na hora e o horário é confirmado — o
-                  cliente vê <strong className="text-foreground">"Agendamento confirmado!"</strong>.
-                </p>
-                <p>
-                  Se nesse meio tempo outro cliente fechar o mesmo horário, o sistema avisa e{" "}
-                  <strong className="text-foreground">devolve o sinal automaticamente</strong>. Se o
-                  Pix expirar sem pagamento, nada é cobrado e nenhum horário fica ocupado.
-                </p>
-              </AccordionContent>
-            </AccordionItem>
-
-            <AccordionItem value="cancelamentos" className="border-border/60 last:border-0">
-              <AccordionTrigger className="py-3.5 text-sm font-bold hover:no-underline">
-                5. Cancelamentos, faltas e devoluções
-              </AccordionTrigger>
-              <AccordionContent>
-                <ul className="space-y-2.5">
-                  <Bullet>
-                    O prazo que você configurar aparece para o cliente antes de pagar:{" "}
-                    <strong className="text-foreground">
-                      "Cancelamento com devolução até Xh antes do atendimento"
-                    </strong>
-                    .
-                  </Bullet>
-                  <Bullet>
-                    <strong className="text-foreground">Cancelou dentro do prazo:</strong> o sinal é
-                    devolvido ao cliente pelo painel da Stripe, e o valor volta pelo Pix.
-                  </Bullet>
-                  <Bullet>
-                    <strong className="text-foreground">Cancelou fora do prazo:</strong> você decide
-                    se devolve ou fica com o valor (por exemplo, devolver se foi você quem precisou
-                    desmarcar).
-                  </Bullet>
-                  <Bullet>
-                    <strong className="text-foreground">Faltou:</strong> o sinal fica com você.
-                  </Bullet>
-                  <Bullet>
-                    <strong className="text-foreground">Conflito no pagamento:</strong> se o horário
-                    já tiver sido ocupado, o sinal é devolvido automaticamente.
-                  </Bullet>
                 </ul>
-              </AccordionContent>
-            </AccordionItem>
-
-            <AccordionItem value="teste" className="border-border/60 last:border-0">
-              <AccordionTrigger className="py-3.5 text-sm font-bold hover:no-underline">
-                6. Antes de divulgar para os clientes, faça um teste
-              </AccordionTrigger>
-              <AccordionContent>
-                <ol className="space-y-3">
-                  {TEST_STEPS.map((step, i) => (
-                    <Step key={i} n={i + 1}>
-                      {step}
-                    </Step>
-                  ))}
-                </ol>
-                <p className="mt-4 flex items-start gap-2 rounded-2xl border border-border bg-muted/50 p-3.5 text-sm leading-relaxed text-muted-foreground">
-                  <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
-                  <span>
-                    Deu tudo certo? Pode ajustar o valor do sinal e divulgar para os seus clientes.
-                  </span>
+                <p className="mt-2.5 text-xs leading-relaxed text-muted-foreground">
+                  Seus documentos vão direto para a Stripe.
                 </p>
-              </AccordionContent>
-            </AccordionItem>
-          </Accordion>
+              </div>
+            </HelpSection>
+
+            <HelpSection
+              id="quem-paga"
+              title="3. Quem paga o quê"
+              openId={openSection}
+              setOpenId={setOpenSection}
+            >
+              <p className="leading-relaxed text-muted-foreground">
+                O cliente paga <strong className="text-foreground">apenas o sinal</strong> — sem
+                taxa extra. A tarifa do Pix é cobrada pela Stripe na sua conta, como em qualquer
+                maquininha.
+              </p>
+              <div className="mt-3 overflow-hidden rounded-2xl border border-border">
+                <p className="border-b border-border bg-muted/50 px-3.5 py-2.5 text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                  Serviço de R$ 100,00 com sinal de 30%
+                </p>
+                <dl className="divide-y divide-border">
+                  <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                    <dt className="text-sm text-muted-foreground">Cliente paga no Pix</dt>
+                    <dd className="text-sm font-bold tabular-nums">R$ 30,00</dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                    <dt className="text-sm text-muted-foreground">Cliente paga no atendimento</dt>
+                    <dd className="text-sm font-bold tabular-nums">R$ 70,00</dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 bg-[var(--success)]/5 px-3.5 py-2.5">
+                    <dt className="text-sm text-muted-foreground">Você recebe pelo Pix</dt>
+                    <dd className="text-sm font-bold tabular-nums text-[var(--success)]">
+                      R$ 30,00
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+              <p className="mt-3 leading-relaxed text-muted-foreground">
+                O dinheiro entra na sua conta Stripe e é transferido para o seu banco depois de
+                alguns dias. Você acompanha tudo pelo botão{" "}
+                <strong className="text-foreground">"Abrir painel Stripe"</strong>.
+              </p>
+            </HelpSection>
+
+            <HelpSection
+              id="confirmacao"
+              title="4. O horário só é confirmado depois do Pix"
+              openId={openSection}
+              setOpenId={setOpenSection}
+            >
+              <p>
+                Quando o cliente gera o Pix, o agendamento ainda não está confirmado. Assim que o
+                pagamento cai, a Stripe avisa o sistema na hora e o horário é confirmado — o cliente
+                vê <strong className="text-foreground">"Agendamento confirmado!"</strong>.
+              </p>
+              <p>
+                Se nesse meio tempo outro cliente fechar o mesmo horário, o sistema avisa e{" "}
+                <strong className="text-foreground">devolve o sinal automaticamente</strong>. Se o
+                Pix expirar sem pagamento, nada é cobrado e nenhum horário fica ocupado.
+              </p>
+            </HelpSection>
+
+            <HelpSection
+              id="cancelamentos"
+              title="5. Cancelamentos, faltas e devoluções"
+              openId={openSection}
+              setOpenId={setOpenSection}
+            >
+              <ul className="space-y-2.5">
+                <Bullet>
+                  O prazo que você configurar aparece para o cliente antes de pagar:{" "}
+                  <strong className="text-foreground">
+                    "Cancelamento com devolução até Xh antes do atendimento"
+                  </strong>
+                  .
+                </Bullet>
+                <Bullet>
+                  <strong className="text-foreground">Cancelou dentro do prazo:</strong> o sinal é
+                  devolvido ao cliente pelo painel da Stripe, e o valor volta pelo Pix.
+                </Bullet>
+                <Bullet>
+                  <strong className="text-foreground">Cancelou fora do prazo:</strong> você decide
+                  se devolve ou fica com o valor (por exemplo, devolver se foi você quem precisou
+                  desmarcar).
+                </Bullet>
+                <Bullet>
+                  <strong className="text-foreground">Faltou:</strong> o sinal fica com você.
+                </Bullet>
+                <Bullet>
+                  <strong className="text-foreground">Conflito no pagamento:</strong> se o horário
+                  já tiver sido ocupado, o sinal é devolvido automaticamente.
+                </Bullet>
+              </ul>
+            </HelpSection>
+
+            <HelpSection
+              id="teste"
+              title="6. Antes de divulgar para os clientes, faça um teste"
+              openId={openSection}
+              setOpenId={setOpenSection}
+            >
+              <ol className="space-y-3">
+                {TEST_STEPS.map((step, i) => (
+                  <Step key={i} n={i + 1}>
+                    {step}
+                  </Step>
+                ))}
+              </ol>
+              <p className="mt-4 flex items-start gap-2 rounded-2xl border border-border bg-muted/50 p-3.5 text-sm leading-relaxed text-muted-foreground">
+                <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                <span>
+                  Deu tudo certo? Pode ajustar o valor do sinal e divulgar para os seus clientes.
+                </span>
+              </p>
+            </HelpSection>
+          </div>
 
           <button
             type="button"
