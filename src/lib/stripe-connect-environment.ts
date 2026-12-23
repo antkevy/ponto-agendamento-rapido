@@ -20,7 +20,8 @@ type StripeErrorLike = {
   status?: unknown;
   message?: unknown;
   requestId?: unknown;
-  raw?: { code?: unknown; message?: unknown; requestId?: unknown };
+  param?: unknown;
+  raw?: { code?: unknown; message?: unknown; requestId?: unknown; param?: unknown };
 };
 
 export function isStripeAccountEnvironmentMismatch(error: unknown): boolean {
@@ -73,6 +74,21 @@ export function stripeErrorDetail(error: unknown): string {
   if (typeof type === "string" && /^[a-z0-9_]+$/i.test(type) && type !== code) parts.push(type);
   const req = typeof err.requestId === "string" ? err.requestId : err.raw?.requestId;
   if (typeof req === "string" && /^req_[A-Za-z0-9]+$/.test(req)) parts.push(req);
+  const param = typeof err.param === "string" ? err.param : err.raw?.param;
+  if (typeof param === "string" && /^[a-z0-9_.\[\]]+$/i.test(param)) parts.push(`param: ${param}`);
+  const rawMessage =
+    typeof err.message === "string"
+      ? err.message
+      : typeof err.raw?.message === "string"
+        ? err.raw.message
+        : "";
+  const message = rawMessage
+    .replace(/\b(?:rk|sk)_(?:live|test)_[A-Za-z0-9]+/g, "[chave]")
+    .replace(/\bacct_[A-Za-z0-9]+/g, "[conta]")
+    .trim()
+    .slice(0, 240);
+  if (message && (typeof status === "number" || typeof type === "string"))
+    parts.push(`"${message}"`);
   return parts.length ? ` (Stripe: ${parts.join(", ")})` : "";
 }
 

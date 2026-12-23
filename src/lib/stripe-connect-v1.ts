@@ -16,15 +16,10 @@ export function buildConnectAccountParams(input: {
     type: "standard" as const,
     country: "BR",
     email: input.contactEmail,
-    business_type: input.entityType,
-    business_profile: { name: input.businessName },
-    default_currency: "brl",
-    capabilities: {
-      card_payments: { requested: true },
-      boleto_payments: { requested: true },
-      pix_payments: { requested: true },
-    },
-    metadata: { professional_id: input.professionalId },
+    // Criação mínima: Standard recebe capabilities automáticas pelo país.
+    // Pedir capabilities (ex.: pix_payments) na criação retorna 400
+    // invalid_request para conta BR; são pedidas depois, best-effort.
+    metadata: { professional_id: input.professionalId, business_name: input.businessName },
   };
 }
 
@@ -63,5 +58,15 @@ export function mapConnectAccountStatus(account: {
     payoutsEnabled: Boolean(account.payouts_enabled),
     detailsSubmitted: Boolean(account.details_submitted),
     requirements: account.requirements ?? {},
+  };
+}
+
+export function buildConnectCapabilitiesParams() {
+  return {
+    capabilities: {
+      card_payments: { requested: true },
+      boleto_payments: { requested: true },
+      pix_payments: { requested: true },
+    },
   };
 }

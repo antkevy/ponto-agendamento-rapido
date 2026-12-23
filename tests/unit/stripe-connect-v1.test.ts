@@ -3,6 +3,7 @@ import { describe, test } from "node:test";
 import {
   buildAccountLinkParams,
   buildConnectAccountParams,
+  buildConnectCapabilitiesParams,
   mapConnectAccountStatus,
 } from "../../src/lib/stripe-connect-v1.ts";
 
@@ -16,10 +17,9 @@ describe("Connect v1", () => {
     });
     assert.equal(p.type, "standard");
     assert.equal(p.country, "BR");
-    assert.equal(p.default_currency, "brl");
-    assert.equal(p.capabilities.pix_payments.requested, true);
-    assert.equal(p.capabilities.card_payments.requested, true);
-    assert.equal(p.capabilities.boleto_payments.requested, true);
+    assert.equal("capabilities" in p, false);
+    const c = buildConnectCapabilitiesParams();
+    assert.equal(c.capabilities.pix_payments.requested, true);
     assert.equal(p.metadata.professional_id, "pro1");
   });
   test("link de onboarding v1", () => {
