@@ -26,7 +26,12 @@ export const SAAS_PLANS = [
     annualPriceCents: 0,
     trialDays: 14,
     maxEmployees: null as number | null,
-    features: ["Equipe ilimitada", "Planos e produtos", "Faturamento completo"],
+    features: [
+      "Equipe ilimitada",
+      "Planos e produtos",
+      "Faturamento completo",
+      "Lembrete automático pro cliente",
+    ],
   },
 ] as const;
 

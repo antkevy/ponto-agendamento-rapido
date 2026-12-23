@@ -151,6 +151,7 @@ const PLANS = [
       "Equipe ilimitada, cada um com sua agenda",
       "Planos e produtos para vender",
       "Faturamento e relatórios",
+      "Lembrete automático pro cliente",
     ],
     highlight: true,
   },

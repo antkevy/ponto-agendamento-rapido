@@ -21,6 +21,7 @@ import { StripeConnectSettings } from "@/components/stripe-connect-settings";
 import { DepositSettings } from "@/components/deposit-settings";
 import { ProductOrderSettings } from "@/components/product-order-settings";
 import { SaasPlanSettings } from "@/components/saas-plan-settings";
+import { PushReminderSettings } from "@/components/push-reminder-settings";
 import { DepositHelp } from "@/components/deposit-help";
 import { LocationMapPicker, type LatLng } from "@/components/location-map-picker";
 import type { ProfessionalTheme } from "@/lib/appearance";
@@ -660,6 +661,7 @@ function Page() {
                   />
                 </F>
               </div>
+              <PushReminderSettings />
             </TabsContent>
 
             <TabsContent value="seguranca" className={tabContentCls}>

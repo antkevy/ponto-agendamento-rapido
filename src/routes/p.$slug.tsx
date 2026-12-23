@@ -36,6 +36,7 @@ import { Turnstile } from "@/components/turnstile";
 import { publicRuntimeEnv } from "@/lib/runtime-env";
 import { copyText } from "@/lib/clipboard";
 import { fetchPublicPagePaused } from "@/lib/saas-api";
+import { PushOptIn } from "@/components/push-opt-in";
 import { createPublicBooking } from "@/lib/booking-api";
 import { clearDraft } from "@/lib/draft";
 import {
@@ -2213,6 +2214,7 @@ function BookingPage() {
               selectedPlan={selectedPlan}
               employee={employee}
               when={when}
+              agendamentoId={confirmedId}
               accessCode={confirmedCode}
               usedBenefitName={confirmedBenefit}
               onReset={() => {
@@ -3731,6 +3733,7 @@ function DoneStep({
   selectedPlan,
   employee,
   when,
+  agendamentoId,
   accessCode,
   usedBenefitName,
   onReset,
@@ -3741,6 +3744,7 @@ function DoneStep({
   selectedPlan: Plano | null;
   employee: Employee | null;
   when: Date;
+  agendamentoId: string;
   accessCode: string | null;
   usedBenefitName: string | null;
   onReset: () => void;
@@ -3835,6 +3839,7 @@ function DoneStep({
           </button>
         </div>
       )}
+      <PushOptIn slug={pro.slug} agendamentoId={agendamentoId} accessCode={accessCode} />
       <div className="ui-card mx-auto mt-4 max-w-sm rounded-[1.75rem] p-5 text-left">
         <p className="font-bold text-foreground">Próximos passos</p>
         <ol className="mt-3 space-y-2.5 text-sm text-muted-foreground">

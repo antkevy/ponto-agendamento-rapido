@@ -33,6 +33,7 @@ import { handleTeamInvite, TeamError } from "./lib/team.server";
 import { handlePublicBooking, PublicBookingError } from "./lib/public-booking.server";
 import { handlePlatformAdmin, PlatformAdminError } from "./lib/platform-admin.server";
 import { describeStripeError, handleSaas, SaasBillingError } from "./lib/saas-billing.server";
+import { handlePushRoute, maybeRunRemindersOpportunistic, PushError } from "./lib/push.server";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -150,6 +151,9 @@ function mergeWorkerEnv(env: unknown) {
     "STRIPE_SECRET_KEY",
     "STRIPE_WEBHOOK_SECRET",
     "STRIPE_PLATFORM_WEBHOOK_SECRET",
+    "VAPID_PRIVATE_KEY",
+    "VAPID_SUBJECT",
+    "PUSH_CRON_SECRET",
   ]) {
     if (bindings[key] && !process.env[key]) process.env[key] = bindings[key];
   }
@@ -315,6 +319,7 @@ const CREATION_LIMITS: Record<string, { scope: string; limit: number; windowMs: 
   "/api/store/checkout": { scope: "store-checkout", limit: 20, windowMs: 5 * 60_000 },
   "/api/store/coupon/validate": { scope: "coupon-validate", limit: 30, windowMs: 5 * 60_000 },
   "/api/stripe/checkout": { scope: "plan-checkout", limit: 20, windowMs: 5 * 60_000 },
+  "/api/push/subscribe": { scope: "push-subscribe", limit: 20, windowMs: 5 * 60_000 },
 };
 
 function creationRateLimitResponse(request: Request, pathname: string): Response | null {
@@ -423,6 +428,8 @@ export default {
               APP_SITE_URL: Boolean(process.env.APP_SITE_URL),
               APP_ENABLE_CSP: process.env.APP_ENABLE_CSP ?? "report",
               APP_DATA_ENCRYPTION_KEY: Boolean(process.env.APP_DATA_ENCRYPTION_KEY),
+              VAPID_PRIVATE_KEY: Boolean(process.env.VAPID_PRIVATE_KEY),
+              PUSH_CRON_SECRET: Boolean(process.env.PUSH_CRON_SECRET),
               LOGTAIL_SOURCE_TOKEN: Boolean(process.env.LOGTAIL_SOURCE_TOKEN),
               ...stripeConfigStatus(),
             },
@@ -502,9 +509,37 @@ export default {
         }
       }
 
+      if (url.pathname.startsWith("/api/push/")) {
+        try {
+          return withSecurityHeaders(await handlePushRoute(request, url.pathname));
+        } catch (error) {
+          const known = error instanceof PushError;
+          const status = known ? error.status : 500;
+          console.error("[push]", url.pathname, error);
+          return withSecurityHeaders(
+            jsonResponse(
+              {
+                error: known
+                  ? error.message
+                  : "Notificações indisponíveis no momento. Tente novamente.",
+              },
+              status,
+            ),
+          );
+        }
+      }
+
       // k-anonymity: recebe só 5 chars do SHA-1 e devolve os sufixos da faixa.
       if (url.pathname === "/api/password-check") {
         return withSecurityHeaders(await handlePasswordCheck(request));
+      }
+
+      // Lembrete push oportunista (best-effort, throttle interno de
+      // 10 min): visitas à página pública disparam a janela ~1h antes.
+      // Pontualidade garantida vem do cron externo em
+      // POST /api/push/reminders/run.
+      if (request.method === "GET" && url.pathname.startsWith("/p/")) {
+        waitUntil(ctx, maybeRunRemindersOpportunistic());
       }
 
       const handler = await getServerEntry();
