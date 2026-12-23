@@ -1734,8 +1734,8 @@ function BookingPage() {
                                   </span>
                                 )}
                               </div>
-                              <div className="flex-1 min-w-0">
-                                <p className="font-bold text-foreground truncate">
+                              <div className="flex min-w-0 flex-1 flex-col items-start">
+                                <p className="max-w-full font-bold text-foreground truncate">
                                   {displayName(s.name)}
                                 </p>
                                 <p className="mt-0.5 max-w-full truncate text-[11px] font-semibold tabular-nums text-muted-foreground inline-flex items-center gap-1">
