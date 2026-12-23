@@ -794,7 +794,7 @@ export async function handleStripePortalSession(request: Request): Promise<Respo
   const stripe = await getStripe();
   const session = await stripe.billingPortal.sessions.create(
     {
-      customer_account: subscription.stripe_customer_account_id,
+      customer: subscription.stripe_customer_account_id,
       return_url: `${siteUrl(request)}/p/${pro.slug}?portal=return`,
       ...(account.portal_configuration_id
         ? { configuration: account.portal_configuration_id }
@@ -1065,20 +1065,13 @@ export async function handleStripeCheckout(request: Request): Promise<Response> 
 
   let customerAccountId = subscription.stripe_customer_account_id;
   let deliverAccessCodeAfterPayment = createdClient;
-  if (!customerAccountId) {
-    const [givenName, ...family] = name.split(/\s+/);
-    // Duas requisições simultâneas para a mesma assinatura devem retornar a
-    // mesma Account v2 — a chave de idempotência evita objeto órfão na Stripe.
-    const customerAccount = await stripe.v2.core.accounts.create(
+  // Customer v1 (cus_...): a chave restrita não tem Escrita em Accounts v2.
+  // IDs legados acct_... de tentativas v2 são substituídos por um Customer.
+  if (!customerAccountId?.startsWith("cus_")) {
+    const customer = await stripe.customers.create(
       {
-        contact_email: email || undefined,
-        display_name: name,
-        identity: {
-          country: "BR",
-          entity_type: "individual",
-          individual: { given_name: givenName, surname: family.join(" ") || undefined },
-        },
-        configuration: { customer: {} },
+        email: email || undefined,
+        name,
         metadata: {
           professional_id: pro.id,
           client_id: client.id,
@@ -1092,35 +1085,16 @@ export async function handleStripeCheckout(request: Request): Promise<Response> 
         idempotencyKey: `agendai-customer-${subscription.id}`,
       },
     );
-    customerAccountId = customerAccount.id;
-    // Somente a primeira requisição pode gravar o vínculo; as demais relem a
-    // linha e usam o ID que venceu a condição.
-    const linked = await rest<unknown[]>(
-      "customer_subscriptions",
-      {
-        id: `eq.${subscription.id}`,
-        stripe_customer_account_id: "is.null",
-      },
-      {
-        method: "PATCH",
-        prefer: "return=representation",
-        body: { stripe_customer_account_id: customerAccountId },
-      },
-    );
-    if (!Array.isArray(linked) || linked.length === 0) {
-      const current = await findSubscriptionByLocalId(subscription.id);
-      if (!current?.stripe_customer_account_id) {
-        throw new StripeBillingError(500, "Não foi possível vincular a conta do cliente.");
-      }
-      customerAccountId = current.stripe_customer_account_id;
-    }
+    customerAccountId = customer.id;
+    await updateRow("customer_subscriptions", subscription.id, {
+      stripe_customer_account_id: customerAccountId,
+    });
   } else if (!deliverAccessCodeAfterPayment) {
-    // A indicação fica na Account v2: uma nova tentativa após uma sessão
-    // expirada continua entregando o código apenas ao cliente criado na primeira.
-    const customerAccount = await stripe.v2.core.accounts.retrieve(customerAccountId, undefined, {
+    const customer = await stripe.customers.retrieve(customerAccountId, undefined, {
       stripeAccount: account.stripe_account_id,
     });
-    deliverAccessCodeAfterPayment = customerAccount.metadata?.access_code_delivery === "new_client";
+    deliverAccessCodeAfterPayment =
+      !customer.deleted && customer.metadata?.access_code_delivery === "new_client";
   }
 
   const fee = account.saas_application_fee_amount ?? 0;
@@ -1130,7 +1104,7 @@ export async function handleStripeCheckout(request: Request): Promise<Response> 
       mode: "subscription",
       // A API atual renomeou o modo hospedado: "hosted" foi descontinuado.
       ui_mode: "hosted_page",
-      customer_account: customerAccountId,
+      customer: customerAccountId,
       client_reference_id: subscription.id,
       line_items: [{ price: plan.stripe_price_id, quantity: 1 }],
       subscription_data: {
@@ -2834,7 +2808,7 @@ async function processStripeEvent(stripe: Stripe, event: Stripe.Event): Promise<
         event.type,
       );
       if (!trusted) return;
-      const customerAccountId = stripeIdFrom(session.customer_account);
+      const customerAccountId = stripeIdFrom(session.customer);
       // Pode haver uma tentativa antiga (expirada) e uma nova para a mesma
       // assinatura local. Ambas são válidas desde que pertençam ao mesmo tenant;
       // apenas não sobrescrevemos o ID da sessão mais recente.
