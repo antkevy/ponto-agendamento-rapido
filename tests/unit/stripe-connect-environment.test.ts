@@ -58,12 +58,12 @@ describe("isStripePermissionError", () => {
     assert.equal(isStripePermissionError(null), false);
   });
   test("mensagem orienta liberar permissão na chave", () => {
-    assert.match(stripePermissionMessage(), /sem permissão para contas Connect/);
+    assert.match(stripePermissionMessage(), /Accounts v2 em Escrita/);
   });
 });
 
 test("mensagem de erro Connect é acionável por causa", () => {
-  assert.match(stripeConnectErrorMessage({ type: "permission_error", statusCode: 403 }), /permissões de Connect/);
+  assert.match(stripeConnectErrorMessage({ type: "permission_error", statusCode: 403 }), /Accounts v2/);
   assert.match(stripeConnectErrorMessage({ statusCode: 401 }), /inválida ou expirou/);
   assert.match(stripeConnectErrorMessage({ statusCode: 429 }), /limitou/);
   assert.doesNotMatch(stripeConnectErrorMessage(new Error("x")), /temporariamente indisponível/);

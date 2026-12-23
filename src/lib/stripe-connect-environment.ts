@@ -55,7 +55,11 @@ export function isStripePermissionError(error: unknown): boolean {
 }
 
 export function stripePermissionMessage(): string {
-  return "A chave Stripe do Agendaí está sem permissão para contas Connect. No painel da Stripe, libere as permissões de Connect (contas e links de conta) na chave restrita e tente de novo.";
+  // O fluxo usa Accounts v2 (/v2/core/accounts e /v2/core/account_links),
+  // cuja permissão na chave restrita é "Accounts v2" (escrita) — separada
+  // das permissões v1 "Accounts"/"Account Links" da seção Connect, que
+  // sozinhas não autorizam as chamadas v2 (403 permission_error).
+  return "A chave Stripe do Agendaí está sem a permissão Accounts v2. No painel da Stripe (Desenvolvedores > Chaves de API), edite a chave restrita e libere Accounts v2 em Escrita — é uma permissão separada de Accounts e Account Links. Depois toque em Tentar de novo.";
 }
 
 /** Mensagem acionável (sem detalhe interno) para falha ao falar com a Stripe. */
@@ -73,5 +77,5 @@ export function stripeConnectErrorMessage(error: unknown): string {
   if (err.type === "api_connection_error" || err.type === "api_error") {
     return "A Stripe não respondeu à consulta. Toque em Tentar de novo; se persistir, verifique o status da Stripe.";
   }
-  return "A Stripe recusou a consulta da conta Connect. Toque em Tentar de novo; se persistir, confira as permissões de Connect da chave restrita no painel da Stripe.";
+  return "A Stripe recusou a consulta da conta Connect. Toque em Tentar de novo; se persistir, confira a permissão Accounts v2 (Escrita) da chave restrita no painel da Stripe.";
 }
