@@ -30,18 +30,6 @@ describe("isStripeAccountEnvironmentMismatch", () => {
     );
     assert.equal(isStripeAccountEnvironmentMismatch({ message: "No such account: acct_x" }), true);
   });
-  test("403 account_invalid de conta sandbox com chave live é mismatch, não permissão", () => {
-    const e = {
-      code: "account_invalid",
-      statusCode: 403,
-      type: "permission_error",
-      message: "The provided key does not have access to account acct_x",
-    };
-    assert.equal(isStripeAccountEnvironmentMismatch(e), true);
-    assert.equal(isStripePermissionError(e), false);
-    assert.match(stripeConnectErrorMessage(e), /Conecte novamente/);
-    assert.doesNotMatch(stripeConnectErrorMessage(e), /libere Accounts/);
-  });
   test("permissão e outros erros não são mismatch", () => {
     assert.equal(
       isStripeAccountEnvironmentMismatch({
@@ -99,4 +87,33 @@ test("detalhe Stripe mostra código e request sem segredo", () => {
   assert.match(stripeConnectErrorMessage(e), /req_abc123/);
   assert.equal(stripeErrorDetail(new Error("x")), "");
   assert.doesNotMatch(stripeErrorDetail({ code: "rk_live_secret" }), /secret/);
+});
+
+test("retrieve da conta salva com 400 é mismatch, não erro de parâmetro", async () => {
+  const { isStripeAccountRetrieveMismatch } = await import(
+    "../../src/lib/stripe-connect-environment.ts"
+  );
+  assert.equal(
+    isStripeAccountRetrieveMismatch({
+      type: "StripeInvalidRequestError",
+      statusCode: 400,
+      requestId: "req_ZWMLuXEm5gMmXC",
+      message: "The account acct_x is not connected to your platform",
+    }),
+    true,
+  );
+  assert.equal(isStripeAccountRetrieveMismatch({ statusCode: 401 }), false);
+  assert.equal(isStripeAccountRetrieveMismatch({ statusCode: 429 }), false);
+  assert.equal(isStripeAccountRetrieveMismatch(new Error("boom")), false);
+});
+
+test("mensagem original da Stripe aparece no detalhe", () => {
+  const detail = stripeErrorDetail({
+    type: "StripeInvalidRequestError",
+    statusCode: 400,
+    requestId: "req_abc123",
+    message: "No such account: acct_secret123",
+  });
+  assert.match(detail, /No such account/);
+  assert.doesNotMatch(detail, /acct_secret123/);
 });

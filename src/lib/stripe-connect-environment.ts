@@ -40,6 +40,21 @@ export function isStripeAccountEnvironmentMismatch(error: unknown): boolean {
   return code === "resource_missing" && (status === 404 || /account/i.test(message));
 }
 
+/**
+ * Retrieve da conta salva: o único parâmetro é o id. A Stripe responde
+ * 400/403/404 quando essa conta não existe para a chave atual (ex.:
+ * conta sandbox consultada com chave live restrita: 403 account_invalid
+ * numa tentativa, 400 invalid_request noutra). Nesse caminho específico
+ * é mismatch de ambiente — reconectar —, não erro de parâmetro nosso.
+ */
+export function isStripeAccountRetrieveMismatch(error: unknown): boolean {
+  if (isStripeAccountEnvironmentMismatch(error)) return true;
+  if (!error || typeof error !== "object") return false;
+  const err = error as StripeErrorLike;
+  const status = typeof err.statusCode === "number" ? err.statusCode : err.status;
+  return status === 400 || status === 403 || status === 404;
+}
+
 export function environmentMismatchMessage(mode: StripeKeyMode): string {
   return mode === "live"
     ? "Sua conta Stripe foi criada no ambiente de teste. Conecte novamente para criar a conta real e receber pagamentos."

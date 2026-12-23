@@ -56,11 +56,9 @@ import {
 } from "./stripe-webhook-event";
 import {
   environmentMismatchMessage,
-  isStripeAccountEnvironmentMismatch,
-  isStripePermissionError,
+  isStripeAccountRetrieveMismatch,
   stripeKeyMode,
   stripeConnectErrorMessage,
-  stripePermissionMessage,
 } from "./stripe-connect-environment";
 import {
   buildAccountLinkParams,
@@ -504,10 +502,7 @@ export async function handleStripeConnectStart(request: Request): Promise<Respon
     try {
       await stripe.accounts.retrieve(account.stripe_account_id);
     } catch (error) {
-      if (isStripePermissionError(error)) {
-        throw new StripeBillingError(502, stripePermissionMessage());
-      }
-      if (!isStripeAccountEnvironmentMismatch(error)) {
+      if (!isStripeAccountRetrieveMismatch(error)) {
         throw new StripeBillingError(502, stripeConnectErrorMessage(error));
       }
       console.error("[stripe] connect account environment mismatch; reconnecting", {
@@ -578,7 +573,7 @@ export async function handleStripeConnectStatus(request: Request): Promise<Respo
   try {
     current = await stripe.accounts.retrieve(account.stripe_account_id);
   } catch (error) {
-    if (isStripeAccountEnvironmentMismatch(error)) {
+    if (isStripeAccountRetrieveMismatch(error)) {
       const keyMode = stripeKeyMode(env(STRIPE_API_KEY));
       console.error("[stripe] connect status environment mismatch", {
         professionalId: pro.id,
