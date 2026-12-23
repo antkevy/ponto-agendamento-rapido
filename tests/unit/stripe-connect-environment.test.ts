@@ -5,6 +5,7 @@ import {
   isStripeAccountEnvironmentMismatch,
   isStripePermissionError,
   stripeKeyMode,
+  stripeConnectErrorMessage,
   stripePermissionMessage,
 } from "../../src/lib/stripe-connect-environment.ts";
 
@@ -59,4 +60,11 @@ describe("isStripePermissionError", () => {
   test("mensagem orienta liberar permissão na chave", () => {
     assert.match(stripePermissionMessage(), /sem permissão para contas Connect/);
   });
+});
+
+test("mensagem de erro Connect é acionável por causa", () => {
+  assert.match(stripeConnectErrorMessage({ type: "permission_error", statusCode: 403 }), /permissões de Connect/);
+  assert.match(stripeConnectErrorMessage({ statusCode: 401 }), /inválida ou expirou/);
+  assert.match(stripeConnectErrorMessage({ statusCode: 429 }), /limitou/);
+  assert.doesNotMatch(stripeConnectErrorMessage(new Error("x")), /temporariamente indisponível/);
 });

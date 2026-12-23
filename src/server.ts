@@ -291,12 +291,13 @@ async function dispatchStripeRoute(request: Request, pathname: string): Promise<
     const status = known ? error.status : 500;
     console.error("[stripe]", pathname, error);
     // Nunca devolve detalhe interno. 5xx recebe mensagem genérica e clara.
-    const message =
-      status >= 500
+    // Erro conhecido tem mensagem curada e acionável (ex.: permissão da
+    // chave Stripe) — preservar mesmo em 5xx. Só o desconhecido é genérico.
+    const message = known
+      ? error.message
+      : status >= 500
         ? "Serviço temporariamente indisponível. Tente novamente em instantes."
-        : known
-          ? error.message
-          : "Não foi possível concluir a solicitação.";
+        : "Não foi possível concluir a solicitação.";
     return jsonResponse({ error: message }, status);
   }
 }

@@ -59,6 +59,7 @@ import {
   isStripeAccountEnvironmentMismatch,
   isStripePermissionError,
   stripeKeyMode,
+  stripeConnectErrorMessage,
   stripePermissionMessage,
 } from "./stripe-connect-environment";
 
@@ -485,7 +486,9 @@ export async function handleStripeConnectStart(request: Request): Promise<Respon
       if (isStripePermissionError(error)) {
         throw new StripeBillingError(502, stripePermissionMessage());
       }
-      if (!isStripeAccountEnvironmentMismatch(error)) throw error;
+      if (!isStripeAccountEnvironmentMismatch(error)) {
+        throw new StripeBillingError(502, stripeConnectErrorMessage(error));
+      }
       console.error("[stripe] connect account environment mismatch; reconnecting", {
         professionalId: pro.id,
         keyMode: stripeKeyMode(env(STRIPE_API_KEY)),
@@ -581,10 +584,7 @@ export async function handleStripeConnectStatus(request: Request): Promise<Respo
     });
     // Permissão da chave não se resolve esperando: mensagem acionável
     // em vez do genérico "tente novamente em instantes".
-    if (isStripePermissionError(error)) {
-      throw new StripeBillingError(502, stripePermissionMessage());
-    }
-    throw error;
+    throw new StripeBillingError(502, stripeConnectErrorMessage(error));
   }
   const merchant = (
     current as unknown as {

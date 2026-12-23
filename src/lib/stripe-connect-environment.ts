@@ -57,3 +57,21 @@ export function isStripePermissionError(error: unknown): boolean {
 export function stripePermissionMessage(): string {
   return "A chave Stripe do Agendaí está sem permissão para contas Connect. No painel da Stripe, libere as permissões de Connect (contas e links de conta) na chave restrita e tente de novo.";
 }
+
+/** Mensagem acionável (sem detalhe interno) para falha ao falar com a Stripe. */
+export function stripeConnectErrorMessage(error: unknown): string {
+  if (isStripePermissionError(error)) return stripePermissionMessage();
+  const err = (error ?? {}) as StripeErrorLike & { type?: unknown };
+  const status = typeof err.statusCode === "number" ? err.statusCode : err.status;
+  const code = typeof err.code === "string" ? err.code : err.raw?.code;
+  if (status === 401 || code === "api_key_expired" || err.type === "authentication_error") {
+    return "A chave Stripe do Agendaí é inválida ou expirou. Gere uma nova chave restrita no painel da Stripe, atualize o secret STRIPE_SECRET_KEY e tente de novo.";
+  }
+  if (status === 429 || err.type === "rate_limit_error") {
+    return "A Stripe limitou as consultas por alguns instantes. Aguarde um minuto e toque em Tentar de novo.";
+  }
+  if (err.type === "api_connection_error" || err.type === "api_error") {
+    return "A Stripe não respondeu à consulta. Toque em Tentar de novo; se persistir, verifique o status da Stripe.";
+  }
+  return "A Stripe recusou a consulta da conta Connect. Toque em Tentar de novo; se persistir, confira as permissões de Connect da chave restrita no painel da Stripe.";
+}
