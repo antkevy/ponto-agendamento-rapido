@@ -1784,7 +1784,7 @@ function BookingPage() {
                     })}
                   </ul>
                 ) : (
-                  <ul className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+                  <ul className="grid gap-2.5 grid-cols-2 sm:gap-3 lg:grid-cols-3">
                     {services!.map((s, i) => {
                       const selected = selectedServices.some(
                         (x) => x.id === s.id,
@@ -1889,7 +1889,7 @@ function BookingPage() {
                       className={
                         planView === "list"
                           ? "space-y-3"
-                          : "grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+                          : "grid gap-2.5 grid-cols-2 sm:gap-4 lg:grid-cols-3"
                       }
                     >
                       {planos.map((p, i) => {
@@ -1963,7 +1963,7 @@ function BookingPage() {
                       className={
                         productView === "list"
                           ? "space-y-3"
-                          : "grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+                          : "grid gap-2.5 grid-cols-2 sm:gap-4 lg:grid-cols-3"
                       }
                     >
                       {produtos.map((p, i) => {
