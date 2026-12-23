@@ -38,7 +38,11 @@ import { copyText } from "@/lib/clipboard";
 import { fetchPublicPagePaused } from "@/lib/saas-api";
 import { createPublicBooking } from "@/lib/booking-api";
 import { clearDraft } from "@/lib/draft";
-import { clearBenefitAccess, loadBenefitAccess, saveBenefitAccess } from "@/lib/benefit-access";
+import {
+  clearBenefitAccess,
+  loadBenefitAccess,
+  saveBenefitAccess,
+} from "@/lib/benefit-access";
 import { useDraft } from "@/hooks/use-draft";
 import { isValidPhoneBR } from "@/lib/phone";
 import {
@@ -132,9 +136,21 @@ const BENEFITS: Array<{ icon: LucideIcon; title: string; text: string }> = [
     title: "Agendamento online",
     text: "Reserve em poucos cliques, 24h por dia",
   },
-  { icon: Clock, title: "Horários reais", text: "Só aparece o que está mesmo disponível" },
-  { icon: BadgeCheck, title: "Confirmação na hora", text: "Você recebe o resumo do seu horário" },
-  { icon: ShieldCheck, title: "Seus dados seguros", text: "Usamos suas informações só no contato" },
+  {
+    icon: Clock,
+    title: "Horários reais",
+    text: "Só aparece o que está mesmo disponível",
+  },
+  {
+    icon: BadgeCheck,
+    title: "Confirmação na hora",
+    text: "Você recebe o resumo do seu horário",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Seus dados seguros",
+    text: "Usamos suas informações só no contato",
+  },
 ];
 
 /** Passos "Como funciona" exibidos no landing da página pública. */
@@ -244,10 +260,21 @@ export const Route = createFileRoute("/p/$slug")({
             ...(logo ? { image: logo } : {}),
             ...(p.phone ? { telephone: p.phone } : {}),
             ...(p.address
-              ? { address: { "@type": "PostalAddress", streetAddress: p.address } }
+              ? {
+                  address: {
+                    "@type": "PostalAddress",
+                    streetAddress: p.address,
+                  },
+                }
               : {}),
             ...(p.lat != null && p.lng != null
-              ? { geo: { "@type": "GeoCoordinates", latitude: p.lat, longitude: p.lng } }
+              ? {
+                  geo: {
+                    "@type": "GeoCoordinates",
+                    latitude: p.lat,
+                    longitude: p.lng,
+                  },
+                }
               : {}),
           })
             .replace(/</g, "\\u003c")
@@ -271,7 +298,12 @@ type Service = {
   image_url: string | null;
   is_active: boolean;
 };
-type Employee = { id: string; name: string; photo_url: string | null; is_active: boolean };
+type Employee = {
+  id: string;
+  name: string;
+  photo_url: string | null;
+  is_active: boolean;
+};
 type Plano = {
   id: string;
   name: string;
@@ -297,7 +329,9 @@ type Step = "landing" | "service" | "employee" | "when" | "form" | "done";
  */
 function displayName(name: string): string {
   return name.replace(/sombrancelhas?/gi, (match) => {
-    const fixed = match.toLowerCase().endsWith("s") ? "sobrancelhas" : "sobrancelha";
+    const fixed = match.toLowerCase().endsWith("s")
+      ? "sobrancelhas"
+      : "sobrancelha";
     if (match === match.toUpperCase()) return fixed.toUpperCase();
     return match.charAt(0) === match.charAt(0).toUpperCase()
       ? fixed.charAt(0).toUpperCase() + fixed.slice(1)
@@ -347,10 +381,16 @@ function SafeImage({
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
-  const usable = typeof src === "string" && src.trim() !== "" && failedSrc !== src;
+  const usable =
+    typeof src === "string" && src.trim() !== "" && failedSrc !== src;
   if (!usable) {
     return (
-      <span className={placeholderClassName} style={placeholderStyle} role="img" aria-label={alt}>
+      <span
+        className={placeholderClassName}
+        style={placeholderStyle}
+        role="img"
+        aria-label={alt}
+      >
         {placeholderText ?? (Icon ? <Icon className="h-6 w-6" /> : null)}
       </span>
     );
@@ -388,7 +428,10 @@ function validateContactFields(contact: {
     errors.name = "Informe seu nome completo (pelo menos 2 letras).";
   if (!isValidPhoneBR(contact.phone))
     errors.phone = "Informe um WhatsApp válido no formato (XX) XXXXX-XXXX.";
-  if (contact.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact.email.trim()))
+  if (
+    contact.email.trim() &&
+    !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact.email.trim())
+  )
     errors.email = "Informe um e-mail válido ou deixe em branco.";
   return errors;
 }
@@ -438,7 +481,8 @@ function BookingPage() {
     if (catalogIntent) return;
     const warm = () => setCatalogIntent(true);
     const idle = window.requestIdleCallback?.(warm, { timeout: 2500 });
-    const timer = idle === undefined ? window.setTimeout(warm, 1800) : undefined;
+    const timer =
+      idle === undefined ? window.setTimeout(warm, 1800) : undefined;
     return () => {
       if (idle !== undefined) window.cancelIdleCallback?.(idle);
       if (timer !== undefined) window.clearTimeout(timer);
@@ -457,7 +501,9 @@ function BookingPage() {
   const [benefitsOpen, setBenefitsOpen] = useState(!!savedAccess);
   const [benefitPhone, setBenefitPhone] = useState(savedAccess?.phone ?? "");
   const [benefitCode, setBenefitCode] = useState(savedAccess?.code ?? "");
-  const [selectedBenefitKey, setSelectedBenefitKey] = useState<string | null>(null);
+  const [selectedBenefitKey, setSelectedBenefitKey] = useState<string | null>(
+    null,
+  );
   const [serviceView, setServiceView] = useState<ViewMode>("list");
   // Produtos e planos também abrem em lista por padrão (grade é opção).
   const [planView, setPlanView] = useState<ViewMode>("list");
@@ -477,7 +523,9 @@ function BookingPage() {
       pendingSectionRef.current = null;
       // Espera a etapa montar; se a seção ainda estiver carregando, fica no topo.
       const t = window.setTimeout(() => {
-        document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+        document
+          .getElementById(id)
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
       }, 350);
       return () => window.clearTimeout(t);
     }
@@ -500,8 +548,12 @@ function BookingPage() {
   const [returnNotice, setReturnNotice] = useState<ReturnNotice | null>(null);
   // Retorno do pagamento do sinal Pix: só a sessão é guardada; o estado real
   // (pago ou não) é consultado no servidor/Stripe.
-  const [depositReturn, setDepositReturn] = useState<{ sessionId: string } | null>(null);
-  const [orderReturn, setOrderReturn] = useState<{ sessionId: string } | null>(null);
+  const [depositReturn, setDepositReturn] = useState<{
+    sessionId: string;
+  } | null>(null);
+  const [orderReturn, setOrderReturn] = useState<{ sessionId: string } | null>(
+    null,
+  );
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -510,7 +562,10 @@ function BookingPage() {
       const sessionId = params.get("session_id") ?? "";
       if (sessionId) setReturnNotice({ kind: "success", sessionId });
     } else if (checkoutStatus === "cancel" || checkoutStatus === "cancelled") {
-      setReturnNotice({ kind: "cancelled", planId: params.get("plan") ?? undefined });
+      setReturnNotice({
+        kind: "cancelled",
+        planId: params.get("plan") ?? undefined,
+      });
     } else if (params.get("portal") === "return") {
       setReturnNotice({ kind: "portal" });
     }
@@ -539,7 +594,10 @@ function BookingPage() {
   }, []);
 
   const checkoutReturn = useQuery({
-    queryKey: ["checkout-return", returnNotice?.kind === "success" ? returnNotice.sessionId : null],
+    queryKey: [
+      "checkout-return",
+      returnNotice?.kind === "success" ? returnNotice.sessionId : null,
+    ],
     enabled: returnNotice?.kind === "success",
     queryFn: () => {
       if (returnNotice?.kind !== "success") throw new Error("Sessão inválida.");
@@ -561,7 +619,8 @@ function BookingPage() {
     queryFn: () => getDepositStatus(depositReturn!.sessionId, pro.slug),
     refetchInterval: (query) => {
       const data = query.state.data;
-      if (data && (data.paid || data.conflict || data.status === "expired")) return false;
+      if (data && (data.paid || data.conflict || data.status === "expired"))
+        return false;
       // Teto de ~2min com backoff: sem isso, uma aba esquecida consulta o
       // servidor a cada 3s para sempre.
       const attempts = query.state.dataUpdateCount;
@@ -588,7 +647,8 @@ function BookingPage() {
   // Pagamento confirmado: reconstrói o resumo mínimo e mostra a tela de sucesso.
   useEffect(() => {
     const data = depositConfirmation.data;
-    if (!data?.paid || data.conflict || !data.accessCode || !data.appointmentId) return;
+    if (!data?.paid || data.conflict || !data.accessCode || !data.appointmentId)
+      return;
     setConfirmedId(data.appointmentId);
     setConfirmedCode(data.accessCode);
     setConfirmedBenefit(null);
@@ -623,7 +683,9 @@ function BookingPage() {
       return ((data ?? []) as Plano[]).map((item) => ({
         ...item,
         name: displayName(item.name),
-        description: item.description ? displayName(item.description) : item.description,
+        description: item.description
+          ? displayName(item.description)
+          : item.description,
       }));
     },
   });
@@ -634,7 +696,10 @@ function BookingPage() {
       ? ((planos ?? []).find((p) => p.id === returnNotice.planId) ?? null)
       : null;
 
-  const activePlanIds = useMemo(() => (planos ?? []).map((p) => p.id), [planos]);
+  const activePlanIds = useMemo(
+    () => (planos ?? []).map((p) => p.id),
+    [planos],
+  );
   const { data: planoServicos } = useQuery({
     queryKey: ["public-plano-servicos", pro.id, activePlanIds.join(",")],
     enabled: activePlanIds.length > 0,
@@ -651,7 +716,11 @@ function BookingPage() {
         if (isMissingSchemaError(error)) return [];
         throw error;
       }
-      return (data ?? []) as { servico_id: string; plan_id: string; quantidade: number }[];
+      return (data ?? []) as {
+        servico_id: string;
+        plan_id: string;
+        quantidade: number;
+      }[];
     },
   });
   const eligibleServiceIds = useMemo(
@@ -666,7 +735,9 @@ function BookingPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from(db.servicos)
-        .select("id,name,duration_minutes,price_cents,description,image_url,is_active")
+        .select(
+          "id,name,duration_minutes,price_cents,description,image_url,is_active",
+        )
         .eq("professional_id", pro.id)
         .eq("is_active", true)
         .order("created_at");
@@ -674,7 +745,9 @@ function BookingPage() {
       return (data as Service[]).map((item) => ({
         ...item,
         name: displayName(item.name),
-        description: item.description ? displayName(item.description) : item.description,
+        description: item.description
+          ? displayName(item.description)
+          : item.description,
       }));
     },
   });
@@ -706,13 +779,17 @@ function BookingPage() {
         const [saleWithDiscounts, deposit] = await Promise.all([
           readSale(`${saleCols},${discountCols}`),
           untypedFrom<Record<string, unknown>[]>(db.profissionais)
-            .select("deposit_enabled,deposit_type,deposit_value,deposit_cancel_hours")
+            .select(
+              "deposit_enabled,deposit_type,deposit_value,deposit_cancel_hours",
+            )
             .eq("id", pro.id)
             .limit(1),
         ]);
         // Sem a migração de descontos, a leitura combinada falha:
         // relê só as colunas base.
-        const sale = saleWithDiscounts.error ? await readSale(saleCols) : saleWithDiscounts;
+        const sale = saleWithDiscounts.error
+          ? await readSale(saleCols)
+          : saleWithDiscounts;
         return {
           productSaleRow: sale.error ? null : (sale.data?.[0] ?? null),
           depositRow: deposit.error ? null : (deposit.data?.[0] ?? null),
@@ -733,9 +810,16 @@ function BookingPage() {
   // servidor validar WhatsApp + código.
   const benefitsQuery = useQuery({
     queryKey: ["subscription-benefits", pro.slug, benefitPhone, benefitCode],
-    enabled: step === "service" && isValidPhoneBR(benefitPhone) && /^\d{6}$/.test(benefitCode),
+    enabled:
+      step === "service" &&
+      isValidPhoneBR(benefitPhone) &&
+      /^\d{6}$/.test(benefitCode),
     queryFn: () =>
-      getSubscriptionBenefits({ slug: pro.slug, contact: benefitPhone, code: benefitCode }),
+      getSubscriptionBenefits({
+        slug: pro.slug,
+        contact: benefitPhone,
+        code: benefitCode,
+      }),
     retry: 1,
   });
   const benefits = useMemo<SubscriptionBenefit[]>(
@@ -743,12 +827,16 @@ function BookingPage() {
     [benefitsQuery.data?.benefits],
   );
   const selectedBenefit =
-    benefits.find((item) => subscriptionBenefitKey(item) === selectedBenefitKey) ?? null;
+    benefits.find(
+      (item) => subscriptionBenefitKey(item) === selectedBenefitKey,
+    ) ?? null;
 
   useEffect(() => {
     if (
       selectedBenefitKey &&
-      !benefits.some((item) => subscriptionBenefitKey(item) === selectedBenefitKey)
+      !benefits.some(
+        (item) => subscriptionBenefitKey(item) === selectedBenefitKey,
+      )
     ) {
       setSelectedBenefitKey(null);
     }
@@ -756,13 +844,17 @@ function BookingPage() {
 
   // Só guarda o acesso quando o servidor confirmou benefícios (código válido).
   useEffect(() => {
-    if (benefits.length > 0) saveBenefitAccess({ phone: benefitPhone, code: benefitCode });
+    if (benefits.length > 0)
+      saveBenefitAccess({ phone: benefitPhone, code: benefitCode });
   }, [benefits.length, benefitPhone, benefitCode]);
 
   // Autoatendimento do assinante: portal do Stripe (cancelar, trocar cartão...).
   const benefitPortal = useMutation({
     mutationFn: (subscriptionId: string) =>
-      openCustomerPortal({ subscription_id: subscriptionId, code: benefitCode }),
+      openCustomerPortal({
+        subscription_id: subscriptionId,
+        code: benefitCode,
+      }),
     onSuccess: ({ url }) => {
       window.location.href = url;
     },
@@ -811,7 +903,9 @@ function BookingPage() {
         ...item,
         stock_quantity: parseStockQuantity(item.stock_quantity),
         name: displayName(item.name),
-        description: item.description ? displayName(item.description) : item.description,
+        description: item.description
+          ? displayName(item.description)
+          : item.description,
       }));
     },
   });
@@ -843,7 +937,10 @@ function BookingPage() {
       if (linkErr) throw linkErr;
       return {
         employees: emps as Employee[],
-        links: (links ?? []) as Array<{ employee_id: string; service_id: string }>,
+        links: (links ?? []) as Array<{
+          employee_id: string;
+          service_id: string;
+        }>,
       };
     },
   });
@@ -858,10 +955,13 @@ function BookingPage() {
   }, [services, planos, produtos, employeesData]);
 
   const eligibleEmployees = useMemo(() => {
-    if (!employeesData || selectedServices.length === 0) return [] as Employee[];
+    if (!employeesData || selectedServices.length === 0)
+      return [] as Employee[];
     const serviceIds = new Set(selectedServices.map((s) => s.id));
     const linked = new Set(
-      employeesData.links.filter((l) => serviceIds.has(l.service_id)).map((l) => l.employee_id),
+      employeesData.links
+        .filter((l) => serviceIds.has(l.service_id))
+        .map((l) => l.employee_id),
     );
     return employeesData.employees.filter((e) => linked.has(e.id));
   }, [employeesData, selectedServices]);
@@ -872,7 +972,9 @@ function BookingPage() {
     // Mudar a seleção invalida o benefício escolhido (não dá para combinar).
     setSelectedBenefitKey(null);
     setSelectedServices((prev) =>
-      prev.some((x) => x.id === s.id) ? prev.filter((x) => x.id !== s.id) : [...prev, s],
+      prev.some((x) => x.id === s.id)
+        ? prev.filter((x) => x.id !== s.id)
+        : [...prev, s],
     );
   }
 
@@ -880,7 +982,9 @@ function BookingPage() {
     if (stockState(p.stock_quantity) === "out") return;
     setSelectedBenefitKey(null);
     setSelectedProducts((prev) =>
-      prev.some((x) => x.id === p.id) ? prev.filter((x) => x.id !== p.id) : [...prev, p],
+      prev.some((x) => x.id === p.id)
+        ? prev.filter((x) => x.id !== p.id)
+        : [...prev, p],
     );
   }
 
@@ -922,10 +1026,12 @@ function BookingPage() {
     return (
       <div className="booking-page grid min-h-screen place-items-center bg-booking-gradient px-4">
         <main className="w-full max-w-md rounded-[1.75rem] border border-border bg-card p-6 text-center shadow-[var(--shadow-card)]">
-          <h1 className="text-xl font-bold tracking-tight text-foreground">{pro.business_name}</h1>
+          <h1 className="text-xl font-bold tracking-tight text-foreground">
+            {pro.business_name}
+          </h1>
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-            Os agendamentos online estão temporariamente indisponíveis. Tente novamente mais tarde
-            ou fale direto com o estabelecimento.
+            Os agendamentos online estão temporariamente indisponíveis. Tente
+            novamente mais tarde ou fale direto com o estabelecimento.
           </p>
           {pro.phone && (
             <a
@@ -991,7 +1097,9 @@ function BookingPage() {
                 className="text-xs text-muted-foreground mt-0.5 inline-flex items-center gap-1 hover:text-accent transition-colors max-w-full"
               >
                 <MapPin className="h-3 w-3 shrink-0" />
-                <span className="truncate">{pro.address || "Ver localização"}</span>
+                <span className="truncate">
+                  {pro.address || "Ver localização"}
+                </span>
               </a>
             )}
           </div>
@@ -1030,7 +1138,8 @@ function BookingPage() {
           <div
             role="status"
             className={`mb-4 flex items-start gap-2 rounded-xl border p-4 text-sm animate-ui-slide-up ${
-              returnNotice.kind === "success" && checkoutReturn.data?.usageAllowed
+              returnNotice.kind === "success" &&
+              checkoutReturn.data?.usageAllowed
                 ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                 : returnNotice.kind === "cancelled" || checkoutReturn.isError
                   ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
@@ -1041,39 +1150,51 @@ function BookingPage() {
               checkoutReturn.isFetching ? (
                 <>
                   <Info className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>Confirmando sua assinatura diretamente no Stripe...</span>
+                  <span>
+                    Confirmando sua assinatura diretamente no Stripe...
+                  </span>
                 </>
               ) : checkoutReturn.isError ? (
                 <>
                   <Info className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>
-                    Não foi possível confirmar automaticamente. Consulte sua assinatura em
-                    &quot;Meus agendamentos&quot; com seu WhatsApp e código de acesso.
+                    Não foi possível confirmar automaticamente. Consulte sua
+                    assinatura em &quot;Meus agendamentos&quot; com seu WhatsApp
+                    e código de acesso.
                   </span>
                 </>
               ) : checkoutReturn.data?.usageAllowed ? (
                 <div className="w-full space-y-3">
                   <p className="flex items-start gap-2">
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>Assinatura ativa! Seu plano já pode ser usado nos agendamentos.</span>
+                    <span>
+                      Assinatura ativa! Seu plano já pode ser usado nos
+                      agendamentos.
+                    </span>
                   </p>
                   {checkoutReturn.data.accessCode && (
-                    <CheckoutAccessCode code={checkoutReturn.data.accessCode} slug={pro.slug} />
+                    <CheckoutAccessCode
+                      code={checkoutReturn.data.accessCode}
+                      slug={pro.slug}
+                    />
                   )}
                 </div>
               ) : (
                 <>
                   <Info className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>
-                    Pagamento registrado, mas a assinatura ainda não está ativa (status:{" "}
-                    {checkoutReturn.data?.status ?? "indefinido"}). Aguarde a confirmação do Stripe.
+                    Pagamento registrado, mas a assinatura ainda não está ativa
+                    (status: {checkoutReturn.data?.status ?? "indefinido"}).
+                    Aguarde a confirmação do Stripe.
                   </span>
                 </>
               )
             ) : returnNotice.kind === "cancelled" ? (
               <>
                 <Info className="mt-0.5 h-4 w-4 shrink-0" />
-                <span className="flex-1">Checkout cancelado. Nenhuma cobrança foi realizada.</span>
+                <span className="flex-1">
+                  Checkout cancelado. Nenhuma cobrança foi realizada.
+                </span>
                 {retryPlan && (
                   <button
                     type="button"
@@ -1088,63 +1209,66 @@ function BookingPage() {
               <>
                 <Info className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>
-                  Você voltou do portal do Stripe. Confira o estado da sua assinatura em &quot;Meus
-                  agendamentos&quot;.
+                  Você voltou do portal do Stripe. Confira o estado da sua
+                  assinatura em &quot;Meus agendamentos&quot;.
                 </span>
               </>
             )}
           </div>
         )}
-        {depositReturn && step !== "done" && !depositConfirmation.data?.paid && (
-          <div
-            role="status"
-            className="mb-4 rounded-xl border border-border bg-muted/40 p-4 text-sm animate-ui-slide-up"
-          >
-            {depositConfirmation.isError ? (
-              <div className="flex flex-wrap items-center justify-between gap-2">
+        {depositReturn &&
+          step !== "done" &&
+          !depositConfirmation.data?.paid && (
+            <div
+              role="status"
+              className="mb-4 rounded-xl border border-border bg-muted/40 p-4 text-sm animate-ui-slide-up"
+            >
+              {depositConfirmation.isError ? (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-start gap-2">
+                    <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                    Não foi possível confirmar o sinal automaticamente. Consulte
+                    seus agendamentos com seu WhatsApp e código de acesso.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void depositConfirmation.refetch()}
+                    className="font-semibold underline hover:text-foreground"
+                  >
+                    Tentar novamente
+                  </button>
+                </div>
+              ) : depositConfirmation.data?.conflict ? (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-start gap-2">
+                    <Info className="mt-0.5 h-4 w-4 shrink-0" />O horário foi
+                    reservado por outra pessoa durante o pagamento. Seu sinal
+                    será devolvido.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDepositReturn(null);
+                      setStep("service");
+                    }}
+                    className="font-semibold underline hover:text-foreground"
+                  >
+                    Escolher outro horário
+                  </button>
+                </div>
+              ) : depositConfirmation.data?.status === "expired" ? (
                 <span className="inline-flex items-start gap-2">
-                  <Info className="mt-0.5 h-4 w-4 shrink-0" />
-                  Não foi possível confirmar o sinal automaticamente. Consulte seus agendamentos com
-                  seu WhatsApp e código de acesso.
+                  <Info className="mt-0.5 h-4 w-4 shrink-0" />O pagamento do
+                  sinal expirou. Nenhum horário foi reservado.
                 </span>
-                <button
-                  type="button"
-                  onClick={() => void depositConfirmation.refetch()}
-                  className="font-semibold underline hover:text-foreground"
-                >
-                  Tentar novamente
-                </button>
-              </div>
-            ) : depositConfirmation.data?.conflict ? (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-start gap-2">
-                  <Info className="mt-0.5 h-4 w-4 shrink-0" />O horário foi reservado por outra
-                  pessoa durante o pagamento. Seu sinal será devolvido.
+              ) : (
+                <span className="inline-flex items-center gap-2">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Confirmando seu pagamento Pix no Stripe...
                 </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDepositReturn(null);
-                    setStep("service");
-                  }}
-                  className="font-semibold underline hover:text-foreground"
-                >
-                  Escolher outro horário
-                </button>
-              </div>
-            ) : depositConfirmation.data?.status === "expired" ? (
-              <span className="inline-flex items-start gap-2">
-                <Info className="mt-0.5 h-4 w-4 shrink-0" />O pagamento do sinal expirou. Nenhum
-                horário foi reservado.
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-2">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Confirmando seu pagamento Pix no Stripe...
-              </span>
-            )}
-          </div>
-        )}
+              )}
+            </div>
+          )}
         {orderReturn && (
           <div
             role="status"
@@ -1154,8 +1278,8 @@ function BookingPage() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-start gap-2">
                   <Info className="mt-0.5 h-4 w-4 shrink-0" />
-                  Não foi possível confirmar o pedido automaticamente. Fale com o estabelecimento
-                  pelo WhatsApp.
+                  Não foi possível confirmar o pedido automaticamente. Fale com
+                  o estabelecimento pelo WhatsApp.
                 </span>
                 <button
                   type="button"
@@ -1179,8 +1303,8 @@ function BookingPage() {
               </span>
             ) : orderConfirmation.data?.status === "expired" ? (
               <span className="inline-flex items-start gap-2">
-                <Info className="mt-0.5 h-4 w-4 shrink-0" />O pagamento do pedido expirou. Nenhuma
-                cobrança foi feita.
+                <Info className="mt-0.5 h-4 w-4 shrink-0" />O pagamento do
+                pedido expirou. Nenhuma cobrança foi feita.
               </span>
             ) : (
               <span className="inline-flex items-center gap-2">
@@ -1200,7 +1324,9 @@ function BookingPage() {
           </button>
         )}
 
-        {step !== "landing" && <BookingStepper step={step} hasEmployees={hasAnyEmployees} />}
+        {step !== "landing" && (
+          <BookingStepper step={step} hasEmployees={hasAnyEmployees} />
+        )}
 
         {step === "landing" && (
           <section className="space-y-8 sm:space-y-10">
@@ -1221,16 +1347,23 @@ function BookingPage() {
               />
               <div className="relative p-6 sm:p-10">
                 <UIBadge icon={CalendarCheck2}>
-                  Agendamento <RotatingText texts={["fácil", "rápido", "seguro"]} accent />
+                  Agendamento{" "}
+                  <RotatingText texts={["fácil", "rápido", "seguro"]} accent />
                 </UIBadge>
                 <h2 className="mt-5 text-3xl sm:text-5xl font-black tracking-tight leading-[1.05] text-foreground">
-                  <TextReveal text="Seu tempo é importante." accentWords={["importante."]} />
+                  <TextReveal
+                    text="Seu tempo é importante."
+                    accentWords={["importante."]}
+                  />
                   <br />
-                  <TextReveal text={`Na ${pro.business_name}, cuidamos dele.`} delay={220} />
+                  <TextReveal
+                    text={`Na ${pro.business_name}, cuidamos dele.`}
+                    delay={220}
+                  />
                 </h2>
                 <p className="mt-4 text-sm sm:text-base text-muted-foreground leading-relaxed max-w-lg">
-                  Escolha o serviço, o horário e pronto: seu agendamento fica agendado em poucos
-                  cliques, com toda praticidade e segurança.
+                  Escolha o serviço, o horário e pronto: seu agendamento fica
+                  agendado em poucos cliques, com toda praticidade e segurança.
                 </p>
                 <div className="mt-8 block w-full sm:w-fit">
                   <button
@@ -1246,8 +1379,8 @@ function BookingPage() {
                   </button>
                 </div>
                 <p className="relative mt-6 flex text-xs sm:text-sm text-muted-foreground items-center gap-2">
-                  <ShieldCheck className="h-4 w-4 ui-icon-color" /> Ambiente seguro e atendimento de
-                  qualidade
+                  <ShieldCheck className="h-4 w-4 ui-icon-color" /> Ambiente
+                  seguro e atendimento de qualidade
                 </p>
               </div>
               <BorderBeam
@@ -1258,7 +1391,11 @@ function BookingPage() {
                 colorFrom="var(--accent)"
                 colorTo="var(--brand)"
               />
-              <ShineBorder duration={11} borderWidth={1} shineColor="var(--accent)" />
+              <ShineBorder
+                duration={11}
+                borderWidth={1}
+                shineColor="var(--accent)"
+              />
             </SpotlightCard>
 
             {/* Diferenciais */}
@@ -1276,8 +1413,12 @@ function BookingPage() {
                     <span className="ui-icon-bubble mx-auto h-11 w-11 grid place-items-center rounded-full">
                       <b.icon className="h-5 w-5" />
                     </span>
-                    <p className="mt-3 font-bold text-sm text-foreground">{b.title}</p>
-                    <p className="mt-1 text-xs text-muted-foreground leading-relaxed">{b.text}</p>
+                    <p className="mt-3 font-bold text-sm text-foreground">
+                      {b.title}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
+                      {b.text}
+                    </p>
                   </div>
                 ))}
               </div>
@@ -1286,7 +1427,8 @@ function BookingPage() {
             {/* Como funciona */}
             <div>
               <h3 className="flex items-center gap-2 text-lg sm:text-2xl font-black tracking-tight text-foreground mb-5">
-                <MousePointerClick className="h-5 w-5 ui-icon-color" /> Como funciona
+                <MousePointerClick className="h-5 w-5 ui-icon-color" /> Como
+                funciona
               </h3>
               <div className="relative grid gap-4 sm:grid-cols-3">
                 <div
@@ -1312,7 +1454,9 @@ function BookingPage() {
                     <h4 className="mt-4 text-lg font-bold tracking-tight text-foreground">
                       {s.title}
                     </h4>
-                    <p className="mt-1 text-sm text-muted-foreground leading-relaxed">{s.text}</p>
+                    <p className="mt-1 text-sm text-muted-foreground leading-relaxed">
+                      {s.text}
+                    </p>
                   </SpotlightCard>
                 ))}
               </div>
@@ -1324,9 +1468,12 @@ function BookingPage() {
                 <CalendarCheck2 className="h-6 w-6" />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="font-bold text-foreground">Garanta o melhor horário</p>
+                <p className="font-bold text-foreground">
+                  Garanta o melhor horário
+                </p>
                 <p className="text-sm text-muted-foreground mt-0.5">
-                  Agende online 24h por dia, sem precisar ligar ou esperar resposta.
+                  Agende online 24h por dia, sem precisar ligar ou esperar
+                  resposta.
                 </p>
               </div>
               <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
@@ -1361,7 +1508,8 @@ function BookingPage() {
                 className="w-full min-h-[44px] flex items-center justify-between gap-2 text-left"
               >
                 <span className="text-sm font-semibold inline-flex items-center gap-2">
-                  <Gift className="h-4 w-4 ui-icon-color" /> Já é assinante? Usar benefício do plano
+                  <Gift className="h-4 w-4 ui-icon-color" /> Já é assinante?
+                  Usar benefício do plano
                 </span>
                 <ChevronRight
                   className={cn(
@@ -1392,7 +1540,11 @@ function BookingPage() {
                     autoComplete="one-time-code"
                     maxLength={6}
                     value={benefitCode}
-                    onChange={(e) => setBenefitCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    onChange={(e) =>
+                      setBenefitCode(
+                        e.target.value.replace(/\D/g, "").slice(0, 6),
+                      )
+                    }
                     placeholder="000000"
                   />
                   {!isValidPhoneBR(benefitPhone) || benefitCode.length !== 6 ? (
@@ -1403,11 +1555,13 @@ function BookingPage() {
                     <div className="skeleton h-16" />
                   ) : benefitsQuery.isError ? (
                     <p className="text-xs text-destructive">
-                      Não foi possível confirmar seus benefícios agora. Tente novamente.
+                      Não foi possível confirmar seus benefícios agora. Tente
+                      novamente.
                     </p>
                   ) : benefits.length === 0 ? (
                     <p className="text-xs text-muted-foreground">
-                      Nenhum benefício disponível. Você pode agendar normalmente.
+                      Nenhum benefício disponível. Você pode agendar
+                      normalmente.
                     </p>
                   ) : (
                     <div className="space-y-2">
@@ -1424,7 +1578,9 @@ function BookingPage() {
                             type="button"
                             disabled={exhausted}
                             onClick={() =>
-                              setSelectedBenefitKey((current) => (current === key ? null : key))
+                              setSelectedBenefitKey((current) =>
+                                current === key ? null : key,
+                              )
                             }
                             className={`w-full min-h-[44px] text-left rounded-xl border p-3 transition-colors disabled:opacity-50 ${
                               active
@@ -1443,7 +1599,8 @@ function BookingPage() {
                               </span>
                             </span>
                             <span className="block text-xs text-muted-foreground mt-1">
-                              {displayName(benefit.planName)} · já usadas {benefit.used}
+                              {displayName(benefit.planName)} · já usadas{" "}
+                              {benefit.used}
                               {benefit.currentPeriodEnd &&
                                 ` · até ${new Date(benefit.currentPeriodEnd).toLocaleDateString("pt-BR")}`}
                             </span>
@@ -1455,28 +1612,33 @@ function BookingPage() {
                   {selectedBenefit && (
                     <UINotice icon={Check} title="Benefício selecionado">
                       Você usará 1 utilização do plano{" "}
-                      <strong>{displayName(selectedBenefit.planName)}</strong> para{" "}
-                      <strong>{displayName(selectedBenefit.serviceName)}</strong>, sem cobrar o
-                      serviço novamente.
+                      <strong>{displayName(selectedBenefit.planName)}</strong>{" "}
+                      para{" "}
+                      <strong>
+                        {displayName(selectedBenefit.serviceName)}
+                      </strong>
+                      , sem cobrar o serviço novamente.
                     </UINotice>
                   )}
-                  {[...new Map(benefits.map((b) => [b.subscriptionId, b.planName])).entries()].map(
-                    ([subscriptionId, planName]) => (
-                      <UIButton
-                        key={subscriptionId}
-                        size="lg"
-                        fullWidth
-                        variant="outline"
-                        icon={CreditCard}
-                        disabled={benefitPortal.isPending}
-                        onClick={() => benefitPortal.mutate(subscriptionId)}
-                      >
-                        {benefitPortal.isPending
-                          ? "Abrindo..."
-                          : `Gerenciar ${displayName(planName)}`}
-                      </UIButton>
-                    ),
-                  )}
+                  {[
+                    ...new Map(
+                      benefits.map((b) => [b.subscriptionId, b.planName]),
+                    ).entries(),
+                  ].map(([subscriptionId, planName]) => (
+                    <UIButton
+                      key={subscriptionId}
+                      size="lg"
+                      fullWidth
+                      variant="outline"
+                      icon={CreditCard}
+                      disabled={benefitPortal.isPending}
+                      onClick={() => benefitPortal.mutate(subscriptionId)}
+                    >
+                      {benefitPortal.isPending
+                        ? "Abrindo..."
+                        : `Gerenciar ${displayName(planName)}`}
+                    </UIButton>
+                  ))}
                   {benefits.length > 0 && (
                     <button
                       type="button"
@@ -1531,7 +1693,9 @@ function BookingPage() {
                 {serviceView === "list" ? (
                   <ul className="space-y-3">
                     {services!.map((s, i) => {
-                      const selected = selectedServices.some((x) => x.id === s.id);
+                      const selected = selectedServices.some(
+                        (x) => x.id === s.id,
+                      );
                       return (
                         <li
                           key={s.id}
@@ -1575,11 +1739,13 @@ function BookingPage() {
                                   {displayName(s.name)}
                                 </p>
                                 <p className="mt-0.5 max-w-full truncate text-[11px] font-semibold tabular-nums text-muted-foreground inline-flex items-center gap-1">
-                                  <Clock className="h-3 w-3" /> {s.duration_minutes} min
+                                  <Clock className="h-3 w-3" />{" "}
+                                  {s.duration_minutes} min
                                   {eligibleServiceIds.has(s.id) && (
                                     <>
                                       {" · "}
-                                      <Gift className="h-3 w-3" /> Incluído em plano
+                                      <Gift className="h-3 w-3" /> Incluído em
+                                      plano
                                     </>
                                   )}
                                 </p>
@@ -1592,7 +1758,8 @@ function BookingPage() {
                                   aria-label={`Ver detalhes de ${displayName(s.name)}`}
                                   className="inline-flex min-h-[24px] items-center gap-0.5 rounded-full text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
                                 >
-                                  Ver detalhes <ChevronRight className="h-3.5 w-3.5" />
+                                  Ver detalhes{" "}
+                                  <ChevronRight className="h-3.5 w-3.5" />
                                 </button>
                               </div>
                               <div className="flex shrink-0 flex-col items-end gap-1.5">
@@ -1619,7 +1786,9 @@ function BookingPage() {
                 ) : (
                   <ul className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
                     {services!.map((s, i) => {
-                      const selected = selectedServices.some((x) => x.id === s.id);
+                      const selected = selectedServices.some(
+                        (x) => x.id === s.id,
+                      );
                       return (
                         <li
                           key={s.id}
@@ -1645,7 +1814,8 @@ function BookingPage() {
                                 icon={Tag}
                               />
                               <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-background/95 px-2.5 py-1 text-[11px] font-bold text-foreground border border-border">
-                                <Clock className="h-3 w-3" /> {s.duration_minutes} min
+                                <Clock className="h-3 w-3" />{" "}
+                                {s.duration_minutes} min
                               </span>
                               {selected && (
                                 <span className="absolute top-2 right-2 h-7 w-7 rounded-full grid place-items-center bg-primary text-primary-foreground animate-check-in">
@@ -1673,7 +1843,8 @@ function BookingPage() {
                             aria-label={`Ver detalhes de ${displayName(s.name)}`}
                             className="absolute bottom-1 right-3 min-h-[44px] inline-flex items-center gap-0.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
                           >
-                            Ver detalhes <ChevronRight className="h-3.5 w-3.5" />
+                            Ver detalhes{" "}
+                            <ChevronRight className="h-3.5 w-3.5" />
                           </button>
                         </li>
                       );
@@ -1682,9 +1853,10 @@ function BookingPage() {
                 )}
 
                 <UINotice icon={Gift} title="Planos e benefícios">
-                  Serviços incluídos em um plano podem ser agendados sem pagar novamente. Para ver
-                  seus benefícios e utilizações restantes, use o bloco "Já é assinante?" no topo
-                  desta página. O agendamento avulso continua disponível para todos.
+                  Serviços incluídos em um plano podem ser agendados sem pagar
+                  novamente. Para ver seus benefícios e utilizações restantes,
+                  use o bloco "Já é assinante?" no topo desta página. O
+                  agendamento avulso continua disponível para todos.
                 </UINotice>
 
                 {/* Planos mensais */}
@@ -1737,12 +1909,16 @@ function BookingPage() {
                           <SelectableItemCard
                             key={p.id}
                             name={displayName(p.name)}
-                            description={description ? displayName(description) : null}
+                            description={
+                              description ? displayName(description) : null
+                            }
                             priceCents={p.price_cents}
                             image={p.image_url}
                             chip="Plano mensal"
                             selected={selected}
-                            actionLabel={selected ? "Plano selecionado" : "Assinar plano"}
+                            actionLabel={
+                              selected ? "Plano selecionado" : "Assinar plano"
+                            }
                             onToggle={() => togglePlan(p)}
                             icon={Sparkles}
                             layout={planView === "list" ? "list" : "grid"}
@@ -1791,18 +1967,25 @@ function BookingPage() {
                       }
                     >
                       {produtos.map((p, i) => {
-                        const selected = selectedProducts.some((x) => x.id === p.id);
-                        const outOfStock = stockState(p.stock_quantity) === "out";
+                        const selected = selectedProducts.some(
+                          (x) => x.id === p.id,
+                        );
+                        const outOfStock =
+                          stockState(p.stock_quantity) === "out";
                         const lowStock = stockState(p.stock_quantity) === "low";
                         return (
                           <SelectableItemCard
                             key={p.id}
                             name={displayName(p.name)}
-                            description={p.description ? displayName(p.description) : null}
+                            description={
+                              p.description ? displayName(p.description) : null
+                            }
                             priceCents={p.price_cents}
                             image={p.image_url}
                             chip="Produto"
-                            metaLabel={lowStock ? stockLabel(p.stock_quantity) : null}
+                            metaLabel={
+                              lowStock ? stockLabel(p.stock_quantity) : null
+                            }
                             disabled={outOfStock}
                             selected={productSaleEnabled ? false : selected}
                             actionLabel={
@@ -1832,23 +2015,23 @@ function BookingPage() {
                   </div>
                 ) : null}
 
-                <div className="ui-card rounded-[1.75rem] p-3 sm:p-5 space-y-3 sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 shadow-lg">
-                  {selectedServices.length === 0 &&
-                  selectedProducts.length === 0 &&
-                  !selectedPlan ? (
-                    <p className="px-1 pr-16 text-xs leading-snug text-muted-foreground sm:pr-1 sm:text-sm">
-                      {productSaleEnabled
-                        ? "Quer só um produto? Toque em Comprar, sem agendar serviço."
-                        : "Nenhum serviço selecionado. Adicione um serviço para continuar."}
-                    </p>
-                  ) : (
+                {(selectedServices.length > 0 ||
+                  selectedProducts.length > 0 ||
+                  selectedPlan) && (
+                  <div className="ui-card rounded-[1.75rem] p-3 sm:p-5 space-y-3 sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 shadow-lg">
                     <div className="flex items-center justify-between gap-3 text-sm flex-wrap">
                       <span className="text-muted-foreground">
                         {selectedServices.length > 0 && (
                           <>
-                            <strong className="text-foreground">{selectedServices.length}</strong>{" "}
+                            <strong className="text-foreground">
+                              {selectedServices.length}
+                            </strong>{" "}
                             serviço(s) ·{" "}
-                            {selectedServices.reduce((a, s) => a + s.duration_minutes, 0)} min
+                            {selectedServices.reduce(
+                              (a, s) => a + s.duration_minutes,
+                              0,
+                            )}{" "}
+                            min
                           </>
                         )}
                         {selectedProducts.length > 0 && (
@@ -1862,7 +2045,9 @@ function BookingPage() {
                         )}
                         {selectedPlan && (
                           <>
-                            {(selectedServices.length > 0 || selectedProducts.length > 0) && " · "}
+                            {(selectedServices.length > 0 ||
+                              selectedProducts.length > 0) &&
+                              " · "}
                             <strong className="text-foreground">
                               {displayName(selectedPlan.name)}
                             </strong>
@@ -1871,57 +2056,52 @@ function BookingPage() {
                       </span>
                       <span className="text-lg font-bold tabular-nums tracking-tight text-foreground">
                         {formatBRL(
-                          selectedServices.reduce((a, s) => a + s.price_cents, 0) +
-                            selectedProducts.reduce((a, p) => a + p.price_cents, 0) +
+                          selectedServices.reduce(
+                            (a, s) => a + s.price_cents,
+                            0,
+                          ) +
+                            selectedProducts.reduce(
+                              (a, p) => a + p.price_cents,
+                              0,
+                            ) +
                             (selectedPlan?.price_cents ?? 0),
                         )}
                       </span>
                     </div>
-                  )}
-                  {selectedServices.length === 0 &&
-                    selectedProducts.length > 0 &&
-                    !productSaleEnabled && (
-                      <p role="status" className="text-xs text-muted-foreground">
-                        {selectedPlan
-                          ? "Produto(s) só entram no pedido junto com um serviço agendado; na assinatura do plano sozinha eles não são cobrados."
-                          : "Total parcial acima. Produtos são itens adicionais: adicione um serviço para continuar o agendamento."}
-                      </p>
+                    {selectedServices.length === 0 &&
+                      selectedProducts.length > 0 &&
+                      !productSaleEnabled && (
+                        <p
+                          role="status"
+                          className="text-xs text-muted-foreground"
+                        >
+                          {selectedPlan
+                            ? "Produto(s) só entram no pedido junto com um serviço agendado; na assinatura do plano sozinha eles não são cobrados."
+                            : "Total parcial acima. Produtos são itens adicionais: adicione um serviço para continuar o agendamento."}
+                        </p>
+                      )}
+                    {selectedServices.length === 0 && selectedPlan ? (
+                      <UIButton
+                        size="lg"
+                        fullWidth
+                        icon={CreditCard}
+                        onClick={() => setSubscribePlan(selectedPlan)}
+                      >
+                        Assinar plano <ArrowRight className="h-5 w-5" />
+                      </UIButton>
+                    ) : (
+                      <UIButton
+                        size="lg"
+                        fullWidth
+                        icon={CalendarCheck2}
+                        disabled={selectedServices.length === 0}
+                        onClick={proceedFromServices}
+                      >
+                        Continuar <ArrowRight className="h-5 w-5" />
+                      </UIButton>
                     )}
-                  {selectedServices.length === 0 && selectedPlan ? (
-                    <UIButton
-                      size="lg"
-                      fullWidth
-                      icon={CreditCard}
-                      onClick={() => setSubscribePlan(selectedPlan)}
-                    >
-                      Assinar plano <ArrowRight className="h-5 w-5" />
-                    </UIButton>
-                  ) : productSaleEnabled &&
-                    selectedServices.length === 0 &&
-                    selectedProducts.length === 0 ? (
-                    <UIButton
-                      fullWidth
-                      icon={ShoppingBag}
-                      onClick={() =>
-                        document
-                          .getElementById("catalogo-produtos")
-                          ?.scrollIntoView({ behavior: "smooth", block: "start" })
-                      }
-                    >
-                      Comprar produto sem agendar
-                    </UIButton>
-                  ) : (
-                    <UIButton
-                      size="lg"
-                      fullWidth
-                      icon={CalendarCheck2}
-                      disabled={selectedServices.length === 0}
-                      onClick={proceedFromServices}
-                    >
-                      Continuar <ArrowRight className="h-5 w-5" />
-                    </UIButton>
-                  )}
-                </div>
+                  </div>
+                )}
               </>
             )}
           </section>
@@ -1937,7 +2117,8 @@ function BookingPage() {
                 {selectedServices.map((s) => displayName(s.name)).join(" + ")}
               </span>
               <span className="shrink-0 tabular-nums">
-                · {selectedServices.reduce((a, s) => a + s.duration_minutes, 0)} min
+                · {selectedServices.reduce((a, s) => a + s.duration_minutes, 0)}{" "}
+                min
               </span>
             </p>
             {eligibleEmployees.length === 0 ? (
@@ -1967,7 +2148,9 @@ function BookingPage() {
                         placeholderText={emp.name.charAt(0).toUpperCase()}
                       />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-bold text-foreground">{emp.name}</span>
+                        <span className="block truncate font-bold text-foreground">
+                          {emp.name}
+                        </span>
                         <span className="block text-xs text-muted-foreground">
                           Toque para ver os horários
                         </span>
@@ -2019,29 +2202,32 @@ function BookingPage() {
           />
         )}
 
-        {step === "done" && selectedServices.length > 0 && when && confirmedId && (
-          <DoneStep
-            pro={pro}
-            selectedServices={selectedServices}
-            selectedProducts={selectedProducts}
-            selectedPlan={selectedPlan}
-            employee={employee}
-            when={when}
-            accessCode={confirmedCode}
-            usedBenefitName={confirmedBenefit}
-            onReset={() => {
-              setSelectedServices([]);
-              setSelectedProducts([]);
-              setSelectedPlan(null);
-              setEmployee(null);
-              setWhen(null);
-              setConfirmedId(null);
-              setConfirmedCode(null);
-              setConfirmedBenefit(null);
-              setStep("service");
-            }}
-          />
-        )}
+        {step === "done" &&
+          selectedServices.length > 0 &&
+          when &&
+          confirmedId && (
+            <DoneStep
+              pro={pro}
+              selectedServices={selectedServices}
+              selectedProducts={selectedProducts}
+              selectedPlan={selectedPlan}
+              employee={employee}
+              when={when}
+              accessCode={confirmedCode}
+              usedBenefitName={confirmedBenefit}
+              onReset={() => {
+                setSelectedServices([]);
+                setSelectedProducts([]);
+                setSelectedPlan(null);
+                setEmployee(null);
+                setWhen(null);
+                setConfirmedId(null);
+                setConfirmedCode(null);
+                setConfirmedBenefit(null);
+                setStep("service");
+              }}
+            />
+          )}
 
         {detailService && (
           <Modal
@@ -2075,7 +2261,8 @@ function BookingPage() {
               </h3>
               <div className="flex items-center gap-4 text-sm">
                 <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                  <Clock className="h-4 w-4" /> {detailService.duration_minutes} minutos
+                  <Clock className="h-4 w-4" /> {detailService.duration_minutes}{" "}
+                  minutos
                 </span>
                 <span className="rounded-full bg-primary px-3 py-1.5 text-base font-bold tabular-nums text-primary-foreground">
                   {formatBRL(detailService.price_cents)}
@@ -2136,7 +2323,10 @@ function BookingPage() {
       </footer>
 
       {pro.phone && step !== "done" && (
-        <WhatsAppFloat phone={pro.phone} raised={step === "service" || step === "form"} />
+        <WhatsAppFloat
+          phone={pro.phone}
+          raised={step === "service" || step === "form"}
+        />
       )}
     </div>
   );
@@ -2196,7 +2386,9 @@ function SelectableItemCard({
     <span
       className={cn(
         "inline-flex min-h-[32px] items-center gap-1 whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-bold transition-colors",
-        selected ? "bg-primary text-primary-foreground" : "border border-border text-foreground",
+        selected
+          ? "bg-primary text-primary-foreground"
+          : "border border-border text-foreground",
       )}
     >
       {selected && <Check className="h-3 w-3" />}
@@ -2210,7 +2402,9 @@ function SelectableItemCard({
         {...interactiveProps}
         className={cn(
           "ui-card w-full rounded-[1.75rem] text-left p-4 transition-colors data-[selected]:border-primary data-[selected]:ring-2 data-[selected]:ring-primary",
-          disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer active:scale-[0.99]",
+          disabled
+            ? "cursor-not-allowed opacity-60"
+            : "cursor-pointer active:scale-[0.99]",
           className,
         )}
       >
@@ -2231,7 +2425,9 @@ function SelectableItemCard({
             )}
           </div>
           <div className="flex-1 min-w-0">
-            <p className="font-bold text-foreground truncate">{displayName(name)}</p>
+            <p className="font-bold text-foreground truncate">
+              {displayName(name)}
+            </p>
             <p className="mt-0.5 text-[11px] font-semibold text-muted-foreground">
               {chip}
               {metaLabel ? ` · ${metaLabel}` : ""}
@@ -2258,7 +2454,9 @@ function SelectableItemCard({
       {...interactiveProps}
       className={cn(
         "ui-card w-full h-full rounded-[1.75rem] text-left overflow-hidden transition-colors flex flex-col data-[selected]:border-primary data-[selected]:ring-2 data-[selected]:ring-primary",
-        disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer active:scale-[0.99]",
+        disabled
+          ? "cursor-not-allowed opacity-60"
+          : "cursor-pointer active:scale-[0.99]",
         className,
       )}
     >
@@ -2282,7 +2480,9 @@ function SelectableItemCard({
         )}
       </div>
       <div className="p-3.5 flex flex-col gap-1.5 flex-1">
-        <p className="font-bold truncate text-sm text-foreground">{displayName(name)}</p>
+        <p className="font-bold truncate text-sm text-foreground">
+          {displayName(name)}
+        </p>
         <div className="flex items-center justify-between gap-2">
           <p className="text-lg font-bold tabular-nums tracking-tight text-foreground">
             {formatBRL(priceCents)}
@@ -2355,8 +2555,9 @@ function PlanCheckoutModal({
             Assinar {displayName(plan.name)}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {professionalName} · {formatBRL(plan.price_cents)} por ciclo. O pagamento é feito no
-            Stripe; seus dados de cartão não passam por este site.
+            {professionalName} · {formatBRL(plan.price_cents)} por ciclo. O
+            pagamento é feito no Stripe; seus dados de cartão não passam por
+            este site.
           </p>
         </div>
         <UIInput
@@ -2370,7 +2571,8 @@ function PlanCheckoutModal({
             setFieldErrors((prev) => ({
               ...prev,
               name: e.target.value.trim()
-                ? validateContactFields({ name: e.target.value, phone, email }).name
+                ? validateContactFields({ name: e.target.value, phone, email })
+                    .name
                 : undefined,
             }));
           }}
@@ -2378,7 +2580,9 @@ function PlanCheckoutModal({
           placeholder="Seu nome completo"
         />
         <label className="block">
-          <span className="block text-sm font-semibold text-foreground mb-2">WhatsApp</span>
+          <span className="block text-sm font-semibold text-foreground mb-2">
+            WhatsApp
+          </span>
           <span className="ui-field">
             <MessageCircle className="ui-field-icon" />
             <PhoneInput
@@ -2397,7 +2601,10 @@ function PlanCheckoutModal({
             />
           </span>
           {fieldErrors.phone && (
-            <span role="alert" className="mt-1 block text-xs font-medium text-destructive">
+            <span
+              role="alert"
+              className="mt-1 block text-xs font-medium text-destructive"
+            >
               {fieldErrors.phone}
             </span>
           )}
@@ -2415,7 +2622,8 @@ function PlanCheckoutModal({
             setFieldErrors((prev) => ({
               ...prev,
               email: e.target.value.trim()
-                ? validateContactFields({ name, phone, email: e.target.value }).email
+                ? validateContactFields({ name, phone, email: e.target.value })
+                    .email
                 : undefined,
             }));
           }}
@@ -2429,7 +2637,9 @@ function PlanCheckoutModal({
           disabled={checkout.isPending}
           onClick={() => checkout.mutate()}
         >
-          {checkout.isPending ? "Abrindo pagamento..." : "Assinar plano com Stripe"}
+          {checkout.isPending
+            ? "Abrindo pagamento..."
+            : "Assinar plano com Stripe"}
         </UIButton>
         <button
           type="button"
@@ -2451,7 +2661,7 @@ function WhatsAppFloat({ phone, raised }: { phone: string; raised?: boolean }) {
       href={`https://wa.me/${full}`}
       target="_blank"
       rel="noopener noreferrer"
-      className={`fixed right-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform active:scale-95 sm:right-6 ${
+      className={`fixed right-4 z-40 hidden h-14 w-14 sm:grid place-items-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform active:scale-95 sm:right-6 ${
         raised
           ? "bottom-[calc(6.5rem+env(safe-area-inset-bottom))] sm:bottom-[calc(1.5rem+env(safe-area-inset-bottom))]"
           : "bottom-[calc(1.5rem+env(safe-area-inset-bottom))]"
@@ -2473,7 +2683,12 @@ function WhenStep({
   onPick,
   brand,
 }: {
-  pro: { id: string; business_name: string; address?: string | null; timezone?: string | null };
+  pro: {
+    id: string;
+    business_name: string;
+    address?: string | null;
+    timezone?: string | null;
+  };
   selectedServices: Service[];
   selectedProducts: Produto[];
   selectedPlan: Plano | null;
@@ -2491,7 +2706,9 @@ function WhenStep({
   // do negócio, em vez de limpar a seleção.
   const initialDay = useMemo<Date | null>(() => {
     if (!initialWhen) return null;
-    const [year, month, day] = zonedDateKey(initialWhen, pro.timezone).split("-").map(Number);
+    const [year, month, day] = zonedDateKey(initialWhen, pro.timezone)
+      .split("-")
+      .map(Number);
     return new Date(year, month - 1, day);
   }, [initialWhen, pro.timezone]);
   const [monthStart, setMonthStart] = useState(() => {
@@ -2538,7 +2755,12 @@ function WhenStep({
 
   // Limites do mês no fuso do negócio: o grid é civil, as consultas são instantes.
   const { start: rangeStart, end: rangeEnd } = useMemo(
-    () => zonedMonthBounds(monthStart.getFullYear(), monthStart.getMonth() + 1, pro.timezone),
+    () =>
+      zonedMonthBounds(
+        monthStart.getFullYear(),
+        monthStart.getMonth() + 1,
+        pro.timezone,
+      ),
     [monthStart, pro.timezone],
   );
 
@@ -2576,7 +2798,12 @@ function WhenStep({
   });
 
   const { data: busy, isLoading: loadingBusy } = useQuery({
-    queryKey: ["public-busy", pro.id, employee?.id ?? "none", selectedDay?.toISOString()],
+    queryKey: [
+      "public-busy",
+      pro.id,
+      employee?.id ?? "none",
+      selectedDay?.toISOString(),
+    ],
     enabled: !!selectedDay,
     staleTime: 0,
     refetchOnMount: "always",
@@ -2613,7 +2840,8 @@ function WhenStep({
     for (let i = 0; i < startWeekday; i++) cells.push(null);
     const end = new Date(monthStart);
     end.setMonth(end.getMonth() + 1);
-    for (let d = new Date(first); d < end; d.setDate(d.getDate() + 1)) cells.push(new Date(d));
+    for (let d = new Date(first); d < end; d.setDate(d.getDate() + 1))
+      cells.push(new Date(d));
     while (cells.length % 7 !== 0) cells.push(null);
     return cells;
   }, [monthStart, pro.timezone]);
@@ -2622,7 +2850,9 @@ function WhenStep({
 
   const dayHasAvailability = (day: Date) => {
     if (!avail) return false;
-    return avail.some((r) => r.weekday === weekdayInTimeZone(day, pro.timezone));
+    return avail.some(
+      (r) => r.weekday === weekdayInTimeZone(day, pro.timezone),
+    );
   };
 
   // Dia coberto por bloqueio (estabelecimento ou funcionário) não é
@@ -2635,8 +2865,13 @@ function WhenStep({
       day.getDate(),
       pro.timezone,
     );
-    const ranges = [...(proBlocks ?? []), ...(employee ? (empBlocks ?? []) : [])];
-    return ranges.some((b) => new Date(b.starts_at) <= start && new Date(b.ends_at) >= end);
+    const ranges = [
+      ...(proBlocks ?? []),
+      ...(employee ? (empBlocks ?? []) : []),
+    ];
+    return ranges.some(
+      (b) => new Date(b.starts_at) <= start && new Date(b.ends_at) >= end,
+    );
   };
 
   const combinedBlocks = useMemo<Block[]>(() => {
@@ -2677,7 +2912,8 @@ function WhenStep({
             Escolha data e horário
           </h2>
           <p className="text-sm text-muted-foreground mt-1">
-            {selectedServices.map((s) => displayName(s.name)).join(" + ")} · {combinedDuration} min
+            {selectedServices.map((s) => displayName(s.name)).join(" + ")} ·{" "}
+            {combinedDuration} min
             {employee ? ` · com ${employee.name}` : ""}
           </p>
         </div>
@@ -2703,7 +2939,10 @@ function WhenStep({
                 <ChevronLeft className="h-4 w-4" />
               </button>
               <span className="font-semibold whitespace-nowrap first-letter:uppercase">
-                {monthStart.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}
+                {monthStart.toLocaleDateString("pt-BR", {
+                  month: "long",
+                  year: "numeric",
+                })}
               </span>
               <button
                 onClick={() => {
@@ -2758,13 +2997,16 @@ function WhenStep({
             </div>
             <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] font-semibold text-muted-foreground">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1">
-                <span className="h-2.5 w-2.5 rounded-full ring-2 ring-primary" /> Hoje
+                <span className="h-2.5 w-2.5 rounded-full ring-2 ring-primary" />{" "}
+                Hoje
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1">
-                <span className="h-2.5 w-2.5 rounded-full bg-primary" /> Selecionado
+                <span className="h-2.5 w-2.5 rounded-full bg-primary" />{" "}
+                Selecionado
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1">
-                <span className="h-2.5 w-2.5 rounded-full bg-muted line-through" /> Indisponível
+                <span className="h-2.5 w-2.5 rounded-full bg-muted line-through" />{" "}
+                Indisponível
               </span>
             </div>
           </div>
@@ -2781,7 +3023,8 @@ function WhenStep({
                   </span>
                   {!loadingBusy && slots.length > 0 && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs font-bold tabular-nums text-foreground">
-                      <CheckCircle2 className="h-3.5 w-3.5" /> {slots.length} disponíveis
+                      <CheckCircle2 className="h-3.5 w-3.5" /> {slots.length}{" "}
+                      disponíveis
                     </span>
                   )}
                 </h3>
@@ -2806,8 +3049,13 @@ function WhenStep({
                       selectedDay.getFullYear() === initialDay.getFullYear() &&
                       selectedDay.getMonth() === initialDay.getMonth() &&
                       selectedDay.getDate() === initialDay.getDate() &&
-                      (slots.some((s) => s.getTime() === initialWhen.getTime()) ? (
-                        <p role="status" className="text-xs text-muted-foreground">
+                      (slots.some(
+                        (s) => s.getTime() === initialWhen.getTime(),
+                      ) ? (
+                        <p
+                          role="status"
+                          className="text-xs text-muted-foreground"
+                        >
                           Horário anterior mantido:{" "}
                           <strong className="text-foreground">
                             {formatTime(initialWhen, pro.timezone)}
@@ -2815,8 +3063,12 @@ function WhenStep({
                           . Toque nele para confirmar ou escolha outro.
                         </p>
                       ) : (
-                        <p role="status" className="text-xs text-muted-foreground">
-                          O horário anterior ({formatTime(initialWhen, pro.timezone)}) não está mais
+                        <p
+                          role="status"
+                          className="text-xs text-muted-foreground"
+                        >
+                          O horário anterior (
+                          {formatTime(initialWhen, pro.timezone)}) não está mais
                           disponível. Escolha outro horário.
                         </p>
                       ))}
@@ -2874,7 +3126,8 @@ function WhenStep({
                 <div>
                   <CalendarIcon className="h-8 w-8 mx-auto text-muted-foreground/50 mb-2" />
                   <p className="text-sm text-muted-foreground">
-                    Selecione uma data no calendário para ver os horários disponíveis.
+                    Selecione uma data no calendário para ver os horários
+                    disponíveis.
                   </p>
                 </div>
               </div>
@@ -2922,7 +3175,11 @@ function FormStep({
   selectedPlan: Plano | null;
   employee: Employee | null;
   when: Date;
-  onDone: (id: string, accessCode: string, usedBenefitName: string | null) => void;
+  onDone: (
+    id: string,
+    accessCode: string,
+    usedBenefitName: string | null,
+  ) => void;
   brand: string;
   /** Benefício validado na etapa de serviços (o servidor confirma de novo ao agendar). */
   benefit: SubscriptionBenefit | null;
@@ -2940,14 +3197,19 @@ function FormStep({
   );
   const contact = bookingDraft.value;
   const { name, phone, email, notes } = contact;
-  function setContactField<K extends keyof typeof contact>(key: K, value: (typeof contact)[K]) {
+  function setContactField<K extends keyof typeof contact>(
+    key: K,
+    value: (typeof contact)[K],
+  ) {
     bookingDraft.setValue((current) => ({ ...current, [key]: value }));
   }
   const [fieldErrors, setFieldErrors] = useState<ContactFieldErrors>({});
   // Uma tentativa de agendamento mantém id e código entre retries: se a resposta
   // se perder (timeout/queda de rede), o INSERT repete a mesma PK e o conflito
   // prova que o agendamento já foi gravado, em vez de criar um duplicado.
-  const bookingAttempt = useRef<{ id: string; accessCode: string } | null>(null);
+  const bookingAttempt = useRef<{ id: string; accessCode: string } | null>(
+    null,
+  );
   // A site key é pública. Pode vir do build (VITE_) ou, em ambientes onde o
   // .env não é editável (Lovable), de um secret lido via /api/site-config.
   const [remoteSiteKey, setRemoteSiteKey] = useState<string | undefined>();
@@ -2956,7 +3218,11 @@ function FormStep({
     fetch("/api/site-config")
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { turnstileSiteKey?: string | null } | null) => {
-        if (active && typeof data?.turnstileSiteKey === "string" && data.turnstileSiteKey) {
+        if (
+          active &&
+          typeof data?.turnstileSiteKey === "string" &&
+          data.turnstileSiteKey
+        ) {
           setRemoteSiteKey(data.turnstileSiteKey);
         }
       })
@@ -2983,8 +3249,10 @@ function FormStep({
   // duas vezes no faturamento.
   const combinedPrice = useMemo(
     () =>
-      selectedServices.reduce((a, s) => a + (s.id === benefitServiceId ? 0 : s.price_cents), 0) +
-      selectedProducts.reduce((a, p) => a + p.price_cents, 0),
+      selectedServices.reduce(
+        (a, s) => a + (s.id === benefitServiceId ? 0 : s.price_cents),
+        0,
+      ) + selectedProducts.reduce((a, p) => a + p.price_cents, 0),
     [selectedServices, selectedProducts, benefitServiceId],
   );
   const combinedDuration = useMemo(
@@ -3003,8 +3271,11 @@ function FormStep({
   function requireCaptchaToken(): void {
     if (!captchaRequired) return;
     if (captchaUnavailable)
-      throw new Error("Verificação de segurança indisponível. Contate o estabelecimento.");
-    if (!captchaToken) throw new Error("Conclua a verificação de segurança antes de continuar.");
+      throw new Error(
+        "Verificação de segurança indisponível. Contate o estabelecimento.",
+      );
+    if (!captchaToken)
+      throw new Error("Conclua a verificação de segurança antes de continuar.");
   }
 
   const create = useMutation({
@@ -3021,8 +3292,13 @@ function FormStep({
       // Caminho com assinatura: o servidor valida posse, tenant, período e limite,
       // e grava agendamento + consumo em uma única transação no banco.
       if (benefit) {
-        if (selectedServices.length !== 1 || selectedServices[0].id !== benefit.serviceId)
-          throw new Error("Selecione apenas o serviço escolhido para usar o benefício.");
+        if (
+          selectedServices.length !== 1 ||
+          selectedServices[0].id !== benefit.serviceId
+        )
+          throw new Error(
+            "Selecione apenas o serviço escolhido para usar o benefício.",
+          );
         if (selectedProducts.length > 0 || selectedPlan)
           throw new Error(
             "Não é possível combinar benefício do plano com produtos ou nova assinatura.",
@@ -3056,10 +3332,9 @@ function FormStep({
       const attempt = (bookingAttempt.current ??= {
         id: crypto.randomUUID(),
         // Código de confirmação: prova de posse para consultar/cancelar depois
-        accessCode: String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(
-          6,
-          "0",
-        ),
+        accessCode: String(
+          crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000,
+        ).padStart(6, "0"),
       });
       return await createPublicBooking({
         slug: pro.slug,
@@ -3137,7 +3412,9 @@ function FormStep({
         product_ids: selectedProducts.map((p) => p.id),
         employee_id: employee?.id ?? null,
         starts_at: when.toISOString(),
-        ends_at: new Date(when.getTime() + combinedDuration * 60 * 1000).toISOString(),
+        ends_at: new Date(
+          when.getTime() + combinedDuration * 60 * 1000,
+        ).toISOString(),
         client_name: name.trim(),
         client_phone: phone,
         client_email: email.trim() || undefined,
@@ -3163,8 +3440,8 @@ function FormStep({
           Confirmar agendamento
         </h2>
         <p className="mt-2 inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-          <ShieldCheck className="h-4 w-4 ui-icon-color" /> Ambiente seguro · dados usados só para o
-          agendamento
+          <ShieldCheck className="h-4 w-4 ui-icon-color" /> Ambiente seguro ·
+          dados usados só para o agendamento
         </p>
       </header>
 
@@ -3221,7 +3498,11 @@ function FormStep({
                   setFieldErrors((prev) => ({
                     ...prev,
                     name: e.target.value.trim()
-                      ? validateContactFields({ name: e.target.value, phone, email }).name
+                      ? validateContactFields({
+                          name: e.target.value,
+                          phone,
+                          email,
+                        }).name
                       : undefined,
                   }));
                 }}
@@ -3229,7 +3510,9 @@ function FormStep({
                 placeholder="Seu nome completo"
               />
               <label className="block">
-                <span className="block text-sm font-semibold text-foreground mb-2">WhatsApp</span>
+                <span className="block text-sm font-semibold text-foreground mb-2">
+                  WhatsApp
+                </span>
                 <span className="ui-field">
                   <MessageCircle className="ui-field-icon" />
                   <PhoneInput
@@ -3239,7 +3522,8 @@ function FormStep({
                       setFieldErrors((prev) => ({
                         ...prev,
                         phone: value.trim()
-                          ? validateContactFields({ name, phone: value, email }).phone
+                          ? validateContactFields({ name, phone: value, email })
+                              .phone
                           : undefined,
                       }));
                     }}
@@ -3248,7 +3532,10 @@ function FormStep({
                   />
                 </span>
                 {fieldErrors.phone && (
-                  <span role="alert" className="mt-1 block text-xs font-medium text-destructive">
+                  <span
+                    role="alert"
+                    className="mt-1 block text-xs font-medium text-destructive"
+                  >
                     {fieldErrors.phone}
                   </span>
                 )}
@@ -3266,7 +3553,11 @@ function FormStep({
                   setFieldErrors((prev) => ({
                     ...prev,
                     email: e.target.value.trim()
-                      ? validateContactFields({ name, phone, email: e.target.value }).email
+                      ? validateContactFields({
+                          name,
+                          phone,
+                          email: e.target.value,
+                        }).email
                       : undefined,
                   }));
                 }}
@@ -3284,14 +3575,16 @@ function FormStep({
 
             <div className="mt-5">
               <UINotice icon={ShieldCheck} title="Importante">
-                Você poderá cancelar ou reagendar até 24 horas antes do horário marcado.
+                Você poderá cancelar ou reagendar até 24 horas antes do horário
+                marcado.
               </UINotice>
             </div>
           </UICard>
 
           {captchaUnavailable && (
             <p role="alert" className="text-sm text-destructive text-center">
-              Verificação de segurança não configurada. Não é possível concluir o agendamento.
+              Verificação de segurança não configurada. Não é possível concluir
+              o agendamento.
             </p>
           )}
           {captchaSiteKey && (
@@ -3299,17 +3592,23 @@ function FormStep({
               <p className="text-xs font-semibold text-muted-foreground mb-3 text-center">
                 Verificação de segurança
               </p>
-              <Turnstile key={captchaKey} siteKey={captchaSiteKey} onToken={setCaptchaToken} />
+              <Turnstile
+                key={captchaKey}
+                siteKey={captchaSiteKey}
+                onToken={setCaptchaToken}
+              />
             </div>
           )}
 
           {depositCents > 0 && (
             <div className="rounded-xl border border-[var(--warning)]/40 bg-[var(--warning)]/10 p-3 text-sm">
-              <p className="font-semibold">Sinal via Pix: {formatBRL(depositCents)}</p>
+              <p className="font-semibold">
+                Sinal via Pix: {formatBRL(depositCents)}
+              </p>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                {depositRuleLabel(depositConfig)}. O horário só é confirmado depois do pagamento do
-                Pix. Cancelamento com devolução até {depositConfig.cancelHours}h antes do
-                atendimento.
+                {depositRuleLabel(depositConfig)}. O horário só é confirmado
+                depois do pagamento do Pix. Cancelamento com devolução até{" "}
+                {depositConfig.cancelHours}h antes do atendimento.
               </p>
             </div>
           )}
@@ -3339,11 +3638,13 @@ function FormStep({
           {selectedPlan && (
             <div className="ui-card rounded-[1.75rem] p-4 space-y-3">
               <p className="text-sm font-semibold inline-flex items-center gap-2">
-                <CreditCard className="h-4 w-4 ui-icon-color" /> Assinatura do plano
+                <CreditCard className="h-4 w-4 ui-icon-color" /> Assinatura do
+                plano
               </p>
               <p className="text-xs text-muted-foreground">
-                Quer assinar <strong>{displayName(selectedPlan.name)}</strong>? O pagamento é feito
-                com segurança no Stripe; seus dados de cartão não ficam salvos aqui.
+                Quer assinar <strong>{displayName(selectedPlan.name)}</strong>?
+                O pagamento é feito com segurança no Stripe; seus dados de
+                cartão não ficam salvos aqui.
               </p>
               <UIButton
                 type="button"
@@ -3354,7 +3655,9 @@ function FormStep({
                 icon={CreditCard}
                 onClick={() => checkout.mutate()}
               >
-                {checkout.isPending ? "Abrindo pagamento..." : "Assinar plano com Stripe"}
+                {checkout.isPending
+                  ? "Abrindo pagamento..."
+                  : "Assinar plano com Stripe"}
               </UIButton>
             </div>
           )}
@@ -3362,7 +3665,8 @@ function FormStep({
           <p className="text-center text-xs text-muted-foreground inline-flex items-start gap-1.5 justify-center w-full">
             <Lock className="h-3.5 w-3.5 shrink-0 mt-px" />
             <span>
-              Ao confirmar, você concorda com nossos Termos de Uso e Política de Privacidade.
+              Ao confirmar, você concorda com nossos Termos de Uso e Política de
+              Privacidade.
             </span>
           </p>
         </form>
@@ -3383,8 +3687,8 @@ function CheckoutAccessCode({ code, slug }: { code: string; slug: string }) {
         {code}
       </p>
       <p className="mt-2 text-xs text-muted-foreground">
-        Guarde este código. Ele e seu WhatsApp serão necessários para consultar benefícios e
-        agendamentos.
+        Guarde este código. Ele e seu WhatsApp serão necessários para consultar
+        benefícios e agendamentos.
       </p>
       <div className="mt-3 flex flex-col sm:flex-row gap-2">
         <button
@@ -3395,12 +3699,18 @@ function CheckoutAccessCode({ code, slug }: { code: string; slug: string }) {
               setCopied(true);
               toast.success("Código copiado!");
             } else {
-              toast.error("Não foi possível copiar. Anote o código manualmente.");
+              toast.error(
+                "Não foi possível copiar. Anote o código manualmente.",
+              );
             }
           }}
           className="btn-pill-outline inline-flex items-center justify-center gap-2"
         >
-          {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+          {copied ? (
+            <Check className="h-4 w-4" />
+          ) : (
+            <Copy className="h-4 w-4" />
+          )}
           {copied ? "Código copiado" : "Copiar código"}
         </button>
         <a
@@ -3442,14 +3752,19 @@ function DoneStep({
   );
   const combinedPrice = useMemo(
     () =>
-      selectedServices.reduce((a, s) => a + (usedBenefitName ? 0 : s.price_cents), 0) +
+      selectedServices.reduce(
+        (a, s) => a + (usedBenefitName ? 0 : s.price_cents),
+        0,
+      ) +
       selectedProducts.reduce((a, p) => a + p.price_cents, 0) +
       (selectedPlan?.price_cents ?? 0),
     [selectedServices, selectedProducts, selectedPlan, usedBenefitName],
   );
   const extras = [
     ...selectedProducts.map((p) => `Produto: ${displayName(p.name)}`),
-    ...(selectedPlan ? [`Plano mensal: ${displayName(selectedPlan.name)}`] : []),
+    ...(selectedPlan
+      ? [`Plano mensal: ${displayName(selectedPlan.name)}`]
+      : []),
     ...(usedBenefitName ? [`Benefício usado: ${usedBenefitName}`] : []),
   ];
   return (
@@ -3460,30 +3775,41 @@ function DoneStep({
       <h2 className="mt-6 text-3xl font-bold tracking-tight text-foreground">
         Agendado com sucesso!
       </h2>
-      <p className="mt-2 text-muted-foreground">{pro.business_name} está te esperando.</p>
+      <p className="mt-2 text-muted-foreground">
+        {pro.business_name} está te esperando.
+      </p>
       <div className="ui-card mx-auto mt-6 max-w-sm space-y-2 rounded-[1.75rem] p-5 text-left">
         <p className="font-semibold">{combinedName}</p>
-        {extras.length > 0 && <p className="text-sm text-muted-foreground">{extras.join(" · ")}</p>}
-        <p className="text-sm text-muted-foreground">{formatBRL(combinedPrice)}</p>
+        {extras.length > 0 && (
+          <p className="text-sm text-muted-foreground">{extras.join(" · ")}</p>
+        )}
+        <p className="text-sm text-muted-foreground">
+          {formatBRL(combinedPrice)}
+        </p>
         <p className="text-sm text-muted-foreground">
           <span className="inline-block first-letter:uppercase">
             {formatLongDate(when, pro.timezone)}
           </span>
         </p>
-        <p className="text-sm text-muted-foreground">às {formatTime(when, pro.timezone)}</p>
-        {employee && <p className="text-sm text-muted-foreground">com {employee.name}</p>}
+        <p className="text-sm text-muted-foreground">
+          às {formatTime(when, pro.timezone)}
+        </p>
+        {employee && (
+          <p className="text-sm text-muted-foreground">com {employee.name}</p>
+        )}
       </div>
       {accessCode && (
         <div className="ui-card mx-auto mt-4 max-w-sm rounded-[1.75rem] p-5 text-center">
           <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-            <ShieldCheck className="h-4 w-4 ui-icon-color" /> Código de confirmação
+            <ShieldCheck className="h-4 w-4 ui-icon-color" /> Código de
+            confirmação
           </p>
           <p className="mt-2 text-3xl font-bold tabular-nums tracking-[0.35em] text-foreground">
             {accessCode}
           </p>
           <p className="mt-2 text-xs text-muted-foreground">
-            Toque em copiar ou tire um print. Ele é necessário para consultar seu agendamento em
-            "Meus agendamentos".
+            Toque em copiar ou tire um print. Ele é necessário para consultar
+            seu agendamento em "Meus agendamentos".
           </p>
           <button
             type="button"
@@ -3493,12 +3819,18 @@ function DoneStep({
                 setCopied(true);
                 toast.success("Código copiado!");
               } else {
-                toast.error("Não foi possível copiar. Anote o código manualmente.");
+                toast.error(
+                  "Não foi possível copiar. Anote o código manualmente.",
+                );
               }
             }}
             className="btn-pill-outline mt-3 w-full inline-flex items-center justify-center gap-2"
           >
-            {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+            {copied ? (
+              <Check className="h-4 w-4" />
+            ) : (
+              <Copy className="h-4 w-4" />
+            )}
             {copied ? "Código copiado" : "Copiar código"}
           </button>
         </div>
@@ -3522,7 +3854,8 @@ function DoneStep({
             <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
               3
             </span>
-            Precisou remarcar? Use "Meus agendamentos" com seu WhatsApp e o código.
+            Precisou remarcar? Use "Meus agendamentos" com seu WhatsApp e o
+            código.
           </li>
         </ol>
         <button
@@ -3538,7 +3871,9 @@ function DoneStep({
             } else if (await copyText(text)) {
               toast.success("Resumo copiado!");
             } else {
-              toast.error("Não foi possível compartilhar. Tire um print desta tela.");
+              toast.error(
+                "Não foi possível compartilhar. Tire um print desta tela.",
+              );
             }
           }}
           className="btn-pill-outline mt-4 inline-flex min-h-[52px] w-full items-center justify-center gap-2"
@@ -3600,7 +3935,10 @@ function OrderSummary({
   timeZone?: string | null;
 }) {
   const totalPrice =
-    services.reduce((a, s) => a + (s.id === benefitServiceId ? 0 : s.price_cents), 0) +
+    services.reduce(
+      (a, s) => a + (s.id === benefitServiceId ? 0 : s.price_cents),
+      0,
+    ) +
     (products ?? []).reduce((a, p) => a + p.price_cents, 0) +
     (plan?.price_cents ?? 0);
   const totalDuration = services.reduce((a, s) => a + s.duration_minutes, 0);
@@ -3668,7 +4006,10 @@ function OrderSummary({
                 <p className="text-xs text-muted-foreground">
                   {item.meta}
                   {plan && plan.id === item.id && (
-                    <span className="font-semibold text-foreground"> · renovação mensal</span>
+                    <span className="font-semibold text-foreground">
+                      {" "}
+                      · renovação mensal
+                    </span>
                   )}
                 </p>
               </div>
@@ -3687,8 +4028,14 @@ function OrderSummary({
               </span>
             </UISummaryRow>
           )}
-          {when && <UISummaryRow icon={Clock}>{formatTime(when, timeZone)}</UISummaryRow>}
-          {employee && <UISummaryRow icon={User}>com {employee.name}</UISummaryRow>}
+          {when && (
+            <UISummaryRow icon={Clock}>
+              {formatTime(when, timeZone)}
+            </UISummaryRow>
+          )}
+          {employee && (
+            <UISummaryRow icon={User}>com {employee.name}</UISummaryRow>
+          )}
           {businessName && (
             <UISummaryRow icon={MapPin} sub={address || undefined}>
               {businessName}
@@ -3699,10 +4046,14 @@ function OrderSummary({
         <div className="mt-4 pt-3 border-t border-border space-y-1.5">
           <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
             <span>Duração total</span>
-            <span className="font-semibold text-foreground">{totalDuration} min</span>
+            <span className="font-semibold text-foreground">
+              {totalDuration} min
+            </span>
           </div>
           <div className="flex items-baseline justify-between gap-2">
-            <span className="text-sm font-semibold text-muted-foreground">Total</span>
+            <span className="text-sm font-semibold text-muted-foreground">
+              Total
+            </span>
             <span className="text-2xl font-bold tabular-nums tracking-tight text-foreground">
               {formatBRL(totalPrice)}
             </span>
@@ -3714,7 +4065,13 @@ function OrderSummary({
 }
 
 /** Progresso do fluxo em pill: passo X de Y + barra sólida (mobile e desktop). */
-function BookingStepper({ step, hasEmployees }: { step: Step; hasEmployees: boolean }) {
+function BookingStepper({
+  step,
+  hasEmployees,
+}: {
+  step: Step;
+  hasEmployees: boolean;
+}) {
   const labels = hasEmployees
     ? ["Serviços", "Profissional", "Data e horário", "Seus dados"]
     : ["Serviços", "Data e horário", "Seus dados"];
@@ -3747,7 +4104,10 @@ function BookingStepper({ step, hasEmployees }: { step: Step; hasEmployees: bool
         <span className="min-w-0 flex-1 truncate text-sm font-bold text-foreground">
           {allDone ? "Concluído" : labels[current - 1]}
         </span>
-        <span className="hidden shrink-0 items-center gap-1.5 sm:flex" aria-hidden>
+        <span
+          className="hidden shrink-0 items-center gap-1.5 sm:flex"
+          aria-hidden
+        >
           {labels.map((label, i) => (
             <span
               key={label}
