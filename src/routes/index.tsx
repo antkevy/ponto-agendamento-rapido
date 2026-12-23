@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { PaletteSelect } from "@/components/palette-picker";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Reveal } from "@/components/reveal";
 import { cn } from "@/lib/utils";
@@ -325,6 +326,7 @@ function Landing() {
             >
               Entrar
             </Link>
+            <PaletteSelect />
             <ThemeToggle />
             <Link
               to="/cadastrar"

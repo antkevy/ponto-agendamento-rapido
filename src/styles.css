@@ -1094,3 +1094,15 @@
 .subscription-progress::-moz-progress-bar {
   background: var(--primary);
 }
+
+/* Paletas alternativas do painel/landing (teste reversível).
+   Só tokens de destaque; fundos seguem branco/preto. A página pública
+   /p/:slug sobrescreve estes tokens inline com a cor do negócio. */
+:root[data-palette="verde-floresta"] { --primary:#166534; --primary-foreground:#FFFFFF; --brand:#166534; --brand-foreground:#FFFFFF; --accent:#166534; --accent-foreground:#FFFFFF; --ring:#166534; --medal:#166534; --medal-foreground:#FFFFFF; --sidebar-primary:#166534; --sidebar-primary-foreground:#FFFFFF; --sidebar-ring:#166534; }
+.dark[data-palette="verde-floresta"] { --primary:#4ADE80; --primary-foreground:#052E16; --brand:#4ADE80; --brand-foreground:#052E16; --accent:#4ADE80; --accent-foreground:#052E16; --ring:#4ADE80; --medal:#4ADE80; --medal-foreground:#052E16; --sidebar-primary:#4ADE80; --sidebar-primary-foreground:#052E16; --sidebar-ring:#4ADE80; }
+:root[data-palette="azul-profundo"] { --primary:#1D4ED8; --primary-foreground:#FFFFFF; --brand:#1D4ED8; --brand-foreground:#FFFFFF; --accent:#1D4ED8; --accent-foreground:#FFFFFF; --ring:#1D4ED8; --medal:#1D4ED8; --medal-foreground:#FFFFFF; --sidebar-primary:#1D4ED8; --sidebar-primary-foreground:#FFFFFF; --sidebar-ring:#1D4ED8; }
+.dark[data-palette="azul-profundo"] { --primary:#60A5FA; --primary-foreground:#172554; --brand:#60A5FA; --brand-foreground:#172554; --accent:#60A5FA; --accent-foreground:#172554; --ring:#60A5FA; --medal:#60A5FA; --medal-foreground:#172554; --sidebar-primary:#60A5FA; --sidebar-primary-foreground:#172554; --sidebar-ring:#60A5FA; }
+:root[data-palette="vinho"] { --primary:#881337; --primary-foreground:#FFFFFF; --brand:#881337; --brand-foreground:#FFFFFF; --accent:#881337; --accent-foreground:#FFFFFF; --ring:#881337; --medal:#881337; --medal-foreground:#FFFFFF; --sidebar-primary:#881337; --sidebar-primary-foreground:#FFFFFF; --sidebar-ring:#881337; }
+.dark[data-palette="vinho"] { --primary:#FB7185; --primary-foreground:#4C0519; --brand:#FB7185; --brand-foreground:#4C0519; --accent:#FB7185; --accent-foreground:#4C0519; --ring:#FB7185; --medal:#FB7185; --medal-foreground:#4C0519; --sidebar-primary:#FB7185; --sidebar-primary-foreground:#4C0519; --sidebar-ring:#FB7185; }
+:root[data-palette="terracota"] { --primary:#C2410C; --primary-foreground:#FFFFFF; --brand:#C2410C; --brand-foreground:#FFFFFF; --accent:#C2410C; --accent-foreground:#FFFFFF; --ring:#C2410C; --medal:#C2410C; --medal-foreground:#FFFFFF; --sidebar-primary:#C2410C; --sidebar-primary-foreground:#FFFFFF; --sidebar-ring:#C2410C; }
+.dark[data-palette="terracota"] { --primary:#FB923C; --primary-foreground:#431407; --brand:#FB923C; --brand-foreground:#431407; --accent:#FB923C; --accent-foreground:#431407; --ring:#FB923C; --medal:#FB923C; --medal-foreground:#431407; --sidebar-primary:#FB923C; --sidebar-primary-foreground:#431407; --sidebar-ring:#FB923C; }
