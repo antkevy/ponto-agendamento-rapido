@@ -226,7 +226,11 @@ async function rest<T>(
   });
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
-    throw new Error(`Supabase REST ${table} falhou (${response.status}): ${detail.slice(0, 300)}`);
+    console.error("[supabase-rest]", table, response.status, detail.slice(0, 300));
+    throw new StripeBillingError(
+      502,
+      `O banco de dados recusou a consulta (${table}, HTTP ${response.status}). Toque em Tentar de novo; se persistir, verifique as chaves do Supabase nos secrets.`,
+    );
   }
   const text = await response.text();
   return text ? (JSON.parse(text) as T) : null;
@@ -440,6 +444,18 @@ function unixToIso(value: number | null | undefined): string | null {
 // Connect: criar conta e link de onboarding (Stripe-hosted)
 // ---------------------------------------------------------------------------
 
+async function createConnectAccountGuarded(
+  stripe: Stripe,
+  pro: ProfessionalRow,
+  body: Record<string, unknown>,
+): Promise<string> {
+  try {
+    return await createConnectAccount(stripe, pro, body);
+  } catch (error) {
+    throw new StripeBillingError(502, stripeConnectErrorMessage(error));
+  }
+}
+
 async function createConnectAccount(
   stripe: Stripe,
   pro: ProfessionalRow,
@@ -493,7 +509,7 @@ export async function handleStripeConnectStart(request: Request): Promise<Respon
         professionalId: pro.id,
         keyMode: stripeKeyMode(env(STRIPE_API_KEY)),
       });
-      const newAccountId = await createConnectAccount(stripe, pro, body);
+      const newAccountId = await createConnectAccountGuarded(stripe, pro, body);
       await updateRow("stripe_accounts", account.id, {
         stripe_account_id: newAccountId,
         account_status: "onboarding",
@@ -520,7 +536,7 @@ export async function handleStripeConnectStart(request: Request): Promise<Respon
   }
 
   if (!account) {
-    const createdId = await createConnectAccount(stripe, pro, body);
+    const createdId = await createConnectAccountGuarded(stripe, pro, body);
     await insertRow("stripe_accounts", {
       professional_id: pro.id,
       stripe_account_id: createdId,
@@ -534,7 +550,9 @@ export async function handleStripeConnectStart(request: Request): Promise<Respon
 
   const refreshUrl = `${siteUrl(request)}/app/configuracoes?stripe=refresh`;
   const returnUrl = `${siteUrl(request)}/app/configuracoes?stripe=return`;
-  const link = await stripe.v2.core.accountLinks.create({
+  let link;
+  try {
+    link = await stripe.v2.core.accountLinks.create({
     account: account.stripe_account_id,
     use_case: {
       type: "account_onboarding",
@@ -544,7 +562,10 @@ export async function handleStripeConnectStart(request: Request): Promise<Respon
         collection_options: { fields: "eventually_due" },
       },
     },
-  });
+    });
+  } catch (error) {
+    throw new StripeBillingError(502, stripeConnectErrorMessage(error));
+  }
 
   return jsonResponse({ url: link.url, accountId: account.stripe_account_id });
 }
@@ -596,6 +617,8 @@ export async function handleStripeConnectStatus(request: Request): Promise<Respo
   const requirements = (current as unknown as { requirements?: unknown }).requirements ?? {};
   const status = chargesEnabled ? "active" : "onboarding";
 
+  // Cache local do status: se a gravação falhar, a leitura da Stripe
+  // continua válida — não derruba a tela por causa do cache.
   await updateRow("stripe_accounts", account.id, {
     account_status: status,
     charges_enabled: chargesEnabled,
@@ -607,7 +630,7 @@ export async function handleStripeConnectStatus(request: Request): Promise<Respo
     ...(status === "active" && !account.connected_at
       ? { connected_at: new Date().toISOString() }
       : {}),
-  });
+  }).catch((e) => console.error("[stripe] connect status cache update", e));
 
   return jsonResponse({
     connected: true,
@@ -2034,7 +2057,11 @@ async function countRows(table: string, params: Record<string, string>): Promise
   const response = await fetch(url, { method: "GET", headers });
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
-    throw new Error(`Supabase REST ${table} falhou (${response.status}): ${detail.slice(0, 300)}`);
+    console.error("[supabase-rest]", table, response.status, detail.slice(0, 300));
+    throw new StripeBillingError(
+      502,
+      `O banco de dados recusou a consulta (${table}, HTTP ${response.status}). Toque em Tentar de novo; se persistir, verifique as chaves do Supabase nos secrets.`,
+    );
   }
   const range = response.headers.get("content-range") ?? "";
   const total = Number(range.split("/")[1]);
