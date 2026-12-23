@@ -30,6 +30,18 @@ describe("isStripeAccountEnvironmentMismatch", () => {
     );
     assert.equal(isStripeAccountEnvironmentMismatch({ message: "No such account: acct_x" }), true);
   });
+  test("403 account_invalid de conta sandbox com chave live é mismatch, não permissão", () => {
+    const e = {
+      code: "account_invalid",
+      statusCode: 403,
+      type: "permission_error",
+      message: "The provided key does not have access to account acct_x",
+    };
+    assert.equal(isStripeAccountEnvironmentMismatch(e), true);
+    assert.equal(isStripePermissionError(e), false);
+    assert.match(stripeConnectErrorMessage(e), /Conecte novamente/);
+    assert.doesNotMatch(stripeConnectErrorMessage(e), /libere Accounts/);
+  });
   test("permissão e outros erros não são mismatch", () => {
     assert.equal(
       isStripeAccountEnvironmentMismatch({

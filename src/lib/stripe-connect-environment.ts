@@ -1,7 +1,9 @@
 /**
  * Conta Connect criada em outro ambiente Stripe (teste/sandbox) não existe
  * para a chave live — e vice-versa. O retrieve responde resource_missing /
- * "No such account". Isso não é falha do Worker: é reconexão pendente.
+ * "No such account" ou, com chave restrita live sobre conta sandbox,
+ * 403 account_invalid (StripePermissionError). Isso não é falta de
+ * permissão na chave: é reconexão pendente.
  */
 export type StripeKeyMode = "live" | "test" | "unknown";
 
@@ -33,6 +35,7 @@ export function isStripeAccountEnvironmentMismatch(error: unknown): boolean {
         : "";
   const status = typeof err.statusCode === "number" ? err.statusCode : err.status;
   if (/no such account/i.test(message)) return true;
+  if (code === "account_invalid") return true;
   return code === "resource_missing" && (status === 404 || /account/i.test(message));
 }
 
@@ -48,6 +51,7 @@ export function environmentMismatchMessage(mode: StripeKeyMode): string {
  * para sempre, sem saber que precisa liberar a permissão na chave.
  */
 export function isStripePermissionError(error: unknown): boolean {
+  if (isStripeAccountEnvironmentMismatch(error)) return false;
   if (!error || typeof error !== "object") return false;
   const err = error as StripeErrorLike & { type?: unknown; raw?: { type?: unknown } };
   const type = typeof err.type === "string" ? err.type : err.raw?.type;
@@ -84,6 +88,9 @@ export function stripePermissionMessage(error?: unknown): string {
 
 /** Mensagem acionável (sem detalhe interno) para falha ao falar com a Stripe. */
 export function stripeConnectErrorMessage(error: unknown): string {
+  if (isStripeAccountEnvironmentMismatch(error)) {
+    return environmentMismatchMessage("unknown") + stripeErrorDetail(error);
+  }
   if (isStripePermissionError(error)) return stripePermissionMessage(error);
   const err = (error ?? {}) as StripeErrorLike & { type?: unknown };
   const status = typeof err.statusCode === "number" ? err.statusCode : err.status;
