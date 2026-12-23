@@ -1106,3 +1106,43 @@
 .dark[data-palette="vinho"] { --primary:#FB7185; --primary-foreground:#4C0519; --brand:#FB7185; --brand-foreground:#4C0519; --accent:#FB7185; --accent-foreground:#4C0519; --ring:#FB7185; --medal:#FB7185; --medal-foreground:#4C0519; --sidebar-primary:#FB7185; --sidebar-primary-foreground:#4C0519; --sidebar-ring:#FB7185; }
 :root[data-palette="terracota"] { --primary:#C2410C; --primary-foreground:#FFFFFF; --brand:#C2410C; --brand-foreground:#FFFFFF; --accent:#C2410C; --accent-foreground:#FFFFFF; --ring:#C2410C; --medal:#C2410C; --medal-foreground:#FFFFFF; --sidebar-primary:#C2410C; --sidebar-primary-foreground:#FFFFFF; --sidebar-ring:#C2410C; }
 .dark[data-palette="terracota"] { --primary:#FB923C; --primary-foreground:#431407; --brand:#FB923C; --brand-foreground:#431407; --accent:#FB923C; --accent-foreground:#431407; --ring:#FB923C; --medal:#FB923C; --medal-foreground:#431407; --sidebar-primary:#FB923C; --sidebar-primary-foreground:#431407; --sidebar-ring:#FB923C; }
+
+/* Paleta B (Antony, 2026-12-23): Azul céu #0EA5E9 + Branco #FFFFFF +
+   azul escuro #082F49. Padrão do painel/landing. Todos os tokens abaixo
+   são sobrescritos inline na raiz da página pública /p/:slug pela cor
+   do negócio, então ela não muda. */
+:root[data-palette="azul-ceu"] {
+  --background:#FFFFFF; --foreground:#082F49;
+  --card:#FFFFFF; --card-foreground:#082F49;
+  --popover:#FFFFFF; --popover-foreground:#082F49;
+  --primary:#0EA5E9; --primary-foreground:#082F49;
+  --brand:#0EA5E9; --brand-foreground:#082F49;
+  --secondary:#E0F2FE; --secondary-foreground:#082F49;
+  --surface:#FFFFFF;
+  --muted:#F0F9FF; --muted-foreground:#0369A1;
+  --accent:#0EA5E9; --accent-foreground:#082F49;
+  --border:#BAE6FD; --input:#BAE6FD; --ring:#0284C7;
+  --sidebar:#FFFFFF; --sidebar-foreground:#082F49;
+  --sidebar-primary:#0EA5E9; --sidebar-primary-foreground:#082F49;
+  --sidebar-accent:#E0F2FE; --sidebar-accent-foreground:#082F49;
+  --sidebar-border:#BAE6FD; --sidebar-ring:#0284C7;
+  --medal:#0EA5E9; --medal-foreground:#082F49;
+}
+.dark[data-palette="azul-ceu"] {
+  --background:#082F49; --foreground:#F0F9FF;
+  --card:#0C3A5C; --card-foreground:#F0F9FF;
+  --popover:#0C3A5C; --popover-foreground:#F0F9FF;
+  --primary:#38BDF8; --primary-foreground:#082F49;
+  --brand:#38BDF8; --brand-foreground:#082F49;
+  --secondary:#0C3A5C; --secondary-foreground:#F0F9FF;
+  --surface:#0A3552;
+  --muted:#0C3A5C; --muted-foreground:#7DD3FC;
+  --accent:#38BDF8; --accent-foreground:#082F49;
+  --border:#155E7D; --input:#155E7D; --ring:#38BDF8;
+  --sidebar:#062A42; --sidebar-foreground:#F0F9FF;
+  --sidebar-primary:#38BDF8; --sidebar-primary-foreground:#082F49;
+  --sidebar-accent:#0C3A5C; --sidebar-accent-foreground:#F0F9FF;
+  --sidebar-border:#155E7D; --sidebar-ring:#38BDF8;
+  --medal:#38BDF8; --medal-foreground:#082F49;
+  --header-color:#0C3A5C; --input-bg:#0C3A5C; --hover-color:#10456B;
+}

@@ -1,11 +1,19 @@
 /**
  * Paletas do painel e da landing (teste reversível).
- * Preto & Branco puro é o padrão. A escolha fica no aparelho
+ * Azul céu + Branco é o padrão (escolha do Antony, 2026-12-23);
+ * Preto & Branco puro continua como opção. A escolha fica no aparelho
  * (localStorage) e NÃO toca a página pública /p/:slug, que mantém
  * a cor do negócio via variáveis inline no elemento raiz dela.
  */
 export type PaletteId =
-  "preto-branco" | "verde-floresta" | "azul-profundo" | "vinho" | "terracota";
+  | "azul-ceu"
+  | "preto-branco"
+  | "verde-floresta"
+  | "azul-profundo"
+  | "vinho"
+  | "terracota";
+
+export const DEFAULT_PALETTE: PaletteId = "azul-ceu";
 
 export const PALETTE_STORAGE_KEY = "agendai-palette";
 
@@ -15,6 +23,12 @@ export const PALETTES: Array<{
   swatch: string;
   darkSwatch: string;
 }> = [
+  {
+    id: "azul-ceu",
+    name: "Azul céu + Branco",
+    swatch: "#0EA5E9",
+    darkSwatch: "#082F49",
+  },
   {
     id: "preto-branco",
     name: "Preto & Branco puro",
@@ -47,12 +61,12 @@ export function isPaletteId(value: string | null): value is PaletteId {
 }
 
 export function storedPalette(): PaletteId {
-  if (typeof window === "undefined") return "preto-branco";
+  if (typeof window === "undefined") return DEFAULT_PALETTE;
   try {
     const value = window.localStorage.getItem(PALETTE_STORAGE_KEY);
-    return isPaletteId(value) ? value : "preto-branco";
+    return isPaletteId(value) ? value : DEFAULT_PALETTE;
   } catch {
-    return "preto-branco";
+    return DEFAULT_PALETTE;
   }
 }
 
@@ -65,9 +79,7 @@ export function applyPalette(id: PaletteId): void {
 
 export function setPalette(id: PaletteId): void {
   try {
-    if (id === "preto-branco")
-      window.localStorage.removeItem(PALETTE_STORAGE_KEY);
-    else window.localStorage.setItem(PALETTE_STORAGE_KEY, id);
+    window.localStorage.setItem(PALETTE_STORAGE_KEY, id);
   } catch {
     /* sessão apenas */
   }

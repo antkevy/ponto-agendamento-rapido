@@ -8,7 +8,7 @@ import {
 } from "@/lib/palette";
 
 function usePalette() {
-  const [palette, setLocal] = useState<PaletteId>("preto-branco");
+  const [palette, setLocal] = useState<PaletteId>("azul-ceu");
   useEffect(() => {
     const sync = () => setLocal(storedPalette());
     sync();
