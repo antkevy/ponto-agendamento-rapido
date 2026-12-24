@@ -1,4 +1,5 @@
 import { privatePageMetadata } from "@/lib/page-metadata";
+import { SheetSelect } from "@/components/sheet-select";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -301,32 +302,34 @@ function Page() {
                       className="min-h-[44px] w-full rounded-full border border-border bg-card py-2 pl-9 pr-4 text-base text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
                     />
                   </label>
-                  <select
+                  <SheetSelect
+                    title="Assinatura"
+                    ariaLabel="Filtrar por assinatura"
                     value={saasFilter}
-                    onChange={(e) => setSaasFilter(e.target.value)}
-                    aria-label="Filtrar por assinatura"
-                    className="min-h-[44px] w-full rounded-full border border-border bg-card px-3 text-sm font-semibold text-foreground sm:w-auto"
-                  >
-                    <option value="todos">Assinatura: todas</option>
-                    {Object.entries(SAAS_LABEL).map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                  <select
+                    onChange={setSaasFilter}
+                    options={[
+                      { value: "todos", label: "Assinatura: todas" },
+                      ...Object.entries(SAAS_LABEL).map(([value, label]) => ({ value, label })),
+                    ]}
+                    className="w-full sm:w-auto"
+                    buttonClassName="bg-card font-semibold"
+                  />
+                  <SheetSelect
+                    title="Stripe"
+                    ariaLabel="Filtrar por Stripe"
                     value={stripeFilter}
-                    onChange={(e) => setStripeFilter(e.target.value)}
-                    aria-label="Filtrar por Stripe"
-                    className="min-h-[44px] w-full rounded-full border border-border bg-card px-3 text-sm font-semibold text-foreground sm:w-auto"
-                  >
-                    <option value="todos">Stripe: todos</option>
-                    <option value="active">Ativo</option>
-                    <option value="onboarding">Configurando</option>
-                    <option value="restricted">Restrito</option>
-                    <option value="disabled">Desativado</option>
-                    <option value="sem_stripe">Sem Stripe</option>
-                  </select>
+                    onChange={setStripeFilter}
+                    options={[
+                      { value: "todos", label: "Stripe: todos" },
+                      { value: "active", label: "Ativo" },
+                      { value: "onboarding", label: "Configurando" },
+                      { value: "restricted", label: "Restrito" },
+                      { value: "disabled", label: "Desativado" },
+                      { value: "sem_stripe", label: "Sem Stripe" },
+                    ]}
+                    className="w-full sm:w-auto"
+                    buttonClassName="bg-card font-semibold"
+                  />
                   <label className="inline-flex min-h-[44px] w-full items-center gap-2 rounded-full border border-border bg-card px-3 text-sm font-semibold text-foreground sm:w-auto">
                     <input
                       type="checkbox"
@@ -649,21 +652,20 @@ function SubscriptionsTab() {
   const in7Days = Date.now() + 7 * 24 * 60 * 60 * 1000;
   return (
     <section className="space-y-3">
-      <select
+      <SheetSelect
+        title="Status"
+        ariaLabel="Filtrar por status"
         value={filter}
-        onChange={(e) => setFilter(e.target.value)}
-        aria-label="Filtrar por status"
-        className="min-h-[44px] w-full rounded-full border border-border bg-card px-3 text-sm font-semibold text-foreground sm:w-auto"
-      >
-        <option value="todos">Status: todos</option>
-        {Object.entries(SAAS_LABEL)
-          .filter(([value]) => value !== "sem_plano")
-          .map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-      </select>
+        onChange={setFilter}
+        options={[
+          { value: "todos", label: "Status: todos" },
+          ...Object.entries(SAAS_LABEL)
+            .filter(([value]) => value !== "sem_plano")
+            .map(([value, label]) => ({ value, label })),
+        ]}
+        className="w-full sm:w-auto"
+        buttonClassName="bg-card font-semibold"
+      />
       <TabState
         loading={query.isLoading}
         error={query.isError}

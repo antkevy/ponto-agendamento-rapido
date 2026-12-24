@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { ViewToggle } from "@/components/view-toggle";
 import { CATALOG_VIEWS, type ViewMode } from "@/lib/view-modes";
 import { Modal } from "@/components/modal";
+import { SheetSelect } from "@/components/sheet-select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/empty-state";
 import {
@@ -1559,17 +1560,19 @@ function PlanoForm({
           className={inputCls}
         />
       </label>
-      <label className="block">
+      <div className="block">
         <span className="text-sm font-medium">Periodicidade</span>
-        <select
+        <SheetSelect
+          title="Periodicidade"
           value={periodicity}
-          onChange={(e) => setPeriodicity(e.target.value === "annually" ? "annually" : "monthly")}
-          className={inputCls}
-        >
-          <option value="monthly">Mensal</option>
-          <option value="annually">Anual</option>
-        </select>
-      </label>
+          onChange={(v) => setPeriodicity(v === "annually" ? "annually" : "monthly")}
+          options={[
+            { value: "monthly", label: "Mensal" },
+            { value: "annually", label: "Anual" },
+          ]}
+          className="mt-1"
+        />
+      </div>
       <label className="flex items-center gap-3 min-h-11 text-sm">
         <input
           type="checkbox"

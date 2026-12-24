@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { SheetSelect } from "@/components/sheet-select";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Loader2, Pencil, Plus, Ticket, Trash2, XCircle } from "lucide-react";
@@ -445,27 +446,23 @@ function Page() {
                       className="ui-field-input"
                     />
                   </label>
-                  <label className="block">
+                  <div className="block">
                     <span className="mb-1.5 block text-sm font-semibold">Vale para</span>
-                    <select
+                    <SheetSelect
+                      title="Vale para"
                       value={form.scope}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          scope: e.target.value as CouponScope,
-                        })
-                      }
-                      className="ui-field-input"
-                    >
-                      <option value="produtos">Produtos</option>
-                      <option value="servicos">Serviços</option>
-                      <option value="tudo">Tudo</option>
-                    </select>
+                      onChange={(v) => setForm({ ...form, scope: v as CouponScope })}
+                      options={[
+                        { value: "produtos", label: "Produtos" },
+                        { value: "servicos", label: "Serviços" },
+                        { value: "tudo", label: "Tudo" },
+                      ]}
+                    />
                     <span className="mt-1 block text-xs text-muted-foreground">
                       Hoje o cupom é aplicado na compra de produtos; “Serviços” fica guardado para o
                       agendamento e não vale no carrinho de produtos.
                     </span>
-                  </label>
+                  </div>
                 </div>
                 <div className="flex items-center justify-between gap-3 rounded-2xl border border-border p-4">
                   <p className="text-sm font-semibold">Cupom ativo</p>

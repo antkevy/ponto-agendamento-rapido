@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SheetSelect } from "@/components/sheet-select";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Users } from "lucide-react";
 import { toast } from "sonner";
@@ -100,15 +101,16 @@ export function TeamRoles() {
               aria-label="E-mail do funcionário"
               className="min-h-[44px] flex-1 rounded-lg border border-border bg-background px-3 text-sm"
             />
-            <select
-              aria-label="Papel do convidado"
+            <SheetSelect
+              title="Papel do convidado"
               value={inviteRole}
-              onChange={(e) => setInviteRole(e.target.value === "editor" ? "editor" : "user")}
-              className="min-h-[44px] rounded-lg border border-border bg-background px-2 text-sm"
-            >
-              <option value="user">Usuário (somente leitura)</option>
-              <option value="editor">Editor (catálogo e horários)</option>
-            </select>
+              onChange={(v) => setInviteRole(v === "editor" ? "editor" : "user")}
+              options={[
+                { value: "user", label: "Usuário (somente leitura)" },
+                { value: "editor", label: "Editor (catálogo e horários)" },
+              ]}
+              className="sm:w-64"
+            />
             <button
               type="button"
               disabled={!inviteEmail.trim() || invite.isPending}
@@ -211,21 +213,14 @@ export function TeamRoles() {
                       </span>
                     </td>
                     <td className="px-3 py-3">
-                      <select
-                        aria-label={`Papel de ${m.email}`}
+                      <SheetSelect
+                        title="Papel"
+                        ariaLabel={`Papel de ${m.email}`}
                         value={ROLES.includes(m.role as (typeof ROLES)[number]) ? m.role : "user"}
                         disabled={isSelf || changeRole.isPending}
-                        onChange={(e) =>
-                          changeRole.mutate({ userId: m.user_id, role: e.target.value })
-                        }
-                        className="min-h-[44px] w-full rounded-lg border border-border bg-background px-2 text-sm disabled:opacity-60"
-                      >
-                        {ROLES.map((r) => (
-                          <option key={r} value={r}>
-                            {ROLE_LABEL[r] ?? r}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(v) => changeRole.mutate({ userId: m.user_id, role: v })}
+                        options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] ?? r }))}
+                      />
                     </td>
                   </tr>
                 );

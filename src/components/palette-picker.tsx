@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { SheetSelect } from "@/components/sheet-select";
 import { Check } from "lucide-react";
 import { PALETTES, setPalette, storedPalette, type PaletteId } from "@/lib/palette";
 
@@ -56,17 +57,13 @@ export function PalettePicker() {
 export function PaletteSelect() {
   const { palette, choose } = usePalette();
   return (
-    <select
-      aria-label="Paleta de cores"
+    <SheetSelect
+      title="Paleta de cores"
       value={palette}
-      onChange={(e) => choose(e.target.value as PaletteId)}
-      className="h-11 max-w-[7.5rem] shrink-0 rounded-full border border-border bg-card px-2 text-xs font-medium text-foreground sm:max-w-[10rem] sm:text-sm"
-    >
-      {PALETTES.map((p) => (
-        <option key={p.id} value={p.id}>
-          {p.name}
-        </option>
-      ))}
-    </select>
+      onChange={(v) => choose(v as PaletteId)}
+      options={PALETTES.map((p) => ({ value: p.id, label: p.name }))}
+      className="max-w-[10rem] shrink-0"
+      buttonClassName="bg-card text-xs sm:text-sm"
+    />
   );
 }
