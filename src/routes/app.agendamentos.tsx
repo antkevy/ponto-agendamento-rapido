@@ -49,6 +49,7 @@ import {
 } from "lucide-react";
 import { displayPhoneBR, isValidPhoneBR } from "@/lib/phone";
 import { ViewToggle } from "@/components/view-toggle";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { APPOINTMENT_VIEWS, type ViewMode } from "@/lib/view-modes";
 import {
   ApptDetailModal,
@@ -100,6 +101,10 @@ function Page() {
   // inteira (lista + calendário) a cada tecla.
   const deferredSearch = useDeferredValue(search);
   const [view, setView] = useState<ViewMode>("list");
+  // Mobile: só cards (calendário), sem alternador lista/grade.
+  // Desktop mantém as três visualizações.
+  const isMobile = useIsMobile();
+  const effectiveView: ViewMode = isMobile ? "grid" : view;
   const [creating, setCreating] = useState(false);
   const [detail, setDetail] = useState<Appt | null>(null);
   const qc = useQueryClient();
@@ -165,7 +170,12 @@ function Page() {
   }, [appts, deferredSearch, status]);
 
   const counts = useMemo(() => {
-    const c = { all: filtered.length, confirmed: 0, completed: 0, cancelled: 0 };
+    const c = {
+      all: filtered.length,
+      confirmed: 0,
+      completed: 0,
+      cancelled: 0,
+    };
     for (const a of filtered) {
       if (a.status === "confirmed") c.confirmed += 1;
       else if (a.status === "completed") c.completed += 1;
@@ -418,7 +428,9 @@ function Page() {
                   </select>
                   <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 </div>
-                <ViewToggle value={view} onChange={setView} availableViews={APPOINTMENT_VIEWS} />
+                <span className="hidden shrink-0 lg:block">
+                  <ViewToggle value={view} onChange={setView} availableViews={APPOINTMENT_VIEWS} />
+                </span>
               </div>
             </div>
           </div>
@@ -461,7 +473,7 @@ function Page() {
             )}
           </div>
 
-          {view === "calendar" ? (
+          {effectiveView === "calendar" ? (
             // Sem Reveal/animação de entrada: grade alta abaixo da dobra
             // armava opacity-0 + transição de 700ms a cada troca.
             <WeekCalendar
@@ -519,7 +531,7 @@ function Page() {
                 )
               }
             />
-          ) : view === "list" ? (
+          ) : effectiveView === "list" ? (
             <ApptsList
               appts={filtered}
               businessName={pro.business_name}
@@ -1045,7 +1057,12 @@ function NewAppointmentForm({
         .eq("professional_id", proId)
         .order("name");
       if (error) throw error;
-      return (data ?? []).map((c) => ({ key: c.id, name: c.name, phone: c.phone, email: c.email }));
+      return (data ?? []).map((c) => ({
+        key: c.id,
+        name: c.name,
+        phone: c.phone,
+        email: c.email,
+      }));
     },
   });
 
@@ -1066,7 +1083,12 @@ function NewAppointmentForm({
         const p = a.client_phone;
         if (p && !seen.has(p)) {
           seen.add(p);
-          rows.push({ key: `fallback-${p}`, name: a.client_name, phone: p, email: a.client_email });
+          rows.push({
+            key: `fallback-${p}`,
+            name: a.client_name,
+            phone: p,
+            email: a.client_email,
+          });
         }
       }
       return rows.sort((x, y) => x.name.localeCompare(y.name));
@@ -1604,7 +1626,10 @@ function AvailabilityPicker({
                 <ChevronLeft className="h-4 w-4" />
               </button>
               <span className="font-semibold capitalize">
-                {monthStart.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}
+                {monthStart.toLocaleDateString("pt-BR", {
+                  month: "long",
+                  year: "numeric",
+                })}
               </span>
               <button
                 type="button"
