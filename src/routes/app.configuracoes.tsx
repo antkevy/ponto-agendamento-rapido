@@ -23,6 +23,7 @@ import { ProductOrderSettings } from "@/components/product-order-settings";
 import { CashbackSettings } from "@/components/cashback-settings";
 import { SaasPlanSettings } from "@/components/saas-plan-settings";
 import { PushReminderSettings } from "@/components/push-reminder-settings";
+import { TemplateTextarea } from "@/components/template-textarea";
 import { DepositHelp } from "@/components/deposit-help";
 import { LocationMapPicker, type LatLng } from "@/components/location-map-picker";
 import type { ProfessionalTheme } from "@/lib/appearance";
@@ -603,27 +604,27 @@ function Page() {
                 </h3>
                 <p className="text-xs text-muted-foreground -mt-3">
                   Use{" "}
-                  <code className="rounded bg-muted px-1 py-0.5 font-semibold text-foreground">
+                  <code className="rounded bg-emerald-500/20 px-1 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
                     {"{nome}"}
                   </code>
                   ,{" "}
-                  <code className="rounded bg-muted px-1 py-0.5 font-semibold text-foreground">
+                  <code className="rounded bg-emerald-500/20 px-1 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
                     {"{negocio}"}
                   </code>
                   ,{" "}
-                  <code className="rounded bg-muted px-1 py-0.5 font-semibold text-foreground">
+                  <code className="rounded bg-emerald-500/20 px-1 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
                     {"{servico}"}
                   </code>
                   ,{" "}
-                  <code className="rounded bg-muted px-1 py-0.5 font-semibold text-foreground">
+                  <code className="rounded bg-emerald-500/20 px-1 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
                     {"{valor}"}
                   </code>
                   ,{" "}
-                  <code className="rounded bg-muted px-1 py-0.5 font-semibold text-foreground">
+                  <code className="rounded bg-emerald-500/20 px-1 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
                     {"{data}"}
                   </code>
                   ,{" "}
-                  <code className="rounded bg-muted px-1 py-0.5 font-semibold text-foreground">
+                  <code className="rounded bg-emerald-500/20 px-1 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
                     {"{horario}"}
                   </code>{" "}
                   para personalizar.
@@ -635,11 +636,10 @@ function Page() {
                     how: "escreva como você falaria no WhatsApp e use {nome}, {data}, {horario}, {servico} e {valor} onde quiser os dados do agendamento.",
                   }}
                 >
-                  <textarea
+                  <TemplateTextarea
                     rows={4}
                     value={form.msg_confirmed}
-                    onChange={(e) => setForm({ ...form, msg_confirmed: e.target.value })}
-                    className={cls}
+                    onChange={(v) => setForm({ ...form, msg_confirmed: v })}
                     placeholder={
                       "Olá {nome}! Seu agendamento na {negocio} está agendado!\n\nData: {data}\nHorário: {horario}\nServiço: {servico}\nValor: {valor}"
                     }
@@ -652,11 +652,10 @@ function Page() {
                     how: "escreva um texto curto e educado, convidando a remarcar. Pode usar {nome} e {negocio}.",
                   }}
                 >
-                  <textarea
+                  <TemplateTextarea
                     rows={4}
                     value={form.msg_cancelled}
-                    onChange={(e) => setForm({ ...form, msg_cancelled: e.target.value })}
-                    className={cls}
+                    onChange={(v) => setForm({ ...form, msg_cancelled: v })}
                     placeholder={
                       "Olá {nome}! Notamos que você cancelou seu agendamento na {negocio}.\n\nSe precisar de ajuda ou quiser remarcar, é só nos chamar!"
                     }
