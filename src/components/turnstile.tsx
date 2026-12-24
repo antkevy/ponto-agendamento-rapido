@@ -77,7 +77,11 @@ export function Turnstile({
   }, [siteKey]);
 
   return (
-    <div className="flex justify-center" aria-label="Verificação de segurança">
+    <div
+      className="flex justify-center"
+      aria-label="Verificação de segurança"
+      data-turnstile-widget
+    >
       <div ref={hostRef} />
     </div>
   );
