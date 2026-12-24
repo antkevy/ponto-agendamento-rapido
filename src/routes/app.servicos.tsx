@@ -1185,11 +1185,11 @@ function CatalogCard({
           </span>
         )}
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-4">
-        <div className="flex min-w-0 items-start justify-between gap-2">
-          <p className="min-w-0 truncate font-semibold text-foreground">{item.name}</p>
-          <PricePill item={item} />
-        </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-3 sm:p-4">
+        <p className="min-w-0 break-words text-[15px] font-semibold leading-snug text-foreground">
+          {item.name}
+        </p>
+        <PricePill item={item} className="self-start" />
         {(item.meta ?? []).length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
             {(item.meta ?? []).map((label) => (
