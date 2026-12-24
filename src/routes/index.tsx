@@ -510,7 +510,7 @@ function Landing() {
               </p>
             </div>
           </Reveal>
-          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-12 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
             {FEATURES.map(({ icon: Icon, title, desc }, i) => (
               <Reveal key={title} delay={(i % 3) * 90}>
                 <div className="group relative h-full overflow-hidden card-elevated p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl active:scale-[0.985]">
@@ -567,7 +567,7 @@ function Landing() {
               Do cadastro ao primeiro cliente marcado em menos de cinco minutos.
             </p>
           </Reveal>
-          <div className="relative mt-14 grid gap-5 md:grid-cols-3 text-left">
+          <div className="relative mt-14 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 text-left">
             <div className="hidden md:block absolute top-16 left-[16%] right-[16%] border-t-2 border-dashed border-border" />
             {STEPS.map(({ n, title, desc }, i) => (
               <Reveal key={n} delay={i * 110}>
@@ -615,7 +615,7 @@ function Landing() {
               </p>
             </div>
           </Reveal>
-          <div className="mt-12 grid gap-5 md:grid-cols-2 items-stretch max-w-3xl mx-auto">
+          <div className="mt-12 grid grid-cols-2 gap-3 sm:gap-5 items-stretch max-w-3xl mx-auto">
             {PLANS.map((plan, i) => (
               <Reveal key={plan.name} delay={i * 110}>
                 <div

@@ -354,7 +354,7 @@ function ServicosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
           ))}
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
           {visible.map((s, i) => (
             <CatalogCard
               eager={i < 6}
@@ -658,7 +658,7 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
           ))}
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
           {visiblePlans.map((p, i) => (
             <CatalogCard
               eager={i < 6}
@@ -880,7 +880,7 @@ function ProdutosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
           ))}
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
           {visible.map((p, i) => (
             <CatalogCard
               eager={i < 6}

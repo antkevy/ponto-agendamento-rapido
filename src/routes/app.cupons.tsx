@@ -502,7 +502,7 @@ function Page() {
                 description="Crie um código como BEMVINDO10 e compartilhe com seus clientes. Ele entra no carrinho de produtos, depois do desconto por quantidade e antes do desconto Pix."
               />
             ) : (
-              <div className="grid gap-3 lg:grid-cols-2">
+              <div className="grid grid-cols-2 gap-3">
                 {coupons.map((coupon) => {
                   const used = uses.get(coupon.id) ?? 0;
                   const status = couponStatus(coupon, used);

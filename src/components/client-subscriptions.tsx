@@ -58,7 +58,7 @@ export function ClientSubscriptions({ contact, code }: { contact: string; code: 
           A consulta de assinaturas ainda não está disponível.
         </p>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4">
           {(query.data?.items ?? []).map((sub) => (
             <SubscriptionCard
               key={sub.id}

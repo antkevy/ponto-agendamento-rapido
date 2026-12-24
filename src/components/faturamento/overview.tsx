@@ -258,13 +258,13 @@ export function RevenueMedals({
       </div>
 
       {loading && totalCents === undefined ? (
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" role="status">
+        <div className="mt-3 grid grid-cols-2 gap-3 xl:grid-cols-4" role="status">
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="skeleton h-[76px] rounded-2xl" />
           ))}
         </div>
       ) : (
-        <ul className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <ul className="mt-3 grid grid-cols-2 gap-3 xl:grid-cols-4">
           {MEDALS.map((medal) => {
             const achieved = total >= medal.cents;
             const isNext = next?.cents === medal.cents;

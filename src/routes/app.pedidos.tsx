@@ -257,7 +257,7 @@ function Page() {
                 description="Ative a venda de produtos em Configurações > Pagamentos para receber pedidos na página pública."
               />
             ) : (
-              <div className="grid gap-3 lg:grid-cols-2">
+              <div className="grid grid-cols-2 gap-3">
                 {pedidos.map((pedido) => {
                   const itens = (query.data?.itens ?? []).filter(
                     (item) => item.pedido_id === pedido.id,
