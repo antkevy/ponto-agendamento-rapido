@@ -793,6 +793,14 @@ function Landing() {
       <footer className="border-t border-border">
         <div className="max-w-6xl mx-auto px-5 sm:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-muted-foreground">
           <span className="font-bold text-foreground text-base">Agendaí</span>
+          <span className="flex gap-5">
+            <a href="/termos" className="ui-link">
+              Termos de Uso
+            </a>
+            <a href="/privacidade" className="ui-link">
+              Privacidade
+            </a>
+          </span>
           <span>© {new Date().getFullYear()} — feito com carinho no Brasil.</span>
         </div>
       </footer>

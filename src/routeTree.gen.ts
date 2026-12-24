@@ -15,6 +15,8 @@ import { Route as CadastrarRouteImport } from './routes/cadastrar'
 import { Route as EntrarRouteImport } from './routes/entrar'
 import { Route as MeusAgendamentosRouteImport } from './routes/meus-agendamentos'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as PrivacidadeRouteImport } from './routes/privacidade'
+import { Route as TermosRouteImport } from './routes/termos'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AppIndexRouteImport } from './routes/app.index'
 import { Route as AppAgendamentosRouteImport } from './routes/app.agendamentos'
@@ -60,6 +62,16 @@ const MeusAgendamentosRoute = MeusAgendamentosRouteImport.update({
 const OnboardingRoute = OnboardingRouteImport.update({
   id: '/onboarding',
   path: '/onboarding',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacidadeRoute = PrivacidadeRouteImport.update({
+  id: '/privacidade',
+  path: '/privacidade',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermosRoute = TermosRouteImport.update({
+  id: '/termos',
+  path: '/termos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
@@ -151,6 +163,8 @@ export interface FileRoutesByFullPath {
   '/entrar': typeof EntrarRoute
   '/meus-agendamentos': typeof MeusAgendamentosRoute
   '/onboarding': typeof OnboardingRoute
+  '/privacidade': typeof PrivacidadeRoute
+  '/termos': typeof TermosRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/app/agendamentos': typeof AppAgendamentosRoute
   '/app/assinantes': typeof AppAssinantesRoute
@@ -175,6 +189,8 @@ export interface FileRoutesByTo {
   '/entrar': typeof EntrarRoute
   '/meus-agendamentos': typeof MeusAgendamentosRoute
   '/onboarding': typeof OnboardingRoute
+  '/privacidade': typeof PrivacidadeRoute
+  '/termos': typeof TermosRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/app/agendamentos': typeof AppAgendamentosRoute
   '/app/assinantes': typeof AppAssinantesRoute
@@ -200,6 +216,8 @@ export interface FileRoutesById {
   '/entrar': typeof EntrarRoute
   '/meus-agendamentos': typeof MeusAgendamentosRoute
   '/onboarding': typeof OnboardingRoute
+  '/privacidade': typeof PrivacidadeRoute
+  '/termos': typeof TermosRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/app/agendamentos': typeof AppAgendamentosRoute
   '/app/assinantes': typeof AppAssinantesRoute
@@ -226,6 +244,8 @@ export interface FileRouteTypes {
     | '/entrar'
     | '/meus-agendamentos'
     | '/onboarding'
+    | '/privacidade'
+    | '/termos'
     | '/sitemap.xml'
     | '/app/agendamentos'
     | '/app/assinantes'
@@ -250,6 +270,8 @@ export interface FileRouteTypes {
     | '/entrar'
     | '/meus-agendamentos'
     | '/onboarding'
+    | '/privacidade'
+    | '/termos'
     | '/sitemap.xml'
     | '/app/agendamentos'
     | '/app/assinantes'
@@ -274,6 +296,8 @@ export interface FileRouteTypes {
     | '/entrar'
     | '/meus-agendamentos'
     | '/onboarding'
+    | '/privacidade'
+    | '/termos'
     | '/sitemap.xml'
     | '/app/agendamentos'
     | '/app/assinantes'
@@ -299,6 +323,8 @@ export interface RootRouteChildren {
   EntrarRoute: typeof EntrarRoute
   MeusAgendamentosRoute: typeof MeusAgendamentosRoute
   OnboardingRoute: typeof OnboardingRoute
+  PrivacidadeRoute: typeof PrivacidadeRoute
+  TermosRoute: typeof TermosRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   AppAgendamentosRoute: typeof AppAgendamentosRoute
   AppAssinantesRoute: typeof AppAssinantesRoute
@@ -359,6 +385,20 @@ declare module '@tanstack/react-router' {
       path: '/onboarding'
       fullPath: '/onboarding'
       preLoaderRoute: typeof OnboardingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacidade': {
+      id: '/privacidade'
+      path: '/privacidade'
+      fullPath: '/privacidade'
+      preLoaderRoute: typeof PrivacidadeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/termos': {
+      id: '/termos'
+      path: '/termos'
+      fullPath: '/termos'
+      preLoaderRoute: typeof TermosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap.xml': {
@@ -483,6 +523,8 @@ const rootRouteChildren: RootRouteChildren = {
   EntrarRoute: EntrarRoute,
   MeusAgendamentosRoute: MeusAgendamentosRoute,
   OnboardingRoute: OnboardingRoute,
+  PrivacidadeRoute: PrivacidadeRoute,
+  TermosRoute: TermosRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   AppAgendamentosRoute: AppAgendamentosRoute,
   AppAssinantesRoute: AppAssinantesRoute,

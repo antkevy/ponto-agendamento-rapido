@@ -2160,6 +2160,14 @@ function BookingPage() {
         <a href="/" className="ui-link font-bold text-sm">
           Agendaí
         </a>
+        <span className="mt-2 flex justify-center gap-5">
+          <a href="/termos" className="ui-link">
+            Termos de Uso
+          </a>
+          <a href="/privacidade" className="ui-link">
+            Privacidade
+          </a>
+        </span>
       </footer>
 
       {pro.phone && step !== "done" && (
@@ -3506,7 +3514,15 @@ function FormStep({
           <p className="text-center text-xs text-muted-foreground inline-flex items-start gap-1.5 justify-center w-full">
             <Lock className="h-3.5 w-3.5 shrink-0 mt-px" />
             <span>
-              Ao confirmar, você concorda com nossos Termos de Uso e Política de Privacidade.
+              Ao confirmar, você concorda com nossos{" "}
+              <a href="/termos" target="_blank" rel="noreferrer" className="ui-link">
+                Termos de Uso
+              </a>{" "}
+              e{" "}
+              <a href="/privacidade" target="_blank" rel="noreferrer" className="ui-link">
+                Política de Privacidade
+              </a>
+              .
             </span>
           </p>
         </form>

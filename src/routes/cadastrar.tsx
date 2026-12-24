@@ -9,6 +9,7 @@ import { isStrongPassword, passwordStrengthHint } from "@/lib/password";
 import { isLeakedPassword, LEAKED_PASSWORD_MESSAGE } from "@/lib/password-breach";
 import { AuthCaptcha, authTurnstileSiteKey, captchaOptions } from "@/components/auth-captcha";
 import { CAPTCHA_MESSAGE, signupOutcome } from "@/lib/auth-messages";
+import { LEGAL_VERSION } from "@/components/legal-page";
 
 export const Route = createFileRoute("/cadastrar")({
   head: () => ({
@@ -45,9 +46,12 @@ function SignUp() {
   const [loading, setLoading] = useState(false);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (!acceptedTerms)
+      return toast.error("Aceite os Termos de Uso e a Política de Privacidade para continuar.");
     if (!isStrongPassword(password)) return toast.error(passwordStrengthHint(password));
     if (await isLeakedPassword(password)) return toast.error(LEAKED_PASSWORD_MESSAGE);
     if (authTurnstileSiteKey() && !captchaToken) return toast.error(CAPTCHA_MESSAGE);
@@ -58,7 +62,11 @@ function SignUp() {
         password,
         options: {
           emailRedirectTo: window.location.origin + "/app",
-          data: { full_name: ownerName },
+          data: {
+            full_name: ownerName,
+            terms_accepted_at: new Date().toISOString(),
+            terms_version: LEGAL_VERSION,
+          },
           ...captchaOptions(captchaToken),
         },
       });
@@ -178,6 +186,31 @@ function SignUp() {
             className={inputCls}
           />
         </Field>
+        <label className="flex items-start gap-3 text-sm text-muted-foreground">
+          <input
+            type="checkbox"
+            required
+            checked={acceptedTerms}
+            onChange={(e) => setAcceptedTerms(e.target.checked)}
+            className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--primary)]"
+          />
+          <span>
+            Li e aceito os{" "}
+            <a href="/termos" target="_blank" rel="noreferrer" className="ui-link font-semibold">
+              Termos de Uso
+            </a>{" "}
+            e a{" "}
+            <a
+              href="/privacidade"
+              target="_blank"
+              rel="noreferrer"
+              className="ui-link font-semibold"
+            >
+              Política de Privacidade
+            </a>
+            .
+          </span>
+        </label>
         <AuthCaptcha onToken={setCaptchaToken} resetKey={captchaReset} />
         <button
           type="submit"
