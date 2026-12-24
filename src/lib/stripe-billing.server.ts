@@ -64,7 +64,9 @@ import {
   buildAccountLinkParams,
   buildConnectAccountParams,
   buildConnectCapabilitiesParams,
+  buildConnectPrefillParams,
   mapConnectAccountStatus,
+  type ConnectEntityType,
 } from "./stripe-connect-v1";
 
 const STRIPE_API_KEY = "STRIPE_SECRET_KEY";
@@ -72,7 +74,21 @@ const STRIPE_API_KEY = "STRIPE_SECRET_KEY";
 const CONNECT_WEBHOOK_SECRET = "STRIPE_WEBHOOK_SECRET";
 const PLATFORM_WEBHOOK_SECRET = "STRIPE_PLATFORM_WEBHOOK_SECRET";
 
-type ProfessionalRow = { id: string; slug: string; business_name: string; user_id: string };
+type ProfessionalRow = {
+  id: string;
+  slug: string;
+  business_name: string;
+  user_id: string;
+  owner_name?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  whatsapp?: string | null;
+  address?: string | null;
+  city?: string | null;
+  category?: string | null;
+  description?: string | null;
+  website?: string | null;
+};
 type StripeAccountRow = {
   id: string;
   professional_id: string;
@@ -376,9 +392,12 @@ async function authenticatedProfessional(
   }
 
   const pro = await restOne<ProfessionalRow>("profissionais", {
-    select: "id,slug,business_name,user_id",
+    select:
+      "id,slug,business_name,user_id,owner_name,email,phone,whatsapp,address,city,category,description,website",
     user_id: `eq.${data.user.id}`,
   });
+  // E-mail do login é o contato padrão quando o cadastro não tem um.
+  if (pro && !pro.email) pro.email = data.user.email ?? null;
   if (!pro) throw new StripeBillingError(403, "Perfil do estabelecimento não encontrado.");
   return pro;
 }
@@ -452,18 +471,58 @@ async function createConnectAccountGuarded(
   stripe: Stripe,
   pro: ProfessionalRow,
   body: Record<string, unknown>,
+  request: Request,
 ): Promise<string> {
   try {
-    return await createConnectAccount(stripe, pro, body);
+    return await createConnectAccount(stripe, pro, body, request);
   } catch (error) {
     throw new StripeBillingError(502, stripeConnectErrorMessage(error));
   }
+}
+
+async function prefillConnectAccount(
+  stripe: Stripe,
+  accountId: string,
+  pro: ProfessionalRow,
+  body: Record<string, unknown>,
+  request: Request,
+  existing?: Parameters<typeof buildConnectPrefillParams>[1],
+): Promise<void> {
+  const entityType: ConnectEntityType = body.entity_type === "company" ? "company" : "individual";
+  const params = buildConnectPrefillParams(
+    {
+      businessName: pro.business_name,
+      publicPageUrl: `${siteUrl(request)}/p/${pro.slug}`,
+      entityType,
+      mcc: typeof body.mcc === "string" ? body.mcc : undefined,
+      category: pro.category,
+      description: pro.description,
+      website: pro.website,
+      ownerName: pro.owner_name,
+      email: (typeof body.contact_email === "string" ? body.contact_email : undefined) ?? pro.email,
+      phone: pro.whatsapp ?? pro.phone,
+      address: pro.address,
+      city: pro.city,
+    },
+    existing,
+  );
+  if (Object.keys(params).length === 0) return;
+  // Best-effort: prefill recusado não pode travar o onboarding.
+  await stripe.accounts
+    .update(accountId, params as Parameters<typeof stripe.accounts.update>[1])
+    .catch((e) =>
+      console.error("[stripe] connect prefill failed", {
+        code: (e as { code?: string })?.code,
+        message: e instanceof Error ? e.message : String(e),
+      }),
+    );
 }
 
 async function createConnectAccount(
   stripe: Stripe,
   pro: ProfessionalRow,
   body: Record<string, unknown>,
+  request: Request,
 ): Promise<string> {
   const entityType = body.entity_type === "company" ? "company" : "individual";
   const created = await stripe.accounts.create(
@@ -477,6 +536,7 @@ async function createConnectAccount(
   // Capabilities depois da criação, best-effort: se a Stripe recusar
   // alguma (ex.: pix_payments em conta BR), a conta Standard já tem as
   // automáticas do país e o onboarding segue.
+  await prefillConnectAccount(stripe, created.id, pro, body, request);
   await stripe.accounts.update(created.id, buildConnectCapabilitiesParams()).catch((e) =>
     console.error("[stripe] connect capabilities request failed", {
       code: (e as { code?: string })?.code,
@@ -498,7 +558,9 @@ export async function handleStripeConnectStart(request: Request): Promise<Respon
     // não existe para esta chave: cria a conta do ambiente atual e
     // substitui o vínculo, em vez de falhar para sempre.
     try {
-      await stripe.accounts.retrieve(account.stripe_account_id);
+      const existing = await stripe.accounts.retrieve(account.stripe_account_id);
+      // Conta já criada (onboarding em andamento): completa o que falta.
+      await prefillConnectAccount(stripe, account.stripe_account_id, pro, body, request, existing);
     } catch (error) {
       if (!isStripeAccountRetrieveMismatch(error)) {
         throw new StripeBillingError(502, stripeConnectErrorMessage(error));
@@ -507,7 +569,7 @@ export async function handleStripeConnectStart(request: Request): Promise<Respon
         professionalId: pro.id,
         keyMode: stripeKeyMode(env(STRIPE_API_KEY)),
       });
-      const newAccountId = await createConnectAccountGuarded(stripe, pro, body);
+      const newAccountId = await createConnectAccountGuarded(stripe, pro, body, request);
       await updateRow("stripe_accounts", account.id, {
         stripe_account_id: newAccountId,
         account_status: "onboarding",
@@ -534,7 +596,7 @@ export async function handleStripeConnectStart(request: Request): Promise<Respon
   }
 
   if (!account) {
-    const createdId = await createConnectAccountGuarded(stripe, pro, body);
+    const createdId = await createConnectAccountGuarded(stripe, pro, body, request);
     await insertRow("stripe_accounts", {
       professional_id: pro.id,
       stripe_account_id: createdId,
