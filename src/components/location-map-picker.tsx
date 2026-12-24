@@ -6,6 +6,10 @@ export type LatLng = { lat: number; lng: number };
 const TILE = 256;
 const MIN_ZOOM = 3;
 const MAX_ZOOM = 19;
+/* Esri World Imagery não tem imagem em zoom 19 em boa parte do interior
+   (tile "Map data not yet available"). Satélite busca tile até 18 e
+   amplia a imagem acima disso, sem perder o zoom do pin. */
+const SATELLITE_MAX_TILE_ZOOM = 18;
 /* Centro do Brasil: ponto de partida quando ainda não há pin nem busca. */
 const DEFAULT_CENTER: LatLng = { lat: -14.235, lng: -51.9253 };
 
@@ -689,24 +693,27 @@ export function LocationMapPicker({
   }
 
   const centerPx = project(center, zoom);
+  const tileZoom = satellite ? Math.min(zoom, SATELLITE_MAX_TILE_ZOOM) : zoom;
+  const tileScale = 2 ** (zoom - tileZoom);
+  const tileSize = TILE * tileScale;
   const tiles: Array<{ key: string; src: string; left: number; top: number }> = [];
   if (size.w > 0) {
-    const maxTile = 2 ** zoom;
-    const x0 = Math.floor((centerPx.x - size.w / 2) / TILE);
-    const x1 = Math.floor((centerPx.x + size.w / 2) / TILE);
-    const y0 = Math.floor((centerPx.y - size.h / 2) / TILE);
-    const y1 = Math.floor((centerPx.y + size.h / 2) / TILE);
+    const maxTile = 2 ** tileZoom;
+    const x0 = Math.floor((centerPx.x - size.w / 2) / tileSize);
+    const x1 = Math.floor((centerPx.x + size.w / 2) / tileSize);
+    const y0 = Math.floor((centerPx.y - size.h / 2) / tileSize);
+    const y1 = Math.floor((centerPx.y + size.h / 2) / tileSize);
     for (let ty = y0; ty <= y1; ty++) {
       if (ty < 0 || ty >= maxTile) continue;
       for (let tx = x0; tx <= x1; tx++) {
         const wrapped = ((tx % maxTile) + maxTile) % maxTile;
         tiles.push({
-          key: `${zoom}/${tx}/${ty}`,
+          key: `${tileZoom}/${tx}/${ty}`,
           src: satellite
-            ? `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${zoom}/${ty}/${wrapped}`
-            : `https://tile.openstreetmap.org/${zoom}/${wrapped}/${ty}.png`,
-          left: tx * TILE - centerPx.x + size.w / 2,
-          top: ty * TILE - centerPx.y + size.h / 2,
+            ? `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${tileZoom}/${ty}/${wrapped}`
+            : `https://tile.openstreetmap.org/${tileZoom}/${wrapped}/${ty}.png`,
+          left: tx * tileSize - centerPx.x + size.w / 2,
+          top: ty * tileSize - centerPx.y + size.h / 2,
         });
       }
     }
@@ -816,8 +823,8 @@ export function LocationMapPicker({
               src={t.src}
               alt=""
               draggable={false}
-              className="absolute h-64 w-64 max-w-none"
-              style={{ left: t.left, top: t.top }}
+              className="absolute max-w-none"
+              style={{ left: t.left, top: t.top, width: tileSize, height: tileSize }}
             />
           ))}
         </div>
