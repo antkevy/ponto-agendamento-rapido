@@ -102,6 +102,7 @@ export const DARK_PRESET: Appearance = {
 };
 
 export const COLOR_PRESETS: Array<{ name: string; color: string; darkColor?: string }> = [
+  { name: "Vinho", color: "#881337", darkColor: "#B3123F" },
   { name: "Verde Floresta", color: "#166534", darkColor: "#4ADE80" },
   // Preto no claro, branco no escuro: o visual Preto & Branco da
   // reformulação, como opção de marca da página pública.
