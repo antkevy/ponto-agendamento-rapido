@@ -126,7 +126,8 @@ function Page() {
       return data as { id: string; name: string; photo_url: string | null }[];
     },
   });
-  const activeFilters = (employeeFilter !== "all" ? 1 : 0) + (status !== "all" ? 1 : 0);
+  const activeFilters =
+    (employeeFilter !== "all" ? 1 : 0) + (status !== "all" ? 1 : 0) + (range !== "week" ? 1 : 0);
   const [creating, setCreating] = useState(false);
   const [detail, setDetail] = useState<Appt | null>(null);
   const qc = useQueryClient();
@@ -393,26 +394,7 @@ function Page() {
           </div>
 
           <div className="stat-card mb-3 min-w-0 rounded-3xl p-3 sm:p-4 lg:mb-4">
-            <div
-              className="flex min-w-0 items-center gap-0.5 rounded-full border border-border bg-card p-1 sm:max-w-md sm:gap-1"
-              role="group"
-              aria-label="Período"
-            >
-              {RANGES.map((r) => (
-                <button
-                  key={r.key}
-                  type="button"
-                  onClick={() => setRange(r.key)}
-                  aria-pressed={range === r.key}
-                  data-selected={range === r.key}
-                  className="min-h-[44px] min-w-0 flex-1 truncate rounded-full px-2 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground data-[selected=true]:hover:text-medal-foreground"
-                >
-                  {r.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="mt-3 flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+            <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
               <div className="relative min-w-0 flex-1">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <input
@@ -530,12 +512,24 @@ function Page() {
                   className="mt-1.5"
                 />
               </div>
+              <div className="min-w-0 text-sm font-semibold text-foreground">
+                Período
+                <SheetSelect
+                  title="Período"
+                  ariaLabel="Filtrar por período"
+                  value={range}
+                  onChange={(v) => setRange(v as Filter)}
+                  options={RANGES.map((r) => ({ value: r.key, label: r.label }))}
+                  className="mt-1.5"
+                />
+              </div>
               {activeFilters > 0 && (
                 <button
                   type="button"
                   onClick={() => {
                     setEmployeeFilter("all");
                     setStatus("all");
+                    setRange("week");
                   }}
                   className="min-h-[44px] justify-self-start px-2 text-sm font-semibold text-foreground hover:underline"
                 >
