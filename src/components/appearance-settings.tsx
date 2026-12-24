@@ -15,7 +15,6 @@ import {
 } from "@/lib/appearance";
 import { UIButton, UICard, UICardHeader } from "@/components/ui-kit";
 import { supabase } from "@/integrations/supabase/client";
-import { PalettePicker } from "@/components/palette-picker";
 import { HelpLabel, HelpTip } from "@/components/help-tip";
 import { db } from "@/lib/db-tables";
 
@@ -300,10 +299,9 @@ export function AppearanceSettings({
         }
       />
 
-      <div className="mb-6"><p className="text-sm font-semibold mb-1">Paleta do painel</p><p className="text-sm text-muted-foreground mb-3">Vale para o painel e a página inicial, neste aparelho. Vinho é o padrão; as outras paletas continuam como opção. Sua página pública de agendamento não muda.</p><PalettePicker /></div>
       <p className="text-sm text-muted-foreground -mt-2 mb-5">
         Escolha a cor da sua marca. Ela é aplicada na hora na sua página pública de agendamento, nos
-        temas claro e escuro. O painel continua Preto & Branco.
+        temas claro e escuro. O painel do Agendaí é vinho.
       </p>
 
       <p className="mb-1.5">
@@ -339,7 +337,7 @@ export function AppearanceSettings({
               label="Cores predefinidas"
               className="text-sm font-semibold"
               purpose="define a cor da sua marca em botões, preços, ícones e seleções da página pública."
-              how="toque em uma cor: ela é aplicada e salva na hora, nos temas claro e escuro. O painel continua Preto & Branco."
+              how="toque em uma cor: ela é aplicada e salva na hora, nos temas claro e escuro. O painel do Agendaí é vinho."
             />
             <span className="text-xs text-muted-foreground">
               escolha uma e ela é aplicada na hora

@@ -767,7 +767,7 @@ function Page() {
       )}
 
       {/* Seletor de período em pílula + navegação do período */}
-      <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center lg:mb-4 lg:gap-3">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center lg:mb-4 lg:gap-3">
         <div
           className="flex w-full min-w-0 items-center gap-0.5 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:w-auto sm:flex-none sm:gap-1"
           role="tablist"
@@ -822,7 +822,7 @@ function Page() {
 
       {period === "custom" && (
         <section
-          className="stat-card mb-3 min-w-0 rounded-3xl p-3 sm:p-5 lg:mb-4"
+          className="stat-card mb-4 min-w-0 rounded-3xl p-3 sm:p-5 lg:mb-4"
           aria-label="Intervalo personalizado"
         >
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -864,7 +864,7 @@ function Page() {
           líquido, com Entradas/Comissão em R$ nas pílulas. Os KPIs ao lado
           não repetem esses valores: atendimentos, ticket, comissão em % e
           valor coberto por planos. */}
-      <div className="mb-3 grid grid-cols-2 gap-3 lg:mb-4 lg:grid-cols-4 lg:gap-4">
+      <div className="mb-4 grid grid-cols-2 items-stretch gap-3 lg:grid-cols-4 lg:gap-4">
         {isLoading || proLoading || !summary ? (
           <>
             <div
@@ -967,7 +967,7 @@ function Page() {
 
       {buckets && buckets.buckets.length > 0 && (
         <section
-          className="stat-card mb-3 min-w-0 rounded-3xl p-4 sm:p-5 lg:mb-4"
+          className="stat-card mb-4 min-w-0 rounded-3xl p-4 sm:p-5 lg:mb-4"
           aria-label="Evolução do faturamento"
         >
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
@@ -1001,7 +1001,7 @@ function Page() {
           mesmo card no mobile e a coluna lateral no desktop, sem repetir
           atendimentos/ticket dos KPIs. */}
       <section
-        className="stat-card mb-3 min-w-0 rounded-3xl p-4 sm:p-5 lg:mb-4"
+        className="stat-card mb-4 min-w-0 rounded-3xl p-4 sm:p-5 lg:mb-4"
         aria-label="Demonstrativo da equipe e fechamento do período"
       >
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -1211,7 +1211,7 @@ function Page() {
 
       {/* Histórico fixo (hoje/semana/mês/total + medalhas) fora do fluxo do
           período: recolhível no fim, sem competir com o seletor. */}
-      <details className="group stat-card mb-3 min-w-0 rounded-3xl lg:mb-4">
+      <details className="group stat-card mb-4 min-w-0 rounded-3xl lg:mb-4">
         <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-3 p-4 sm:p-5 [&::-webkit-details-marker]:hidden">
           <div className="min-w-0">
             <h2 className="text-base font-semibold tracking-tight text-foreground">Histórico</h2>
