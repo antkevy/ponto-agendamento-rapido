@@ -1080,61 +1080,65 @@ function CatalogRow({
   eager?: boolean;
 }) {
   return (
-    <div className={cn(surfaceCls, "p-3 sm:p-4", !item.is_active && "opacity-70")}>
-      <div className="flex items-center gap-3 sm:gap-4">
+    <div
+      className={cn(surfaceCls, "flex flex-col gap-3 p-3 sm:p-4", !item.is_active && "opacity-70")}
+    >
+      <div className="flex items-start gap-3">
         {item.image_url ? (
           <img
-            src={optimizedImageUrl(item.image_url, 128) ?? item.image_url}
+            src={optimizedImageUrl(item.image_url, 160) ?? item.image_url}
             alt={item.name}
             loading={eager ? "eager" : "lazy"}
             decoding="async"
-            className="aspect-square h-14 w-14 shrink-0 rounded-2xl border border-border bg-muted object-cover"
+            className="aspect-square h-16 w-16 shrink-0 rounded-2xl border border-border bg-muted object-cover"
           />
         ) : (
           <InitialBadge
             name={item.name}
-            className="h-14 w-14 rounded-2xl"
-            textClassName="text-lg"
+            className="h-16 w-16 shrink-0 rounded-2xl"
+            textClassName="text-xl"
           />
         )}
         <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold text-foreground">{item.name}</p>
+          <p className="break-words font-semibold leading-snug text-foreground">{item.name}</p>
           <ItemMeta item={item} />
+        </div>
+        <PricePill item={item} />
+      </div>
+      {(item.detail || item.description) && (
+        <div className="space-y-1">
           {item.detail && (
-            <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
-              {item.detail}
-            </p>
+            <p className="line-clamp-2 text-sm leading-relaxed text-foreground/85">{item.detail}</p>
           )}
           {item.description && (
-            <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+            <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">
               {item.description}
             </p>
           )}
         </div>
-        <div className="flex shrink-0 flex-col items-end gap-1">
-          <PricePill item={item} />
-          {!readOnly && (
-            <div className="flex">
-              <button
-                type="button"
-                onClick={onEdit}
-                aria-label={`Editar ${item.name}`}
-                className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <Pencil className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={onDelete}
-                aria-label={`Excluir ${item.name}`}
-                className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            </div>
-          )}
+      )}
+      {!readOnly && (
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={onEdit}
+            className={cn(outlinePillCls, "flex-1 sm:flex-none sm:px-8")}
+          >
+            <Pencil className="h-4 w-4 shrink-0" /> Editar
+          </button>
+          <button
+            type="button"
+            onClick={onDelete}
+            aria-label={`Excluir ${item.name}`}
+            className={cn(
+              outlinePillCls,
+              "min-w-[44px] px-0 text-destructive hover:bg-destructive/10",
+            )}
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
         </div>
-      </div>
+      )}
     </div>
   );
 }
@@ -1163,52 +1167,54 @@ function CatalogCard({
             alt={item.name}
             loading={eager ? "eager" : "lazy"}
             decoding="async"
-            className="aspect-[4/3] w-full bg-muted object-cover"
+            className="aspect-[16/10] w-full bg-muted object-cover"
           />
         ) : (
           <InitialBadge
             name={item.name}
-            className="aspect-[4/3] w-full border-0"
+            className="aspect-[16/10] w-full border-0"
             textClassName="text-4xl"
           />
         )}
         {item.duration_minutes != null && (
-          <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full border border-border bg-card/90 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-foreground">
+          <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-border bg-card/90 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-foreground">
             <Clock aria-hidden className="h-3 w-3" /> {item.duration_minutes} min
           </span>
         )}
         {!item.is_active && (
-          <span className="absolute right-3 top-3">
+          <span className="absolute right-2.5 top-2.5">
             <MetaPill tone="inactive" className="border border-border bg-card/90">
               Inativo
             </MetaPill>
           </span>
         )}
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5 p-3 sm:p-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-2 p-3 sm:p-4">
         <p className="min-w-0 break-words text-[15px] font-semibold leading-snug text-foreground">
           {item.name}
         </p>
-        <PricePill item={item} className="self-start" />
-        {(item.meta ?? []).length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(item.meta ?? []).map((label) => (
-              <MetaPill key={label}>{label}</MetaPill>
-            ))}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <PricePill item={item} />
+          {(item.meta ?? []).map((label) => (
+            <MetaPill key={label}>{label}</MetaPill>
+          ))}
+        </div>
+        {(item.detail || item.description) && (
+          <div className="space-y-1">
+            {item.detail && (
+              <p className="line-clamp-2 text-xs leading-relaxed text-foreground/85">
+                {item.detail}
+              </p>
+            )}
+            {item.description && (
+              <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                {item.description}
+              </p>
+            )}
           </div>
         )}
-        {item.detail && (
-          <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-            {item.detail}
-          </p>
-        )}
-        {item.description && (
-          <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-            {item.description}
-          </p>
-        )}
         {!readOnly && (
-          <div className="mt-auto flex gap-2 pt-3">
+          <div className="mt-auto flex gap-2 pt-2">
             <button type="button" onClick={onEdit} className={cn(outlinePillCls, "flex-1")}>
               <Pencil className="h-4 w-4 shrink-0" />
               Editar
