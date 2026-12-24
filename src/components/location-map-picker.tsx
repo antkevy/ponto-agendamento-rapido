@@ -464,6 +464,7 @@ export function LocationMapPicker({
   const [searching, setSearching] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<SearchCandidate[]>([]);
+  const [satellite, setSatellite] = useState(false);
   const dragRef = useRef<{
     mode: "pan" | "pin";
     startX: number;
@@ -701,7 +702,9 @@ export function LocationMapPicker({
         const wrapped = ((tx % maxTile) + maxTile) % maxTile;
         tiles.push({
           key: `${zoom}/${tx}/${ty}`,
-          src: `https://tile.openstreetmap.org/${zoom}/${wrapped}/${ty}.png`,
+          src: satellite
+            ? `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${zoom}/${ty}/${wrapped}`
+            : `https://tile.openstreetmap.org/${zoom}/${wrapped}/${ty}.png`,
           left: tx * TILE - centerPx.x + size.w / 2,
           top: ty * TILE - centerPx.y + size.h / 2,
         });
@@ -804,7 +807,7 @@ export function LocationMapPicker({
         onPointerCancel={() => (dragRef.current = null)}
         onDoubleClick={() => setZoom((z) => Math.min(MAX_ZOOM, z + 1))}
       >
-        <div className="absolute inset-0 dark:[filter:invert(90%)_hue-rotate(180deg)]">
+        <div className={`absolute inset-0 ${satellite ? "" : "dark:[filter:invert(90%)_hue-rotate(180deg)]"}`}>
           {tiles.map((t) => (
             <img
               key={t.key}
@@ -844,6 +847,18 @@ export function LocationMapPicker({
           </button>
         )}
 
+        <div data-map-control className="absolute left-3 top-3 z-10 flex overflow-hidden rounded-full border border-border bg-card shadow-[var(--shadow-card)]" role="group" aria-label="Tipo de mapa">
+          {(["Mapa", "Satélite"] as const).map((label) => {
+            const active = satellite === (label === "Satélite");
+            return (
+              <button key={label} type="button" aria-pressed={active}
+                onClick={() => setSatellite(label === "Satélite")}
+                className={`min-h-11 px-4 text-sm font-semibold transition-colors ${active ? "bg-primary text-primary-foreground" : "text-foreground hover:opacity-80"}`}>
+                {label}
+              </button>
+            );
+          })}
+        </div>
         <div data-map-control className="absolute right-3 top-3 z-10 flex flex-col gap-2">
           <button
             type="button"
@@ -865,12 +880,12 @@ export function LocationMapPicker({
 
         <a
           data-map-control
-          href="https://www.openstreetmap.org/copyright"
+          href={satellite ? "https://www.esri.com" : "https://www.openstreetmap.org/copyright"}
           target="_blank"
           rel="noreferrer"
           className="absolute bottom-2 right-2 z-10 rounded bg-background/85 px-1.5 py-0.5 text-[10px] text-muted-foreground"
         >
-          © OpenStreetMap
+          {satellite ? "Imagens © Esri" : "© OpenStreetMap"}
         </a>
         {!value && (
           <p className="pointer-events-none absolute bottom-3 left-3 z-10 max-w-[75%] rounded-full bg-background/90 px-3 py-1.5 text-xs font-medium text-foreground">
