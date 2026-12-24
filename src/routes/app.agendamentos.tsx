@@ -1,6 +1,11 @@
 import { privatePageMetadata } from "@/lib/page-metadata";
 import { createFileRoute } from "@tanstack/react-router";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
@@ -46,6 +51,9 @@ import {
   ChevronDown,
   StickyNote,
   Check,
+  SlidersHorizontal,
+  CalendarRange,
+  Rows3,
 } from "lucide-react";
 import { displayPhoneBR, isValidPhoneBR } from "@/lib/phone";
 import { ViewToggle } from "@/components/view-toggle";
@@ -101,10 +109,32 @@ function Page() {
   // inteira (lista + calendário) a cada tecla.
   const deferredSearch = useDeferredValue(search);
   const [view, setView] = useState<ViewMode>("list");
-  // Mobile: só cards (calendário), sem alternador lista/grade.
+  // Mobile: cards padrão + ícone calendário (semana). Sem lista/grade.
   // Desktop mantém as três visualizações.
   const isMobile = useIsMobile();
-  const effectiveView: ViewMode = isMobile ? "grid" : view;
+  const [mobileView, setMobileView] = useState<"grid" | "calendar">("grid");
+  const effectiveView: ViewMode = isMobile ? mobileView : view;
+  const [employeeFilter, setEmployeeFilter] = useState("all");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const { data: filterEmployees } = useQuery({
+    queryKey: ["appt-new-employees", pro?.id],
+    enabled: !!pro?.id,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from(db.funcionarios)
+        .select("id, name")
+        .eq("professional_id", pro!.id)
+        .eq("is_active", true)
+        .order("name");
+      if (error) throw error;
+      return data as { id: string; name: string }[];
+    },
+  });
+  const activeFilters =
+    (employeeFilter !== "all" ? 1 : 0) +
+    (status !== "all" ? 1 : 0) +
+    (range !== "week" ? 1 : 0);
   const [creating, setCreating] = useState(false);
   const [detail, setDetail] = useState<Appt | null>(null);
   const qc = useQueryClient();
@@ -126,7 +156,14 @@ function Page() {
       const [year, month, day] = todayKey.split("-").map(Number);
       // Intervalos calculados no fuso do profissional, não no do navegador.
       // "Todos" cobre 1 ano para trás e 1 ano para frente (paginação abaixo).
-      const days = range === "today" ? 1 : range === "week" ? 7 : range === "month" ? 30 : 730;
+      const days =
+        range === "today"
+          ? 1
+          : range === "week"
+            ? 7
+            : range === "month"
+              ? 30
+              : 730;
       const first =
         range === "all"
           ? new Date(Date.now() - 365 * 86400000)
@@ -140,7 +177,7 @@ function Page() {
         const { data, error } = await supabase
           .from(db.agendamentos)
           .select(
-            "id, starts_at, ends_at, client_name, client_phone, client_email, service_snapshot_name, service_snapshot_price_cents, status, notes",
+            "id, starts_at, ends_at, client_name, client_phone, client_email, service_snapshot_name, service_snapshot_price_cents, status, notes, employee_id",
           )
           .eq("professional_id", pro!.id)
           .gte("starts_at", first.toISOString())
@@ -157,7 +194,11 @@ function Page() {
   });
 
   const filtered = useMemo(() => {
-    const list = (appts ?? []).filter((a) => status === "all" || a.status === status);
+    const list = (appts ?? []).filter(
+      (a) =>
+        (status === "all" || a.status === status) &&
+        (employeeFilter === "all" || a.employee_id === employeeFilter),
+    );
     const q = deferredSearch.trim().toLowerCase();
     if (!q) return list;
     return list.filter(
@@ -167,7 +208,7 @@ function Page() {
         (a.client_phone ?? "").includes(q) ||
         (a.client_email ?? "").toLowerCase().includes(q),
     );
-  }, [appts, deferredSearch, status]);
+  }, [appts, deferredSearch, status, employeeFilter]);
 
   const counts = useMemo(() => {
     const c = {
@@ -253,8 +294,16 @@ function Page() {
       const created = new Date(result.starts_at);
       const [year, month, day] = zonedTodayKey(timeZone).split("-").map(Number);
       const start = zonedDayBounds(year, month, day, timeZone).start;
-      const days = range === "today" ? 1 : range === "week" ? 7 : range === "month" ? 30 : 730;
-      const rangeStart = range === "all" ? new Date(start.getTime() - 365 * 86400000) : start;
+      const days =
+        range === "today"
+          ? 1
+          : range === "week"
+            ? 7
+            : range === "month"
+              ? 30
+              : 730;
+      const rangeStart =
+        range === "all" ? new Date(start.getTime() - 365 * 86400000) : start;
       const end = new Date(rangeStart.getTime() + days * 86400000);
 
       const insideCurrentRange = created >= rangeStart && created < end;
@@ -310,7 +359,9 @@ function Page() {
                   : "border-border text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-60",
               )}
             >
-              <RefreshCw className={cn("h-4 w-4", isFetching && "animate-spin")} />
+              <RefreshCw
+                className={cn("h-4 w-4", isFetching && "animate-spin")}
+              />
             </button>
             <button
               type="button"
@@ -330,7 +381,10 @@ function Page() {
                   Hoje
                 </span>
                 <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-medal-foreground/15 sm:h-9 sm:w-9">
-                  <CalendarClock className="h-[18px] w-[18px]" strokeWidth={2} />
+                  <CalendarClock
+                    className="h-[18px] w-[18px]"
+                    strokeWidth={2}
+                  />
                 </span>
               </div>
               <p className="mt-1 truncate text-lg font-bold leading-tight tracking-tight tabular-nums min-[420px]:text-xl sm:mt-1.5 sm:text-2xl lg:text-[28px]">
@@ -409,7 +463,7 @@ function Page() {
               </div>
 
               <div className="flex min-w-0 items-center gap-2">
-                <div className="relative min-w-0 flex-1 sm:flex-none">
+                <div className="relative hidden min-w-0 flex-1 sm:flex-none lg:block">
                   <span
                     aria-hidden="true"
                     className={`pointer-events-none absolute left-3.5 top-1/2 h-2 w-2 -translate-y-1/2 rounded-full ${STATUSES.find((st) => st.key === status)?.dotCls}`}
@@ -428,12 +482,115 @@ function Page() {
                   </select>
                   <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setFiltersOpen((o) => !o)}
+                  aria-expanded={filtersOpen}
+                  className="relative inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full border border-border bg-background px-4 text-sm font-semibold text-foreground lg:flex-none"
+                >
+                  <SlidersHorizontal className="h-4 w-4" /> Filtros
+                  {activeFilters > 0 && (
+                    <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] font-bold text-primary-foreground">
+                      {activeFilters}
+                    </span>
+                  )}
+                </button>
+                <span className="flex shrink-0 items-center gap-0.5 rounded-full border border-border bg-card p-1 lg:hidden">
+                  <button
+                    type="button"
+                    onClick={() => setMobileView("grid")}
+                    aria-label="Visualizar em cards"
+                    aria-pressed={mobileView === "grid"}
+                    data-selected={mobileView === "grid" || undefined}
+                    className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full text-muted-foreground data-[selected]:bg-medal data-[selected]:text-medal-foreground"
+                  >
+                    <Rows3 className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMobileView("calendar")}
+                    aria-label="Visualizar em calendário"
+                    aria-pressed={mobileView === "calendar"}
+                    data-selected={mobileView === "calendar" || undefined}
+                    className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full text-muted-foreground data-[selected]:bg-medal data-[selected]:text-medal-foreground"
+                  >
+                    <CalendarRange className="h-4 w-4" />
+                  </button>
+                </span>
                 <span className="hidden shrink-0 lg:block">
-                  <ViewToggle value={view} onChange={setView} availableViews={APPOINTMENT_VIEWS} />
+                  <ViewToggle
+                    value={view}
+                    onChange={setView}
+                    availableViews={APPOINTMENT_VIEWS}
+                  />
                 </span>
               </div>
             </div>
           </div>
+
+          {filtersOpen && (
+            <div className="mt-3 grid min-w-0 grid-cols-1 gap-3 rounded-3xl border border-border bg-card p-4 sm:grid-cols-3">
+              <label className="min-w-0 text-sm font-semibold text-foreground">
+                Profissional
+                <select
+                  value={employeeFilter}
+                  onChange={(e) => setEmployeeFilter(e.target.value)}
+                  aria-label="Filtrar por profissional"
+                  className="mt-1.5 h-[44px] w-full min-w-0 cursor-pointer truncate rounded-full border border-border bg-background px-3 text-sm font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                >
+                  <option value="all">Todos os profissionais</option>
+                  {(filterEmployees ?? []).map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="min-w-0 text-sm font-semibold text-foreground">
+                Status
+                <select
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value as StatusFilter)}
+                  aria-label="Filtrar por status"
+                  className="mt-1.5 h-[44px] w-full min-w-0 cursor-pointer truncate rounded-full border border-border bg-background px-3 text-sm font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                >
+                  {STATUSES.map((st) => (
+                    <option key={st.key} value={st.key}>
+                      {st.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="min-w-0 text-sm font-semibold text-foreground">
+                Período
+                <select
+                  value={range}
+                  onChange={(e) => setRange(e.target.value as Filter)}
+                  aria-label="Filtrar por período"
+                  className="mt-1.5 h-[44px] w-full min-w-0 cursor-pointer truncate rounded-full border border-border bg-background px-3 text-sm font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                >
+                  {RANGES.map((r) => (
+                    <option key={r.key} value={r.key}>
+                      {r.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {activeFilters > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEmployeeFilter("all");
+                    setStatus("all");
+                    setRange("week");
+                  }}
+                  className="min-h-[44px] justify-self-start px-2 text-sm font-semibold text-foreground hover:underline"
+                >
+                  Limpar filtros
+                </button>
+              )}
+            </div>
+          )}
 
           {isError && (
             <EmptyState
@@ -479,6 +636,7 @@ function Page() {
             <WeekCalendar
               proId={pro.id}
               status={status}
+              employeeId={employeeFilter}
               search={deferredSearch}
               timeZone={timeZone}
               onSelect={setDetail}
@@ -488,7 +646,11 @@ function Page() {
           ) : filtered.length === 0 ? (
             <EmptyState
               icon={CalendarClock}
-              title={isError ? "Erro ao carregar agendamentos" : "Nenhum agendamento encontrado"}
+              title={
+                isError
+                  ? "Erro ao carregar agendamentos"
+                  : "Nenhum agendamento encontrado"
+              }
               description={
                 isError
                   ? "Não foi possível consultar seus agendamentos. Tente novamente."
@@ -621,7 +783,10 @@ function AgendamentosSkeleton() {
 
 function ApptsListSkeleton() {
   return (
-    <div className="stat-card min-w-0 rounded-3xl p-3 sm:p-4" aria-hidden="true">
+    <div
+      className="stat-card min-w-0 rounded-3xl p-3 sm:p-4"
+      aria-hidden="true"
+    >
       {Array.from({ length: 4 }).map((_, i) => (
         <div key={i} className="flex items-center gap-3 py-3">
           <div className="skeleton h-10 w-10 shrink-0 rounded-full" />
@@ -693,7 +858,8 @@ function ApptsList({
               {group.label}
             </h2>
             <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold tabular-nums text-muted-foreground">
-              {group.items.length} {group.items.length === 1 ? "horário" : "horários"}
+              {group.items.length}{" "}
+              {group.items.length === 1 ? "horário" : "horários"}
             </span>
           </header>
           <ul className="divide-y divide-border">
@@ -756,7 +922,9 @@ function ApptRow({
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate text-sm font-semibold text-foreground">{a.client_name}</span>
+            <span className="truncate text-sm font-semibold text-foreground">
+              {a.client_name}
+            </span>
             {a.notes && (
               <StickyNote
                 className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
@@ -791,7 +959,13 @@ function ApptRow({
         <button
           type="button"
           onClick={() => {
-            const msg = whatsAppMsg(a, businessName, a.status, msgConfirmed, msgCancelled);
+            const msg = whatsAppMsg(
+              a,
+              businessName,
+              a.status,
+              msgConfirmed,
+              msgCancelled,
+            );
             window.open(
               `${whatsAppUrl(a.client_phone)}${msg ? `?text=${encodeURIComponent(msg)}` : ""}`,
               "_blank",
@@ -914,7 +1088,13 @@ function ApptCard({
         <button
           type="button"
           onClick={() => {
-            const msg = whatsAppMsg(a, businessName, a.status, msgConfirmed, msgCancelled);
+            const msg = whatsAppMsg(
+              a,
+              businessName,
+              a.status,
+              msgConfirmed,
+              msgCancelled,
+            );
             window.open(
               `${whatsAppUrl(a.client_phone)}${msg ? `?text=${encodeURIComponent(msg)}` : ""}`,
               "_blank",
@@ -1118,10 +1298,14 @@ function NewAppointmentForm({
     [selectedServices],
   );
   const selectedClient =
-    clientMode === "existing" ? clientOptions.find((c) => c.key === clientKey) : null;
+    clientMode === "existing"
+      ? clientOptions.find((c) => c.key === clientKey)
+      : null;
   const when = slot;
   const finalNamePreview =
-    clientMode === "existing" ? (selectedClient?.name ?? "") : clientName.trim();
+    clientMode === "existing"
+      ? (selectedClient?.name ?? "")
+      : clientName.trim();
   const endTimeLabel =
     totalDuration > 0 && when
       ? formatTime(new Date(when.getTime() + totalDuration * 60000), timeZone)
@@ -1143,13 +1327,19 @@ function NewAppointmentForm({
         </div>
         <UISummaryRow
           icon={Calendar}
-          sub={when ? `às ${formatTime(when, timeZone)} · até ${endTimeLabel}` : undefined}
+          sub={
+            when
+              ? `às ${formatTime(when, timeZone)} · até ${endTimeLabel}`
+              : undefined
+          }
         >
           <span className="first-letter:uppercase">
             {when ? formatLongDate(when, timeZone) : "Data a definir"}
           </span>
         </UISummaryRow>
-        <UISummaryRow icon={User}>{finalNamePreview || "Cliente a definir"}</UISummaryRow>
+        <UISummaryRow icon={User}>
+          {finalNamePreview || "Cliente a definir"}
+        </UISummaryRow>
         <div className="pt-3 border-t border-border flex items-center justify-between gap-3">
           <span className="text-sm font-semibold text-muted-foreground">
             Total · {totalDuration} min
@@ -1178,7 +1368,9 @@ function NewAppointmentForm({
           return;
         }
         const client =
-          clientMode === "existing" ? clientOptions.find((c) => c.key === clientKey) : null;
+          clientMode === "existing"
+            ? clientOptions.find((c) => c.key === clientKey)
+            : null;
         if (clientMode === "existing" && !client) {
           toast.error("Selecione um cliente existente.");
           return;
@@ -1225,8 +1417,12 @@ function NewAppointmentForm({
         <div className="flex items-center gap-3 min-w-0">
           <UIIconBubble icon={CalendarPlus} />
           <div className="min-w-0">
-            <h2 className="text-xl font-bold tracking-tight text-foreground">Novo agendamento</h2>
-            <p className="text-sm text-muted-foreground">Marque um horário para um cliente.</p>
+            <h2 className="text-xl font-bold tracking-tight text-foreground">
+              Novo agendamento
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Marque um horário para um cliente.
+            </p>
           </div>
         </div>
       </header>
@@ -1247,7 +1443,9 @@ function NewAppointmentForm({
                     type="button"
                     onClick={() => {
                       setSelectedServices((prev) =>
-                        isSelected ? prev.filter((x) => x.id !== s.id) : [...prev, s],
+                        isSelected
+                          ? prev.filter((x) => x.id !== s.id)
+                          : [...prev, s],
                       );
                       setSlot(null);
                     }}
@@ -1260,7 +1458,9 @@ function NewAppointmentForm({
                     )}
                   >
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-semibold">{s.name}</span>
+                      <span className="block truncate text-sm font-semibold">
+                        {s.name}
+                      </span>
                       <span className="block text-xs text-muted-foreground">
                         {formatBRL(s.price_cents)} · {s.duration_minutes} min
                       </span>
@@ -1291,7 +1491,8 @@ function NewAppointmentForm({
             <SectionLabel>Profissional responsável</SectionLabel>
             {!employeesLoading && (employees ?? []).length === 0 ? (
               <UINotice icon={Info} title="Nenhum profissional cadastrado">
-                Cadastre um profissional na Equipe para poder criar agendamentos.
+                Cadastre um profissional na Equipe para poder criar
+                agendamentos.
               </UINotice>
             ) : (
               <span className="ui-field">
@@ -1380,7 +1581,9 @@ function NewAppointmentForm({
                 {selectedClient && (
                   <div className="flex min-w-0 items-center gap-3 rounded-2xl border border-border bg-muted/50 p-2.5">
                     <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-muted text-sm font-bold text-foreground">
-                      {selectedClient.name ? selectedClient.name.charAt(0).toUpperCase() : "?"}
+                      {selectedClient.name
+                        ? selectedClient.name.charAt(0).toUpperCase()
+                        : "?"}
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold text-foreground truncate">
@@ -1388,14 +1591,17 @@ function NewAppointmentForm({
                       </p>
                       <p className="text-xs text-muted-foreground truncate">
                         {displayPhoneBR(selectedClient.phone)}
-                        {selectedClient.email ? ` · ${selectedClient.email}` : ""}
+                        {selectedClient.email
+                          ? ` · ${selectedClient.email}`
+                          : ""}
                       </p>
                     </div>
                   </div>
                 )}
                 {clientOptions.length === 0 && (
                   <UINotice icon={Info} title="Nenhum cliente cadastrado">
-                    Escolha "Cliente novo" — o cliente é cadastrado automaticamente ao agendar.
+                    Escolha "Cliente novo" — o cliente é cadastrado
+                    automaticamente ao agendar.
                   </UINotice>
                 )}
               </>
@@ -1465,10 +1671,14 @@ function NewAppointmentForm({
           />
         </div>
 
-        {summaryCard && <aside className="hidden lg:block">{summaryCard}</aside>}
+        {summaryCard && (
+          <aside className="hidden lg:block">{summaryCard}</aside>
+        )}
       </div>
 
-      {summaryCard && <div className="mt-5 lg:hidden shrink-0">{summaryCard}</div>}
+      {summaryCard && (
+        <div className="mt-5 lg:hidden shrink-0">{summaryCard}</div>
+      )}
 
       <footer className="mt-5 sticky bottom-0 -mx-5 sm:-mx-6 px-5 sm:px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-background border-t border-border shrink-0">
         <div className="flex gap-3">
@@ -1496,7 +1706,9 @@ function NewAppointmentForm({
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{children}</p>
+    <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+      {children}
+    </p>
   );
 }
 
@@ -1587,15 +1799,18 @@ function AvailabilityPicker({
     for (let i = 0; i < startWeekday; i++) cells.push(null);
     const end = new Date(monthStart);
     end.setMonth(end.getMonth() + 1);
-    for (let d = new Date(first); d < end; d.setDate(d.getDate() + 1)) cells.push(new Date(d));
+    for (let d = new Date(first); d < end; d.setDate(d.getDate() + 1))
+      cells.push(new Date(d));
     while (cells.length % 7 !== 0) cells.push(null);
     return cells;
   }, [monthStart]);
 
   const dayHasAvailability = (day: Date) =>
-    !!proAvail && proAvail.some((r) => r.weekday === weekdayInTimeZone(day, timeZone));
+    !!proAvail &&
+    proAvail.some((r) => r.weekday === weekdayInTimeZone(day, timeZone));
 
-  const canGoPrev = monthStart > new Date(today.getFullYear(), today.getMonth(), 1);
+  const canGoPrev =
+    monthStart > new Date(today.getFullYear(), today.getMonth(), 1);
 
   const slots = useMemo(() => {
     if (!selectedDay || !proAvail || !proBlocks || !busy) return [];
@@ -1672,7 +1887,9 @@ function AvailabilityPicker({
                 if (!d) return <div key={i} />;
                 const past = d < today;
                 const canSelect = !past && dayHasAvailability(d);
-                const selected = selectedDay && d.toDateString() === selectedDay.toDateString();
+                const selected =
+                  selectedDay &&
+                  d.toDateString() === selectedDay.toDateString();
                 const isToday = d.toDateString() === today.toDateString();
                 return (
                   <button
@@ -1697,7 +1914,8 @@ function AvailabilityPicker({
           <div>
             {!selectedDay ? (
               <p className="text-sm text-muted-foreground">
-                Selecione uma data no calendário para ver os horários disponíveis.
+                Selecione uma data no calendário para ver os horários
+                disponíveis.
               </p>
             ) : loadingBusy ? (
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -1739,7 +1957,9 @@ function AvailabilityPicker({
                               setSelectedDay(s);
                               onPick(s);
                             }}
-                            data-selected={selectedSlot?.getTime() === s.getTime()}
+                            data-selected={
+                              selectedSlot?.getTime() === s.getTime()
+                            }
                             className="chip min-w-0 !rounded-full tabular-nums data-[selected=true]:!border-medal data-[selected=true]:!bg-medal data-[selected=true]:!text-medal-foreground"
                           >
                             {formatTime(s, timeZone)}

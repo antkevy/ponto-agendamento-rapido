@@ -58,7 +58,8 @@ export function layEvents(events: Appt[]): LayeredEvent[] {
       lanes[lane].push(ev);
       placed.push({ ev, lane });
     }
-    for (const item of placed) out.push({ a: item.ev, lane: item.lane, lanes: lanes.length });
+    for (const item of placed)
+      out.push({ a: item.ev, lane: item.lane, lanes: lanes.length });
     cluster = [];
     clusterEnd = Number.NEGATIVE_INFINITY;
   };
@@ -135,12 +136,14 @@ const CalendarEvent = memo(function CalendarEvent({
 function WeekCalendarInner({
   proId,
   status,
+  employeeId = "all",
   search,
   timeZone,
   onSelect,
 }: {
   proId: string;
   status: StatusFilter;
+  employeeId?: string;
   search: string;
   timeZone?: string | null;
   onSelect: (a: Appt) => void;
@@ -181,7 +184,7 @@ function WeekCalendarInner({
       const { data, error } = await supabase
         .from(db.agendamentos)
         .select(
-          "id, starts_at, ends_at, client_name, client_phone, client_email, service_snapshot_name, service_snapshot_price_cents, status, notes",
+          "id, starts_at, ends_at, client_name, client_phone, client_email, service_snapshot_name, service_snapshot_price_cents, status, notes, employee_id",
         )
         .eq("professional_id", proId)
         .gte("starts_at", from.toISOString())
@@ -197,13 +200,14 @@ function WeekCalendarInner({
     return (data ?? []).filter(
       (a) =>
         (status === "all" || a.status === status) &&
+        (employeeId === "all" || a.employee_id === employeeId) &&
         (!q ||
           a.client_name.toLowerCase().includes(q) ||
           a.service_snapshot_name.toLowerCase().includes(q) ||
           (a.client_phone ?? "").includes(q) ||
           (a.client_email ?? "").toLowerCase().includes(q)),
     );
-  }, [data, status, search]);
+  }, [data, status, employeeId, search]);
 
   const { hours, fullPx } = useMemo(() => {
     let min = CAL_MIN_HOUR;
@@ -248,8 +252,13 @@ function WeekCalendarInner({
         layEvents(list).map(({ a, lane, lanes }) => {
           const start = new Date(a.starts_at);
           const end = new Date(a.ends_at);
-          const startMin = hourInTimeZone(start, timeZone) * 60 + minuteInTimeZone(start, timeZone);
-          const durationMin = Math.max(15, Math.round((end.getTime() - start.getTime()) / 60000));
+          const startMin =
+            hourInTimeZone(start, timeZone) * 60 +
+            minuteInTimeZone(start, timeZone);
+          const durationMin = Math.max(
+            15,
+            Math.round((end.getTime() - start.getTime()) / 60000),
+          );
           const heightPx = Math.max((durationMin / 60) * CAL_HOUR_PX, 28);
           const laneW = 100 / lanes;
           return {
@@ -271,7 +280,8 @@ function WeekCalendarInner({
   const weekRangeStr = useMemo(() => {
     const a = weekDays[0];
     const b = weekDays[6];
-    const sameMonth = a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear();
+    const sameMonth =
+      a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear();
     return sameMonth
       ? `${a.getDate()} – ${b.getDate()} de ${a.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}`
       : `${a.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })} – ${b.toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" })}`;
@@ -322,7 +332,10 @@ function WeekCalendarInner({
       </div>
 
       {isError ? (
-        <div role="alert" className="py-10 text-center text-sm text-destructive">
+        <div
+          role="alert"
+          className="py-10 text-center text-sm text-destructive"
+        >
           Não foi possível carregar a semana. Tente novamente.
         </div>
       ) : events.length === 0 ? (
@@ -330,7 +343,9 @@ function WeekCalendarInner({
           <span className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-full bg-muted text-muted-foreground">
             <CalendarRange className="h-5 w-5" strokeWidth={2} />
           </span>
-          <p className="text-sm font-semibold text-foreground">Nenhum agendamento nesta semana</p>
+          <p className="text-sm font-semibold text-foreground">
+            Nenhum agendamento nesta semana
+          </p>
           <p className="text-xs text-muted-foreground mt-1">
             {search || status !== "all"
               ? "Ajuste os filtros para ver os horários."
@@ -405,7 +420,11 @@ function WeekCalendarInner({
                     }}
                   >
                     {dayEvents.map((ev) => (
-                      <CalendarEvent key={ev.a.id} ev={ev} onSelect={onSelect} />
+                      <CalendarEvent
+                        key={ev.a.id}
+                        ev={ev}
+                        onSelect={onSelect}
+                      />
                     ))}
                   </div>
                 );
