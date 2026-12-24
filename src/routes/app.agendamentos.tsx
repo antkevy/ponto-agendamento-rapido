@@ -118,12 +118,12 @@ function Page() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from(db.funcionarios)
-        .select("id, name")
+        .select("id, name, photo_url")
         .eq("professional_id", pro!.id)
         .eq("is_active", true)
         .order("name");
       if (error) throw error;
-      return data as { id: string; name: string }[];
+      return data as { id: string; name: string; photo_url: string | null }[];
     },
   });
   const activeFilters = (employeeFilter !== "all" ? 1 : 0) + (status !== "all" ? 1 : 0);
@@ -504,8 +504,17 @@ function Page() {
                   value={employeeFilter}
                   onChange={setEmployeeFilter}
                   options={[
-                    { value: "all", label: "Todos os profissionais" },
-                    ...(filterEmployees ?? []).map((e) => ({ value: e.id, label: e.name })),
+                    {
+                      value: "all",
+                      label: "Todos os profissionais",
+                      showAvatar: true,
+                    },
+                    ...(filterEmployees ?? []).map((e) => ({
+                      value: e.id,
+                      label: e.name,
+                      avatar: e.photo_url,
+                      showAvatar: true,
+                    })),
                   ]}
                   className="mt-1.5"
                 />
@@ -1140,12 +1149,12 @@ function NewAppointmentForm({
     queryFn: async () => {
       const { data, error } = await supabase
         .from(db.funcionarios)
-        .select("id, name")
+        .select("id, name, photo_url")
         .eq("professional_id", proId)
         .eq("is_active", true)
         .order("name");
       if (error) throw error;
-      return data as { id: string; name: string }[];
+      return data as { id: string; name: string; photo_url: string | null }[];
     },
   });
 
@@ -1401,7 +1410,12 @@ function NewAppointmentForm({
                 placeholder="Selecione o profissional..."
                 value={employeeId}
                 onChange={setEmployeeId}
-                options={(employees ?? []).map((e) => ({ value: e.id, label: e.name }))}
+                options={(employees ?? []).map((e) => ({
+                  value: e.id,
+                  label: e.name,
+                  avatar: e.photo_url,
+                  showAvatar: true,
+                }))}
                 icon={<User className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />}
               />
             )}

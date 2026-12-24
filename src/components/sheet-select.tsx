@@ -7,7 +7,41 @@ export type SheetSelectOption = {
   value: string;
   label: string;
   hint?: string;
+  /** Foto/avatar; null/ausente com showAvatar = inicial do nome. */
+  avatar?: string | null;
+  showAvatar?: boolean;
 };
+
+function OptionAvatar({ option, size = "md" }: { option: SheetSelectOption; size?: "sm" | "md" }) {
+  const cls = size === "sm" ? "h-7 w-7 text-[11px]" : "h-10 w-10 text-sm";
+  if (option.avatar) {
+    return (
+      <span
+        aria-hidden
+        className={`${cls} relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-primary font-bold text-primary-foreground`}
+      >
+        {option.label.trim().charAt(0).toUpperCase() || "?"}
+        <img
+          src={option.avatar}
+          alt=""
+          loading="lazy"
+          onError={(e) => {
+            e.currentTarget.style.display = "none";
+          }}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      </span>
+    );
+  }
+  return (
+    <span
+      aria-hidden
+      className={`${cls} grid shrink-0 place-items-center rounded-full bg-primary font-bold text-primary-foreground`}
+    >
+      {option.label.trim().charAt(0).toUpperCase() || "?"}
+    </span>
+  );
+}
 
 /**
  * Select com tela própria (folha inferior no mobile, diálogo no desktop),
@@ -65,7 +99,7 @@ export function SheetSelect({
           buttonClassName,
         )}
       >
-        {icon}
+        {selected?.showAvatar ? <OptionAvatar option={selected} size="sm" /> : icon}
         <span className={cn("min-w-0 flex-1 truncate", !selected && "text-muted-foreground")}>
           {selected?.label ?? placeholder}
         </span>
@@ -129,6 +163,7 @@ export function SheetSelect({
                     isSelected && "bg-primary/10",
                   )}
                 >
+                  {option.showAvatar && <OptionAvatar option={option} />}
                   <span className="min-w-0 flex-1">
                     <span
                       className={cn(
