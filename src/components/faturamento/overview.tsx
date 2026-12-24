@@ -1,4 +1,4 @@
-import { Medal, type LucideIcon } from "lucide-react";
+import { Medal, Target, type LucideIcon } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { formatBRL } from "@/lib/booking";
 import { MEDALS } from "@/components/faturamento/medals";
@@ -61,12 +61,75 @@ export function OverviewBlock({
   );
 }
 
-const TIERS: Record<string, { color: string; ring: string; glow: string }> = {
-  bronze: { color: "#CD7F32", ring: "rgba(205,127,50,0.35)", glow: "rgba(205,127,50,0.25)" },
-  prata: { color: "#94A3B8", ring: "rgba(148,163,184,0.35)", glow: "rgba(148,163,184,0.25)" },
-  ouro: { color: "#F59E0B", ring: "rgba(245,158,11,0.35)", glow: "rgba(245,158,11,0.25)" },
-  esmeralda: { color: "#10B981", ring: "rgba(16,185,129,0.35)", glow: "rgba(16,185,129,0.25)" },
+const TIERS: Record<
+  string,
+  { color: string; light: string; dark: string; ring: string; glow: string }
+> = {
+  bronze: {
+    color: "#CD7F32",
+    light: "#F2B880",
+    dark: "#8C4A12",
+    ring: "rgba(205,127,50,0.45)",
+    glow: "rgba(205,127,50,0.35)",
+  },
+  prata: {
+    color: "#94A3B8",
+    light: "#E2E8F0",
+    dark: "#64748B",
+    ring: "rgba(148,163,184,0.45)",
+    glow: "rgba(148,163,184,0.35)",
+  },
+  ouro: {
+    color: "#F59E0B",
+    light: "#FDE68A",
+    dark: "#B45309",
+    ring: "rgba(245,158,11,0.45)",
+    glow: "rgba(245,158,11,0.35)",
+  },
+  esmeralda: {
+    color: "#10B981",
+    light: "#6EE7B7",
+    dark: "#065F46",
+    ring: "rgba(16,185,129,0.45)",
+    glow: "rgba(16,185,129,0.35)",
+  },
 };
+
+/** Medalha detalhada (fita, louros, estrela) na cor do nível. */
+export function MedalIcon({ tierKey, className }: { tierKey: string; className?: string }) {
+  const t = TIERS[tierKey] ?? TIERS.bronze;
+  const id = `medal-${tierKey}`;
+  return (
+    <svg viewBox="0 0 64 64" className={className} aria-hidden role="presentation">
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor={t.light} />
+          <stop offset="55%" stopColor={t.color} />
+          <stop offset="100%" stopColor={t.dark} />
+        </linearGradient>
+      </defs>
+      <path d="M22 30 L14 52 L24 46 L30 54 L32 34 Z" fill={t.dark} opacity="0.9" />
+      <path d="M42 30 L50 52 L40 46 L34 54 L32 34 Z" fill={t.color} opacity="0.9" />
+      <circle cx="32" cy="26" r="19" fill={`url(#${id})`} stroke={t.dark} strokeWidth="1.5" />
+      <circle
+        cx="32"
+        cy="26"
+        r="14.5"
+        fill="none"
+        stroke="rgba(255,255,255,0.65)"
+        strokeWidth="1.4"
+        strokeDasharray="2.5 2.2"
+      />
+      <path
+        d="M32 15.5 L35 22 L42 22.6 L36.8 27 L38.4 34 L32 30.2 L25.6 34 L27.2 27 L22 22.6 L29 22 Z"
+        fill="#FFF7E0"
+        stroke={t.dark}
+        strokeWidth="0.8"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 function formatKey(key: string): string {
   const [y, m, d] = key.split("-").map(Number);
@@ -115,7 +178,6 @@ export function RevenueMedalTopbarPill({
   const next = MEDALS.find((m) => total < m.cents);
   const current = [...MEDALS].reverse().find((m) => total >= m.cents);
   const progress = next ? Math.min(100, (total / next.cents) * 100) : 100;
-  const tier = TIERS[(current ?? MEDALS[0]).key];
 
   if (loading && totalCents === undefined) {
     return (
@@ -137,25 +199,29 @@ export function RevenueMedalTopbarPill({
       aria-label={label}
       title={label}
       className={cn(
-        "flex h-11 w-full min-w-0 max-w-52 shrink items-center justify-center gap-2 rounded-full bg-medal px-2.5 text-medal-foreground shadow-[var(--shadow-card)] transition-opacity duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "flex h-11 w-full min-w-0 max-w-56 shrink items-center gap-2 rounded-full border border-[#F2B880]/50 px-2 text-white shadow-[0_4px_18px_rgba(136,19,55,0.45)] transition-opacity duration-150 hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background [background:linear-gradient(120deg,#5C0A24,#881337_55%,#B3123F)]",
         className,
       )}
     >
       <span
         aria-hidden
-        className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-medal-foreground/15"
-        style={{ color: tier.color }}
+        className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] border border-[#F2B880]/60 bg-black/25"
       >
-        <Medal className="h-4 w-4" />
+        <MedalIcon tierKey={(next ?? current ?? MEDALS[0]).key} className="h-6 w-6" />
       </span>
-      <span className="min-w-0 leading-tight">
+      <span className="min-w-0 flex-1 leading-tight">
         <span className="block truncate text-[11px] font-bold tabular-nums">
-          {Math.round(progress)}% · {next ? next.label : "Máximo"}
+          <span className="text-[#FBBF24]">{Math.round(progress)}%</span>
+          {" · "}
+          {next ? next.label : "Máximo"}
         </span>
-        <span className="block truncate text-[10px] font-medium tabular-nums opacity-80">
-          {next
-            ? `${formatCompactBRL(total)} de ${formatGoal(next.cents)}`
-            : `${formatCompactBRL(total)} acumulados`}
+        <span className="mt-0.5 flex max-w-full items-center gap-1 truncate rounded-full bg-white/15 px-1.5 py-px text-[9.5px] font-medium tabular-nums text-white/90">
+          <Target className="h-2.5 w-2.5 shrink-0" aria-hidden />
+          <span className="truncate">
+            {next
+              ? `${formatCompactBRL(total)} de ${formatGoal(next.cents)}`
+              : `${formatCompactBRL(total)} acumulados`}
+          </span>
         </span>
       </span>
     </Link>
@@ -274,7 +340,7 @@ export function RevenueMedals({
               <li
                 key={medal.key}
                 className={cn(
-                  "min-w-0 rounded-2xl border p-4",
+                  "min-w-0 rounded-2xl border p-3 sm:p-4",
                   achieved
                     ? "border-success/40 bg-success/5"
                     : isNext
@@ -285,10 +351,14 @@ export function RevenueMedals({
                 <div className="flex items-center gap-3">
                   <span
                     aria-hidden
-                    className="grid h-11 w-11 shrink-0 place-items-center rounded-full border bg-card"
-                    style={{ color: tier.color, borderColor: tier.ring }}
+                    className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border"
+                    style={{
+                      borderColor: tier.ring,
+                      background: `radial-gradient(circle at 35% 30%, ${tier.glow}, transparent 70%)`,
+                      boxShadow: achieved || isNext ? `0 6px 18px ${tier.glow}` : undefined,
+                    }}
                   >
-                    <Medal className="h-6 w-6" />
+                    <MedalIcon tierKey={medal.key} className="h-11 w-11" />
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-bold text-foreground tabular-nums">
