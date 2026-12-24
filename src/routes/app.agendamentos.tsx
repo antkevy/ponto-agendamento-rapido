@@ -1,7 +1,7 @@
 import { privatePageMetadata } from "@/lib/page-metadata";
 import { createFileRoute } from "@tanstack/react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { OnboardingCard } from "@/components/onboarding-card";
@@ -1031,7 +1031,7 @@ function NewAppointmentForm({
     },
   });
 
-  const { data: employees } = useQuery({
+  const { data: employees, isLoading: employeesLoading } = useQuery({
     queryKey: ["appt-new-employees", proId],
     enabled: !!proId,
     staleTime: 5 * 60_000,
@@ -1046,6 +1046,11 @@ function NewAppointmentForm({
       return data as { id: string; name: string }[];
     },
   });
+
+  // Profissional obrigatório: com um só cadastrado, já vem selecionado.
+  useEffect(() => {
+    if (employees && employees.length === 1) setEmployeeId(employees[0].id);
+  }, [employees]);
 
   const { data: existingClients } = useQuery({
     queryKey: ["appt-existing-clients", proId],
@@ -1164,6 +1169,14 @@ function NewAppointmentForm({
           toast.error("Selecione ao menos um serviço.");
           return;
         }
+        if (!employeeId) {
+          toast.error(
+            (employees ?? []).length === 0
+              ? "Cadastre um profissional na Equipe para poder agendar."
+              : "Selecione o profissional responsável.",
+          );
+          return;
+        }
         const client =
           clientMode === "existing" ? clientOptions.find((c) => c.key === clientKey) : null;
         if (clientMode === "existing" && !client) {
@@ -1191,7 +1204,7 @@ function NewAppointmentForm({
           service_id: selectedServices[0].id,
           service_name: combinedName,
           service_price_cents: totalPrice,
-          employee_id: employeeId || null,
+          employee_id: employeeId,
           itens_snapshot: selectedServices.slice(1).map((s) => ({
             tipo: "servico",
             id: s.id,
@@ -1274,27 +1287,32 @@ function NewAppointmentForm({
             )}
           </section>
 
-          {(employees ?? []).length > 0 && (
-            <section className="space-y-2">
-              <SectionLabel>Profissional responsável (opcional)</SectionLabel>
+          <section className="space-y-2">
+            <SectionLabel>Profissional responsável</SectionLabel>
+            {!employeesLoading && (employees ?? []).length === 0 ? (
+              <UINotice icon={Info} title="Nenhum profissional cadastrado">
+                Cadastre um profissional na Equipe para poder criar agendamentos.
+              </UINotice>
+            ) : (
               <span className="ui-field">
                 <User className="ui-field-icon" />
                 <select
+                  required
                   value={employeeId}
                   onChange={(e) => setEmployeeId(e.target.value)}
                   aria-label="Profissional responsável"
                   className="ui-field-input pl-11"
                 >
-                  <option value="">Sem responsável definido</option>
-                  {employees!.map((e) => (
+                  <option value="">Selecione o profissional...</option>
+                  {(employees ?? []).map((e) => (
                     <option key={e.id} value={e.id}>
                       {e.name}
                     </option>
                   ))}
                 </select>
               </span>
-            </section>
-          )}
+            )}
+          </section>
 
           <section className="space-y-3">
             <SectionLabel>Cliente</SectionLabel>

@@ -1451,6 +1451,7 @@ type DepositConfigRow = {
   deposit_type?: string | null;
   deposit_value?: number | null;
   deposit_cancel_hours?: number | null;
+  prepay_enabled?: boolean | null;
 };
 
 type DepositMetadata = {
@@ -1470,6 +1471,8 @@ type DepositMetadata = {
   service_snapshot_price_cents: number;
   itens_snapshot: Array<Record<string, unknown>>;
   deposit_cents: number;
+  paid_full?: boolean;
+  cashback_used_cents?: number;
   finalized_at?: string;
   conflict?: boolean;
   refunded?: boolean;
@@ -1483,16 +1486,21 @@ type DepositTransactionRow = {
 };
 
 async function readDepositConfig(professionalId: string): Promise<DepositConfig> {
-  try {
-    const row = await restOne<DepositConfigRow>("profissionais", {
-      select: "deposit_enabled,deposit_type,deposit_value,deposit_cancel_hours",
-      id: `eq.${professionalId}`,
-    });
-    return parseDepositConfig(row as Record<string, unknown> | null);
-  } catch {
-    // Migração do sinal ainda não aplicada: recurso desligado.
-    return { ...DEPOSIT_DISABLED };
+  for (const select of [
+    "deposit_enabled,deposit_type,deposit_value,deposit_cancel_hours,prepay_enabled",
+    "deposit_enabled,deposit_type,deposit_value,deposit_cancel_hours",
+  ]) {
+    try {
+      const row = await restOne<DepositConfigRow>("profissionais", {
+        select,
+        id: `eq.${professionalId}`,
+      });
+      return parseDepositConfig(row as Record<string, unknown> | null);
+    } catch {
+      // sem a coluna nova, tenta o conjunto base
+    }
   }
+  return { ...DEPOSIT_DISABLED };
 }
 
 /**
@@ -1567,7 +1575,14 @@ export async function handleDepositCheckout(request: Request): Promise<Response>
   await assertSaasPublicPageActive(pro.id);
 
   const config = await readDepositConfig(pro.id);
-  if (!config.enabled) {
+  const payFull = body.pay_full === true;
+  if (payFull && !config.prepayEnabled && !(config.enabled && config.type === "full")) {
+    throw new StripeBillingError(
+      409,
+      "Este estabelecimento não aceita pagamento antecipado do total.",
+    );
+  }
+  if (!payFull && !config.enabled) {
     throw new StripeBillingError(409, "Este estabelecimento não cobra sinal no agendamento.");
   }
   const account = requireAccountForPro(await getAccountForPro(pro.id));
@@ -1621,9 +1636,30 @@ export async function handleDepositCheckout(request: Request): Promise<Response>
   const totalCents =
     orderedServices.reduce((a, s) => a + s.price_cents, 0) +
     products.reduce((a, p) => a + p.price_cents, 0);
-  const depositCents = depositAmountCents(config, totalCents);
+  let cashbackUsedCents = 0;
+  if (payFull && body.use_cashback === true) {
+    const movements = await restList<{ tipo: string; valor_cents: number }>("cashback_movimentos", {
+      select: "tipo,valor_cents",
+      professional_id: `eq.${pro.id}`,
+      cliente_telefone: `eq.${clientPhone}`,
+      limit: "1000",
+    }).catch(() => []);
+    const balance = movements.reduce(
+      (acc, m) => acc + (m.tipo === "credito" ? m.valor_cents : -m.valor_cents),
+      0,
+    );
+    cashbackUsedCents = Math.max(0, Math.min(balance, Math.max(0, totalCents - 50)));
+  }
+  const depositCents = payFull
+    ? totalCents - cashbackUsedCents
+    : depositAmountCents(config, totalCents);
   if (depositCents < 100) {
-    throw new StripeBillingError(409, "O sinal configurado é menor que o mínimo de R$ 1,00.");
+    throw new StripeBillingError(
+      409,
+      payFull
+        ? "O valor a pagar é menor que o mínimo de R$ 1,00."
+        : "O sinal configurado é menor que o mínimo de R$ 1,00.",
+    );
   }
 
   // Janela de funcionamento/bloqueios (mesma regra da UI e do booking
@@ -1690,6 +1726,8 @@ export async function handleDepositCheckout(request: Request): Promise<Response>
       })),
     ],
     deposit_cents: depositCents,
+    paid_full: payFull,
+    cashback_used_cents: cashbackUsedCents,
   };
 
   const transactionId = crypto.randomUUID();
@@ -1718,7 +1756,12 @@ export async function handleDepositCheckout(request: Request): Promise<Response>
           price_data: {
             currency: "brl",
             unit_amount: depositCents,
-            product_data: { name: `Sinal · ${pro.business_name}`.slice(0, 120) },
+            product_data: {
+              name: `${payFull ? "Pagamento antecipado" : "Sinal"} · ${pro.business_name}`.slice(
+                0,
+                120,
+              ),
+            },
           },
         },
       ],
@@ -1861,6 +1904,9 @@ async function finalizeDepositPayment(
         service_snapshot_price_cents: metadata.service_snapshot_price_cents,
         itens_snapshot: metadata.itens_snapshot,
         access_code: metadata.access_code,
+        ...(metadata.cashback_used_cents
+          ? { cashback_used_cents: metadata.cashback_used_cents }
+          : {}),
       },
       "return=minimal,resolution=ignore-duplicates",
       { on_conflict: "id" },
@@ -1931,7 +1977,9 @@ async function readProductSaleConfig(professionalId: string): Promise<ProductSal
   // Migração de pedidos ainda não aplicada: venda desligada.
   return { ...PRODUCT_SALE_DISABLED };
 }
-const DEPOSIT_COLUMNS = "deposit_enabled,deposit_type,deposit_value,deposit_cancel_hours";
+const DEPOSIT_COLUMNS =
+  "deposit_enabled,deposit_type,deposit_value,deposit_cancel_hours,prepay_enabled";
+const DEPOSIT_COLUMNS_BASE = "deposit_enabled,deposit_type,deposit_value,deposit_cancel_hours";
 
 async function readConfigRow(
   professionalId: string,
@@ -1970,10 +2018,11 @@ export async function handlePublicStoreConfig(request: Request): Promise<Respons
     slug: `eq.${slug}`,
   });
   if (!pro) throw new StripeBillingError(404, "Estabelecimento não encontrado.");
-  const [productSaleWithDiscounts, deposit] = await Promise.all([
+  const [productSaleWithDiscounts, depositWithPrepay] = await Promise.all([
     readConfigRow(pro.id, `${PRODUCT_SALE_COLUMNS},${DISCOUNT_COLUMNS}`),
     readConfigRow(pro.id, DEPOSIT_COLUMNS),
   ]);
+  const deposit = depositWithPrepay ?? (await readConfigRow(pro.id, DEPOSIT_COLUMNS_BASE));
   // Sem a migração de descontos a leitura combinada falha inteira:
   // relê só as colunas base para a venda não cair no "desligado".
   const productSale =

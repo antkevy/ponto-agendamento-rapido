@@ -84,14 +84,22 @@ export function DepositSettings() {
     }
     setSaving(true);
     try {
-      const { error } = await untypedFrom("profissionais")
-        .update({
-          deposit_enabled: config.enabled,
-          deposit_type: config.type,
-          deposit_value: value,
-          deposit_cancel_hours: Math.min(720, Math.max(0, Math.round(config.cancelHours))),
-        })
+      const base = {
+        deposit_enabled: config.enabled,
+        deposit_type: config.type,
+        deposit_value: value,
+        deposit_cancel_hours: Math.min(720, Math.max(0, Math.round(config.cancelHours))),
+      };
+      let { error } = await untypedFrom("profissionais")
+        .update({ ...base, prepay_enabled: config.prepayEnabled })
         .eq("id", pro.id);
+      if (error) {
+        // Coluna nova ainda não instalada: salva o sinal sem o pagamento antecipado.
+        ({ error } = await untypedFrom("profissionais").update(base).eq("id", pro.id));
+        if (!error && config.prepayEnabled) {
+          toast.error("Pagamento antecipado indisponível no momento. Sinal salvo.");
+        }
+      }
       if (error) throw error;
       await qc.invalidateQueries({ queryKey: ["my-professional"] });
       await qc.invalidateQueries({ queryKey: ["public-store-config"] });
@@ -241,6 +249,22 @@ export function DepositSettings() {
         </>
       )}
 
+      <div className="flex items-start justify-between gap-3 border-t border-border pt-4">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold">Pagamento antecipado do total</p>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            O cliente pode optar por pagar o valor total do serviço ao agendar (Pix ou cartão), em
+            vez de pagar no local. Precisa da conta Stripe conectada.
+          </p>
+        </div>
+        <Switch
+          checked={config.prepayEnabled}
+          disabled={disabled}
+          onCheckedChange={(checked: boolean) => setConfig({ ...config, prepayEnabled: checked })}
+          aria-label="Aceitar pagamento antecipado do total"
+        />
+      </div>
+
       <button
         type="button"
         onClick={save}
@@ -251,7 +275,7 @@ export function DepositSettings() {
         )}
       >
         {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-        {saving ? "Salvando..." : "Salvar sinal"}
+        {saving ? "Salvando..." : "Salvar"}
       </button>
     </div>
   );

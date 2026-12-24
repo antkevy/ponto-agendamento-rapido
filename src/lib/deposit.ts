@@ -13,6 +13,8 @@ export type DepositConfig = {
   value: number;
   /** Horas mínimas antes do atendimento para cancelar com devolução. */
   cancelHours: number;
+  /** Cliente pode optar por pagar o valor total antecipado (Pix/cartão). */
+  prepayEnabled: boolean;
 };
 
 export const DEPOSIT_DISABLED: DepositConfig = {
@@ -20,6 +22,7 @@ export const DEPOSIT_DISABLED: DepositConfig = {
   type: "percent",
   value: 30,
   cancelHours: 24,
+  prepayEnabled: false,
 };
 
 /** Lê a configuração de sinal de uma linha de profissionais (tolerante a schema ausente). */
@@ -35,7 +38,13 @@ export function parseDepositConfig(row: Record<string, unknown> | null | undefin
     typeof row.deposit_cancel_hours === "number" && Number.isFinite(row.deposit_cancel_hours)
       ? Math.min(720, Math.max(0, Math.round(row.deposit_cancel_hours)))
       : DEPOSIT_DISABLED.cancelHours;
-  return { enabled: row.deposit_enabled === true, type, value, cancelHours };
+  return {
+    enabled: row.deposit_enabled === true,
+    type,
+    value,
+    cancelHours,
+    prepayEnabled: row.prepay_enabled === true,
+  };
 }
 
 /** Valor do sinal em centavos para um total de agendamento. */
@@ -82,6 +91,9 @@ export type DepositCheckoutInput = {
   notes?: string;
   /** Turnstile verificado no servidor na mesma requisição (uso único). */
   captchaToken?: string | null;
+  /** Pagar o total antecipado em vez do sinal (ou sem sinal). */
+  pay_full?: boolean;
+  use_cashback?: boolean;
 };
 
 export type DepositCheckoutResult = {

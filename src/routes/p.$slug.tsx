@@ -3059,6 +3059,16 @@ function FormStep({
     () => (benefit ? 0 : depositAmountCents(depositConfig, combinedPrice)),
     [benefit, depositConfig, combinedPrice],
   );
+  // Pagamento antecipado do total (opcional, se o dono ativou).
+  const [payChoice, setPayChoice] = useState<"local" | "full">("local");
+  const prepayAvailable =
+    !benefit && depositConfig.prepayEnabled && combinedPrice > 0 && depositConfig.type !== "full";
+  const payFull = prepayAvailable && payChoice === "full";
+  const cashbackUsedCents =
+    payFull && useCashback
+      ? Math.max(0, Math.min(cashback?.balanceCents ?? 0, Math.max(0, combinedPrice - 50)))
+      : 0;
+  const fullAmountCents = combinedPrice - cashbackUsedCents;
 
   // O token vai na MESMA requisição que cria o agendamento/checkout e o
   // servidor verifica lá (uso único). Não chamar endpoint de verificação
@@ -3207,6 +3217,8 @@ function FormStep({
         client_email: email.trim() || undefined,
         notes: notes.trim() || undefined,
         captchaToken: captchaToken ?? undefined,
+        pay_full: payFull,
+        use_cashback: payFull && useCashback,
       });
       window.location.href = result.url;
     },
@@ -3273,7 +3285,7 @@ function FormStep({
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
-            if (depositCents > 0) depositCheckout.mutate();
+            if (payFull || depositCents > 0) depositCheckout.mutate();
             else create.mutate();
           }}
           className="space-y-5"
@@ -3394,7 +3406,46 @@ function FormStep({
             </div>
           )}
 
-          {depositCents > 0 && (
+          {prepayAvailable && (
+            <fieldset className="space-y-2">
+              <legend className="mb-2 text-sm font-semibold">Como quer pagar?</legend>
+              {[
+                {
+                  value: "local" as const,
+                  label:
+                    depositCents > 0
+                      ? `Pagar sinal de ${formatBRL(depositCents)} agora e o restante no local`
+                      : "Pagar no local",
+                },
+                {
+                  value: "full" as const,
+                  label: `Pagar o total agora: ${formatBRL(fullAmountCents)} (Pix ou cartão)`,
+                },
+              ].map((option) => (
+                <label
+                  key={option.value}
+                  className="flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl border border-border p-4 text-sm"
+                >
+                  <input
+                    type="radio"
+                    name="pay-choice"
+                    checked={payChoice === option.value}
+                    onChange={() => setPayChoice(option.value)}
+                    className="h-5 w-5 shrink-0"
+                  />
+                  <span>{option.label}</span>
+                </label>
+              ))}
+              {payFull && (
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  O horário só é confirmado depois do pagamento. Cancelamento com devolução até{" "}
+                  {depositConfig.cancelHours}h antes do atendimento.
+                </p>
+              )}
+            </fieldset>
+          )}
+
+          {depositCents > 0 && !payFull && (
             <div className="rounded-xl border border-[var(--warning)]/40 bg-[var(--warning)]/10 p-3 text-sm">
               <p className="font-semibold">Sinal via Pix: {formatBRL(depositCents)}</p>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
@@ -3421,9 +3472,11 @@ function FormStep({
                   ? "Confirmando..."
                   : benefitServiceId
                     ? "Confirmar com benefício do plano"
-                    : depositCents > 0
-                      ? `Pagar sinal de ${formatBRL(depositCents)} e confirmar`
-                      : "Confirmar agendamento"}
+                    : payFull
+                      ? `Pagar ${formatBRL(fullAmountCents)} e confirmar`
+                      : depositCents > 0
+                        ? `Pagar sinal de ${formatBRL(depositCents)} e confirmar`
+                        : "Confirmar agendamento"}
             </UIButton>
           </div>
 
