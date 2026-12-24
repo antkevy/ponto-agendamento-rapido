@@ -6,12 +6,7 @@
  * a cor do negócio via variáveis inline no elemento raiz dela.
  */
 export type PaletteId =
-  | "azul-ceu"
-  | "preto-branco"
-  | "verde-floresta"
-  | "azul-profundo"
-  | "vinho"
-  | "terracota";
+  "azul-ceu" | "preto-branco" | "verde-floresta" | "azul-profundo" | "vinho" | "terracota";
 
 export const DEFAULT_PALETTE: PaletteId = "vinho";
 
@@ -72,8 +67,7 @@ export function storedPalette(): PaletteId {
 
 export function applyPalette(id: PaletteId): void {
   if (typeof document === "undefined") return;
-  if (id === "preto-branco")
-    document.documentElement.removeAttribute("data-palette");
+  if (id === "preto-branco") document.documentElement.removeAttribute("data-palette");
   else document.documentElement.dataset.palette = id;
 }
 

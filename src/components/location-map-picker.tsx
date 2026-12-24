@@ -807,7 +807,9 @@ export function LocationMapPicker({
         onPointerCancel={() => (dragRef.current = null)}
         onDoubleClick={() => setZoom((z) => Math.min(MAX_ZOOM, z + 1))}
       >
-        <div className={`absolute inset-0 ${satellite ? "" : "dark:[filter:invert(90%)_hue-rotate(180deg)]"}`}>
+        <div
+          className={`absolute inset-0 ${satellite ? "" : "dark:[filter:invert(90%)_hue-rotate(180deg)]"}`}
+        >
           {tiles.map((t) => (
             <img
               key={t.key}
@@ -847,13 +849,22 @@ export function LocationMapPicker({
           </button>
         )}
 
-        <div data-map-control className="absolute left-3 top-3 z-10 flex overflow-hidden rounded-full border border-border bg-card shadow-[var(--shadow-card)]" role="group" aria-label="Tipo de mapa">
+        <div
+          data-map-control
+          className="absolute left-3 top-3 z-10 flex overflow-hidden rounded-full border border-border bg-card shadow-[var(--shadow-card)]"
+          role="group"
+          aria-label="Tipo de mapa"
+        >
           {(["Mapa", "Satélite"] as const).map((label) => {
             const active = satellite === (label === "Satélite");
             return (
-              <button key={label} type="button" aria-pressed={active}
+              <button
+                key={label}
+                type="button"
+                aria-pressed={active}
                 onClick={() => setSatellite(label === "Satélite")}
-                className={`min-h-11 px-4 text-sm font-semibold transition-colors ${active ? "bg-primary text-primary-foreground" : "text-foreground hover:opacity-80"}`}>
+                className={`min-h-11 px-4 text-sm font-semibold transition-colors ${active ? "bg-primary text-primary-foreground" : "text-foreground hover:opacity-80"}`}
+              >
                 {label}
               </button>
             );

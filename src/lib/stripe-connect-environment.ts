@@ -90,7 +90,7 @@ export function stripeErrorDetail(error: unknown): string {
   const req = typeof err.requestId === "string" ? err.requestId : err.raw?.requestId;
   if (typeof req === "string" && /^req_[A-Za-z0-9]+$/.test(req)) parts.push(req);
   const param = typeof err.param === "string" ? err.param : err.raw?.param;
-  if (typeof param === "string" && /^[a-z0-9_.\[\]]+$/i.test(param)) parts.push(`param: ${param}`);
+  if (typeof param === "string" && /^[a-z0-9_.[\]]+$/i.test(param)) parts.push(`param: ${param}`);
   const rawMessage =
     typeof err.message === "string"
       ? err.message

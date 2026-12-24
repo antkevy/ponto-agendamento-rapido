@@ -90,9 +90,8 @@ test("detalhe Stripe mostra código e request sem segredo", () => {
 });
 
 test("retrieve da conta salva com 400 é mismatch, não erro de parâmetro", async () => {
-  const { isStripeAccountRetrieveMismatch } = await import(
-    "../../src/lib/stripe-connect-environment.ts"
-  );
+  const { isStripeAccountRetrieveMismatch } =
+    await import("../../src/lib/stripe-connect-environment.ts");
   assert.equal(
     isStripeAccountRetrieveMismatch({
       type: "StripeInvalidRequestError",

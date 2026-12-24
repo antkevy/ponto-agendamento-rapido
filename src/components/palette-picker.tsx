@@ -1,11 +1,6 @@
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
-import {
-  PALETTES,
-  setPalette,
-  storedPalette,
-  type PaletteId,
-} from "@/lib/palette";
+import { PALETTES, setPalette, storedPalette, type PaletteId } from "@/lib/palette";
 
 function usePalette() {
   const [palette, setLocal] = useState<PaletteId>("azul-ceu");
@@ -44,9 +39,7 @@ export function PalettePicker() {
                 background: `linear-gradient(135deg, ${p.swatch} 50%, ${p.darkSwatch} 50%)`,
               }}
             >
-              {selected && (
-                <Check className="h-4 w-4 text-white mix-blend-difference" />
-              )}
+              {selected && <Check className="h-4 w-4 text-white mix-blend-difference" />}
             </span>
             <span className="min-w-0 flex-1 break-words text-sm font-medium leading-snug">
               {p.name}

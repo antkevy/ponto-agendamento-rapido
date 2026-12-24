@@ -477,14 +477,12 @@ async function createConnectAccount(
   // Capabilities depois da criação, best-effort: se a Stripe recusar
   // alguma (ex.: pix_payments em conta BR), a conta Standard já tem as
   // automáticas do país e o onboarding segue.
-  await stripe.accounts
-    .update(created.id, buildConnectCapabilitiesParams())
-    .catch((e) =>
-      console.error("[stripe] connect capabilities request failed", {
-        code: (e as { code?: string })?.code,
-        message: e instanceof Error ? e.message : String(e),
-      }),
-    );
+  await stripe.accounts.update(created.id, buildConnectCapabilitiesParams()).catch((e) =>
+    console.error("[stripe] connect capabilities request failed", {
+      code: (e as { code?: string })?.code,
+      message: e instanceof Error ? e.message : String(e),
+    }),
+  );
   return created.id;
 }
 

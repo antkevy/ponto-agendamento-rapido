@@ -295,7 +295,8 @@ function Landing() {
             <span
               className="w-9 h-9 sm:w-10 sm:h-10 rounded-full grid place-items-center text-white shadow-md"
               style={{
-                backgroundImage: "linear-gradient(180deg, var(--primary), color-mix(in srgb, var(--primary) 55%, black))",
+                backgroundImage:
+                  "linear-gradient(180deg, var(--primary), color-mix(in srgb, var(--primary) 55%, black))",
               }}
             >
               <CalendarCheck2 className="h-4 w-4 sm:h-5 sm:w-5" strokeWidth={2.5} />
@@ -575,7 +576,8 @@ function Landing() {
                     <div
                       className="w-12 h-12 rounded-full grid place-items-center text-white font-black text-lg shadow-md ring-4 ring-background transition-transform duration-300 group-hover:scale-105"
                       style={{
-                        backgroundImage: "linear-gradient(180deg, var(--primary), color-mix(in srgb, var(--primary) 55%, black))",
+                        backgroundImage:
+                          "linear-gradient(180deg, var(--primary), color-mix(in srgb, var(--primary) 55%, black))",
                       }}
                     >
                       {n}
@@ -738,7 +740,8 @@ function Landing() {
             <div
               className="relative overflow-hidden rounded-3xl p-10 sm:p-16 text-center text-white shadow-2xl"
               style={{
-                backgroundImage: "linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 45%, black))",
+                backgroundImage:
+                  "linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 45%, black))",
               }}
             >
               <span className="pointer-events-none absolute -top-24 -left-16 h-64 w-64 rounded-full bg-white/15 blur-3xl" />

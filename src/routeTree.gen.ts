@@ -19,13 +19,13 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AppIndexRouteImport } from './routes/app.index'
 import { Route as AppAgendamentosRouteImport } from './routes/app.agendamentos'
 import { Route as AppAssinantesRouteImport } from './routes/app.assinantes'
-import { Route as AppPedidosRouteImport } from './routes/app.pedidos'
-import { Route as AppCuponsRouteImport } from './routes/app.cupons'
 import { Route as AppClientesRouteImport } from './routes/app.clientes'
 import { Route as AppConfiguracoesRouteImport } from './routes/app.configuracoes'
+import { Route as AppCuponsRouteImport } from './routes/app.cupons'
 import { Route as AppDisponibilidadeRouteImport } from './routes/app.disponibilidade'
 import { Route as AppEquipeRouteImport } from './routes/app.equipe'
 import { Route as AppFaturamentoRouteImport } from './routes/app.faturamento'
+import { Route as AppPedidosRouteImport } from './routes/app.pedidos'
 import { Route as AppRelatorioRouteImport } from './routes/app.relatorio'
 import { Route as AppServicosRouteImport } from './routes/app.servicos'
 import { Route as PSlugRouteImport } from './routes/p.$slug'
@@ -82,16 +82,6 @@ const AppAssinantesRoute = AppAssinantesRouteImport.update({
   path: '/app/assinantes',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppPedidosRoute = AppPedidosRouteImport.update({
-  id: '/app/pedidos',
-  path: '/app/pedidos',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AppCuponsRoute = AppCuponsRouteImport.update({
-  id: '/app/cupons',
-  path: '/app/cupons',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AppClientesRoute = AppClientesRouteImport.update({
   id: '/app/clientes',
   path: '/app/clientes',
@@ -100,6 +90,11 @@ const AppClientesRoute = AppClientesRouteImport.update({
 const AppConfiguracoesRoute = AppConfiguracoesRouteImport.update({
   id: '/app/configuracoes',
   path: '/app/configuracoes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppCuponsRoute = AppCuponsRouteImport.update({
+  id: '/app/cupons',
+  path: '/app/cupons',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppDisponibilidadeRoute = AppDisponibilidadeRouteImport.update({
@@ -115,6 +110,11 @@ const AppEquipeRoute = AppEquipeRouteImport.update({
 const AppFaturamentoRoute = AppFaturamentoRouteImport.update({
   id: '/app/faturamento',
   path: '/app/faturamento',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppPedidosRoute = AppPedidosRouteImport.update({
+  id: '/app/pedidos',
+  path: '/app/pedidos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppRelatorioRoute = AppRelatorioRouteImport.update({
@@ -154,13 +154,13 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/app/agendamentos': typeof AppAgendamentosRoute
   '/app/assinantes': typeof AppAssinantesRoute
-  '/app/pedidos': typeof AppPedidosRoute
-  '/app/cupons': typeof AppCuponsRoute
   '/app/clientes': typeof AppClientesRoute
   '/app/configuracoes': typeof AppConfiguracoesRoute
+  '/app/cupons': typeof AppCuponsRoute
   '/app/disponibilidade': typeof AppDisponibilidadeRoute
   '/app/equipe': typeof AppEquipeRoute
   '/app/faturamento': typeof AppFaturamentoRoute
+  '/app/pedidos': typeof AppPedidosRoute
   '/app/relatorio': typeof AppRelatorioRoute
   '/app/servicos': typeof AppServicosRoute
   '/p/$slug': typeof PSlugRoute
@@ -178,13 +178,13 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/app/agendamentos': typeof AppAgendamentosRoute
   '/app/assinantes': typeof AppAssinantesRoute
-  '/app/pedidos': typeof AppPedidosRoute
-  '/app/cupons': typeof AppCuponsRoute
   '/app/clientes': typeof AppClientesRoute
   '/app/configuracoes': typeof AppConfiguracoesRoute
+  '/app/cupons': typeof AppCuponsRoute
   '/app/disponibilidade': typeof AppDisponibilidadeRoute
   '/app/equipe': typeof AppEquipeRoute
   '/app/faturamento': typeof AppFaturamentoRoute
+  '/app/pedidos': typeof AppPedidosRoute
   '/app/relatorio': typeof AppRelatorioRoute
   '/app/servicos': typeof AppServicosRoute
   '/p/$slug': typeof PSlugRoute
@@ -203,13 +203,13 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/app/agendamentos': typeof AppAgendamentosRoute
   '/app/assinantes': typeof AppAssinantesRoute
-  '/app/pedidos': typeof AppPedidosRoute
-  '/app/cupons': typeof AppCuponsRoute
   '/app/clientes': typeof AppClientesRoute
   '/app/configuracoes': typeof AppConfiguracoesRoute
+  '/app/cupons': typeof AppCuponsRoute
   '/app/disponibilidade': typeof AppDisponibilidadeRoute
   '/app/equipe': typeof AppEquipeRoute
   '/app/faturamento': typeof AppFaturamentoRoute
+  '/app/pedidos': typeof AppPedidosRoute
   '/app/relatorio': typeof AppRelatorioRoute
   '/app/servicos': typeof AppServicosRoute
   '/p/$slug': typeof PSlugRoute
@@ -229,13 +229,13 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/app/agendamentos'
     | '/app/assinantes'
-    | '/app/pedidos'
-    | '/app/cupons'
     | '/app/clientes'
     | '/app/configuracoes'
+    | '/app/cupons'
     | '/app/disponibilidade'
     | '/app/equipe'
     | '/app/faturamento'
+    | '/app/pedidos'
     | '/app/relatorio'
     | '/app/servicos'
     | '/p/$slug'
@@ -253,13 +253,13 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/app/agendamentos'
     | '/app/assinantes'
-    | '/app/pedidos'
-    | '/app/cupons'
     | '/app/clientes'
     | '/app/configuracoes'
+    | '/app/cupons'
     | '/app/disponibilidade'
     | '/app/equipe'
     | '/app/faturamento'
+    | '/app/pedidos'
     | '/app/relatorio'
     | '/app/servicos'
     | '/p/$slug'
@@ -277,13 +277,13 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/app/agendamentos'
     | '/app/assinantes'
-    | '/app/pedidos'
-    | '/app/cupons'
     | '/app/clientes'
     | '/app/configuracoes'
+    | '/app/cupons'
     | '/app/disponibilidade'
     | '/app/equipe'
     | '/app/faturamento'
+    | '/app/pedidos'
     | '/app/relatorio'
     | '/app/servicos'
     | '/p/$slug'
@@ -302,13 +302,13 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   AppAgendamentosRoute: typeof AppAgendamentosRoute
   AppAssinantesRoute: typeof AppAssinantesRoute
-  AppPedidosRoute: typeof AppPedidosRoute
-  AppCuponsRoute: typeof AppCuponsRoute
   AppClientesRoute: typeof AppClientesRoute
   AppConfiguracoesRoute: typeof AppConfiguracoesRoute
+  AppCuponsRoute: typeof AppCuponsRoute
   AppDisponibilidadeRoute: typeof AppDisponibilidadeRoute
   AppEquipeRoute: typeof AppEquipeRoute
   AppFaturamentoRoute: typeof AppFaturamentoRoute
+  AppPedidosRoute: typeof AppPedidosRoute
   AppRelatorioRoute: typeof AppRelatorioRoute
   AppServicosRoute: typeof AppServicosRoute
   PSlugRoute: typeof PSlugRoute
@@ -389,20 +389,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAssinantesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/app/pedidos': {
-      id: '/app/pedidos'
-      path: '/app/pedidos'
-      fullPath: '/app/pedidos'
-      preLoaderRoute: typeof AppPedidosRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/app/cupons': {
-      id: '/app/cupons'
-      path: '/app/cupons'
-      fullPath: '/app/cupons'
-      preLoaderRoute: typeof AppCuponsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/app/clientes': {
       id: '/app/clientes'
       path: '/app/clientes'
@@ -415,6 +401,13 @@ declare module '@tanstack/react-router' {
       path: '/app/configuracoes'
       fullPath: '/app/configuracoes'
       preLoaderRoute: typeof AppConfiguracoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/cupons': {
+      id: '/app/cupons'
+      path: '/app/cupons'
+      fullPath: '/app/cupons'
+      preLoaderRoute: typeof AppCuponsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app/disponibilidade': {
@@ -436,6 +429,13 @@ declare module '@tanstack/react-router' {
       path: '/app/faturamento'
       fullPath: '/app/faturamento'
       preLoaderRoute: typeof AppFaturamentoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/pedidos': {
+      id: '/app/pedidos'
+      path: '/app/pedidos'
+      fullPath: '/app/pedidos'
+      preLoaderRoute: typeof AppPedidosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app/relatorio': {
@@ -486,13 +486,13 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   AppAgendamentosRoute: AppAgendamentosRoute,
   AppAssinantesRoute: AppAssinantesRoute,
-  AppPedidosRoute: AppPedidosRoute,
-  AppCuponsRoute: AppCuponsRoute,
   AppClientesRoute: AppClientesRoute,
   AppConfiguracoesRoute: AppConfiguracoesRoute,
+  AppCuponsRoute: AppCuponsRoute,
   AppDisponibilidadeRoute: AppDisponibilidadeRoute,
   AppEquipeRoute: AppEquipeRoute,
   AppFaturamentoRoute: AppFaturamentoRoute,
+  AppPedidosRoute: AppPedidosRoute,
   AppRelatorioRoute: AppRelatorioRoute,
   AppServicosRoute: AppServicosRoute,
   PSlugRoute: PSlugRoute,
