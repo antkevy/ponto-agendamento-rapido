@@ -1039,7 +1039,7 @@ function BookingPage() {
                 className="text-xs text-muted-foreground mt-0.5 inline-flex items-center gap-1 hover:text-accent transition-colors max-w-full"
               >
                 <MapPin className="h-3 w-3 shrink-0" />
-                <span className="truncate">{pro.address || "Ver localização"}</span>
+                <span className="truncate">Ver localização</span>
               </a>
             )}
           </div>
@@ -3784,7 +3784,7 @@ function OrderSummary({
           {when && <UISummaryRow icon={Clock}>{formatTime(when, timeZone)}</UISummaryRow>}
           {employee && <UISummaryRow icon={User}>com {employee.name}</UISummaryRow>}
           {businessName && (
-            <UISummaryRow icon={MapPin} sub={address || undefined}>
+            <UISummaryRow icon={MapPin} sub={address ? "Ver localização" : undefined}>
               {businessName}
             </UISummaryRow>
           )}
