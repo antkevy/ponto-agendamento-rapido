@@ -436,7 +436,7 @@ function Page() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setFiltersOpen((o) => !o)}
+                  onClick={() => setFiltersOpen(true)}
                   aria-expanded={filtersOpen}
                   className="relative inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full border border-border bg-background px-4 text-sm font-semibold text-foreground lg:flex-none"
                 >
@@ -477,66 +477,93 @@ function Page() {
           </div>
 
           {filtersOpen && (
-            <div className="mt-3 grid min-w-0 grid-cols-1 gap-3 rounded-3xl border border-border bg-card p-4 sm:grid-cols-2">
-              <div className="min-w-0 text-sm font-semibold text-foreground">
-                Profissional
-                <SheetSelect
-                  title="Profissional"
-                  ariaLabel="Filtrar por profissional"
-                  value={employeeFilter}
-                  onChange={setEmployeeFilter}
-                  options={[
-                    {
-                      value: "all",
-                      label: "Todos os profissionais",
-                      showAvatar: true,
-                    },
-                    ...(filterEmployees ?? []).map((e) => ({
-                      value: e.id,
-                      label: e.name,
-                      avatar: e.photo_url,
-                      showAvatar: true,
-                    })),
-                  ]}
-                  className="mt-1.5"
-                />
-              </div>
-              <div className="min-w-0 text-sm font-semibold text-foreground">
-                Status
-                <SheetSelect
-                  title="Status"
-                  ariaLabel="Filtrar por status"
-                  value={status}
-                  onChange={(v) => setStatus(v as StatusFilter)}
-                  options={STATUSES.map((st) => ({ value: st.key, label: st.label }))}
-                  className="mt-1.5"
-                />
-              </div>
-              <div className="min-w-0 text-sm font-semibold text-foreground">
-                Período
-                <SheetSelect
-                  title="Período"
-                  ariaLabel="Filtrar por período"
-                  value={range}
-                  onChange={(v) => setRange(v as Filter)}
-                  options={RANGES.map((r) => ({ value: r.key, label: r.label }))}
-                  className="mt-1.5"
-                />
-              </div>
-              {activeFilters > 0 && (
+            <Modal
+              onClose={() => setFiltersOpen(false)}
+              variant="sheet"
+              hideFooter
+              ariaLabel="Filtros da agenda"
+            >
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <h2 className="text-lg font-bold text-foreground">Filtros</h2>
                 <button
                   type="button"
-                  onClick={() => {
-                    setEmployeeFilter("all");
-                    setStatus("all");
-                    setRange("week");
-                  }}
-                  className="min-h-[44px] justify-self-start px-2 text-sm font-semibold text-foreground hover:underline"
+                  onClick={() => setFiltersOpen(false)}
+                  aria-label="Fechar filtros"
+                  className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full border border-border text-foreground"
                 >
-                  Limpar filtros
+                  <X className="h-5 w-5" />
                 </button>
-              )}
-            </div>
+              </div>
+              <div className="grid min-w-0 grid-cols-1 gap-4">
+                <div className="min-w-0 text-sm font-semibold text-foreground">
+                  Profissional
+                  <SheetSelect
+                    title="Profissional"
+                    ariaLabel="Filtrar por profissional"
+                    value={employeeFilter}
+                    onChange={setEmployeeFilter}
+                    options={[
+                      {
+                        value: "all",
+                        label: "Todos os profissionais",
+                        showAvatar: true,
+                      },
+                      ...(filterEmployees ?? []).map((e) => ({
+                        value: e.id,
+                        label: e.name,
+                        avatar: e.photo_url,
+                        showAvatar: true,
+                      })),
+                    ]}
+                    className="mt-1.5"
+                  />
+                </div>
+                <div className="min-w-0 text-sm font-semibold text-foreground">
+                  Status
+                  <SheetSelect
+                    title="Status"
+                    ariaLabel="Filtrar por status"
+                    value={status}
+                    onChange={(v) => setStatus(v as StatusFilter)}
+                    options={STATUSES.map((st) => ({ value: st.key, label: st.label }))}
+                    className="mt-1.5"
+                  />
+                </div>
+                <div className="min-w-0 text-sm font-semibold text-foreground">
+                  Período
+                  <SheetSelect
+                    title="Período"
+                    ariaLabel="Filtrar por período"
+                    value={range}
+                    onChange={(v) => setRange(v as Filter)}
+                    options={RANGES.map((r) => ({ value: r.key, label: r.label }))}
+                    className="mt-1.5"
+                  />
+                </div>
+              </div>
+              <div className="mt-5 flex gap-2">
+                {activeFilters > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEmployeeFilter("all");
+                      setStatus("all");
+                      setRange("week");
+                    }}
+                    className="min-h-[48px] flex-1 rounded-full border border-border px-4 text-sm font-semibold text-foreground"
+                  >
+                    Limpar filtros
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setFiltersOpen(false)}
+                  className="min-h-[48px] flex-1 rounded-full bg-primary px-4 text-sm font-bold text-primary-foreground"
+                >
+                  Ver resultados
+                </button>
+              </div>
+            </Modal>
           )}
 
           {isError && (

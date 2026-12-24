@@ -78,7 +78,7 @@ export function Modal({
   return (
     <div
       className={cn(
-        "fixed inset-0 z-50 grid bg-foreground/40 dark:bg-black/60 sm:place-items-center",
+        "fixed inset-0 z-50 grid bg-foreground/40 backdrop-blur-sm dark:bg-black/60 sm:place-items-center",
         variant === "sheet" && "items-end justify-items-center",
       )}
       onClick={onClose}
