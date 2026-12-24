@@ -270,7 +270,7 @@ function Page() {
                   }
                 />
               ) : (
-                <div className="grid min-w-0 grid-cols-2 gap-3">
+                <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
                   {dashboard.items.map((sub) => (
                     <SubscriptionCard
                       key={sub.id}
