@@ -20,8 +20,8 @@ self.addEventListener("push", (event) => {
   const title = data.title || "Agendaí";
   const options = {
     body: data.body || "Você tem um agendamento chegando.",
-    icon: "/favicon.png",
-    badge: "/favicon.png",
+    icon: "/favicon.svg?v=vinho",
+    badge: "/favicon.svg?v=vinho",
     tag: data.tag || "agendai",
     data: { url: data.url || "/" },
   };
