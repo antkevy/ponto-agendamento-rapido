@@ -1,0 +1,55 @@
+/**
+ * Cashback do estabelecimento: o dono ativa, escolhe % geral e pode
+ * sobrescrever por serviço. Cliente acumula saldo (por telefone) ao
+ * concluir atendimento ou pagar pedido, e usa como desconto no próximo
+ * agendamento/produto. Servidor recalcula; triggers no banco creditam/
+ * debitam de forma idempotente (migração 20261224140000_cashback.sql).
+ */
+
+export type CashbackConfig = { enabled: boolean; percent: number };
+export const CASHBACK_DISABLED: CashbackConfig = { enabled: false, percent: 0 };
+
+function numOr(v: unknown, fb: number): number {
+  return typeof v === "number" && Number.isFinite(v) ? v : fb;
+}
+export function clampCashbackPercent(v: number): number {
+  return Math.min(90, Math.max(0, v));
+}
+export function parseCashbackConfig(
+  row: Record<string, unknown> | null | undefined,
+): CashbackConfig {
+  if (!row) return { ...CASHBACK_DISABLED };
+  return {
+    enabled: row.cashback_enabled === true,
+    percent: clampCashbackPercent(numOr(row.cashback_percent, 0)),
+  };
+}
+export function cashbackInstalled(row: Record<string, unknown> | null | undefined): boolean {
+  return !!row && "cashback_enabled" in row;
+}
+/** % do serviço: override (inclusive 0 = sem cashback) vence o geral. */
+export function cashbackPercentForService(
+  config: CashbackConfig,
+  serviceOverride: number | null | undefined,
+): number {
+  if (!config.enabled) return 0;
+  if (typeof serviceOverride === "number" && Number.isFinite(serviceOverride)) {
+    return clampCashbackPercent(serviceOverride);
+  }
+  return config.percent;
+}
+export function cashbackCreditCents(baseCents: number, percent: number): number {
+  if (baseCents <= 0 || percent <= 0) return 0;
+  return Math.floor((baseCents * clampCashbackPercent(percent)) / 100);
+}
+/** Uso limitado ao saldo e ao teto pagável (nunca abaixo do mínimo). */
+export function cashbackUseCents(balanceCents: number, capCents: number): number {
+  return Math.max(0, Math.min(Math.floor(balanceCents), Math.floor(capCents)));
+}
+export type CashbackMovement = { tipo: string; valor_cents: number };
+export function cashbackBalanceCents(movements: CashbackMovement[]): number {
+  return movements.reduce(
+    (acc, m) => acc + (m.tipo === "credito" ? m.valor_cents : -m.valor_cents),
+    0,
+  );
+}

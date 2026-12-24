@@ -34,6 +34,7 @@ import { handlePublicBooking, PublicBookingError } from "./lib/public-booking.se
 import { handlePlatformAdmin, PlatformAdminError } from "./lib/platform-admin.server";
 import { describeStripeError, handleSaas, SaasBillingError } from "./lib/saas-billing.server";
 import { handlePushRoute, maybeRunRemindersOpportunistic, PushError } from "./lib/push.server";
+import { handleCashbackBalance } from "./lib/cashback.server";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -320,6 +321,7 @@ const CREATION_LIMITS: Record<string, { scope: string; limit: number; windowMs: 
   "/api/store/coupon/validate": { scope: "coupon-validate", limit: 30, windowMs: 5 * 60_000 },
   "/api/stripe/checkout": { scope: "plan-checkout", limit: 20, windowMs: 5 * 60_000 },
   "/api/push/subscribe": { scope: "push-subscribe", limit: 20, windowMs: 5 * 60_000 },
+  "/api/cashback/balance": { scope: "cashback-balance", limit: 30, windowMs: 5 * 60_000 },
 };
 
 function creationRateLimitResponse(request: Request, pathname: string): Response | null {
@@ -507,6 +509,10 @@ export default {
             ),
           );
         }
+      }
+
+      if (url.pathname === "/api/cashback/balance") {
+        return withSecurityHeaders(await handleCashbackBalance(request));
       }
 
       if (url.pathname.startsWith("/api/push/")) {

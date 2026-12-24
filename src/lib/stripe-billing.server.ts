@@ -1978,7 +1978,8 @@ export async function handlePublicStoreConfig(request: Request): Promise<Respons
   // relê só as colunas base para a venda não cair no "desligado".
   const productSale =
     productSaleWithDiscounts ?? (await readConfigRow(pro.id, PRODUCT_SALE_COLUMNS));
-  return jsonResponse({ product_sale: productSale, deposit });
+  const cashback = await readConfigRow(pro.id, "cashback_enabled,cashback_percent");
+  return jsonResponse({ product_sale: productSale, deposit, cashback });
 }
 
 function cleanText(value: unknown, max: number): string {
@@ -2350,6 +2351,26 @@ export async function handleProductOrderCheckout(request: Request): Promise<Resp
   if (breakdown.totalCents < MIN_ORDER_TOTAL_CENTS) {
     throw new StripeBillingError(409, "O pedido é menor que o mínimo de R$ 0,50.");
   }
+  // Cashback após descontos, fora da entrega, piso R$ 0,50. Débito só
+  // no pagamento confirmado (trigger); aqui o servidor confere o saldo.
+  let cashbackUsedCents = 0;
+  if (body.use_cashback === true) {
+    const movements = await restList<{ tipo: string; valor_cents: number }>("cashback_movimentos", {
+      select: "tipo,valor_cents",
+      professional_id: `eq.${pro.id}`,
+      cliente_telefone: `eq.${clientPhone}`,
+      limit: "1000",
+    }).catch(() => []);
+    const balance = movements.reduce(
+      (acc, m) => acc + (m.tipo === "credito" ? m.valor_cents : -m.valor_cents),
+      0,
+    );
+    cashbackUsedCents = Math.max(
+      0,
+      Math.min(balance, breakdown.totalCents - totals.deliveryFeeCents - MIN_ORDER_TOTAL_CENTS),
+    );
+  }
+  const finalTotalCents = breakdown.totalCents - cashbackUsedCents;
 
   const orderId = crypto.randomUUID();
   const orderBase = {
@@ -2368,7 +2389,7 @@ export async function handleProductOrderCheckout(request: Request): Promise<Resp
     address_state: method === "entrega" ? address.state : null,
     subtotal_cents: totals.subtotalCents,
     delivery_fee_cents: totals.deliveryFeeCents,
-    total_cents: breakdown.totalCents,
+    total_cents: finalTotalCents,
     payment_status: "pending",
     status: "novo",
   };
@@ -2385,13 +2406,19 @@ export async function handleProductOrderCheckout(request: Request): Promise<Resp
         pix_discount_cents: breakdown.pixDiscountCents,
         discount_total_cents: breakdown.discountTotalCents,
         payment_choice: paymentChoice,
+        cashback_used_cents: cashbackUsedCents,
       });
     } catch (error) {
       // Migração de descontos ainda não aplicada: sem as colunas, o
       // desconto calculado é zero (config/cupom não existem), então o
       // pedido base é idêntico. Com desconto > 0 não há fallback.
       const message = error instanceof Error ? error.message : "";
-      if (!isMissingSchemaMessage(message) || breakdown.discountTotalCents > 0 || coupon) {
+      if (
+        !isMissingSchemaMessage(message) ||
+        breakdown.discountTotalCents > 0 ||
+        coupon ||
+        cashbackUsedCents > 0
+      ) {
         throw error;
       }
       await insertRow("pedidos", orderBase);
@@ -2420,13 +2447,13 @@ export async function handleProductOrderCheckout(request: Request): Promise<Resp
   // Com desconto, uma linha única já líquida (line_items não aceita
   // valor negativo); sem desconto, mantém o detalhe item a item.
   const productLineItems =
-    breakdown.discountTotalCents > 0
+    breakdown.discountTotalCents + cashbackUsedCents > 0
       ? [
           {
             quantity: 1,
             price_data: {
               currency: "brl",
-              unit_amount: totals.subtotalCents - breakdown.discountTotalCents,
+              unit_amount: totals.subtotalCents - breakdown.discountTotalCents - cashbackUsedCents,
               product_data: {
                 name: `Produtos · ${pro.business_name}`.slice(0, 120),
                 description: items
@@ -2534,8 +2561,9 @@ export async function handleProductOrderCheckout(request: Request): Promise<Resp
     url: session.url,
     sessionId: session.id,
     orderId,
-    totalCents: breakdown.totalCents,
+    totalCents: finalTotalCents,
     discountTotalCents: breakdown.discountTotalCents,
+    cashbackUsedCents,
   });
 }
 

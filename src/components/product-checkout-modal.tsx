@@ -86,8 +86,36 @@ export function ProductCheckoutModal({
   const [couponError, setCouponError] = useState<string | null>(null);
   const [applyingCoupon, setApplyingCoupon] = useState(false);
   const [name, setName] = useState("");
+  const [cashback, setCashback] = useState<{
+    enabled: boolean;
+    percent: number;
+    balanceCents: number;
+  } | null>(null);
+  const [useCashback, setUseCashback] = useState(false);
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  useEffect(() => {
+    if (!isValidPhoneBR(phone)) {
+      setCashback(null);
+      setUseCashback(false);
+      return;
+    }
+    let active = true;
+    const t = setTimeout(() => {
+      fetch(
+        `/api/cashback/balance?slug=${encodeURIComponent(slug)}&phone=${encodeURIComponent(phone)}`,
+      )
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (active) setCashback(d);
+        })
+        .catch(() => {});
+    }, 500);
+    return () => {
+      active = false;
+      clearTimeout(t);
+    };
+  }, [phone, slug]);
   const [address, setAddress] = useState({
     street: "",
     number: "",
@@ -257,6 +285,7 @@ export function ProductCheckoutModal({
         // da conta, sem restrição).
         payment_method: pixDiscountActive ? paymentChoice : undefined,
         coupon_code: appliedCoupon?.code,
+        use_cashback: useCashback && (cashback?.balanceCents ?? 0) > 0,
       });
       window.location.href = result.url;
     },
@@ -572,6 +601,24 @@ export function ProductCheckoutModal({
           </div>
         )}
 
+        {cashback?.enabled && cashback.balanceCents > 0 && (
+          <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-2xl border border-border p-4 text-sm">
+            <span>
+              Usar meu cashback de <strong>{formatBRL(cashback.balanceCents)}</strong>
+            </span>
+            <input
+              type="checkbox"
+              checked={useCashback}
+              onChange={(e) => setUseCashback(e.target.checked)}
+              className="h-5 w-5"
+            />
+          </label>
+        )}
+        {cashback?.enabled && cashback.percent > 0 && (
+          <p className="text-xs text-muted-foreground">
+            Você ganha {cashback.percent}% de cashback neste pedido.
+          </p>
+        )}
         <div className="space-y-1.5 rounded-2xl border border-border p-4 text-sm">
           <p className="flex items-center justify-between gap-3">
             <span className="inline-flex items-center gap-1.5 text-muted-foreground">

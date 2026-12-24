@@ -535,6 +535,22 @@ export async function handlePublicBooking(request: Request): Promise<Response> {
     orderedServices.reduce((a, s) => a + s.price_cents, 0) +
     orderedProducts.reduce((a, p) => a + p.price_cents, 0);
 
+  // Cashback: servidor confere saldo; trigger debita e valida de novo.
+  let cashbackUsedCents = 0;
+  if (body.use_cashback === true) {
+    const movements = await restList<{ tipo: string; valor_cents: number }>("cashback_movimentos", {
+      select: "tipo,valor_cents",
+      professional_id: `eq.${pro.id}`,
+      cliente_telefone: `eq.${clientPhone}`,
+      limit: "1000",
+    }).catch(() => []);
+    const balance = movements.reduce(
+      (acc, m) => acc + (m.tipo === "credito" ? m.valor_cents : -m.valor_cents),
+      0,
+    );
+    cashbackUsedCents = Math.max(0, Math.min(balance, totalCents));
+  }
+
   const { ok, text } = await restRaw(
     "agendamentos",
     {},
@@ -573,10 +589,11 @@ export async function handlePublicBooking(request: Request): Promise<Response> {
           })),
         ],
         access_code: accessCode,
+        ...(cashbackUsedCents > 0 ? { cashback_used_cents: cashbackUsedCents } : {}),
       },
     },
   );
   if (!ok) throw insertError(text.slice(0, 1000));
 
-  return jsonResponse({ id: attemptId, accessCode });
+  return jsonResponse({ id: attemptId, accessCode, cashbackUsedCents });
 }

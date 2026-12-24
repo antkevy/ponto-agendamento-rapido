@@ -173,6 +173,7 @@ export type ProductOrderCheckoutInput = {
    * "outros" = preço cheio, sem Pix na sessão. Ausente = como antes. */
   payment_method?: PaymentChoice;
   coupon_code?: string;
+  use_cashback?: boolean;
 };
 
 export type ProductOrderCheckoutResult = {

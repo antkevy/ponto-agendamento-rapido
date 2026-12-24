@@ -21,6 +21,7 @@ export type PublicBookingInput = {
   attempt_id: string;
   access_code: string;
   captchaToken?: string | null;
+  use_cashback?: boolean;
 };
 
 export async function createPublicBooking(

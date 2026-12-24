@@ -1,0 +1,208 @@
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { Coins, Loader2 } from "lucide-react";
+import { useMyProfessional } from "@/hooks/use-my-professional";
+import { untypedFrom } from "@/lib/untyped-db";
+import { cashbackBalanceCents, cashbackInstalled, parseCashbackConfig } from "@/lib/cashback";
+import { formatBRL } from "@/lib/booking";
+import { Switch } from "@/components/ui/switch";
+import { HelpLabel } from "@/components/help-tip";
+
+type ServiceRow = { id: string; name: string; cashback_percent: number | null };
+
+function parsePercent(text: string): number | null {
+  const v = Number(text.trim().replace(",", "."));
+  return Number.isFinite(v) && v >= 0 && v <= 90 ? v : null;
+}
+
+/** Configurações > Pagamentos: cashback geral ou por serviço. */
+export function CashbackSettings() {
+  const { data: pro } = useMyProfessional();
+  const [installed, setInstalled] = useState<boolean | null>(null);
+  const [enabled, setEnabled] = useState(false);
+  const [percentText, setPercentText] = useState("");
+  const [services, setServices] = useState<ServiceRow[]>([]);
+  const [serviceTexts, setServiceTexts] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const [balances, setBalances] = useState<Array<{ phone: string; name: string; cents: number }>>(
+    [],
+  );
+
+  useEffect(() => {
+    if (!pro?.id) return;
+    const row = pro as unknown as Record<string, unknown>;
+    if (!cashbackInstalled(row)) {
+      setInstalled(false);
+      return;
+    }
+    setInstalled(true);
+    const cfg = parseCashbackConfig(row);
+    setEnabled(cfg.enabled);
+    setPercentText(cfg.percent ? String(cfg.percent).replace(".", ",") : "");
+    void untypedFrom<ServiceRow[]>("servicos")
+      .select("id,name,cashback_percent")
+      .eq("professional_id", pro.id)
+      .eq("is_active", true)
+      .order("name")
+      .then(({ data }) => {
+        const rows = data ?? [];
+        setServices(rows);
+        setServiceTexts(
+          Object.fromEntries(
+            rows.map((s) => [
+              s.id,
+              s.cashback_percent === null ? "" : String(s.cashback_percent).replace(".", ","),
+            ]),
+          ),
+        );
+      });
+    void untypedFrom<
+      Array<{
+        cliente_telefone: string;
+        cliente_nome: string | null;
+        tipo: string;
+        valor_cents: number;
+      }>
+    >("cashback_movimentos")
+      .select("cliente_telefone,cliente_nome,tipo,valor_cents")
+      .eq("professional_id", pro.id)
+      .limit(1000)
+      .then(({ data }) => {
+        const byPhone = new Map<
+          string,
+          { name: string; movements: Array<{ tipo: string; valor_cents: number }> }
+        >();
+        for (const m of data ?? []) {
+          const entry = byPhone.get(m.cliente_telefone) ?? {
+            name: m.cliente_nome ?? "",
+            movements: [],
+          };
+          entry.movements.push(m);
+          if (m.cliente_nome) entry.name = m.cliente_nome;
+          byPhone.set(m.cliente_telefone, entry);
+        }
+        setBalances(
+          [...byPhone.entries()]
+            .map(([phone, e]) => ({
+              phone,
+              name: e.name,
+              cents: cashbackBalanceCents(e.movements),
+            }))
+            .filter((b) => b.cents > 0)
+            .sort((a, b) => b.cents - a.cents)
+            .slice(0, 20),
+        );
+      });
+  }, [pro]);
+
+  async function save() {
+    if (!pro?.id) return;
+    const percent = percentText.trim() === "" ? 0 : parsePercent(percentText);
+    if (percent === null) {
+      toast.error("Informe um percentual entre 0 e 90, por exemplo 5 ou 7,5.");
+      return;
+    }
+    for (const s of services) {
+      const t = (serviceTexts[s.id] ?? "").trim();
+      if (t !== "" && parsePercent(t) === null) {
+        toast.error(`Percentual inválido em ${s.name} (0 a 90, ou em branco).`);
+        return;
+      }
+    }
+    setSaving(true);
+    const { error } = await untypedFrom("profissionais")
+      .update({ cashback_enabled: enabled, cashback_percent: percent })
+      .eq("id", pro.id);
+    if (!error) {
+      for (const s of services) {
+        const t = (serviceTexts[s.id] ?? "").trim();
+        await untypedFrom("servicos")
+          .update({ cashback_percent: t === "" ? null : parsePercent(t) })
+          .eq("id", s.id);
+      }
+    }
+    setSaving(false);
+    if (error) toast.error("Não foi possível salvar o cashback. Tente de novo.");
+    else toast.success("Cashback salvo.");
+  }
+
+  if (!pro || installed === null) return null;
+  return (
+    <section className="card-elevated space-y-4 p-5 sm:p-6" aria-label="Cashback">
+      <h3 className="text-lg font-bold tracking-tight">
+        <HelpLabel
+          label="Cashback"
+          className="text-lg font-bold tracking-tight"
+          purpose="devolve parte do valor como saldo pro cliente usar no próximo agendamento ou produto."
+          how="ative, escolha o percentual geral e, se quiser, um percentual diferente por serviço. Em branco usa o geral; 0 desliga naquele serviço."
+        />
+      </h3>
+      {installed === false ? (
+        <p className="text-sm text-muted-foreground">Cashback indisponível no momento.</p>
+      ) : (
+        <>
+          <label className="flex min-h-11 items-center justify-between gap-3">
+            <span className="inline-flex items-center gap-2 font-semibold">
+              <Coins className="h-4 w-4 ui-icon-color" /> Ativar cashback
+            </span>
+            <Switch checked={enabled} onCheckedChange={setEnabled} aria-label="Ativar cashback" />
+          </label>
+          <label className="block space-y-1">
+            <span className="text-sm font-semibold">Percentual geral (%)</span>
+            <input
+              inputMode="decimal"
+              value={percentText}
+              onChange={(e) => setPercentText(e.target.value)}
+              placeholder="Ex.: 5"
+              className="min-h-11 w-full rounded-xl border bg-background px-3"
+            />
+          </label>
+          {services.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-sm font-semibold">Por serviço (opcional)</p>
+              {services.map((s) => (
+                <label key={s.id} className="flex min-h-11 items-center justify-between gap-3">
+                  <span className="min-w-0 truncate text-sm">{s.name}</span>
+                  <input
+                    inputMode="decimal"
+                    aria-label={`Cashback de ${s.name} em %`}
+                    value={serviceTexts[s.id] ?? ""}
+                    onChange={(e) => setServiceTexts({ ...serviceTexts, [s.id]: e.target.value })}
+                    placeholder="geral"
+                    className="min-h-11 w-24 rounded-xl border bg-background px-3 text-right"
+                  />
+                </label>
+              ))}
+            </div>
+          )}
+          <p className="text-xs text-muted-foreground">
+            O saldo entra quando o atendimento é concluído ou o pedido é pago, e o cliente usa como
+            desconto na próxima compra. Sem saque em dinheiro.
+          </p>
+          {balances.length > 0 && (
+            <div className="space-y-1">
+              <p className="text-sm font-semibold">Saldos dos clientes</p>
+              {balances.map((b) => (
+                <p
+                  key={b.phone}
+                  className="flex min-h-11 items-center justify-between gap-3 text-sm"
+                >
+                  <span className="min-w-0 truncate">{b.name || b.phone}</span>
+                  <strong className="tabular-nums">{formatBRL(b.cents)}</strong>
+                </p>
+              ))}
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => void save()}
+            disabled={saving}
+            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-60"
+          >
+            {saving && <Loader2 className="h-4 w-4 animate-spin" />} Salvar cashback
+          </button>
+        </>
+      )}
+    </section>
+  );
+}
