@@ -171,14 +171,24 @@ export function RevenueMedalTopbarPill({
   loading = false,
   className,
   expandable = false,
+  onExpandedChange,
 }: {
   totalCents?: number;
   loading?: boolean;
   className?: string;
   /** Mobile: nasce só com a medalha; toque expande, toque de novo encolhe. */
   expandable?: boolean;
+  /** Avisa o pai (topbar reposiciona a pill recolhida ao lado do tema). */
+  onExpandedChange?: (expanded: boolean) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpandedState] = useState(false);
+  const setExpanded = (updater: (v: boolean) => boolean) => {
+    setExpandedState((v) => {
+      const next = updater(v);
+      onExpandedChange?.(next);
+      return next;
+    });
+  };
   const collapsed = expandable && !expanded;
   const total = totalCents ?? 0;
   const next = MEDALS.find((m) => total < m.cents);

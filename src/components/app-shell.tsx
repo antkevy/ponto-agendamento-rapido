@@ -123,6 +123,9 @@ export function AppShell({
   const { theme, toggle } = useTheme();
   const isMobile = useIsMobile();
   const [open, setOpen] = useState(false);
+  // Pill de medalha mobile: recolhida fica ao lado do ícone de tema;
+  // expandida volta ao centro da topbar, como estava.
+  const [medalExpanded, setMedalExpanded] = useState(false);
   // Link do admin da plataforma só aparece para quem é platform admin;
   // a barreira real é o servidor (/api/platform-admin/* confere de novo).
   const { data: isPlatformAdmin } = useQuery({
@@ -286,12 +289,15 @@ export function AppShell({
           header inteiro é lg:hidden e não há pill duplicada visível. */}
       <header className="sticky top-0 z-40 flex h-14 items-center gap-1.5 border-b border-border bg-background/95 px-3 backdrop-blur lg:hidden">
         <BrandLogo to={adminOnly ? "/admin" : "/app"} size="sm" className="shrink-0" />
-        <div className="flex min-w-0 flex-1 items-center justify-center">
+        <div
+          className={`flex min-w-0 flex-1 items-center ${medalExpanded ? "justify-center" : "justify-end"}`}
+        >
           {pro && !overviewQuery.isError ? (
             <RevenueMedalTopbarPill
               totalCents={overviewQuery.data?.total}
               loading={!overviewQuery.data && !overviewQuery.isError}
               expandable
+              onExpandedChange={setMedalExpanded}
             />
           ) : proLoading ? (
             // Reserva o espaço enquanto o estabelecimento carrega, para a
