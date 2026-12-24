@@ -132,9 +132,7 @@ function Page() {
     },
   });
   const activeFilters =
-    (employeeFilter !== "all" ? 1 : 0) +
-    (status !== "all" ? 1 : 0) +
-    (range !== "week" ? 1 : 0);
+    (employeeFilter !== "all" ? 1 : 0) + (status !== "all" ? 1 : 0);
   const [creating, setCreating] = useState(false);
   const [detail, setDetail] = useState<Appt | null>(null);
   const qc = useQueryClient();
@@ -529,7 +527,7 @@ function Page() {
           </div>
 
           {filtersOpen && (
-            <div className="mt-3 grid min-w-0 grid-cols-1 gap-3 rounded-3xl border border-border bg-card p-4 sm:grid-cols-3">
+            <div className="mt-3 grid min-w-0 grid-cols-1 gap-3 rounded-3xl border border-border bg-card p-4 sm:grid-cols-2">
               <label className="min-w-0 text-sm font-semibold text-foreground">
                 Profissional
                 <select
@@ -561,28 +559,12 @@ function Page() {
                   ))}
                 </select>
               </label>
-              <label className="min-w-0 text-sm font-semibold text-foreground">
-                Período
-                <select
-                  value={range}
-                  onChange={(e) => setRange(e.target.value as Filter)}
-                  aria-label="Filtrar por período"
-                  className="mt-1.5 h-[44px] w-full min-w-0 cursor-pointer truncate rounded-full border border-border bg-background px-3 text-sm font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                >
-                  {RANGES.map((r) => (
-                    <option key={r.key} value={r.key}>
-                      {r.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
               {activeFilters > 0 && (
                 <button
                   type="button"
                   onClick={() => {
                     setEmployeeFilter("all");
                     setStatus("all");
-                    setRange("week");
                   }}
                   className="min-h-[44px] justify-self-start px-2 text-sm font-semibold text-foreground hover:underline"
                 >
