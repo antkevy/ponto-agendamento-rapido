@@ -1032,36 +1032,82 @@ function CatalogError({ message, onRetry }: { message: string; onRetry: () => vo
   );
 }
 
-function PricePill({ item, className }: { item: CatalogItem; className?: string }) {
+function PriceText({ item, className }: { item: CatalogItem; className?: string }) {
   return (
-    <span
-      className={cn(
-        "inline-flex shrink-0 items-baseline gap-0.5 rounded-full bg-muted px-3 py-1.5 text-sm font-bold tabular-nums text-foreground",
-        className,
-      )}
-    >
-      {formatBRL(Math.round(item.price_cents))}
+    <span className={cn("inline-flex items-baseline gap-1 tabular-nums", className)}>
+      <span className="text-base font-bold text-foreground">
+        {formatBRL(Math.round(item.price_cents))}
+      </span>
       {item.priceSuffix && (
-        <span className="text-[11px] font-semibold text-muted-foreground">{item.priceSuffix}</span>
+        <span className="text-xs font-medium text-muted-foreground">{item.priceSuffix}</span>
       )}
     </span>
   );
 }
 
-function ItemMeta({ item }: { item: CatalogItem }) {
+function metaLine(item: CatalogItem, includeDuration = true) {
+  return [
+    includeDuration && item.duration_minutes != null ? `${item.duration_minutes} min` : null,
+    ...(item.meta ?? []),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function StatusPill({ item, className }: { item: CatalogItem; className?: string }) {
   return (
-    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-      {item.duration_minutes != null && (
-        <MetaPill>
-          <Clock aria-hidden className="h-3 w-3 shrink-0" /> {item.duration_minutes} min
-        </MetaPill>
+    <MetaPill tone={item.is_active ? "active" : "inactive"} className={cn("shrink-0", className)}>
+      {item.is_active ? "Ativo" : "Inativo"}
+    </MetaPill>
+  );
+}
+
+function ItemBody({ item, compact = false }: { item: CatalogItem; compact?: boolean }) {
+  if (!item.detail && !item.description) return null;
+  const text = compact ? "text-xs" : "text-sm";
+  return (
+    <div className="space-y-2 border-t border-border/70 pt-2.5">
+      {item.detail && (
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            Inclui
+          </p>
+          <p className={cn("mt-0.5 line-clamp-2 leading-relaxed text-foreground/90", text)}>
+            {item.detail.replace(/^Inclui:\s*/, "")}
+          </p>
+        </div>
       )}
-      {(item.meta ?? []).map((label) => (
-        <MetaPill key={label}>{label}</MetaPill>
-      ))}
-      <MetaPill tone={item.is_active ? "active" : "inactive"}>
-        {item.is_active ? "Ativo" : "Inativo"}
-      </MetaPill>
+      {item.description && (
+        <p className={cn("line-clamp-2 leading-relaxed text-muted-foreground", text)}>
+          {item.description}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function ItemActions({
+  item,
+  onEdit,
+  onDelete,
+}: {
+  item: CatalogItem;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <div className="flex gap-2 border-t border-border/70 pt-2.5">
+      <button type="button" onClick={onEdit} className={cn(outlinePillCls, "flex-1")}>
+        <Pencil className="h-4 w-4 shrink-0" /> Editar
+      </button>
+      <button
+        type="button"
+        onClick={onDelete}
+        aria-label={`Excluir ${item.name}`}
+        className={cn(outlinePillCls, "min-w-[44px] px-0 text-destructive hover:bg-destructive/10")}
+      >
+        <Trash2 className="h-4 w-4" />
+      </button>
     </div>
   );
 }
@@ -1079,6 +1125,7 @@ function CatalogRow({
   readOnly?: boolean;
   eager?: boolean;
 }) {
+  const meta = metaLine(item);
   return (
     <div
       className={cn(surfaceCls, "flex flex-col gap-3 p-3 sm:p-4", !item.is_active && "opacity-70")}
@@ -1090,55 +1137,30 @@ function CatalogRow({
             alt={item.name}
             loading={eager ? "eager" : "lazy"}
             decoding="async"
-            className="aspect-square h-16 w-16 shrink-0 rounded-2xl border border-border bg-muted object-cover"
+            className="aspect-square h-14 w-14 shrink-0 rounded-2xl border border-border bg-muted object-cover"
           />
         ) : (
           <InitialBadge
             name={item.name}
-            className="h-16 w-16 shrink-0 rounded-2xl"
+            className="h-14 w-14 shrink-0 rounded-2xl"
             textClassName="text-xl"
           />
         )}
         <div className="min-w-0 flex-1">
-          <p className="break-words font-semibold leading-snug text-foreground">{item.name}</p>
-          <ItemMeta item={item} />
-        </div>
-        <PricePill item={item} />
-      </div>
-      {(item.detail || item.description) && (
-        <div className="space-y-1">
-          {item.detail && (
-            <p className="line-clamp-2 text-sm leading-relaxed text-foreground/85">{item.detail}</p>
-          )}
-          {item.description && (
-            <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">
-              {item.description}
+          <div className="flex items-start justify-between gap-2">
+            <p className="min-w-0 break-words font-semibold leading-snug text-foreground">
+              {item.name}
             </p>
-          )}
+            <StatusPill item={item} />
+          </div>
+          <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <PriceText item={item} />
+            {meta && <span className="text-xs text-muted-foreground">{meta}</span>}
+          </div>
         </div>
-      )}
-      {!readOnly && (
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={onEdit}
-            className={cn(outlinePillCls, "flex-1 sm:flex-none sm:px-8")}
-          >
-            <Pencil className="h-4 w-4 shrink-0" /> Editar
-          </button>
-          <button
-            type="button"
-            onClick={onDelete}
-            aria-label={`Excluir ${item.name}`}
-            className={cn(
-              outlinePillCls,
-              "min-w-[44px] px-0 text-destructive hover:bg-destructive/10",
-            )}
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
-        </div>
-      )}
+      </div>
+      <ItemBody item={item} />
+      {!readOnly && <ItemActions item={item} onEdit={onEdit} onDelete={onDelete} />}
     </div>
   );
 }
@@ -1156,6 +1178,7 @@ function CatalogCard({
   readOnly?: boolean;
   eager?: boolean;
 }) {
+  const meta = metaLine(item, false);
   return (
     <div
       className={cn(surfaceCls, "flex flex-col overflow-hidden", !item.is_active && "opacity-70")}
@@ -1181,55 +1204,24 @@ function CatalogCard({
             <Clock aria-hidden className="h-3 w-3" /> {item.duration_minutes} min
           </span>
         )}
-        {!item.is_active && (
-          <span className="absolute right-2.5 top-2.5">
-            <MetaPill tone="inactive" className="border border-border bg-card/90">
-              Inativo
-            </MetaPill>
-          </span>
-        )}
+        <span className="absolute right-2.5 top-2.5">
+          <StatusPill item={item} className="border border-border bg-card/90" />
+        </span>
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-2 p-3 sm:p-4">
-        <p className="min-w-0 break-words text-[15px] font-semibold leading-snug text-foreground">
-          {item.name}
-        </p>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <PricePill item={item} />
-          {(item.meta ?? []).map((label) => (
-            <MetaPill key={label}>{label}</MetaPill>
-          ))}
-        </div>
-        {(item.detail || item.description) && (
-          <div className="space-y-1">
-            {item.detail && (
-              <p className="line-clamp-2 text-xs leading-relaxed text-foreground/85">
-                {item.detail}
-              </p>
-            )}
-            {item.description && (
-              <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-                {item.description}
-              </p>
-            )}
+      <div className="flex min-w-0 flex-1 flex-col gap-2.5 p-3 sm:p-4">
+        <div>
+          <p className="min-w-0 break-words text-[15px] font-semibold leading-snug text-foreground">
+            {item.name}
+          </p>
+          <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <PriceText item={item} />
+            {meta && <span className="text-[11px] text-muted-foreground">{meta}</span>}
           </div>
-        )}
+        </div>
+        <ItemBody item={item} compact />
         {!readOnly && (
-          <div className="mt-auto flex gap-2 pt-2">
-            <button type="button" onClick={onEdit} className={cn(outlinePillCls, "flex-1")}>
-              <Pencil className="h-4 w-4 shrink-0" />
-              Editar
-            </button>
-            <button
-              type="button"
-              onClick={onDelete}
-              aria-label={`Excluir ${item.name}`}
-              className={cn(
-                outlinePillCls,
-                "min-w-[44px] px-0 text-destructive hover:bg-destructive/10",
-              )}
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
+          <div className="mt-auto">
+            <ItemActions item={item} onEdit={onEdit} onDelete={onDelete} />
           </div>
         )}
       </div>
