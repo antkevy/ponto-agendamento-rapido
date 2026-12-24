@@ -324,13 +324,13 @@ export function RevenueMedals({
       </div>
 
       {loading && totalCents === undefined ? (
-        <div className="mt-3 grid grid-cols-2 gap-3 xl:grid-cols-4" role="status">
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" role="status">
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="skeleton h-[76px] rounded-2xl" />
           ))}
         </div>
       ) : (
-        <ul className="mt-3 grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {MEDALS.map((medal) => {
             const achieved = total >= medal.cents;
             const isNext = next?.cents === medal.cents;
@@ -361,7 +361,7 @@ export function RevenueMedals({
                     <MedalIcon tierKey={medal.key} className="h-11 w-11" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-bold text-foreground tabular-nums">
+                    <p className="text-base font-bold text-foreground tabular-nums sm:text-sm">
                       {formatBRL(medal.cents)}
                     </p>
                     <p className="truncate text-xs text-muted-foreground">{medal.label}</p>
