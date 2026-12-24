@@ -37,19 +37,19 @@ export function SubscriptionCard({
   );
   const title = customer ? sub.plan_name : sub.client_name;
   return (
-    <article className="min-w-0 space-y-4 rounded-3xl border border-border bg-card p-4 text-card-foreground shadow-[var(--shadow-card)] sm:p-5">
+    <article className="min-w-0 space-y-4 rounded-3xl border-2 border-accent/30 border-l-8 border-l-accent bg-card p-4 text-card-foreground shadow-[var(--shadow-card)] sm:p-5">
       <div className="flex min-w-0 items-start gap-3">
         <span
           aria-hidden
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent/10 text-xs font-bold text-accent"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent text-sm font-bold text-accent-foreground"
         >
           {title.trim().charAt(0).toUpperCase() || "?"}
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="truncate font-bold tracking-tight" title={title}>
+          <h2 className="truncate text-base font-bold tracking-tight" title={title}>
             {title}
           </h2>
-          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+          <p className="mt-0.5 truncate text-[13px] font-medium text-foreground/75">
             {customer
               ? sub.professional_business_name
               : `${displayPhoneBR(sub.client_phone)} · ${sub.plan_name}`}
@@ -65,7 +65,7 @@ export function SubscriptionCard({
           {status.label}
         </span>
       </div>
-      <p className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold tabular-nums text-muted-foreground">
+      <p className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-semibold tabular-nums text-secondary-foreground">
         <CalendarClock className="h-3.5 w-3.5 shrink-0" />
         <span className="truncate">
           {sub.cancel_at
@@ -98,7 +98,7 @@ export function SubscriptionCard({
                   aria-valuemin={0}
                   aria-valuemax={benefit.quantity}
                   aria-valuenow={Math.min(benefit.quantity, benefit.used)}
-                  className="h-2 overflow-hidden rounded-full bg-muted"
+                  className="h-2.5 overflow-hidden rounded-full bg-foreground/15"
                 >
                   <div
                     className="h-full rounded-full bg-accent transition-[width] duration-500"

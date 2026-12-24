@@ -300,7 +300,7 @@ export function AppearanceSettings({
         }
       />
 
-      <div className="mb-6"><p className="text-sm font-semibold mb-1">Paleta do painel</p><p className="text-sm text-muted-foreground mb-3">Vale para o painel e a página inicial, neste aparelho. Azul céu + Branco é o padrão; Preto &amp; Branco puro continua como opção. Sua página pública de agendamento não muda.</p><PalettePicker /></div>
+      <div className="mb-6"><p className="text-sm font-semibold mb-1">Paleta do painel</p><p className="text-sm text-muted-foreground mb-3">Vale para o painel e a página inicial, neste aparelho. Vinho é o padrão; as outras paletas continuam como opção. Sua página pública de agendamento não muda.</p><PalettePicker /></div>
       <p className="text-sm text-muted-foreground -mt-2 mb-5">
         Escolha a cor da sua marca. Ela é aplicada na hora na sua página pública de agendamento, nos
         temas claro e escuro. O painel continua Preto & Branco.

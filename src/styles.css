@@ -1102,8 +1102,6 @@
 .dark[data-palette="verde-floresta"] { --primary:#4ADE80; --primary-foreground:#052E16; --brand:#4ADE80; --brand-foreground:#052E16; --accent:#4ADE80; --accent-foreground:#052E16; --ring:#4ADE80; --medal:#4ADE80; --medal-foreground:#052E16; --sidebar-primary:#4ADE80; --sidebar-primary-foreground:#052E16; --sidebar-ring:#4ADE80; }
 :root[data-palette="azul-profundo"] { --primary:#1D4ED8; --primary-foreground:#FFFFFF; --brand:#1D4ED8; --brand-foreground:#FFFFFF; --accent:#1D4ED8; --accent-foreground:#FFFFFF; --ring:#1D4ED8; --medal:#1D4ED8; --medal-foreground:#FFFFFF; --sidebar-primary:#1D4ED8; --sidebar-primary-foreground:#FFFFFF; --sidebar-ring:#1D4ED8; }
 .dark[data-palette="azul-profundo"] { --primary:#60A5FA; --primary-foreground:#172554; --brand:#60A5FA; --brand-foreground:#172554; --accent:#60A5FA; --accent-foreground:#172554; --ring:#60A5FA; --medal:#60A5FA; --medal-foreground:#172554; --sidebar-primary:#60A5FA; --sidebar-primary-foreground:#172554; --sidebar-ring:#60A5FA; }
-:root[data-palette="vinho"] { --primary:#881337; --primary-foreground:#FFFFFF; --brand:#881337; --brand-foreground:#FFFFFF; --accent:#881337; --accent-foreground:#FFFFFF; --ring:#881337; --medal:#881337; --medal-foreground:#FFFFFF; --sidebar-primary:#881337; --sidebar-primary-foreground:#FFFFFF; --sidebar-ring:#881337; }
-.dark[data-palette="vinho"] { --primary:#FB7185; --primary-foreground:#4C0519; --brand:#FB7185; --brand-foreground:#4C0519; --accent:#FB7185; --accent-foreground:#4C0519; --ring:#FB7185; --medal:#FB7185; --medal-foreground:#4C0519; --sidebar-primary:#FB7185; --sidebar-primary-foreground:#4C0519; --sidebar-ring:#FB7185; }
 :root[data-palette="terracota"] { --primary:#C2410C; --primary-foreground:#FFFFFF; --brand:#C2410C; --brand-foreground:#FFFFFF; --accent:#C2410C; --accent-foreground:#FFFFFF; --ring:#C2410C; --medal:#C2410C; --medal-foreground:#FFFFFF; --sidebar-primary:#C2410C; --sidebar-primary-foreground:#FFFFFF; --sidebar-ring:#C2410C; }
 .dark[data-palette="terracota"] { --primary:#FB923C; --primary-foreground:#431407; --brand:#FB923C; --brand-foreground:#431407; --accent:#FB923C; --accent-foreground:#431407; --ring:#FB923C; --medal:#FB923C; --medal-foreground:#431407; --sidebar-primary:#FB923C; --sidebar-primary-foreground:#431407; --sidebar-ring:#FB923C; }
 
@@ -1145,4 +1143,46 @@
   --sidebar-border:#155E7D; --sidebar-ring:#38BDF8;
   --medal:#38BDF8; --medal-foreground:#082F49;
   --header-color:#0C3A5C; --input-bg:#0C3A5C; --hover-color:#10456B;
+}
+
+/* Paleta Vinho (Antony, 2026-12-24): padrão do painel/landing.
+   Claro: vinho #881337 sobre branco. Escuro: fundo neutro profundo
+   (não rosado) com acento vinho #B3123F. Tokens sobrescritos inline
+   na raiz da página pública /p/:slug pela cor do negócio. */
+:root[data-palette="vinho"] {
+  --background:#FFFFFF; --foreground:#1F1216;
+  --card:#FFFFFF; --card-foreground:#1F1216;
+  --popover:#FFFFFF; --popover-foreground:#1F1216;
+  --primary:#881337; --primary-foreground:#FFFFFF;
+  --brand:#881337; --brand-foreground:#FFFFFF;
+  --secondary:#F9EEF1; --secondary-foreground:#4C0519;
+  --surface:#FFFFFF;
+  --muted:#F7F2F3; --muted-foreground:#5F4A51;
+  --accent:#881337; --accent-foreground:#FFFFFF;
+  --border:#D8B7C0; --input:#D8B7C0; --ring:#881337;
+  --sidebar:#FFFFFF; --sidebar-foreground:#1F1216;
+  --sidebar-primary:#881337; --sidebar-primary-foreground:#FFFFFF;
+  --sidebar-accent:#F9EEF1; --sidebar-accent-foreground:#4C0519;
+  --sidebar-border:#D8B7C0; --sidebar-ring:#881337;
+  --medal:#881337; --medal-foreground:#FFFFFF;
+  --shadow-card:0 1px 3px rgb(76 5 25 / 0.14), 0 4px 14px rgb(76 5 25 / 0.08);
+}
+.dark[data-palette="vinho"] {
+  --background:#0B0B0D; --foreground:#F4EFEF;
+  --card:#171417; --card-foreground:#F4EFEF;
+  --popover:#171417; --popover-foreground:#F4EFEF;
+  --primary:#B3123F; --primary-foreground:#FFFFFF;
+  --brand:#B3123F; --brand-foreground:#FFFFFF;
+  --secondary:#221D20; --secondary-foreground:#F4EFEF;
+  --surface:#121013;
+  --muted:#1E1A1D; --muted-foreground:#ABA0A4;
+  --accent:#B3123F; --accent-foreground:#FFFFFF;
+  --border:#332C30; --input:#332C30; --ring:#B3123F;
+  --sidebar:#0B0B0D; --sidebar-foreground:#F4EFEF;
+  --sidebar-primary:#B3123F; --sidebar-primary-foreground:#FFFFFF;
+  --sidebar-accent:#221D20; --sidebar-accent-foreground:#F4EFEF;
+  --sidebar-border:#262124; --sidebar-ring:#B3123F;
+  --medal:#B3123F; --medal-foreground:#FFFFFF;
+  --header-color:#171417; --input-bg:#171417; --hover-color:#221D20;
+  --shadow-card:0 1px 3px rgb(0 0 0 / 0.5);
 }

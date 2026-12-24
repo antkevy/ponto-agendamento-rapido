@@ -1,6 +1,6 @@
 /**
  * Paletas do painel e da landing (teste reversível).
- * Azul céu + Branco é o padrão (escolha do Antony, 2026-12-23);
+ * Vinho é o padrão (escolha do Antony, 2026-12-24);
  * Preto & Branco puro continua como opção. A escolha fica no aparelho
  * (localStorage) e NÃO toca a página pública /p/:slug, que mantém
  * a cor do negócio via variáveis inline no elemento raiz dela.
@@ -13,9 +13,9 @@ export type PaletteId =
   | "vinho"
   | "terracota";
 
-export const DEFAULT_PALETTE: PaletteId = "azul-ceu";
+export const DEFAULT_PALETTE: PaletteId = "vinho";
 
-export const PALETTE_STORAGE_KEY = "agendai-palette";
+export const PALETTE_STORAGE_KEY = "agendai-palette-v2";
 
 export const PALETTES: Array<{
   id: PaletteId;
@@ -47,7 +47,7 @@ export const PALETTES: Array<{
     swatch: "#1D4ED8",
     darkSwatch: "#60A5FA",
   },
-  { id: "vinho", name: "Vinho", swatch: "#881337", darkSwatch: "#FB7185" },
+  { id: "vinho", name: "Vinho", swatch: "#881337", darkSwatch: "#B3123F" },
   {
     id: "terracota",
     name: "Terracota",
