@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Medal, Target, type LucideIcon } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { formatBRL } from "@/lib/booking";
@@ -169,11 +170,16 @@ export function RevenueMedalTopbarPill({
   totalCents,
   loading = false,
   className,
+  expandable = false,
 }: {
   totalCents?: number;
   loading?: boolean;
   className?: string;
+  /** Mobile: nasce só com a medalha; toque expande, toque de novo encolhe. */
+  expandable?: boolean;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const collapsed = expandable && !expanded;
   const total = totalCents ?? 0;
   const next = MEDALS.find((m) => total < m.cents);
   const current = [...MEDALS].reverse().find((m) => total >= m.cents);
@@ -182,7 +188,11 @@ export function RevenueMedalTopbarPill({
   if (loading && totalCents === undefined) {
     return (
       <div
-        className={cn("skeleton h-11 w-full max-w-44 shrink rounded-full", className)}
+        className={cn(
+          "skeleton h-11 shrink rounded-full",
+          expandable ? "w-11" : "w-full max-w-44",
+          className,
+        )}
         role="status"
         aria-label="Carregando medalhas"
       />
@@ -193,37 +203,55 @@ export function RevenueMedalTopbarPill({
     ? `Meta ${next.label}: ${Math.round(progress)}% de ${formatGoal(next.cents)}. Faltam ${formatBRL(next.cents - total)}.`
     : "Todas as medalhas de faturamento atingidas.";
 
-  return (
-    <Link
-      to="/app/faturamento"
-      aria-label={label}
-      title={label}
-      className={cn(
-        "flex h-11 w-full min-w-0 max-w-56 shrink items-center gap-2 rounded-full border border-[#F2B880]/50 px-2 text-white shadow-[0_4px_18px_rgba(136,19,55,0.45)] transition-opacity duration-150 hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background [background:linear-gradient(120deg,#5C0A24,#881337_55%,#B3123F)]",
-        className,
-      )}
-    >
+  const pillClass = cn(
+    "flex h-11 min-w-0 shrink items-center gap-2 rounded-full border border-[#F2B880]/50 text-white shadow-[0_4px_18px_rgba(136,19,55,0.45)] transition-[width,max-width,padding,opacity] duration-300 hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background [background:linear-gradient(120deg,#5C0A24,#881337_55%,#B3123F)]",
+    collapsed ? "w-11 max-w-11 justify-center px-0" : "w-full max-w-56 px-2",
+    className,
+  );
+  const content = (
+    <>
       <span
         aria-hidden
         className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] border border-[#F2B880]/60 bg-black/25"
       >
         <MedalIcon tierKey={(next ?? current ?? MEDALS[0]).key} className="h-6 w-6" />
       </span>
-      <span className="min-w-0 flex-1 leading-tight">
-        <span className="block truncate text-[11px] font-bold tabular-nums">
-          <span className="text-[#FBBF24]">{Math.round(progress)}%</span>
-          {" · "}
-          {next ? next.label : "Máximo"}
-        </span>
-        <span className="mt-0.5 flex max-w-full items-center gap-1 truncate rounded-full bg-white/15 px-1.5 py-px text-[9.5px] font-medium tabular-nums text-white/90">
-          <Target className="h-2.5 w-2.5 shrink-0" aria-hidden />
-          <span className="truncate">
-            {next
-              ? `${formatCompactBRL(total)} de ${formatGoal(next.cents)}`
-              : `${formatCompactBRL(total)} acumulados`}
+      {!collapsed && (
+        <span className="min-w-0 flex-1 leading-tight">
+          <span className="block truncate text-[11px] font-bold tabular-nums">
+            <span className="text-[#FBBF24]">{Math.round(progress)}%</span>
+            {" · "}
+            {next ? next.label : "Máximo"}
+          </span>
+          <span className="mt-0.5 flex max-w-full items-center gap-1 truncate rounded-full bg-white/15 px-1.5 py-px text-[9.5px] font-medium tabular-nums text-white/90">
+            <Target className="h-2.5 w-2.5 shrink-0" aria-hidden />
+            <span className="truncate">
+              {next
+                ? `${formatCompactBRL(total)} de ${formatGoal(next.cents)}`
+                : `${formatCompactBRL(total)} acumulados`}
+            </span>
           </span>
         </span>
-      </span>
+      )}
+    </>
+  );
+  if (expandable) {
+    return (
+      <button
+        type="button"
+        onClick={() => setExpanded((v) => !v)}
+        aria-expanded={expanded}
+        aria-label={collapsed ? `${label} Toque para expandir.` : `${label} Toque para encolher.`}
+        title={label}
+        className={pillClass}
+      >
+        {content}
+      </button>
+    );
+  }
+  return (
+    <Link to="/app/faturamento" aria-label={label} title={label} className={pillClass}>
+      {content}
     </Link>
   );
 }

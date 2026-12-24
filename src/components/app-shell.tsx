@@ -291,11 +291,12 @@ export function AppShell({
             <RevenueMedalTopbarPill
               totalCents={overviewQuery.data?.total}
               loading={!overviewQuery.data && !overviewQuery.isError}
+              expandable
             />
           ) : proLoading ? (
             // Reserva o espaço enquanto o estabelecimento carrega, para a
             // topbar não pular quando a pill entrar.
-            <div aria-hidden className="skeleton h-11 w-full max-w-44 shrink rounded-full" />
+            <div aria-hidden className="skeleton h-11 w-11 shrink rounded-full" />
           ) : null}
         </div>
         <div className="flex shrink-0 items-center gap-1">
