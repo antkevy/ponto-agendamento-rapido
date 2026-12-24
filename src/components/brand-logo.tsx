@@ -19,7 +19,8 @@ export function BrandLogo({
       <span
         className={`${dim} rounded-full grid place-items-center text-[#FFFFFF] shadow-md`}
         style={{
-          backgroundImage: "linear-gradient(180deg, #262626, #0A0A0A)",
+          backgroundImage:
+            "linear-gradient(180deg, color-mix(in oklab, var(--primary) 82%, white), var(--primary))",
         }}
       >
         <CalendarCheck2 className={icon} strokeWidth={2.5} />
