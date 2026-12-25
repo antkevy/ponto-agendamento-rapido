@@ -256,7 +256,7 @@ function BookingPreview() {
       </div>
 
       {/* floating: confirmed */}
-      <div className="ui-card-glass absolute -left-1 sm:-left-8 top-10 flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 motion-safe:animate-float">
+      <div className="ui-card-glass absolute left-2 sm:-left-8 top-10 flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 motion-safe:animate-float">
         <span className="grid h-8 w-8 place-items-center rounded-full bg-success/15 text-success">
           <CircleCheck className="h-4 w-4" />
         </span>
@@ -269,7 +269,7 @@ function BookingPreview() {
       </div>
 
       {/* floating: new booking */}
-      <div className="ui-card-glass absolute -right-1 sm:-right-8 bottom-10 flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 motion-safe:animate-float-delay">
+      <div className="ui-card-glass absolute right-2 sm:-right-8 bottom-10 flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 motion-safe:animate-float-delay">
         <span className="grid h-8 w-8 place-items-center rounded-full bg-[#25D366]/15 text-[#25D366]">
           <MessageCircle className="h-4 w-4" />
         </span>
@@ -403,7 +403,7 @@ function Landing() {
 
       {/* Hero */}
       <section className="relative bg-page-gradient">
-        <div className="max-w-6xl mx-auto px-5 sm:px-8 pt-14 pb-16 sm:pt-20 sm:pb-24 grid gap-12 lg:gap-16 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
+        <div className="max-w-6xl mx-auto px-5 sm:px-8 pt-10 pb-12 sm:pt-20 sm:pb-24 grid gap-10 sm:gap-12 lg:gap-16 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
           <div className="text-center lg:text-left">
             <div className="animate-fade-in-up inline-flex">
               <span className="badge-pill">
@@ -424,7 +424,7 @@ function Landing() {
               minimalista, rápida e feita para profissionais como você.
             </p>
 
-            <div className="mt-10 flex flex-col sm:flex-row items-center lg:justify-start justify-center gap-3">
+            <div className="mt-8 sm:mt-10 flex flex-col sm:flex-row items-center lg:justify-start justify-center gap-3">
               <Link
                 to="/cadastrar"
                 className="btn-gradient inline-flex items-center gap-2 w-full sm:w-auto justify-center"
@@ -440,7 +440,7 @@ function Landing() {
               </Link>
             </div>
 
-            <ul className="mt-10 flex flex-wrap items-center lg:justify-start justify-center gap-x-8 gap-y-3 text-sm text-muted-foreground">
+            <ul className="mt-8 sm:mt-10 flex flex-col sm:flex-row sm:flex-wrap items-center lg:justify-start justify-center gap-x-8 gap-y-2 sm:gap-y-3 text-sm text-muted-foreground">
               {["Sem cartão de crédito", "Configuração em 2 min", "Cancele quando quiser"].map(
                 (item) => (
                   <li key={item} className="inline-flex items-center gap-2">
@@ -476,7 +476,7 @@ function Landing() {
 
       {/* Stats */}
       <section className="border-b border-border bg-background">
-        <div className="max-w-5xl mx-auto px-5 sm:px-8 py-10 grid grid-cols-2 sm:grid-cols-4 gap-6 text-center">
+        <div className="max-w-5xl mx-auto px-5 sm:px-8 py-8 sm:py-10 grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-6 sm:gap-6 text-center">
           {[
             ["+2 mil", "Profissionais"],
             ["+80 mil", "Agendamentos"],
@@ -492,7 +492,7 @@ function Landing() {
       </section>
 
       {/* Features */}
-      <section id="recursos" className="py-20 sm:py-28">
+      <section id="recursos" className="py-14 sm:py-28">
         <div className="max-w-6xl mx-auto px-5 sm:px-8">
           <Reveal>
             <div className="max-w-2xl">
@@ -510,10 +510,10 @@ function Landing() {
               </p>
             </div>
           </Reveal>
-          <div className="mt-12 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+          <div className="mt-8 sm:mt-12 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
             {FEATURES.map(({ icon: Icon, title, desc }, i) => (
               <Reveal key={title} delay={(i % 3) * 90}>
-                <div className="group relative h-full overflow-hidden card-elevated p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl active:scale-[0.985]">
+                <div className="group relative h-full overflow-hidden card-elevated p-5 sm:p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl active:scale-[0.985]">
                   <span
                     className="pointer-events-none absolute -top-16 -right-16 h-40 w-40 rounded-full opacity-0 blur-3xl transition-opacity duration-500 group-hover:opacity-100"
                     style={{ background: "oklch(0.145 0 0 / 0.08)" }}
@@ -551,7 +551,7 @@ function Landing() {
       </section>
 
       {/* How it works */}
-      <section id="como-funciona" className="py-20 sm:py-28 bg-section-soft">
+      <section id="como-funciona" className="py-14 sm:py-28 bg-section-soft">
         <div className="max-w-5xl mx-auto px-5 sm:px-8 text-center">
           <Reveal>
             <span className="badge-pill text-xs">
@@ -567,11 +567,11 @@ function Landing() {
               Do cadastro ao primeiro cliente marcado em menos de cinco minutos.
             </p>
           </Reveal>
-          <div className="relative mt-14 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5 md:grid-cols-3 text-left">
+          <div className="relative mt-8 sm:mt-14 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5 md:grid-cols-3 text-left">
             <div className="hidden md:block absolute top-16 left-[16%] right-[16%] border-t-2 border-dashed border-border" />
             {STEPS.map(({ n, title, desc }, i) => (
               <Reveal key={n} delay={i * 110}>
-                <div className="group relative h-full card-elevated p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl active:scale-[0.985]">
+                <div className="group relative h-full card-elevated p-5 sm:p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl active:scale-[0.985]">
                   <div className="flex items-center gap-3">
                     <div
                       className="w-12 h-12 rounded-full grid place-items-center text-white font-black text-lg shadow-md ring-4 ring-background transition-transform duration-300 group-hover:scale-105"
@@ -596,7 +596,7 @@ function Landing() {
       </section>
 
       {/* Plans */}
-      <section id="planos" className="py-20 sm:py-28">
+      <section id="planos" className="py-14 sm:py-28">
         <div className="max-w-5xl mx-auto px-5 sm:px-8">
           <Reveal>
             <div className="text-center">
@@ -615,12 +615,12 @@ function Landing() {
               </p>
             </div>
           </Reveal>
-          <div className="mt-12 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5 items-stretch max-w-3xl mx-auto">
+          <div className="mt-8 sm:mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 items-stretch max-w-3xl mx-auto">
             {PLANS.map((plan, i) => (
               <Reveal key={plan.name} delay={i * 110}>
                 <div
                   className={cn(
-                    "relative flex h-full flex-col card-elevated p-7 sm:p-8 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl",
+                    "relative flex h-full flex-col card-elevated p-6 sm:p-8 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl",
                     plan.highlight && "overflow-visible ring-2 ring-foreground",
                   )}
                 >
@@ -633,8 +633,8 @@ function Landing() {
                   <p className="mt-1.5 text-sm text-muted-foreground leading-relaxed">
                     {plan.desc}
                   </p>
-                  <p className="mt-6 flex items-baseline gap-1.5">
-                    <span className="text-4xl sm:text-5xl font-black tracking-tight text-foreground">
+                  <p className="mt-5 sm:mt-6 flex flex-wrap items-baseline gap-x-1.5">
+                    <span className="text-[2rem] leading-none whitespace-nowrap sm:text-5xl font-black tracking-tight text-foreground">
                       {plan.price}
                     </span>
                     <span className="text-sm font-medium text-muted-foreground">/mês</span>
@@ -654,7 +654,7 @@ function Landing() {
                   <Link
                     to="/cadastrar"
                     className={cn(
-                      "mt-8 inline-flex min-h-[48px] w-full items-center justify-center gap-2 whitespace-nowrap px-4 text-sm",
+                      "mt-8 inline-flex min-h-[48px] w-full min-w-0 items-center justify-center gap-2 px-3 text-[13px] sm:px-4 sm:text-sm text-center",
                       plan.highlight ? "btn-gradient" : "btn-pill-outline",
                     )}
                   >
@@ -666,7 +666,7 @@ function Landing() {
             ))}
           </div>
           <Reveal>
-            <ul className="mt-8 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-sm text-muted-foreground">
+            <ul className="mt-8 flex flex-col sm:flex-row sm:flex-wrap items-center justify-center gap-x-8 gap-y-2 sm:gap-y-3 text-sm text-muted-foreground">
               {["14 dias grátis sem cartão", "Cancele quando quiser", "Suporte em português"].map(
                 (item) => (
                   <li key={item} className="inline-flex items-center gap-2">
@@ -685,7 +685,7 @@ function Landing() {
       </section>
 
       {/* FAQ */}
-      <section id="faq" className="py-20 sm:py-28 bg-section-soft-reverse">
+      <section id="faq" className="py-14 sm:py-28 bg-section-soft-reverse">
         <div className="max-w-3xl mx-auto px-5 sm:px-8">
           <Reveal>
             <div className="text-center">
@@ -734,11 +734,11 @@ function Landing() {
       </section>
 
       {/* Final CTA */}
-      <section className="py-20 sm:py-24">
+      <section className="py-14 sm:py-24">
         <div className="max-w-4xl mx-auto px-5 sm:px-8">
           <Reveal>
             <div
-              className="relative overflow-hidden rounded-3xl p-10 sm:p-16 text-center text-white shadow-2xl"
+              className="relative overflow-hidden rounded-3xl p-7 sm:p-16 text-center text-white shadow-2xl"
               style={{
                 backgroundImage:
                   "linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 45%, black))",
