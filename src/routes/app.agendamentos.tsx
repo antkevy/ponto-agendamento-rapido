@@ -47,13 +47,11 @@ import {
   Check,
   SlidersHorizontal,
   CalendarRange,
-  Rows3,
+  LayoutGrid,
   List,
-  Link2,
 } from "lucide-react";
 import { displayPhoneBR, isValidPhoneBR } from "@/lib/phone";
-import { ViewToggle } from "@/components/view-toggle";
-import { APPOINTMENT_VIEWS, type ViewMode } from "@/lib/view-modes";
+import type { ViewMode } from "@/lib/view-modes";
 import {
   ApptDetailModal,
   STATUSES,
@@ -551,8 +549,12 @@ function Page() {
       description={subtitle}
       actions={
         pro ? (
-          <div className="hidden items-center gap-2.5 lg:flex">
-            <div className="flex min-h-[44px] items-center rounded-full border border-border bg-card px-1.5">
+          /* Única data + Novo, mobile = desktop (topo à direita).
+              No mobile a linha ocupa a largura do conteúdo abaixo do
+              título e empilha data/Novo sem cortar; sm+ volta a ser a
+              linha do desktop. Alvos de 44px nos dois. */
+          <div className="flex w-[calc(100vw-2.5rem)] min-w-0 flex-col gap-2.5 sm:w-auto sm:flex-row sm:items-center">
+            <div className="flex min-h-[44px] items-center justify-between rounded-full border border-border bg-card px-1.5 sm:justify-start">
               <button
                 type="button"
                 onClick={() => pickDay(dayKeyAdd(selectorKey, -1))}
@@ -565,10 +567,10 @@ function Page() {
                 type="button"
                 onClick={() => pickDay(todayKey)}
                 aria-label={`Ir para hoje, ${dayKeyLabel(todayKey)}`}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-full px-2 text-sm font-semibold text-medal transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex min-h-[44px] min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-2 text-sm font-semibold text-medal transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-none"
               >
                 <Calendar className="h-4 w-4 shrink-0" />
-                {dayKeyShortLabel(selectorKey)}
+                <span className="truncate">{dayKeyShortLabel(selectorKey)}</span>
               </button>
               <button
                 type="button"
@@ -585,7 +587,7 @@ function Page() {
                 setPrefill(null);
                 setCreating(true);
               }}
-              className="btn-brand inline-flex min-h-[44px] items-center justify-center gap-2 panel-btn px-5"
+              className="btn-brand inline-flex min-h-[44px] w-full items-center justify-center gap-2 panel-btn px-5 sm:w-auto"
             >
               <Plus className="h-4 w-4 shrink-0" /> Novo agendamento
             </button>
@@ -598,68 +600,7 @@ function Page() {
       ) : !pro ? (
         <OnboardingCard />
       ) : (
-        <div className="flex min-w-0 flex-col pb-4 lg:pb-0">
-          {/* Mobile: Novo sticky em largura total + pill do link
-              público no fim. Desktop usa o topo à direita. */}
-          {/* Novo no topo, sticky sob o header — não só no fim da lista. */}
-          <div className="sticky top-[76px] z-30 order-first mb-3 lg:hidden">
-            <button
-              type="button"
-              onClick={() => {
-                setPrefill(null);
-                setCreating(true);
-              }}
-              className="btn-brand inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-[18px] text-base font-bold shadow-[var(--shadow-card)]"
-            >
-              <Plus className="h-5 w-5 shrink-0" /> Novo agendamento
-            </button>
-          </div>
-          <div className="order-last mt-4 flex flex-col items-center gap-3 lg:hidden">
-            {pro.slug && (
-              <a
-                href={`/p/${pro.slug}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Abrir sua página pública de agendamento"
-                className="inline-flex min-h-[44px] max-w-full items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <Link2 className="h-4 w-4 shrink-0 text-muted-foreground" />
-                <span className="min-w-0 truncate">zodyn.lovable.app/p/{pro.slug}</span>
-              </a>
-            )}
-          </div>
-
-          {/* Mobile: mesma pill de data do header desktop
-              (< data > volta pra hoje), largura total, alvos 44px.
-              Desktop mantém a pill no topo à direita. */}
-          <div className="mb-3 flex min-h-[44px] items-center justify-between rounded-full border border-border bg-card px-1.5 lg:hidden">
-            <button
-              type="button"
-              onClick={() => pickDay(dayKeyAdd(selectorKey, -1))}
-              aria-label="Dia anterior"
-              className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => pickDay(todayKey)}
-              aria-label={`Ir para hoje, ${dayKeyLabel(todayKey)}`}
-              className="inline-flex min-h-[44px] min-w-0 items-center gap-2 rounded-full px-2 text-sm font-semibold text-medal transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Calendar className="h-4 w-4 shrink-0" />
-              <span className="truncate">{dayKeyShortLabel(selectorKey)}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => pickDay(dayKeyAdd(selectorKey, 1))}
-              aria-label="Próximo dia"
-              className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-
+        <div className="min-w-0 pb-4 lg:pb-0">
           {effectiveView !== "calendar" && (
             /* Faixa da semana Dom-Sáb igual mobile = desktop: dia
                selecionado vinho sólido com pontinho. No mobile cada
@@ -668,7 +609,7 @@ function Page() {
             <div
               role="group"
               aria-label="Dia da semana"
-              className="scrollbar-none -mx-1 mb-3 flex min-w-0 gap-1.5 overflow-x-auto px-1 pb-1 lg:mx-0 lg:mb-4 lg:grid lg:grid-cols-7 lg:gap-2 lg:overflow-visible lg:px-0 lg:pb-0"
+              className="scrollbar-none -mx-1 mb-3 flex min-w-0 snap-x gap-1.5 overflow-x-auto px-1 py-1 lg:mx-0 lg:mb-4 lg:grid lg:snap-none lg:grid-cols-7 lg:gap-2 lg:overflow-visible lg:px-0 lg:py-0"
             >
               {Array.from({ length: 7 }, (_, i) =>
                 dayKeyAdd(
@@ -686,7 +627,7 @@ function Page() {
                     aria-pressed={selected}
                     aria-label={`${dayKeyLabel(key)}${count > 0 ? `, ${count} horários` : ""}`}
                     className={cn(
-                      "flex min-h-[64px] min-w-[44px] flex-1 flex-col items-center justify-center gap-1 rounded-[18px] border px-1 py-2 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-[76px] lg:min-w-0 lg:px-2 lg:py-2.5",
+                      "flex min-h-[64px] min-w-[44px] flex-1 snap-start flex-col items-center justify-center gap-1 rounded-[18px] border px-1 py-2 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-[76px] lg:min-w-0 lg:px-2 lg:py-2.5",
                       selected
                         ? "border-medal bg-medal text-medal-foreground shadow-[var(--shadow-card)]"
                         : "border-border bg-card text-foreground hover:bg-muted",
@@ -744,17 +685,17 @@ function Page() {
                 )}
               </div>
 
-              {/* Mesma barra do desktop: Filtros + Lista/Grade/Semana
-                  + Próximos 7/30 dias e Todos + atualizar. No mobile
-                  quebra em linhas (Filtros/atualizar, visualização em
-                  largura total, períodos rolando na horizontal), tudo
-                  com alvo de 44px e sem corte. */}
-              <div className="flex min-w-0 flex-wrap items-center gap-2 lg:ml-auto lg:justify-end lg:gap-2.5">
+              {/* Única barra, ordem do desktop: Filtros +
+                  Lista/Grade/Semana + Próximos 7/30 dias e Todos +
+                  atualizar. No mobile é uma linha só com scroll
+                  horizontal (nada cortado, alvos de 44px); no desktop
+                  quebra ao lado da busca como na referência. */}
+              <div className="scrollbar-none -mx-1 flex min-w-0 items-center gap-2 overflow-x-auto px-1 py-1 lg:mx-0 lg:ml-auto lg:flex-wrap lg:justify-end lg:gap-2.5 lg:overflow-visible lg:px-0 lg:py-0">
                 <button
                   type="button"
                   onClick={() => setFiltersOpen(true)}
                   aria-expanded={filtersOpen}
-                  className="relative order-1 inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 panel-btn border border-border bg-background px-4 text-sm font-semibold text-foreground lg:flex-none"
+                  className="relative inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 panel-btn border border-border bg-background px-4 text-sm font-semibold text-foreground"
                 >
                   <SlidersHorizontal className="h-4 w-4" /> Filtros
                   {activeFilters > 0 && (
@@ -766,12 +707,12 @@ function Page() {
                 <span
                   role="group"
                   aria-label="Visualização"
-                  className="order-3 flex w-full shrink-0 items-center gap-1 rounded-full border border-border bg-card p-1 lg:hidden"
+                  className="flex shrink-0 items-center gap-1 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)]"
                 >
                   {(
                     [
                       { key: "list", label: "Lista", Icon: List },
-                      { key: "grid", label: "Grade", Icon: Rows3 },
+                      { key: "grid", label: "Grade", Icon: LayoutGrid },
                       { key: "calendar", label: "Semana", Icon: CalendarRange },
                     ] as const
                   ).map(({ key, label, Icon }) => (
@@ -780,21 +721,20 @@ function Page() {
                       type="button"
                       onClick={() => setView(key)}
                       aria-pressed={view === key}
+                      aria-label={`Visualizar em ${label}`}
+                      title={label}
                       data-selected={view === key || undefined}
-                      className="inline-flex min-h-[44px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-2 text-sm font-semibold text-muted-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[selected]:bg-medal data-[selected]:text-medal-foreground"
+                      className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[selected]:bg-medal data-[selected]:text-medal-foreground data-[selected]:hover:text-medal-foreground"
                     >
                       <Icon className="h-4 w-4 shrink-0" />
-                      <span className="truncate">{label}</span>
+                      {label}
                     </button>
                   ))}
-                </span>
-                <span className="order-2 hidden shrink-0 lg:block">
-                  <ViewToggle value={view} onChange={setView} availableViews={APPOINTMENT_VIEWS} />
                 </span>
                 <span
                   role="group"
                   aria-label="Período"
-                  className="scrollbar-none order-4 -mx-1 flex w-[calc(100%+0.5rem)] min-w-0 items-center gap-1.5 overflow-x-auto px-1 pb-1 lg:order-3 lg:mx-0 lg:w-auto lg:shrink-0 lg:overflow-visible lg:px-0 lg:pb-0"
+                  className="flex shrink-0 items-center gap-1.5"
                 >
                   {RANGES.filter((r) => r.key !== "today").map((r) => (
                     <button
@@ -820,7 +760,7 @@ function Page() {
                   aria-busy={isFetching || undefined}
                   aria-label="Atualizar agendamentos"
                   title="Atualizar"
-                  className="order-2 grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full border border-border bg-card text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 lg:order-4"
+                  className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full border border-border bg-card text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <RefreshCw className={cn("h-4 w-4", isFetching && "animate-spin")} />
                 </button>
@@ -1102,9 +1042,12 @@ function durationLabel(a: Appt): string | null {
 function AgendamentosSkeleton() {
   return (
     <div role="status" aria-label="Carregando agendamentos" className="min-w-0">
-      <div className="mb-3 grid grid-cols-7 gap-1.5 lg:mb-4 lg:gap-2">
+      <div className="scrollbar-none -mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 py-1 lg:mx-0 lg:mb-4 lg:grid lg:grid-cols-7 lg:gap-2 lg:overflow-visible lg:px-0 lg:py-0">
         {Array.from({ length: 7 }).map((_, i) => (
-          <div key={i} className="skeleton h-16 !rounded-[18px] lg:h-[76px]" />
+          <div
+            key={i}
+            className="skeleton h-16 min-w-[44px] flex-1 !rounded-[18px] lg:h-[76px] lg:min-w-0"
+          />
         ))}
       </div>
       <div className="skeleton mb-3 h-12 w-full !rounded-full lg:mb-4 lg:h-11" />

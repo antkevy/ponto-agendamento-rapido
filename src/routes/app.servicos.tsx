@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { OnboardingCard } from "@/components/onboarding-card";
 import { useMyProfessional } from "@/hooks/use-my-professional";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { useUserRole } from "@/hooks/use-user-role";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
@@ -127,7 +126,6 @@ function Page() {
   const activeTab: CatalogTab = (CATALOG_TABS as readonly string[]).includes(tab ?? "")
     ? (tab as CatalogTab)
     : "servicos";
-  const isMobile = useIsMobile();
   const tabNote =
     activeTab === "servicos"
       ? "Produtos e planos ficam nas abas ao lado"
@@ -135,13 +133,15 @@ function Page() {
         ? "Serviços e planos ficam nas abas ao lado"
         : "Serviços e produtos ficam nas abas ao lado";
 
+  // Sem description: no mobile ela não existe; manter só no desktop
+  // fazia o header divergir. Título é do AppShell (global).
+  // Coluna única max-w-[480px] mx-auto (loading, abas e nota): mesma
+  // proporção do mobile, centralizada no desktop em vez de 560px
+  // encostados à esquerda com o resto da tela vazio.
   return (
-    <AppShell
-      title="Catálogo"
-      description={isMobile ? undefined : "Gerencie seus serviços, produtos e planos."}
-    >
+    <AppShell title="Catálogo">
       {isLoading ? (
-        <div className="w-full max-w-[560px] space-y-4">
+        <div className="mx-auto w-full max-w-[480px] space-y-4">
           <div className="skeleton h-[52px] w-full !rounded-2xl" aria-hidden />
           <ListSkeleton label="Carregando catálogo" />
         </div>
@@ -157,7 +157,7 @@ function Page() {
               replace: true,
             })
           }
-          className="relative w-full max-w-[560px]"
+          className="relative mx-auto w-full max-w-[480px]"
         >
           <TabsList
             className={cn(
@@ -168,28 +168,19 @@ function Page() {
           >
             <TabsTrigger
               value="servicos"
-              className={cn(
-                pillTabsTriggerCls,
-                "rounded-xl px-2 sm:px-2",
-              )}
+              className={cn(pillTabsTriggerCls, "rounded-xl px-2 sm:flex-1 sm:px-2")}
             >
               Serviços
             </TabsTrigger>
             <TabsTrigger
               value="produtos"
-              className={cn(
-                pillTabsTriggerCls,
-                "rounded-xl px-2 sm:px-2",
-              )}
+              className={cn(pillTabsTriggerCls, "rounded-xl px-2 sm:flex-1 sm:px-2")}
             >
               Produtos
             </TabsTrigger>
             <TabsTrigger
               value="planos"
-              className={cn(
-                pillTabsTriggerCls,
-                "rounded-xl px-2 sm:px-2",
-              )}
+              className={cn(pillTabsTriggerCls, "rounded-xl px-2 sm:flex-1 sm:px-2")}
             >
               Planos
             </TabsTrigger>
@@ -207,7 +198,7 @@ function Page() {
         </Tabs>
       )}
       {pro && !isLoading && (
-        <p className="mt-4 flex w-full max-w-[560px] items-center justify-center gap-1.5 text-center text-[13px] text-muted-foreground">
+        <p className="mx-auto mt-4 flex w-full max-w-[480px] items-center justify-center gap-1.5 text-center text-[13px] text-muted-foreground">
           <Info className="h-4 w-4 shrink-0" aria-hidden /> {tabNote}
         </p>
       )}
@@ -629,12 +620,7 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
           disponíveis após a instalação.
         </p>
       )}
-      <div
-        className={cn(
-          surfaceCls,
-          "flex flex-col gap-3 rounded-[18px] p-4",
-        )}
-      >
+      <div className={cn(surfaceCls, "flex flex-col gap-3 rounded-[18px] p-4")}>
         <div className="flex min-w-0 items-start gap-3">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-secondary text-medal">
             <CalendarSync className="h-5 w-5" />
@@ -968,7 +954,7 @@ function CatalogCreateCta({
       onClick={onCreate}
       className={cn(
         solidPillCls,
-        "sticky top-[76px] z-20 min-h-[56px] w-full text-base shadow-[var(--shadow-card)]",
+        "sticky top-[76px] z-20 min-h-[56px] w-full text-base shadow-[var(--shadow-card)] lg:top-4",
       )}
     >
       <Plus className="h-4 w-4 shrink-0" /> {label}
