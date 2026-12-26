@@ -786,7 +786,6 @@ function Landing() {
                   Ferramentas simples e poderosas para você agendar mais, atender melhor e crescer
                   sem esforço.
                 </p>
-                <ZodynMascoteDBranco className="pointer-events-none absolute -top-24 right-0 hidden w-32 select-none sm:block lg:-top-28 lg:w-36" />
               </div>
             </div>
           </Reveal>
@@ -927,7 +926,6 @@ function Landing() {
                   aria-hidden="true"
                   className="absolute -inset-8 rounded-full bg-[#F3D9E0]/70 dark:bg-[#7F0D2D]/25 blur-2xl"
                 />
-                <ZodynMascoteDBranco className="pointer-events-none absolute -left-6 -top-20 z-10 hidden w-32 select-none sm:block lg:-left-16 lg:-top-24 lg:w-40" />
                 <div className="relative">
                   <BookingPreview />
                 </div>
@@ -1103,10 +1101,7 @@ function Landing() {
           <div className="mt-10 sm:mt-12 grid gap-3 sm:gap-4 lg:grid-cols-2 lg:items-start">
             {FAQ.map((f, i) => (
               <Reveal key={f.q} delay={(i % 2) * 70}>
-                <details
-                  open={i === 0}
-                  className="group rounded-[1.5rem] bg-white dark:bg-[#17171A] shadow-[0_16px_36px_-24px_rgba(110,11,40,0.35)] ring-1 ring-[#8E1837]/5 dark:ring-white/10 transition-all duration-300 open:bg-[#FDF3F5] dark:open:bg-[#1D1216] open:ring-[#8E1837]/25 dark:open:ring-white/20 hover:shadow-[0_22px_44px_-24px_rgba(110,11,40,0.45)]"
-                >
+                <details className="group rounded-[1.5rem] bg-white dark:bg-[#17171A] shadow-[0_16px_36px_-24px_rgba(110,11,40,0.35)] ring-1 ring-[#8E1837]/5 dark:ring-white/10 transition-all duration-300 open:bg-[#FDF3F5] dark:open:bg-[#1D1216] open:ring-[#8E1837]/25 dark:open:ring-white/20 hover:shadow-[0_22px_44px_-24px_rgba(110,11,40,0.45)]">
                   <summary className="flex min-h-[60px] cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-semibold text-[#1A1115] dark:text-white [&::-webkit-details-marker]:hidden">
                     <span className="text-[15px] sm:text-base leading-snug">{f.q}</span>
                     <span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[#8E1837]/30 dark:border-white/25 text-[#8E1837] dark:text-[#F2A7BB] transition-all duration-300 group-open:border-[#7F0D2D] group-open:bg-[#7F0D2D] group-open:text-white">

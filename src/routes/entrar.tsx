@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { BrandLogo } from "@/components/brand-logo";
-import { ZodynMascoteD } from "@/components/zodym-mascots";
+import { ZodynMascoteD, ZodynMascoteDBranco } from "@/components/zodym-mascots";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
   ArrowRight,
@@ -21,7 +21,6 @@ import { fetchIsPlatformAdmin } from "@/lib/platform-admin-api";
 import { AuthCaptcha, authTurnstileSiteKey, captchaOptions } from "@/components/auth-captcha";
 import { CAPTCHA_MESSAGE, classifyAuthError, resetOutcome } from "@/lib/auth-messages";
 import { readRememberPreference, saveRememberPreference } from "@/lib/auth-storage";
-import authBg from "@/assets/auth-bg.jpg";
 
 export const Route = createFileRoute("/entrar")({
   head: () => ({
@@ -536,22 +535,23 @@ export function AuthLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-background lg:grid lg:grid-cols-2">
+    <div className="min-h-screen bg-[#FAF6F5] dark:bg-[#0B0B0D] lg:grid lg:grid-cols-2">
       {/* Painel visual (desktop) */}
-      <aside className="relative hidden lg:block overflow-hidden">
+      <aside className="relative hidden lg:block overflow-hidden bg-gradient-to-br from-[#8F1034] via-[#7F0D2D] to-[#4E0619] dark:from-[#5D0820] dark:via-[#460517] dark:to-[#16040B]">
         <div
-          className="ui-auth-bg"
-          style={{ backgroundImage: `url(${authBg})` }}
           aria-hidden="true"
-        />
-        <div
-          className="absolute inset-0"
+          className="pointer-events-none absolute right-0 top-0 h-56 w-56 opacity-40"
           style={{
-            background:
-              "linear-gradient(180deg, color-mix(in oklab, #262626 94%, black) 0%, color-mix(in oklab, #0A0A0A 88%, black) 60%, color-mix(in oklab, #262626 90%, black) 100%)",
+            backgroundImage: "radial-gradient(#F9B8C8 1.4px, transparent 1.4px)",
+            backgroundSize: "14px 14px",
+            maskImage: "radial-gradient(circle, black 25%, transparent 72%)",
           }}
-          aria-hidden="true"
         />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-40 -left-24 h-96 w-96 rounded-full bg-[#C2254A]/40 blur-2xl"
+        />
+        <ZodynMascoteDBranco className="pointer-events-none absolute -right-10 bottom-24 w-64 select-none opacity-95 xl:w-72" />
         <div className="relative z-10 h-full flex flex-col justify-between gap-10 p-10 xl:p-14">
           <div className="flex items-center gap-2.5 text-white">
             <ZodynMascoteD className="h-11 w-11 object-contain" />
@@ -584,8 +584,16 @@ export function AuthLayout({
       </aside>
 
       {/* Coluna do formulário */}
-      <div className="relative min-h-screen lg:min-h-0 flex flex-col">
-        <header className="max-w-6xl w-full mx-auto px-5 sm:px-8 h-16 flex items-center justify-between">
+      <div className="relative min-h-screen lg:min-h-0 flex flex-col overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-32 top-16 h-80 w-80 rounded-full bg-[#F7E3E9]/80 dark:bg-[#7F0D2D]/20"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-40 bottom-0 h-72 w-72 rounded-full bg-[#F9ECEF] dark:bg-[#7F0D2D]/10"
+        />
+        <header className="relative max-w-6xl w-full mx-auto px-5 sm:px-8 h-16 flex items-center justify-between">
           <div className="lg:hidden">
             <BrandLogo />
           </div>
@@ -601,9 +609,9 @@ export function AuthLayout({
           </div>
         </header>
 
-        <main className="flex-1 grid place-items-center px-4 sm:px-8 pt-2 pb-10">
+        <main className="relative flex-1 grid place-items-center px-4 sm:px-8 pt-2 pb-10">
           <div className="w-full max-w-md">
-            <UICard glass className="p-5 sm:p-6 animate-ui-scale-in">
+            <UICard className="animate-ui-scale-in rounded-[1.75rem] bg-white p-6 shadow-[0_24px_50px_-24px_rgba(110,11,40,0.4)] ring-1 ring-[#8E1837]/10 dark:bg-[#17171A] dark:ring-white/10 sm:p-8">
               <UITitle size="lg" accent={accent}>
                 {title}
               </UITitle>
