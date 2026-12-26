@@ -252,3 +252,60 @@ export function ZodynMascoteD({ className = "" }: { className?: string }) {
 export function ZodynMascoteDBranco({ className = "" }: { className?: string }) {
   return <MascoteD className={className} branco />;
 }
+
+// Símbolo Zodyn (logo fundo vinho aprovada): calendário branco/vinho com
+// relógio e selo de check — versão pura, sem 3D.
+export function ZodynLogoSymbol({
+  className = "",
+  branco = false,
+}: {
+  className?: string;
+  branco?: boolean;
+}) {
+  const body = branco ? "#FFFFFF" : "#7F0D2D";
+  const detail = branco ? "#6E0B28" : "#FFFFFF";
+  return (
+    <svg viewBox="0 0 120 120" className={className} role="img" aria-label="Zodyn">
+      <rect x="12" y="24" width="86" height="80" rx="16" fill={body} />
+      <path d="M70 24 L98 52 L84 52 Q70 52 70 38 Z" fill={detail} opacity={branco ? 1 : 0.35} />
+      <rect
+        x="30"
+        y="12"
+        width="10"
+        height="24"
+        rx="5"
+        fill={body}
+        stroke={detail}
+        strokeWidth="3"
+      />
+      <rect
+        x="66"
+        y="12"
+        width="10"
+        height="24"
+        rx="5"
+        fill={body}
+        stroke={detail}
+        strokeWidth="3"
+      />
+      <circle cx="50" cy="68" r="21" fill="none" stroke={detail} strokeWidth="4.5" />
+      <path
+        d="M50 68 V55 M50 68 L59 74"
+        fill="none"
+        stroke={detail}
+        strokeWidth="4.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="92" cy="94" r="17" fill="#4E0619" />
+      <path
+        d="M84 94 L90 100 L101 87"
+        fill="none"
+        stroke="#FFFFFF"
+        strokeWidth="5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}

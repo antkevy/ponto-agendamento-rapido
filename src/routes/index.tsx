@@ -3,7 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Reveal } from "@/components/reveal";
 import { cn } from "@/lib/utils";
-import { ZodynMascoteD, ZodynMascoteDBranco } from "@/components/zodym-mascots";
+import { ZodynLogoSymbol } from "@/components/zodym-mascots";
 import {
   ArrowRight,
   Check,
@@ -493,9 +493,10 @@ function Landing() {
         <header className="relative z-30">
           <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-14 xl:px-20 h-[4.5rem] lg:h-20 flex items-center justify-between gap-2">
             <Link to="/" className="flex items-center gap-2 shrink-0">
-              <ZodynMascoteDBranco className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 lg:hidden" />
-              <ZodynMascoteD className="hidden w-9 h-9 shrink-0 lg:block" />
-              <span className="text-[1.3rem] sm:text-[1.5rem] font-bold tracking-[-0.025em] text-white lg:text-[#1A1115] lg:dark:text-white">
+              <ZodynLogoSymbol branco className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 lg:hidden" />
+              <ZodynLogoSymbol className="hidden w-10 h-10 shrink-0 lg:block lg:dark:hidden" />
+              <ZodynLogoSymbol branco className="hidden w-10 h-10 shrink-0 lg:dark:block" />
+              <span className="text-[1.3rem] sm:text-[1.5rem] font-extrabold tracking-[-0.03em] text-white lg:text-[#1A1115] lg:dark:text-white">
                 Zodyn
               </span>
             </Link>
@@ -590,7 +591,12 @@ function Landing() {
         <div className="relative z-10 flex-1 mx-auto w-full max-w-[1440px] px-5 sm:px-8 lg:px-14 xl:px-20 pt-10 pb-10 sm:pt-12 sm:pb-14 lg:py-12 grid gap-8 lg:gap-6 lg:grid-cols-2 lg:items-center">
           {/* Coluna esquerda: texto e CTAs */}
           <div className="relative text-left lg:pr-8">
-            <ZodynMascoteDBranco className="pointer-events-none absolute -right-1 top-10 w-[5.5rem] rotate-3 select-none sm:w-[8rem] lg:hidden" />
+            <img
+              src="/raposa-hero.svg"
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-3 top-6 w-[6rem] select-none drop-shadow-[0_18px_24px_rgba(32,3,12,0.45)] sm:-right-1 sm:top-2 sm:w-[9rem] lg:hidden"
+            />
             <p className="animate-fade-in-up inline-flex items-center gap-3.5 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.16em] text-white/75 lg:text-[#8E1837] lg:dark:text-[#F2A7BB]">
               Agendamento para o Brasil
               <span aria-hidden="true" className="h-px w-8 bg-white/40 lg:bg-[#8E1837]/35" />
@@ -645,10 +651,14 @@ function Landing() {
             className="hidden lg:flex flex-col items-center justify-center relative lg:pl-10 xl:pl-16"
           >
             <div className="relative w-full max-w-[30rem] flex flex-col items-center">
-              <ZodynMascoteDBranco className="w-[21rem] xl:w-[24.5rem] select-none translate-x-2" />
+              <img
+                src="/raposa-hero.svg"
+                alt="Raposa mascote do Zodyn acenando"
+                className="h-[25rem] xl:h-[28rem] w-auto select-none drop-shadow-[0_30px_35px_rgba(32,3,12,0.45)]"
+              />
 
               {/* Card branco "Horário confirmado" */}
-              <div className="relative -mt-1 xl:mt-1 self-end mr-0 xl:-mr-4 flex w-full max-w-[23.5rem] items-center gap-4 rounded-[18px] bg-white dark:bg-[#17171A] px-5 py-4 shadow-[0_26px_54px_-16px_rgba(34,3,13,0.5)]">
+              <div className="relative -mt-8 xl:-mt-10 self-end mr-0 xl:-mr-4 flex w-full max-w-[23.5rem] items-center gap-4 rounded-[18px] bg-white dark:bg-[#17171A] px-5 py-4 shadow-[0_26px_54px_-16px_rgba(34,3,13,0.5)]">
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#F5E6EA] dark:bg-[#2B141C] text-[15px] font-semibold text-[#6E0B28] dark:text-[#F7CBD7]">
                   M
                 </span>
@@ -909,6 +919,12 @@ function Landing() {
                   aria-hidden="true"
                   className="absolute -inset-8 rounded-full bg-[#F3D9E0]/70 dark:bg-[#7F0D2D]/25 blur-2xl"
                 />
+                <img
+                  src="/raposa-como-funciona.svg"
+                  alt="Raposa mascote do Zodyn mostrando o agendamento no celular"
+                  loading="lazy"
+                  className="relative z-10 mx-auto -mb-5 h-44 w-auto select-none drop-shadow-[0_22px_26px_rgba(110,11,40,0.35)] sm:h-52"
+                />
                 <div className="relative">
                   <BookingPreview />
                 </div>
@@ -1161,10 +1177,15 @@ function Landing() {
                 </div>
                 <div
                   aria-hidden="true"
-                  className="relative mx-auto w-full max-w-[17rem] lg:max-w-[20rem]"
+                  className="relative mx-auto w-full max-w-[17rem] lg:max-w-[20rem] pt-4 lg:pt-0"
                 >
                   <div className="absolute inset-6 rounded-full bg-[#F2A7BB]/25 blur-xl" />
-                  <ZodynMascoteDBranco className="relative w-full select-none" />
+                  <img
+                    src="/raposa-cta.svg"
+                    alt="Raposa mascote do Zodyn comemorando"
+                    loading="lazy"
+                    className="relative mx-auto h-72 w-auto select-none drop-shadow-[0_26px_30px_rgba(32,3,12,0.5)] lg:h-80"
+                  />
                 </div>
               </div>
             </div>
@@ -1176,8 +1197,9 @@ function Landing() {
         <div className="max-w-6xl mx-auto px-5 sm:px-8 py-10 flex flex-col items-center gap-4 text-center text-sm text-[#6C5F63] dark:text-white/60 sm:flex-row sm:justify-between sm:text-left">
           <span className="flex flex-col items-center gap-1.5 sm:items-start">
             <span className="flex items-center gap-2">
-              <ZodynMascoteD className="w-8 shrink-0" />
-              <span className="font-bold text-[#1A1115] dark:text-white text-lg tracking-tight">
+              <ZodynLogoSymbol className="w-9 h-9 shrink-0 dark:hidden" />
+              <ZodynLogoSymbol branco className="hidden w-9 h-9 shrink-0 dark:block" />
+              <span className="font-extrabold text-[#1A1115] dark:text-white text-lg tracking-[-0.03em]">
                 Zodyn
               </span>
             </span>
