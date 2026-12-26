@@ -421,6 +421,7 @@ export function ParaResolver() {
     });
   }
   const shown = tasks.slice(0, 4);
+  if (!loading && shown.length === 0) return null;
 
   return (
     <section
