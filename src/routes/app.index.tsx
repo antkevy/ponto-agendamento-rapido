@@ -242,7 +242,7 @@ function Dashboard() {
             )}
             <Link
               to="/app/agendamentos"
-              search={{ novo: "1" } as never}
+              search={{ novo: true }}
               className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-medal px-5 text-sm font-semibold text-medal-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Plus className="h-4 w-4" /> Novo agendamento
@@ -391,7 +391,7 @@ function Dashboard() {
               </section>
               <Link
                 to="/app/agendamentos"
-                search={{ novo: "1" } as never}
+                search={{ novo: true }}
                 className="mt-3 flex min-h-[60px] w-full items-center justify-center gap-2 rounded-full bg-medal px-6 text-base font-semibold text-medal-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
               >
                 <Plus className="h-5 w-5" /> Novo agendamento
