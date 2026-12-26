@@ -2540,6 +2540,19 @@ function WhenStep({
   });
   const [selectedDay, setSelectedDay] = useState<Date | null>(initialDay);
   const [dayView, setDayView] = useState<"lista" | "calendario">("lista");
+  const dayListRef = useRef<HTMLDivElement>(null);
+
+  // Na lista, mantém o dia escolhido visível na linha rolável (sem rolar a página).
+  useEffect(() => {
+    if (dayView !== "lista" || !selectedDay) return;
+    const el = dayListRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (el && dayListRef.current) {
+      dayListRef.current.scrollTo({
+        left: Math.max(0, el.offsetLeft - dayListRef.current.clientWidth / 2 + el.clientWidth / 2),
+        behavior: "smooth",
+      });
+    }
+  }, [dayView, selectedDay]);
 
   // Professional-wide availability (fallback when employee has none).
   const { data: proAvail } = useQuery({
@@ -2760,10 +2773,18 @@ function WhenStep({
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)] lg:items-start">
-        <div className="grid gap-4 sm:grid-cols-2 lg:items-start">
+        <div
+          className={
+            dayView === "lista" ? "grid gap-0" : "grid gap-4 sm:grid-cols-2 lg:items-start"
+          }
+        >
           {dayView === "lista" ? (
-            <div className="ui-card rounded-[1.75rem] p-4">
-              <div className="grid grid-cols-4 gap-2">
+            <div className="ui-card rounded-[1.75rem] rounded-b-none border-b-0 shadow-none p-4 pb-3 sm:p-5 sm:pb-3">
+              <div
+                ref={dayListRef}
+                className="flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                aria-label="Próximos 14 dias"
+              >
                 {listDays.map((d) => {
                   const pad = (n: number) => String(n).padStart(2, "0");
                   const key = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -2784,25 +2805,24 @@ function WhenStep({
                         setSelectedDay(d);
                         setMonthStart(new Date(d.getFullYear(), d.getMonth(), 1));
                       }}
-                      className={`flex min-h-[72px] flex-col items-center justify-center rounded-[1.25rem] border transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
+                      className={`flex h-[92px] shrink-0 basis-[calc((100%-1.5rem)/4)] snap-start flex-col items-center justify-center gap-1 rounded-[1.75rem] border transition-colors disabled:cursor-not-allowed disabled:opacity-35 sm:basis-[calc((100%-3rem)/7)] ${
                         selected
-                          ? "border-primary bg-primary text-primary-foreground"
+                          ? "border-primary bg-primary text-primary-foreground shadow-lg shadow-primary/25"
                           : "border-border bg-background hover:bg-muted"
                       }`}
                     >
                       <span
-                        className={`text-[11px] font-bold uppercase tracking-wider ${selected ? "text-primary-foreground/80" : "text-muted-foreground"}`}
+                        className={`text-[13px] font-semibold uppercase tracking-wide ${selected ? "text-primary-foreground/85" : "text-muted-foreground"}`}
                       >
                         {d.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "")}
                       </span>
-                      <span className="text-xl font-extrabold tabular-nums">{d.getDate()}</span>
+                      <span className="text-[28px] font-extrabold leading-none tabular-nums">
+                        {d.getDate()}
+                      </span>
                     </button>
                   );
                 })}
               </div>
-              <p className="mt-3 text-xs text-muted-foreground">
-                Próximos 14 dias. Para outra data, use a visualização em calendário.
-              </p>
             </div>
           ) : (
             <div className="ui-card rounded-[1.75rem] p-4">
@@ -2892,8 +2912,20 @@ function WhenStep({
 
           <div className="animate-fade-in-up lg:min-h-[320px]">
             {selectedDay ? (
-              <div className="ui-card h-full rounded-[1.75rem] p-4">
-                <h3 className="font-semibold mb-3 flex items-center justify-between gap-2 flex-wrap">
+              <div
+                className={
+                  dayView === "lista"
+                    ? "ui-card h-full rounded-[1.75rem] rounded-t-none border-t-0 shadow-none p-4 pt-2 sm:p-5 sm:pt-2"
+                    : "ui-card h-full rounded-[1.75rem] p-4"
+                }
+              >
+                <h3
+                  className={
+                    dayView === "lista"
+                      ? "sr-only"
+                      : "font-semibold mb-3 flex items-center justify-between gap-2 flex-wrap"
+                  }
+                >
                   <span>
                     Horários ·{" "}
                     <span className="inline-block first-letter:uppercase">
@@ -2907,9 +2939,9 @@ function WhenStep({
                   )}
                 </h3>
                 {loadingBusy ? (
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-6">
                     {Array.from({ length: 8 }).map((_, i) => (
-                      <div key={i} className="skeleton h-11 rounded-full" />
+                      <div key={i} className="skeleton h-[52px] rounded-full" />
                     ))}
                   </div>
                 ) : slots.length === 0 ? (
@@ -2920,7 +2952,7 @@ function WhenStep({
                     className="rounded-[1.75rem] py-8"
                   />
                 ) : (
-                  <div className="space-y-5">
+                  <div className={dayView === "lista" ? "space-y-2.5" : "space-y-5"}>
                     {initialWhen &&
                       initialDay &&
                       selectedDay &&
@@ -2953,14 +2985,18 @@ function WhenStep({
                       if (periodSlots.length === 0) return null;
                       return (
                         <div key={label}>
-                          <div className="flex items-center gap-2 mb-2">
+                          <div
+                            className={
+                              dayView === "lista" ? "sr-only" : "flex items-center gap-2 mb-2"
+                            }
+                          >
                             <span className="h-px w-4 bg-border" />
                             <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                               {label}
                             </h4>
                             <span className="h-px flex-1 bg-border" />
                           </div>
-                          <div className="grid grid-cols-3 gap-2">
+                          <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-6">
                             {periodSlots.map((s) => {
                               const chosen =
                                 initialWhen !== null &&
@@ -2973,13 +3009,14 @@ function WhenStep({
                                   onClick={() => onPick(s)}
                                   aria-pressed={chosen}
                                   aria-label={`${formatTime(s, pro.timezone)}${chosen ? " — horário escolhido anteriormente" : ""}`}
-                                  className={`chip flex h-11 min-h-11 w-full items-center justify-center self-start rounded-full px-2 py-0 text-base font-bold leading-none tabular-nums ${
+                                  className={`flex h-[52px] min-h-[52px] w-full items-center justify-center gap-1 self-start rounded-full border px-1 py-0 text-[15px] font-bold leading-none tabular-nums transition-colors sm:text-base ${
                                     chosen
-                                      ? "!bg-primary !text-primary-foreground ring-2 ring-primary"
-                                      : ""
+                                      ? "border-primary bg-primary text-primary-foreground shadow-lg shadow-primary/25"
+                                      : "border-border bg-background text-foreground hover:bg-muted"
                                   }`}
                                 >
                                   {formatTime(s, pro.timezone)}
+                                  {chosen && <Check className="h-4 w-4 shrink-0" strokeWidth={3} />}
                                 </button>
                               );
                             })}
@@ -2991,11 +3028,17 @@ function WhenStep({
                 )}
               </div>
             ) : (
-              <div className="ui-card grid h-full place-items-center rounded-[1.75rem] p-4 text-center">
+              <div
+                className={
+                  dayView === "lista"
+                    ? "ui-card grid h-full place-items-center rounded-[1.75rem] rounded-t-none border-t-0 shadow-none p-4 text-center"
+                    : "ui-card grid h-full place-items-center rounded-[1.75rem] p-4 text-center"
+                }
+              >
                 <div>
                   <CalendarIcon className="h-8 w-8 mx-auto text-muted-foreground/50 mb-2" />
                   <p className="text-sm text-muted-foreground">
-                    Selecione uma data no calendário para ver os horários disponíveis.
+                    Selecione uma data para ver os horários disponíveis.
                   </p>
                 </div>
               </div>
