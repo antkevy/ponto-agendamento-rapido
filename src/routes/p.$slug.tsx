@@ -6,7 +6,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
 import { isMissingSchemaError, untypedFrom } from "@/lib/untyped-db";
 import { cn } from "@/lib/utils";
-import { ZodymMascoteB } from "@/components/zodym-mascots";
 import { useBookingTheme } from "@/hooks/use-booking-theme";
 import {
   appearanceCssVars,
@@ -2720,8 +2719,7 @@ function WhenStep({
           </p>
         </div>
         <span className="flex shrink-0 items-center gap-2.5">
-          <ZodymMascoteB className="h-14 w-12 sm:h-20 sm:w-[4.25rem] rounded-2xl bg-black object-contain shadow-lg ring-1 ring-black/10" />
-          <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-xs font-bold tabular-nums text-primary-foreground">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-xs font-bold tabular-nums text-primary-foreground">
             <Clock className="h-3.5 w-3.5" /> {combinedDuration} min no total
           </span>
         </span>
