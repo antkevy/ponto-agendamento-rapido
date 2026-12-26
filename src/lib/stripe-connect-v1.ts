@@ -72,7 +72,7 @@ export function buildConnectCapabilitiesParams() {
 }
 
 // ---------------------------------------------------------------------------
-// Prefill do onboarding: o dono já cadastrou tudo na Zodym; a Stripe
+// Prefill do onboarding: o dono já cadastrou tudo na Zodyn; a Stripe
 // recebe pronto e ele só confere, informa documento e conta bancária.
 // Só preenche campo vazio na conta — nunca sobrescreve o que ele já
 // editou no onboarding. Aplicado via accounts.update best-effort.
@@ -130,7 +130,7 @@ export function connectMcc(category?: string | null, override?: string): string 
   for (const [pattern, mcc] of MCC_BY_CATEGORY) {
     if (category && pattern.test(category)) return mcc;
   }
-  // Serviços pessoais (padrãa Zodym).
+  // Serviços pessoais (padrãa Zodyn).
   return "7299";
 }
 

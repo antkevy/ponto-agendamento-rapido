@@ -1,7 +1,7 @@
-// Mascote Zodym D (folha da agenda) redesenhado em vetor a partir da prancha
+// Mascote Zodyn D (folha da agenda) redesenhado em vetor a partir da prancha
 // aprovada: inteiro, sem corte e nítido em qualquer tamanho (logo e hero).
 function MascoteD({ className = "", branco = false }: { className?: string; branco?: boolean }) {
-  const folha = branco ? "#ffffff" : "url(#zodym-vinho)";
+  const folha = branco ? "#ffffff" : "url(#zodyn-vinho)";
   const traco = branco ? "#881337" : "#ffffff";
   const olho = branco ? "#171017" : "#ffffff";
   const check = branco ? "#B3123F" : "#ffffff";
@@ -10,15 +10,15 @@ function MascoteD({ className = "", branco = false }: { className?: string; bran
       viewBox="0 0 360 344"
       className={className}
       role="img"
-      aria-label="Mascote Zodym"
+      aria-label="Mascote Zodyn"
       draggable={false}
     >
       <defs>
-        <linearGradient id="zodym-vinho" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id="zodyn-vinho" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#A8113B" />
           <stop offset="1" stopColor="#6E0E2C" />
         </linearGradient>
-        <linearGradient id="zodym-dobra" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id="zodyn-dobra" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#E85D7C" />
           <stop offset="1" stopColor="#B3123F" />
         </linearGradient>
@@ -29,7 +29,7 @@ function MascoteD({ className = "", branco = false }: { className?: string; bran
       />
       <path
         d="M230 14 L290 80 C258 88 232 66 229 38 C228 28 228 20 230 14 Z"
-        fill="url(#zodym-dobra)"
+        fill="url(#zodyn-dobra)"
       />
       <circle cx="126" cy="148" r="14" fill={olho} />
       <circle cx="224" cy="148" r="14" fill={olho} />
@@ -60,10 +60,10 @@ function MascoteD({ className = "", branco = false }: { className?: string; bran
   );
 }
 
-export function ZodymMascoteD({ className = "" }: { className?: string }) {
+export function ZodynMascoteD({ className = "" }: { className?: string }) {
   return <MascoteD className={className} />;
 }
 
-export function ZodymMascoteDBranco({ className = "" }: { className?: string }) {
+export function ZodynMascoteDBranco({ className = "" }: { className?: string }) {
   return <MascoteD className={className} branco />;
 }

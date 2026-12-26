@@ -114,7 +114,7 @@ export function OnboardingWizard() {
 
   function finish() {
     if (storageKey) localStorage.removeItem(storageKey);
-    toast.success("Página publicada! Bem-vindo à Zodym.");
+    toast.success("Página publicada! Bem-vindo à Zodyn.");
     router.navigate({ to: "/app" });
   }
 

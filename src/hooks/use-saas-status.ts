@@ -3,7 +3,7 @@ import { fetchSaasStatus } from "@/lib/saas-api";
 import { useAuth } from "./use-auth";
 import { useMyProfessional } from "./use-my-professional";
 
-/** Plano da Zodym do estabelecimento logado (trial, acesso, limites). */
+/** Plano da Zodyn do estabelecimento logado (trial, acesso, limites). */
 export function useSaasStatus() {
   const { user } = useAuth();
   const { data: pro } = useMyProfessional();

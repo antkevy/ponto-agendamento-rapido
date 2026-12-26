@@ -149,7 +149,7 @@ export function AppShell({
   // Quem tem negócio (inclusive admin com negócio) vê tudo como antes.
   // Enquanto carrega ou se a checagem falhar, comportamento atual.
   const adminOnly = isPlatformAdmin === true && !proLoading && !pro;
-  // Plano da Zodym: trial/atraso mostram aviso; acesso pausado deixa o
+  // Plano da Zodyn: trial/atraso mostram aviso; acesso pausado deixa o
   // painel em leitura (regularização em Configurações > Plano sempre aberta).
   // Admin da plataforma nunca é bloqueado. Erro na checagem = liberado.
   const { data: saas } = useSaasStatus();
@@ -428,7 +428,7 @@ export function AppShell({
                 }`}
               >
                 <p className="min-w-0 flex-1 leading-relaxed">
-                  <strong>{saasBlocked ? "Painel em leitura. " : "Plano da Zodym: "}</strong>
+                  <strong>{saasBlocked ? "Painel em leitura. " : "Plano da Zodyn: "}</strong>
                   {saas?.access.message}
                 </p>
                 <Link

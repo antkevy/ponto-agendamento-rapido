@@ -58,8 +58,8 @@ import { PeriodCalendar } from "@/components/faturamento/period-calendar";
 export const Route = createFileRoute("/app/faturamento")({
   head: () =>
     privatePageMetadata(
-      "Faturamento — Zodym",
-      "Acompanhe receitas avulsas, receitas recorrentes e comissões do seu estabelecimento na Zodym.",
+      "Faturamento — Zodyn",
+      "Acompanhe receitas avulsas, receitas recorrentes e comissões do seu estabelecimento na Zodyn.",
     ),
   component: Page,
 });
@@ -1178,7 +1178,7 @@ function Page() {
                     value={`− ${formatBRL(summary.commissions)}`}
                     danger
                   />
-                  <LedgerRow label="Taxa da Zodym" value={`− ${formatBRL(0)}`} />
+                  <LedgerRow label="Taxa da Zodyn" value={`− ${formatBRL(0)}`} />
                   <div className="border-t border-border/60 pt-3.5">
                     <LedgerRow label="Resultado líquido" value={formatBRL(summary.net)} strong />
                   </div>

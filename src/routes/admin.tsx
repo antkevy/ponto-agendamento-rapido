@@ -24,8 +24,8 @@ import {
 export const Route = createFileRoute("/admin")({
   head: () =>
     privatePageMetadata(
-      "Admin da plataforma — Zodym",
-      "Visão somente leitura dos estabelecimentos da Zodym.",
+      "Admin da plataforma — Zodyn",
+      "Visão somente leitura dos estabelecimentos da Zodyn.",
     ),
   component: Page,
 });
@@ -53,7 +53,7 @@ const TABS = [
   { id: "usuarios", label: "Usuários" },
   { id: "assinaturas", label: "Assinaturas" },
   { id: "pagamentos", label: "Pagamentos" },
-  { id: "planos", label: "Planos da Zodym" },
+  { id: "planos", label: "Planos da Zodyn" },
   { id: "saude", label: "Saúde" },
   { id: "auditoria", label: "Auditoria" },
   { id: "admins", label: "Admins" },
@@ -196,7 +196,7 @@ function Page() {
   return (
     <AppShell
       title="Admin da plataforma"
-      description="Somente leitura: estabelecimentos, assinaturas da Zodym e Stripe."
+      description="Somente leitura: estabelecimentos, assinaturas da Zodyn e Stripe."
     >
       {overview.isLoading || !data ? (
         <div className="space-y-3" aria-label="Carregando admin">
@@ -246,7 +246,7 @@ function Page() {
                 <Kpi
                   label="MRR estimado"
                   value={formatBRL(data.overview.mrrCents)}
-                  hint="planos da Zodym"
+                  hint="planos da Zodyn"
                 />
                 <Kpi
                   label="Alertas"
@@ -261,7 +261,7 @@ function Page() {
 
               <section className="ui-card rounded-[1.75rem] p-4 sm:p-5">
                 <h2 className="text-base font-bold tracking-tight text-foreground">
-                  Assinaturas da Zodym
+                  Assinaturas da Zodyn
                 </h2>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {Object.entries(data.overview.subscriptionsByStatus).length === 0 ? (
@@ -486,7 +486,7 @@ function DetailView({ detail }: { detail: AdminDetail }) {
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="min-w-0 overflow-hidden rounded-3xl border border-border p-4">
-          <h3 className="text-sm font-bold text-foreground">Assinatura da Zodym</h3>
+          <h3 className="text-sm font-bold text-foreground">Assinatura da Zodyn</h3>
           <p className="mt-1 text-sm text-muted-foreground">
             {e.saasPlanName
               ? `${e.saasPlanName} · ${SAAS_LABEL[e.saasStatus ?? ""] ?? e.saasStatus}`
@@ -671,7 +671,7 @@ function SubscriptionsTab() {
         error={query.isError}
         empty={rows.length === 0}
         emptyTitle="Nenhuma assinatura ainda"
-        emptyText="A cobrança do SaaS ainda não está ativa: nenhum estabelecimento assina um plano da Zodym por enquanto. Quando a cobrança ligar, as assinaturas aparecem aqui."
+        emptyText="A cobrança do SaaS ainda não está ativa: nenhum estabelecimento assina um plano da Zodyn por enquanto. Quando a cobrança ligar, as assinaturas aparecem aqui."
       >
         <div className="space-y-3">
           {rows.map((s) => (
@@ -735,7 +735,7 @@ function PaymentsTab() {
         error={query.isError}
         empty={rows.length === 0}
         emptyTitle="Nenhum pagamento ainda"
-        emptyText="A cobrança do SaaS ainda não está ativa, então não há cobranças da Zodym aos estabelecimentos. Os pagamentos que cada estabelecimento recebe dos clientes dele ficam no Stripe dele."
+        emptyText="A cobrança do SaaS ainda não está ativa, então não há cobranças da Zodyn aos estabelecimentos. Os pagamentos que cada estabelecimento recebe dos clientes dele ficam no Stripe dele."
       >
         <div className="space-y-3">
           {rows.map((p) => (
@@ -786,7 +786,7 @@ function PlansTab() {
       error={query.isError}
       empty={rows.length === 0}
       emptyTitle="Nenhum plano cadastrado"
-      emptyText="Os planos da Zodym ainda não foram definidos. Quando forem criados, aparecem aqui com preço, trial e assinantes."
+      emptyText="Os planos da Zodyn ainda não foram definidos. Quando forem criados, aparecem aqui com preço, trial e assinantes."
     >
       <div className="space-y-3">
         {rows.map((p) => (

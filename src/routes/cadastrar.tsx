@@ -14,13 +14,13 @@ import { LEGAL_VERSION } from "@/components/legal-page";
 export const Route = createFileRoute("/cadastrar")({
   head: () => ({
     meta: [
-      { title: "Criar conta — Zodym" },
+      { title: "Criar conta — Zodyn" },
       {
         name: "description",
         content:
-          "Crie sua conta na Zodym e comece a receber agendamentos online dos seus clientes em poucos minutos, sem cartão de crédito.",
+          "Crie sua conta na Zodyn e comece a receber agendamentos online dos seus clientes em poucos minutos, sem cartão de crédito.",
       },
-      { property: "og:title", content: "Criar conta na Zodym" },
+      { property: "og:title", content: "Criar conta na Zodyn" },
       {
         property: "og:description",
         content:
@@ -117,7 +117,7 @@ function SignUp() {
 
       toast.success(
         profileReady
-          ? "Conta criada! Bem-vindo à Zodym."
+          ? "Conta criada! Bem-vindo à Zodyn."
           : "Conta criada! Configure seu negócio no primeiro acesso.",
       );
       void supabase

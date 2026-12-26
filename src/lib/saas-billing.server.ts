@@ -1,5 +1,5 @@
 /**
- * Cobrança do SaaS: a Zodym cobra o estabelecimento pelo plano
+ * Cobrança do SaaS: a Zodyn cobra o estabelecimento pelo plano
  * (Essencial/Profissional), na conta Stripe da PLATAFORMA — separada do
  * Connect, onde o estabelecimento cobra os clientes dele.
  *
@@ -276,7 +276,7 @@ async function ensureTrial(pro: ProRow, plans: PlanRow[]): Promise<SubRow> {
   const existing = await getSubscription(pro.id);
   if (existing) return existing;
   const essencial = plans.find((p) => p.slug === "essencial") ?? plans[0];
-  if (!essencial) throw new SaasBillingError(500, "Planos da Zodym não configurados.");
+  if (!essencial) throw new SaasBillingError(500, "Planos da Zodyn não configurados.");
   const now = new Date();
   const trialEnds = new Date(now.getTime() + essencial.trial_days * 24 * 60 * 60 * 1000);
   const inserted = await rest<SubRow[]>(
@@ -420,7 +420,7 @@ async function ensureStripePrice(stripe: Stripe, plan: PlanRow): Promise<string>
     plan.stripe_product_id ??
     (
       await stripe.products.create({
-        name: `Zodym ${plan.name}`,
+        name: `Zodyn ${plan.name}`,
         description: plan.description ?? undefined,
         metadata: { kind: "saas", plan_slug: plan.slug },
       })
@@ -492,7 +492,7 @@ async function findExistingStripeSubscription(
         // não trocar preço nem abrir checkout por cima. Suporte resolve.
         throw new SaasBillingError(
           409,
-          "Encontramos uma inconsistência na sua assinatura. Fale com o suporte da Zodym para regularizar.",
+          "Encontramos uma inconsistência na sua assinatura. Fale com o suporte da Zodyn para regularizar.",
         );
       }
       return existing;

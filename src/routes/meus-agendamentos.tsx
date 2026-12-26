@@ -41,13 +41,13 @@ export const Route = createFileRoute("/meus-agendamentos")({
   }),
   head: () => ({
     meta: [
-      { title: "Meus agendamentos — Zodym" },
+      { title: "Meus agendamentos — Zodyn" },
       {
         name: "description",
         content:
           "Consulte, cancele ou reagende seus agendamentos usando seu telefone ou email e o código de confirmação.",
       },
-      { property: "og:title", content: "Meus agendamentos — Zodym" },
+      { property: "og:title", content: "Meus agendamentos — Zodyn" },
       {
         property: "og:description",
         content: "Consulte, cancele ou reagende seus agendamentos online em poucos segundos.",

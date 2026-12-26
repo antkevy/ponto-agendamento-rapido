@@ -27,16 +27,16 @@ import { formatBRL } from "@/lib/booking";
 export const Route = createFileRoute("/app/assinantes")({
   head: () => ({
     meta: [
-      { title: "Assinantes e benefícios — Zodym" },
+      { title: "Assinantes e benefícios — Zodyn" },
       {
         name: "description",
         content:
-          "Acompanhe assinantes, pagamentos, renovações e o consumo de benefícios dos planos do seu estabelecimento na Zodym.",
+          "Acompanhe assinantes, pagamentos, renovações e o consumo de benefícios dos planos do seu estabelecimento na Zodyn.",
       },
-      { property: "og:title", content: "Assinantes e benefícios — Zodym" },
+      { property: "og:title", content: "Assinantes e benefícios — Zodyn" },
       {
         property: "og:description",
-        content: "Gestão de assinaturas e benefícios do estabelecimento na Zodym.",
+        content: "Gestão de assinaturas e benefícios do estabelecimento na Zodyn.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -339,7 +339,7 @@ function SubscriptionActions({
 }) {
   const digits = subscription.client_phone.replace(/\D/g, "");
   const waPhone = digits.startsWith("55") ? digits : `55${digits}`;
-  const message = `Olá ${subscription.client_name}! Seu código de acesso da Zodym é ${
+  const message = `Olá ${subscription.client_name}! Seu código de acesso da Zodyn é ${
     accessCode ?? "(sem código)"
   }. Use ele com seu WhatsApp para ver seus benefícios e agendamentos.`;
   const alreadyScheduled = !!subscription.cancel_at || subscription.status === "canceled";

@@ -159,7 +159,7 @@ const CONNECT_EVENT_TYPES = new Set([
   "payment_method.detached",
 ]);
 const PLATFORM_EVENT_TYPES = new Set([
-  // Cobrança do SaaS (Zodym cobra o estabelecimento, conta da plataforma).
+  // Cobrança do SaaS (Zodyn cobra o estabelecimento, conta da plataforma).
   "checkout.session.completed",
   "customer.subscription.created",
   "customer.subscription.updated",

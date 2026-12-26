@@ -213,7 +213,7 @@ export const Route = createFileRoute("/p/$slug")({
   head: ({ loaderData }) => {
     if (!loaderData)
       return {
-        meta: [{ title: "Página não encontrada — Zodym" }, { name: "robots", content: "noindex" }],
+        meta: [{ title: "Página não encontrada — Zodyn" }, { name: "robots", content: "noindex" }],
       };
     const p = loaderData.pro;
     const logo = optimizedImageUrl(p.logo_url, 192);
@@ -223,7 +223,7 @@ export const Route = createFileRoute("/p/$slug")({
       : `Agende seu horário com ${p.business_name} online, 24h por dia.`;
     return {
       meta: [
-        { title: `Agendar com ${p.business_name} — Zodym` },
+        { title: `Agendar com ${p.business_name} — Zodyn` },
         { name: "description", content: description },
         { property: "og:title", content: `Agendar com ${p.business_name}` },
         {
@@ -429,7 +429,7 @@ function subscriptionBenefitKey(item: SubscriptionBenefit): string {
 
 function BookingPage() {
   const { pro } = Route.useLoaderData();
-  // Página pausada quando o plano da Zodym do estabelecimento bloqueia
+  // Página pausada quando o plano da Zodyn do estabelecimento bloqueia
   // (trial vencido/atraso além da carência). Mensagem neutra ao cliente.
   const { data: pagePaused } = useQuery({
     queryKey: ["saas-public-paused", pro.slug],
@@ -442,7 +442,7 @@ function BookingPage() {
 
   // Aparência aplicada já no HTML do servidor (SSR) para não piscar o tema
   // padrão antes do JS. O hook refine no cliente (dark mode / ajuste local).
-  // O padrão da Zodym é o tema escuro, então o SSR usa DARK_PRESET.
+  // O padrão da Zodyn é o tema escuro, então o SSR usa DARK_PRESET.
   const ssrAppearance = useMemo<Appearance>(() => {
     const base: Appearance = { ...DARK_PRESET };
     if (pro.theme_colors?.dark) Object.assign(base, pro.theme_colors.dark);
@@ -2155,7 +2155,7 @@ function BookingPage() {
       <footer className="text-center pt-8 pb-[calc(6.5rem+env(safe-area-inset-bottom))] text-xs text-muted-foreground">
         Agendamento por{" "}
         <a href="/" className="ui-link font-bold text-sm">
-          Zodym
+          Zodyn
         </a>
         <span className="mt-2 flex justify-center gap-5">
           <a href="/termos" className="ui-link">

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { BrandLogo } from "@/components/brand-logo";
-import { ZodymMascoteD } from "@/components/zodym-mascots";
+import { ZodynMascoteD } from "@/components/zodym-mascots";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
   ArrowRight,
@@ -26,17 +26,17 @@ import authBg from "@/assets/auth-bg.jpg";
 export const Route = createFileRoute("/entrar")({
   head: () => ({
     meta: [
-      { title: "Entrar — Zodym" },
+      { title: "Entrar — Zodyn" },
       {
         name: "description",
         content:
-          "Acesse seu painel Zodym para gerenciar seus agendamentos, serviços, equipe e horários de atendimento com facilidade.",
+          "Acesse seu painel Zodyn para gerenciar seus agendamentos, serviços, equipe e horários de atendimento com facilidade.",
       },
-      { property: "og:title", content: "Entrar na Zodym" },
+      { property: "og:title", content: "Entrar na Zodyn" },
       {
         property: "og:description",
         content:
-          "Acesse seu painel Zodym e gerencie agendamentos, serviços e horários em um só lugar.",
+          "Acesse seu painel Zodyn e gerencie agendamentos, serviços e horários em um só lugar.",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://agendai-br.lovable.app/entrar" },
@@ -432,7 +432,7 @@ const BENEFITS = [
   { icon: Headphones, label: "Suporte em português" },
 ];
 
-const AUTH_HEADLINE = "Seu tempo é importante. Com a Zodym, sua agenda se organiza sozinha.";
+const AUTH_HEADLINE = "Seu tempo é importante. Com a Zodyn, sua agenda se organiza sozinha.";
 const AUTH_COPY =
   "Receba agendamentos online 24h por dia, com confirmação automática e lembretes para seus clientes.";
 
@@ -447,7 +447,7 @@ const TESTIMONIALS: Testimonial[] = [
   {
     name: "Mariana Souza",
     role: "Salão de beleza",
-    text: "Desde que comecei a usar a Zodym, não perco mais agendamento. Minha agenda se organiza sozinha e as clientes adoram escolher o horário online.",
+    text: "Desde que comecei a usar a Zodyn, não perco mais agendamento. Minha agenda se organiza sozinha e as clientes adoram escolher o horário online.",
     initials: "MS",
   },
   {
@@ -554,8 +554,8 @@ export function AuthLayout({
         />
         <div className="relative z-10 h-full flex flex-col justify-between gap-10 p-10 xl:p-14">
           <div className="flex items-center gap-2.5 text-white">
-            <ZodymMascoteD className="h-11 w-11 object-contain" />
-            <span className="text-2xl font-bold tracking-tight">Zodym</span>
+            <ZodynMascoteD className="h-11 w-11 object-contain" />
+            <span className="text-2xl font-bold tracking-tight">Zodyn</span>
           </div>
 
           <div className="space-y-8">

@@ -10,7 +10,7 @@ import { privatePageMetadata } from "@/lib/page-metadata";
 export const Route = createFileRoute("/onboarding")({
   head: () =>
     privatePageMetadata(
-      "Configuração guiada — Zodym",
+      "Configuração guiada — Zodyn",
       "Configure seu negócio em poucos passos: identidade, contato, serviços, produtos e horários.",
     ),
   component: Page,

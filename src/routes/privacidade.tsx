@@ -4,10 +4,10 @@ import { LegalPage, type LegalSection } from "@/components/legal-page";
 export const Route = createFileRoute("/privacidade")({
   head: () => ({
     meta: [
-      { title: "Política de Privacidade — Zodym" },
+      { title: "Política de Privacidade — Zodyn" },
       {
         name: "description",
-        content: "Como a Zodym coleta, usa, compartilha e protege dados pessoais, conforme a LGPD.",
+        content: "Como a Zodyn coleta, usa, compartilha e protege dados pessoais, conforme a LGPD.",
       },
     ],
     links: [{ rel: "canonical", href: "https://agendai-br.lovable.app/privacidade" }],
@@ -19,8 +19,8 @@ const sections: LegalSection[] = [
   {
     title: "Quem trata os dados",
     paragraphs: [
-      "A Zodym é a plataforma de agendamento online descrita nos Termos de Uso. Para os dados da conta do negócio e do uso da plataforma, a Zodym é a controladora. Para os dados dos clientes finais cadastrados por cada negócio (nome, telefone, agendamentos e pedidos), o negócio é o controlador e a Zodym é a operadora, tratando os dados somente para prestar o serviço ao negócio.",
-      "Pedidos sobre dados de cliente final devem ser dirigidos primeiro ao negócio com o qual você agendou. Pedidos sobre a conta do negócio ou sobre esta Política podem ser enviados pelos canais oficiais de suporte da Zodym informados no site e no painel.",
+      "A Zodyn é a plataforma de agendamento online descrita nos Termos de Uso. Para os dados da conta do negócio e do uso da plataforma, a Zodyn é a controladora. Para os dados dos clientes finais cadastrados por cada negócio (nome, telefone, agendamentos e pedidos), o negócio é o controlador e a Zodyn é a operadora, tratando os dados somente para prestar o serviço ao negócio.",
+      "Pedidos sobre dados de cliente final devem ser dirigidos primeiro ao negócio com o qual você agendou. Pedidos sobre a conta do negócio ou sobre esta Política podem ser enviados pelos canais oficiais de suporte da Zodyn informados no site e no painel.",
     ],
   },
   {
@@ -28,7 +28,7 @@ const sections: LegalSection[] = [
     paragraphs: [
       "Conta do negócio: nome do negócio e do responsável, e-mail, senha (armazenada de forma protegida pelo provedor de autenticação), dados do estabelecimento, equipe, serviços, preços e configurações.",
       "Clientes finais: nome, telefone/WhatsApp, e-mail quando informado, agendamentos, pedidos, endereço de entrega quando houver, uso de cupons e saldo de cashback do negócio.",
-      "Pagamentos: processados pela Stripe. A Zodym não armazena número completo de cartão; recebe apenas status, valores e identificadores da transação. Dados de verificação de identidade para recebimentos são enviados pelo negócio diretamente à Stripe.",
+      "Pagamentos: processados pela Stripe. A Zodyn não armazena número completo de cartão; recebe apenas status, valores e identificadores da transação. Dados de verificação de identidade para recebimentos são enviados pelo negócio diretamente à Stripe.",
       "Uso e segurança: registros de acesso e eventos de segurança, endereço IP, tipo de dispositivo/navegador, cookies e tecnologias semelhantes necessárias ao funcionamento, à segurança (incluindo verificação anti-robô) e à medição de uso da plataforma. Inscrições de notificação push, quando o cliente final autoriza, guardam o identificador do dispositivo para envio dos lembretes.",
     ],
   },
@@ -66,7 +66,7 @@ const sections: LegalSection[] = [
     title: "Seus direitos como titular",
     paragraphs: [
       "Conforme a LGPD, você pode pedir confirmação do tratamento, acesso, correção, anonimização, bloqueio ou exclusão de dados desnecessários ou excessivos, portabilidade, informação sobre compartilhamentos e revogação de consentimento, quando aplicável.",
-      "Clientes finais devem pedir primeiro ao negócio controlador dos seus dados. Para dados controlados pela Zodym, use os canais oficiais de suporte. Podemos pedir informações para confirmar sua identidade antes de atender ao pedido. Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD).",
+      "Clientes finais devem pedir primeiro ao negócio controlador dos seus dados. Para dados controlados pela Zodyn, use os canais oficiais de suporte. Podemos pedir informações para confirmar sua identidade antes de atender ao pedido. Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD).",
     ],
   },
   {
@@ -79,7 +79,7 @@ const sections: LegalSection[] = [
   {
     title: "Crianças e adolescentes",
     paragraphs: [
-      "A Zodym é voltado a negócios e a clientes com capacidade para contratar. Dados de crianças e adolescentes só devem ser cadastrados pelo negócio quando houver base legal adequada e, quando exigido, consentimento do responsável.",
+      "A Zodyn é voltado a negócios e a clientes com capacidade para contratar. Dados de crianças e adolescentes só devem ser cadastrados pelo negócio quando houver base legal adequada e, quando exigido, consentimento do responsável.",
     ],
   },
   {
@@ -94,7 +94,7 @@ function Privacidade() {
   return (
     <LegalPage
       title="Política de Privacidade"
-      intro="Esta Política explica, em linguagem direta, quais dados pessoais a Zodym trata, para quê, com quem compartilha e quais são os seus direitos, conforme a Lei Geral de Proteção de Dados (LGPD)."
+      intro="Esta Política explica, em linguagem direta, quais dados pessoais a Zodyn trata, para quê, com quem compartilha e quais são os seus direitos, conforme a Lei Geral de Proteção de Dados (LGPD)."
       sections={sections}
       otherLabel="Termos de Uso"
       otherTo="/termos"

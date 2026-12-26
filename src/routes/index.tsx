@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Reveal } from "@/components/reveal";
 import { cn } from "@/lib/utils";
-import { ZodymMascoteD, ZodymMascoteDBranco } from "@/components/zodym-mascots";
+import { ZodynMascoteD } from "@/components/zodym-mascots";
 import {
   ArrowRight,
   Check,
@@ -14,21 +15,21 @@ import {
   Shield,
   Smartphone,
   MessageCircle,
+  CircleCheck,
   Menu,
-  Play,
   X,
 } from "lucide-react";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Zodym — Agendamento online para o seu negócio" },
+      { title: "Zodyn — Agendamento online para o seu negócio" },
       {
         name: "description",
         content:
           "Organize seus clientes, horários e serviços em um único lugar. Uma plataforma minimalista, rápida e feita para profissionais como você.",
       },
-      { property: "og:title", content: "Zodym — Agendamento online simples" },
+      { property: "og:title", content: "Zodyn — Agendamento online simples" },
       {
         property: "og:description",
         content: "Menos mensagens no WhatsApp, mais horários preenchidos.",
@@ -46,14 +47,14 @@ export const Route = createFileRoute("/")({
           "@graph": [
             {
               "@type": "Organization",
-              name: "Zodym",
+              name: "Zodyn",
               url: "https://agendai-br.lovable.app/",
               description:
                 "Plataforma brasileira de agendamento online para profissionais e pequenos negócios.",
             },
             {
               "@type": "WebSite",
-              name: "Zodym",
+              name: "Zodyn",
               url: "https://agendai-br.lovable.app/",
               inLanguage: "pt-BR",
             },
@@ -189,36 +190,95 @@ const CATEGORIES = [
   "Clínica",
 ];
 
+const WEEK_DAYS = ["S", "T", "Q", "Q", "S", "S", "D"];
+const WEEK_DATES = ["19", "20", "21", "22", "23", "24", "25"];
+const TIME_SLOTS = ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30"];
+
 function BookingPreview() {
   return (
-    <div
-      aria-hidden="true"
-      className="relative select-none overflow-hidden bg-gradient-to-b from-[#A8113B] via-[#881337] to-[#5C0A24] px-6 pt-12 pb-10 sm:px-10 lg:px-12 lg:py-16 flex flex-col justify-center"
-    >
-      <div className="absolute -right-40 -top-10 h-[34rem] w-[34rem] rounded-full border border-white/10" />
-      <div className="absolute -right-20 top-36 h-72 w-72 rounded-full bg-white/[0.04]" />
-      <div className="absolute -left-32 -bottom-48 h-96 w-96 rounded-full bg-[#B3123F]/60" />
-      <div className="absolute right-6 top-6 grid grid-cols-5 gap-2 opacity-40">
-        {Array.from({ length: 25 }).map((_, i) => (
-          <span key={i} className="h-1 w-1 rounded-full bg-white" />
-        ))}
+    <div aria-hidden="true" className="relative select-none">
+      <div className="absolute -inset-6 rounded-[3rem] bg-gradient-to-br from-accent/25 via-accent/10 to-transparent blur-3xl" />
+
+      <div className="relative rounded-3xl border border-border bg-card p-6 sm:p-7 shadow-2xl ring-1 ring-black/5">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Terça-feira
+            </p>
+            <p className="mt-1 text-2xl sm:text-3xl font-black tracking-tight text-foreground">
+              18 de novembro
+            </p>
+          </div>
+          <span className="badge-pill shrink-0 text-xs">Corte + Barba · 45 min</span>
+        </div>
+
+        <div className="mt-6">
+          <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] text-muted-foreground">
+            {WEEK_DAYS.map((d, i) => (
+              <span key={`${d}${i}`}>{d}</span>
+            ))}
+          </div>
+          <div className="mt-1.5 grid grid-cols-7 gap-1.5">
+            {WEEK_DATES.map((d, i) => (
+              <span
+                key={d}
+                className={cn(
+                  "aspect-square grid place-items-center rounded-full text-xs font-semibold",
+                  i === 5
+                    ? "bg-accent text-accent-foreground shadow-lg shadow-accent/30"
+                    : "text-foreground",
+                )}
+              >
+                {d}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-6 grid grid-cols-3 gap-2">
+          {TIME_SLOTS.map((t, i) => (
+            <span
+              key={t}
+              className={cn(
+                "rounded-xl border py-2.5 text-center text-sm font-medium",
+                i === 3
+                  ? "border-accent bg-accent text-accent-foreground shadow-md shadow-accent/25"
+                  : "border-border text-foreground",
+              )}
+            >
+              {t}
+            </span>
+          ))}
+        </div>
+
+        <div className="mt-6 rounded-xl bg-accent py-3 text-center text-sm font-bold text-accent-foreground shadow-lg shadow-accent/30">
+          Confirmar 10:30
+        </div>
       </div>
-      <div className="relative flex justify-center">
-        <ZodymMascoteDBranco className="w-[62%] max-w-[15rem] sm:max-w-[17rem] lg:hidden drop-shadow-2xl" />
-        <ZodymMascoteDBranco className="hidden lg:block w-[54%] max-w-[23rem] drop-shadow-2xl" />
-      </div>
-      <div className="relative mx-auto mt-6 lg:mt-8 flex w-[92%] max-w-md items-center gap-3 rounded-2xl bg-white px-4 py-3.5 shadow-xl">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#881337]/10 text-sm font-bold text-[#881337]">
-          M
+
+      {/* floating: confirmed */}
+      <div className="ui-card-glass absolute left-2 sm:-left-8 top-10 flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 motion-safe:animate-float">
+        <span className="grid h-8 w-8 place-items-center rounded-full bg-success/15 text-success">
+          <CircleCheck className="h-4 w-4" />
         </span>
-        <span className="min-w-0 flex-1 text-left">
-          <span className="block text-sm font-bold leading-tight text-neutral-900">
-            Horário confirmado
+        <span>
+          <span className="block text-[11px] font-bold text-foreground leading-tight">
+            Agendado
           </span>
-          <span className="block text-xs text-neutral-500">Hoje, 14:30</span>
+          <span className="block text-[10px] text-muted-foreground">Hoje · 14h00 · Corte</span>
         </span>
-        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#881337] text-white">
-          <Check className="h-4 w-4" strokeWidth={3} />
+      </div>
+
+      {/* floating: new booking */}
+      <div className="ui-card-glass absolute right-2 sm:-right-8 bottom-10 flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 motion-safe:animate-float-delay">
+        <span className="grid h-8 w-8 place-items-center rounded-full bg-[#25D366]/15 text-[#25D366]">
+          <MessageCircle className="h-4 w-4" />
+        </span>
+        <span>
+          <span className="block text-[11px] font-bold text-foreground leading-tight">
+            Novo agendamento
+          </span>
+          <span className="block text-[10px] text-muted-foreground">Marina · agora · 10:30</span>
         </span>
       </div>
     </div>
@@ -230,44 +290,45 @@ function Landing() {
   return (
     <div className="min-h-screen bg-background overflow-x-clip">
       {/* Header */}
-      <header className="sticky top-0 z-50 border-b border-neutral-200/70 bg-[#FAF7F5] lg:border-b-0 lg:bg-[linear-gradient(90deg,#FAF7F5_50%,#A8113B_50%)]">
-        <div className="max-w-6xl lg:max-w-none mx-auto px-5 sm:px-8 lg:px-12 xl:px-16 h-16 sm:h-20 flex items-center justify-between">
+      <header className="sticky top-0 z-50 border-b border-border/60 bg-background">
+        <div className="max-w-6xl mx-auto px-5 sm:px-8 h-16 sm:h-20 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2.5">
-            <ZodymMascoteD className="w-9 sm:w-10 shrink-0" />
-            <span className="text-xl sm:text-2xl font-bold tracking-tight text-neutral-900">
-              Zodym
+            <ZodynMascoteD className="w-9 sm:w-10 shrink-0" />
+            <span className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+              Zodyn
             </span>
           </Link>
-          <nav className="hidden md:flex items-center gap-8 text-sm text-neutral-600 lg:text-white/90 lg:ml-auto lg:mr-8">
-            <a
-              href="#recursos"
-              className="hover:text-neutral-900 lg:hover:text-white transition-colors"
-            >
+          <nav className="hidden md:flex items-center gap-8 text-sm text-muted-foreground">
+            <a href="#recursos" className="hover:text-foreground transition-colors">
               Recursos
             </a>
-            <a
-              href="#planos"
-              className="hover:text-neutral-900 lg:hover:text-white transition-colors"
-            >
-              Preços
+            <a href="#como-funciona" className="hover:text-foreground transition-colors">
+              Como funciona
             </a>
-            <a
-              href="#como-funciona"
-              className="hover:text-neutral-900 lg:hover:text-white transition-colors"
-            >
-              Para negócios
+            <a href="#planos" className="hover:text-foreground transition-colors">
+              Planos
+            </a>
+            <a href="#faq" className="hover:text-foreground transition-colors">
+              Perguntas
             </a>
           </nav>
           <div className="flex items-center gap-2">
             <Link
               to="/entrar"
-              className="text-sm text-neutral-800 hover:text-neutral-900 inline-flex rounded-full border border-neutral-300 px-5 py-2 lg:border-white/60 lg:px-6 lg:py-2.5 lg:text-white lg:hover:bg-white/10"
+              className="text-sm text-muted-foreground hover:text-foreground px-3 py-2 hidden sm:inline-flex"
             >
               Entrar
             </Link>
+            <ThemeToggle />
+            <Link
+              to="/cadastrar"
+              className="btn-pill-solid hidden sm:inline-flex items-center text-sm"
+            >
+              Começar grátis
+            </Link>
             <button
               type="button"
-              className="md:hidden min-h-[44px] min-w-[44px] grid place-items-center -mr-2 rounded-lg text-neutral-700 hover:text-neutral-900"
+              className="md:hidden min-h-[44px] min-w-[44px] grid place-items-center -mr-2 rounded-lg text-muted-foreground hover:text-foreground"
               onClick={() => setMobileNav((v) => !v)}
               aria-expanded={mobileNav}
               aria-label={mobileNav ? "Fechar menu" : "Abrir menu"}
@@ -334,49 +395,57 @@ function Landing() {
       </header>
 
       {/* Hero */}
-      <section className="relative bg-[#FAF7F5]">
-        <div className="grid lg:grid-cols-2 lg:items-stretch">
-          <div className="text-left bg-[#FAF7F5] px-5 sm:px-8 pt-10 pb-12 sm:pt-14 lg:flex lg:flex-col lg:justify-center lg:px-12 xl:px-16 lg:py-24">
-            <p className="animate-fade-in-up flex items-center gap-3 text-xs font-bold uppercase tracking-[0.22em] text-[#881337]">
-              Agendamento para o Brasil
-              <span aria-hidden="true" className="h-px w-8 bg-[#881337]/50" />
-            </p>
-
-            <h1 className="mt-6 text-[2.15rem] leading-[1.08] sm:text-6xl lg:text-[3.4rem] xl:text-[3.9rem] font-sans font-black tracking-tight text-neutral-900">
-              Sua agenda,
-              <br />
-              sem complicação.
-            </h1>
-
-            <p className="mt-6 text-lg text-neutral-600 leading-relaxed max-w-md">
-              Agende, confirme e lembre seus clientes automaticamente. Mais tempo para o que
-              importa.
-            </p>
-
-            <div className="mt-8 flex flex-row items-center justify-start gap-3">
-              <Link
-                to="/cadastrar"
-                className="btn-gradient inline-flex flex-1 sm:flex-none items-center gap-2 justify-center whitespace-nowrap px-4 text-sm sm:px-7 sm:text-base"
-              >
-                Começar grátis
-                <ArrowRight className="h-5 w-5" />
-              </Link>
-              <a
-                href="#como-funciona"
-                className="btn-pill-outline inline-flex flex-1 sm:flex-none items-center gap-2 justify-center whitespace-nowrap border-neutral-300 bg-transparent px-4 text-sm text-neutral-800 sm:px-7 sm:text-base"
-              >
-                Ver demonstração
-                <Play className="h-4 w-4" />
-              </a>
+      <section className="relative bg-page-gradient">
+        <div className="max-w-6xl mx-auto px-5 sm:px-8 pt-10 pb-12 sm:pt-20 sm:pb-24 grid gap-10 sm:gap-12 lg:gap-16 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
+          <div className="text-center lg:text-left">
+            <div className="animate-fade-in-up inline-flex">
+              <span className="badge-pill">
+                <Sparkles className="h-4 w-4 text-accent" />
+                <span className="text-muted-foreground">
+                  <span className="text-foreground font-semibold">Novo</span> · Confirmações
+                  automáticas por WhatsApp
+                </span>
+              </span>
             </div>
 
-            <ul className="mt-8 flex flex-row flex-wrap items-start justify-start gap-x-5 gap-y-2 text-[13px] sm:text-sm text-neutral-600">
-              {["Grátis por 14 dias", "Sem cartão", "Suporte em português"].map((item) => (
-                <li key={item} className="inline-flex items-center gap-2">
-                  <Check className="h-4 w-4" style={{ color: "#881337" }} strokeWidth={3} />
-                  {item}
-                </li>
-              ))}
+            <h1 className="mt-8 text-[2.6rem] leading-[1.05] sm:text-6xl font-sans font-black tracking-tight text-foreground">
+              Gerencie seus agendamentos <span className="ui-accent-text">de forma simples.</span>
+            </h1>
+
+            <p className="mt-6 sm:mt-8 text-lg sm:text-xl text-muted-foreground leading-relaxed max-w-xl mx-auto lg:mx-0">
+              Organize seus clientes, horários e serviços em um único lugar. Uma plataforma
+              minimalista, rápida e feita para profissionais como você.
+            </p>
+
+            <div className="mt-8 sm:mt-10 flex flex-col sm:flex-row items-center lg:justify-start justify-center gap-3">
+              <Link
+                to="/cadastrar"
+                className="btn-gradient inline-flex items-center gap-2 w-full sm:w-auto justify-center"
+              >
+                Agendar agora
+                <ArrowRight className="h-5 w-5" />
+              </Link>
+              <Link
+                to="/entrar"
+                className="btn-pill-outline inline-flex items-center w-full sm:w-auto justify-center"
+              >
+                Conhecer plataforma
+              </Link>
+            </div>
+
+            <ul className="mt-8 sm:mt-10 flex flex-col sm:flex-row sm:flex-wrap items-center lg:justify-start justify-center gap-x-8 gap-y-2 sm:gap-y-3 text-sm text-muted-foreground">
+              {["Sem cartão de crédito", "Configuração em 2 min", "Cancele quando quiser"].map(
+                (item) => (
+                  <li key={item} className="inline-flex items-center gap-2">
+                    <Check
+                      className="h-4 w-4"
+                      style={{ color: "oklch(0.6 0.15 155)" }}
+                      strokeWidth={3}
+                    />
+                    {item}
+                  </li>
+                ),
+              )}
             </ul>
           </div>
 
@@ -568,7 +637,7 @@ function Landing() {
                       <li key={feature} className="flex items-start gap-2.5">
                         <Check
                           className="mt-0.5 h-4 w-4 shrink-0"
-                          style={{ color: "#881337" }}
+                          style={{ color: "oklch(0.6 0.15 155)" }}
                           strokeWidth={3}
                         />
                         {feature}
@@ -594,7 +663,11 @@ function Landing() {
               {["14 dias grátis sem cartão", "Cancele quando quiser", "Suporte em português"].map(
                 (item) => (
                   <li key={item} className="inline-flex items-center gap-2">
-                    <Check className="h-4 w-4" style={{ color: "#881337" }} strokeWidth={3} />
+                    <Check
+                      className="h-4 w-4"
+                      style={{ color: "oklch(0.6 0.15 155)" }}
+                      strokeWidth={3}
+                    />
                     {item}
                   </li>
                 ),
@@ -712,9 +785,9 @@ function Landing() {
 
       <footer className="border-t border-border">
         <div className="max-w-6xl mx-auto px-5 sm:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-muted-foreground">
-          <span className="inline-flex items-center gap-2">
-            <ZodymMascoteD className="w-8 h-8 object-contain" />
-            <span className="font-bold text-foreground text-base">Zodym</span>
+          <span className="flex items-center gap-2">
+            <ZodynMascoteD className="w-8 shrink-0" />
+            <span className="font-bold text-foreground text-base">Zodyn</span>
           </span>
           <span className="flex gap-5">
             <a href="/termos" className="ui-link">

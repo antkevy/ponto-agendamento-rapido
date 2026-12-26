@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/app/cupons")({
   head: () => ({
     meta: [
-      { title: "Cupons — Zodym" },
+      { title: "Cupons — Zodyn" },
       {
         name: "description",
         content: "Crie cupons de desconto para a compra de produtos na sua página pública.",

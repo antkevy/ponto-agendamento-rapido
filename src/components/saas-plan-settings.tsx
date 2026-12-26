@@ -23,7 +23,7 @@ const STATUS_LABEL: Record<string, string> = {
   pending: "Pendente",
 };
 
-/** Configurações > Plano da Zodym: plano atual, trial/atraso, assinar/trocar, portal. */
+/** Configurações > Plano da Zodyn: plano atual, trial/atraso, assinar/trocar, portal. */
 export function SaasPlanSettings() {
   const { data, isLoading, isError } = useSaasStatus();
   const qc = useQueryClient();
@@ -114,7 +114,7 @@ export function SaasPlanSettings() {
   if (isError || !data) {
     return (
       <section className="ui-card rounded-[1.75rem] p-4 sm:p-5">
-        <h2 className="text-base font-bold tracking-tight text-foreground">Plano da Zodym</h2>
+        <h2 className="text-base font-bold tracking-tight text-foreground">Plano da Zodyn</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Não foi possível consultar seu plano agora. Recarregue a página em instantes.
         </p>
@@ -132,7 +132,7 @@ export function SaasPlanSettings() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-base font-bold tracking-tight text-foreground">
-              Plano {subscription.planName ?? "da Zodym"}
+              Plano {subscription.planName ?? "da Zodyn"}
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {STATUS_LABEL[subscription.status] ?? subscription.status}

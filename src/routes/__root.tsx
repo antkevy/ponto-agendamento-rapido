@@ -95,13 +95,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content: "width=device-width, initial-scale=1, viewport-fit=cover",
       },
       { name: "google", content: "notranslate" },
-      { title: "Zodym — Agendamento online simples para o seu negócio" },
+      { title: "Zodyn — Agendamento online simples para o seu negócio" },
       {
         name: "description",
         content:
           "Plataforma brasileira de agendamento online. Deixe seus clientes marcarem horário 24h por dia, sem WhatsApp, sem confusão.",
       },
-      { property: "og:title", content: "Zodym — Agendamento online simples" },
+      { property: "og:title", content: "Zodyn — Agendamento online simples" },
       {
         property: "og:description",
         content: "Sua agenda online, sempre aberta. Menos mensagens, mais clientes.",
@@ -112,8 +112,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
     links: [
       { rel: "stylesheet", href: appCss },
-      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg?v=zodym" },
-      { rel: "apple-touch-icon", href: "/favicon.svg?v=zodym" },
+      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg?v=zodyn" },
+      { rel: "apple-touch-icon", href: "/favicon.svg?v=zodyn" },
     ],
   }),
   shellComponent: RootShell,

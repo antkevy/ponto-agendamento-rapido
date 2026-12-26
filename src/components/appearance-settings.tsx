@@ -284,7 +284,7 @@ export function AppearanceSettings({
             <HelpTip
               label="Restaurar cores"
               align="end"
-              purpose="volta a página pública para as cores padrão da Zodym."
+              purpose="volta a página pública para as cores padrão da Zodyn."
               how="toque em Restaurar. A cor da marca escolhida é apagada nos temas claro e escuro."
             />
             <UIButton
@@ -301,7 +301,7 @@ export function AppearanceSettings({
 
       <p className="text-sm text-muted-foreground -mt-2 mb-5">
         Escolha a cor da sua marca. Ela é aplicada na hora na sua página pública de agendamento, nos
-        temas claro e escuro. O painel da Zodym é vinho.
+        temas claro e escuro. O painel da Zodyn é vinho.
       </p>
 
       <p className="mb-1.5">
@@ -337,7 +337,7 @@ export function AppearanceSettings({
               label="Cores predefinidas"
               className="text-sm font-semibold"
               purpose="define a cor da sua marca em botões, preços, ícones e seleções da página pública."
-              how="toque em uma cor: ela é aplicada e salva na hora, nos temas claro e escuro. O painel da Zodym é vinho."
+              how="toque em uma cor: ela é aplicada e salva na hora, nos temas claro e escuro. O painel da Zodyn é vinho."
             />
             <span className="text-xs text-muted-foreground">
               escolha uma e ela é aplicada na hora

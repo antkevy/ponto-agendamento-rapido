@@ -363,7 +363,7 @@ function insertError(detail: string): PublicBookingError {
       "Este telefone já possui agendamentos futuros com este profissional.",
     );
   }
-  if (detail.includes("Plano da Zodym pausado") || detail.includes("Plano do Agendaí pausado")) {
+  if (detail.includes("Plano da Zodyn pausado") || detail.includes("Plano do Agendaí pausado")) {
     return new PublicBookingError(403, PUBLIC_PAGE_PAUSED_MESSAGE);
   }
   return new PublicBookingError(500, "Não foi possível confirmar o agendamento. Tente novamente.");

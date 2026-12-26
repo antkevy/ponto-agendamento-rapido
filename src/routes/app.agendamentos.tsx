@@ -80,8 +80,8 @@ import {
 export const Route = createFileRoute("/app/agendamentos")({
   head: () =>
     privatePageMetadata(
-      "Agendamentos — Zodym",
-      "Consulte e gerencie os agendamentos e clientes do seu estabelecimento na Zodym.",
+      "Agendamentos — Zodyn",
+      "Consulte e gerencie os agendamentos e clientes do seu estabelecimento na Zodyn.",
     ),
   component: Page,
 });

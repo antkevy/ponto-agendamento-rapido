@@ -15,8 +15,8 @@ import { ListSkeleton } from "@/components/catalogo-shared";
 export const Route = createFileRoute("/app/equipe")({
   head: () =>
     privatePageMetadata(
-      "Equipe — Zodym",
-      "Funcionários, serviços vinculados, horários e bloqueios da equipe na Zodym.",
+      "Equipe — Zodyn",
+      "Funcionários, serviços vinculados, horários e bloqueios da equipe na Zodyn.",
     ),
   component: Page,
 });

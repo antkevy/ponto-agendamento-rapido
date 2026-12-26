@@ -78,8 +78,8 @@ export const Route = createFileRoute("/app/servicos")({
   },
   head: () =>
     privatePageMetadata(
-      "Catálogo — Zodym",
-      "Configure serviços, planos de assinatura e produtos do seu estabelecimento na Zodym.",
+      "Catálogo — Zodyn",
+      "Configure serviços, planos de assinatura e produtos do seu estabelecimento na Zodyn.",
     ),
   component: Page,
 });

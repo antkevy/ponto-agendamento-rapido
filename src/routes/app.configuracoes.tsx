@@ -93,8 +93,8 @@ export const Route = createFileRoute("/app/configuracoes")({
   }),
   head: () =>
     privatePageMetadata(
-      "Configurações — Zodym",
-      "Gerencie a identidade visual, segurança e conexão Stripe do seu estabelecimento na Zodym.",
+      "Configurações — Zodyn",
+      "Gerencie a identidade visual, segurança e conexão Stripe do seu estabelecimento na Zodyn.",
     ),
   component: Page,
 });
@@ -379,7 +379,7 @@ function Page() {
                   Pagamentos
                 </TabsTrigger>
                 <TabsTrigger value="plano" className={pillTriggerCls}>
-                  Plano da Zodym
+                  Plano da Zodyn
                 </TabsTrigger>
                 <TabsTrigger value="mensagens" className={pillTriggerCls}>
                   Mensagens
