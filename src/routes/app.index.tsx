@@ -28,7 +28,6 @@ import {
   Inbox,
   AlertTriangle,
   Plus,
-  ChevronRight,
   ExternalLink,
 } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";

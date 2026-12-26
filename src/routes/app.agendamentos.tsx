@@ -79,9 +79,8 @@ import {
 
 export const Route = createFileRoute("/app/agendamentos")({
   // ?novo=1 abre direto o formulário (botão "+ Novo agendamento" do Início).
-  validateSearch: (search: Record<string, unknown>) => ({
-    novo: search.novo === "1" || search.novo === 1 ? "1" : undefined,
-  }),
+  validateSearch: (search: Record<string, unknown>): { novo?: "1" } =>
+    search.novo === "1" || search.novo === 1 ? { novo: "1" } : {},
   head: () =>
     privatePageMetadata(
       "Agendamentos — Zodyn",
