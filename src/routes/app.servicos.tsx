@@ -44,7 +44,6 @@ import {
   Info,
   Package,
   Plus,
-  Scissors,
   Sparkles,
   Trash2,
   Upload,
@@ -142,8 +141,8 @@ function Page() {
       description={isMobile ? undefined : "Gerencie seus serviços, produtos e planos."}
     >
       {isLoading ? (
-        <div className="space-y-4">
-          <div className="skeleton h-[52px] w-full !rounded-full sm:w-96" aria-hidden />
+        <div className="w-full max-w-[560px] space-y-4">
+          <div className="skeleton h-[52px] w-full !rounded-2xl" aria-hidden />
           <ListSkeleton label="Carregando catálogo" />
         </div>
       ) : !pro ? (
@@ -158,20 +157,20 @@ function Page() {
               replace: true,
             })
           }
-          className="relative w-full"
+          className="relative w-full max-w-[560px]"
         >
           <TabsList
             className={cn(
               pillTabsListCls,
-              // Mobile: segmented. Desktop: abas com sublinhado.
-              "scrollbar-none grid w-full max-w-full grid-cols-3 overflow-x-clip rounded-2xl border-transparent bg-secondary lg:inline-flex lg:w-auto lg:gap-7 lg:overflow-visible lg:rounded-none lg:border-x-0 lg:border-b lg:border-t-0 lg:border-border lg:bg-transparent lg:p-0 lg:shadow-none",
+              // Segmented igual no mobile e no desktop (sem abas com sublinhado).
+              "scrollbar-none grid w-full max-w-full grid-cols-3 gap-0.5 overflow-x-clip rounded-2xl border-transparent bg-secondary sm:w-full sm:gap-0.5",
             )}
           >
             <TabsTrigger
               value="servicos"
               className={cn(
                 pillTabsTriggerCls,
-                "rounded-xl px-2 lg:-mb-px lg:rounded-none lg:border-b-2 lg:border-transparent lg:px-1 lg:data-[state=active]:border-medal lg:data-[state=active]:bg-transparent lg:data-[state=active]:text-medal lg:data-[state=active]:hover:text-medal",
+                "rounded-xl px-2 sm:px-2",
               )}
             >
               Serviços
@@ -180,7 +179,7 @@ function Page() {
               value="produtos"
               className={cn(
                 pillTabsTriggerCls,
-                "rounded-xl px-2 lg:-mb-px lg:rounded-none lg:border-b-2 lg:border-transparent lg:px-1 lg:data-[state=active]:border-medal lg:data-[state=active]:bg-transparent lg:data-[state=active]:text-medal lg:data-[state=active]:hover:text-medal",
+                "rounded-xl px-2 sm:px-2",
               )}
             >
               Produtos
@@ -189,7 +188,7 @@ function Page() {
               value="planos"
               className={cn(
                 pillTabsTriggerCls,
-                "rounded-xl px-2 lg:-mb-px lg:rounded-none lg:border-b-2 lg:border-transparent lg:px-1 lg:data-[state=active]:border-medal lg:data-[state=active]:bg-transparent lg:data-[state=active]:text-medal lg:data-[state=active]:hover:text-medal",
+                "rounded-xl px-2 sm:px-2",
               )}
             >
               Planos
@@ -208,7 +207,7 @@ function Page() {
         </Tabs>
       )}
       {pro && !isLoading && (
-        <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-[13px] text-muted-foreground lg:hidden">
+        <p className="mt-4 flex w-full max-w-[560px] items-center justify-center gap-1.5 text-center text-[13px] text-muted-foreground">
           <Info className="h-4 w-4 shrink-0" aria-hidden /> {tabNote}
         </p>
       )}
@@ -369,19 +368,12 @@ function ServicosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
           message="Crie o primeiro serviço para começar a receber agendamentos."
         />
       ) : (
-        <div
-          className={cn(
-            "grid min-w-0 grid-cols-2 items-start gap-3 sm:gap-4 lg:grid-cols-2 lg:gap-5 xl:grid-cols-3",
-            visible.length === 1 && "lg:max-w-[560px] lg:grid-cols-1",
-          )}
-        >
+        <div className="grid min-w-0 grid-cols-2 items-start gap-3">
           {visible.map((item, i) => (
             <CatalogCard
               eager={i < 6}
               key={item.id}
               item={item}
-              icon={Scissors}
-              index={i}
               readOnly={readOnly}
               togglePending={toggleActive.isPending}
               onToggleActive={() => toggleActive.mutate(item)}
@@ -640,7 +632,7 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
       <div
         className={cn(
           surfaceCls,
-          "flex flex-col gap-3 rounded-[18px] p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5",
+          "flex flex-col gap-3 rounded-[18px] p-4",
         )}
       >
         <div className="flex min-w-0 items-start gap-3">
@@ -682,19 +674,12 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
           message="Crie o primeiro plano para oferecer assinaturas ou pacotes."
         />
       ) : (
-        <div
-          className={cn(
-            "grid min-w-0 grid-cols-2 items-start gap-3 sm:gap-4 lg:grid-cols-2 lg:gap-5 xl:grid-cols-3",
-            visiblePlans.length === 1 && "lg:max-w-[560px] lg:grid-cols-1",
-          )}
-        >
+        <div className="grid min-w-0 grid-cols-2 items-start gap-3">
           {visiblePlans.map((item, i) => (
             <CatalogCard
               eager={i < 6}
               key={item.id}
               item={item}
-              icon={CalendarSync}
-              index={i}
               readOnly={planReadOnly}
               togglePending={save.isPending}
               onToggleActive={() => togglePlanActive(item)}
@@ -908,19 +893,12 @@ function ProdutosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
           message="Cadastre itens para vender no seu estabelecimento."
         />
       ) : (
-        <div
-          className={cn(
-            "grid min-w-0 grid-cols-2 items-start gap-3 sm:gap-4 lg:grid-cols-2 lg:gap-5 xl:grid-cols-3",
-            visible.length === 1 && "lg:max-w-[560px] lg:grid-cols-1",
-          )}
-        >
+        <div className="grid min-w-0 grid-cols-2 items-start gap-3">
           {visible.map((item, i) => (
             <CatalogCard
               eager={i < 6}
               key={item.id}
               item={{ ...item, meta: stockMeta(item) }}
-              icon={Package}
-              index={i}
               readOnly={readOnly}
               togglePending={toggleActive.isPending}
               onToggleActive={() => toggleActive.mutate(item)}
@@ -970,8 +948,8 @@ type CatalogItem = {
 };
 
 /**
- * CTA único de criação da aba: topo da lista e sticky no mobile
- * (nunca no fim, atrás da nav inferior), topo à direita no desktop.
+ * CTA único de criação da aba: topo da lista, sticky e largura total
+ * igual no mobile e no desktop (nunca no fim, atrás da nav inferior).
  * O estado vazio não repete um segundo botão de criar.
  */
 function CatalogCreateCta({
@@ -990,7 +968,7 @@ function CatalogCreateCta({
       onClick={onCreate}
       className={cn(
         solidPillCls,
-        "sticky top-[76px] z-20 min-h-[56px] w-full text-base shadow-[var(--shadow-card)] lg:relative lg:-top-[52px] lg:z-10 lg:-mb-11 lg:min-h-[44px] lg:w-auto lg:self-end lg:px-5 lg:text-[15px]",
+        "sticky top-[76px] z-20 min-h-[56px] w-full text-base shadow-[var(--shadow-card)]",
       )}
     >
       <Plus className="h-4 w-4 shrink-0" /> {label}
@@ -1037,7 +1015,7 @@ function PriceText({ item, className }: { item: CatalogItem; className?: string 
         className,
       )}
     >
-      <span className="whitespace-nowrap text-[clamp(13px,4.2vw,16px)] font-bold text-medal lg:text-2xl lg:text-foreground">
+      <span className="whitespace-nowrap text-[clamp(13px,4.2vw,16px)] font-bold text-medal">
         {formatBRL(Math.round(item.price_cents))}
       </span>
       {item.priceSuffix && (
@@ -1068,12 +1046,12 @@ function ItemBody({ item }: { item: CatalogItem }) {
   return (
     <div className="space-y-2">
       {item.detail && (
-        <p className="line-clamp-2 text-xs leading-relaxed text-foreground/90 lg:line-clamp-3 lg:text-sm">
+        <p className="line-clamp-2 text-xs leading-relaxed text-foreground/90">
           {item.detail.replace(/^Inclui:\s*/, "Inclui: ")}
         </p>
       )}
       {item.description && (
-        <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground sm:text-sm lg:line-clamp-3">
+        <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
           {item.description}
         </p>
       )}
@@ -1081,38 +1059,13 @@ function ItemBody({ item }: { item: CatalogItem }) {
   );
 }
 
-function ItemActions({ item, onEdit }: { item: CatalogItem; onEdit: () => void }) {
-  return (
-    <div className="hidden justify-end lg:flex">
-      <button
-        type="button"
-        onClick={onEdit}
-        className={cn(outlinePillCls, "min-h-[40px] px-6")}
-        aria-label={`Editar ${item.name}`}
-      >
-        Editar
-      </button>
-    </div>
-  );
-}
-
-const catalogIconTones = [
-  "bg-medal/10 text-medal",
-  "bg-success/15 text-success",
-  "bg-warning/20 text-warning",
-  "bg-secondary text-medal",
-];
-
 /*
- * Mobile (referência): foto no topo, nome, preço vinho + toggle, duração.
- * Toque na foto/nome edita; excluir fica dentro do modal de edição.
- * Desktop (referência): sem foto — ícone em círculo colorido, preço
- * grande à direita, nome, duração, descrição, toggle + Editar outline.
+ * Card igual no mobile e no desktop: foto no topo, nome, preço vinho,
+ * meta + toggle. Toque na foto/nome edita; excluir fica dentro do
+ * modal de edição.
  */
 function CatalogCard({
   item,
-  icon: Icon,
-  index = 0,
   onEdit,
   onToggleActive,
   togglePending,
@@ -1120,8 +1073,6 @@ function CatalogCard({
   eager = false,
 }: {
   item: CatalogItem;
-  icon: typeof Sparkles;
-  index?: number;
   onEdit: () => void;
   onToggleActive?: () => void;
   togglePending?: boolean;
@@ -1163,7 +1114,7 @@ function CatalogCard({
         onClick={onEdit}
         disabled={readOnly}
         aria-label={`Editar ${item.name}`}
-        className="block w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:hidden"
+        className="block w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
         {item.image_url ? (
           <img
@@ -1181,20 +1132,8 @@ function CatalogCard({
           />
         )}
       </button>
-      <div className="flex min-w-0 flex-1 flex-col gap-1 p-3.5 lg:gap-1.5 lg:p-5">
-        <div className="hidden items-start justify-between gap-3 lg:flex">
-          <span
-            aria-hidden
-            className={cn(
-              "grid h-11 w-11 shrink-0 place-items-center rounded-full",
-              catalogIconTones[index % catalogIconTones.length],
-            )}
-          >
-            <Icon className="h-5 w-5" strokeWidth={2} />
-          </span>
-          <PriceText item={item} className="min-w-0" />
-        </div>
-        <div className="flex min-w-0 items-center justify-between gap-2 lg:mt-2">
+      <div className="flex min-w-0 flex-1 flex-col gap-1 p-3.5">
+        <div className="flex min-w-0 items-center justify-between gap-2">
           <button
             type="button"
             onClick={onEdit}
@@ -1202,13 +1141,12 @@ function CatalogCard({
             className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
             title={item.name}
           >
-            <span className="line-clamp-2 break-words text-[15px] font-semibold leading-snug text-foreground lg:text-[17px]">
+            <span className="line-clamp-2 break-words text-[15px] font-semibold leading-snug text-foreground">
               {item.name}
             </span>
           </button>
-          <span className="hidden shrink-0 lg:block">{toggle}</span>
         </div>
-        <div className="min-w-0 lg:hidden">
+        <div className="min-w-0">
           <PriceText item={item} />
           <div className="flex min-w-0 items-center justify-between gap-2">
             {meta ? (
@@ -1221,17 +1159,9 @@ function CatalogCard({
             {toggle}
           </div>
         </div>
-        {meta && (
-          <p className="hidden break-words text-sm text-muted-foreground lg:block">{meta}</p>
-        )}
         {(item.detail || item.description) && (
           <div className="mt-1">
             <ItemBody item={item} />
-          </div>
-        )}
-        {!readOnly && (
-          <div className="hidden pt-3 lg:block">
-            <ItemActions item={item} onEdit={onEdit} />
           </div>
         )}
       </div>

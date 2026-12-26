@@ -53,7 +53,6 @@ import {
 } from "lucide-react";
 import { displayPhoneBR, isValidPhoneBR } from "@/lib/phone";
 import { ViewToggle } from "@/components/view-toggle";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { APPOINTMENT_VIEWS, type ViewMode } from "@/lib/view-modes";
 import {
   ApptDetailModal,
@@ -188,12 +187,10 @@ function Page() {
   // Filtragem/lista usam o valor adiado: digitar não re-renderiza a página
   // inteira (lista + calendário) a cada tecla.
   const deferredSearch = useDeferredValue(search);
+  // Visualização única mobile = desktop (Lista/Grade/Semana),
+  // mesmo padrão (lista) nos dois.
   const [view, setView] = useState<ViewMode>("list");
-  // Mobile e desktop com as três visualizações (lista, cards,
-  // calendário); padrão mobile segue cards.
-  const isMobile = useIsMobile();
-  const [mobileView, setMobileView] = useState<ViewMode>("grid");
-  const effectiveView: ViewMode = isMobile ? mobileView : view;
+  const effectiveView: ViewMode = view;
   const [employeeFilter, setEmployeeFilter] = useState("all");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [showAllFreeGrid, setShowAllFreeGrid] = useState(false);
@@ -543,7 +540,7 @@ function Page() {
     void qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
   };
 
-  const desktopSubtitle = selectedDayKey
+  const subtitle = selectedDayKey
     ? `${WEEKDAYS_PT[dayKeyWeekday(selectedDayKey)]}${dayKeyWeekday(selectedDayKey) >= 1 && dayKeyWeekday(selectedDayKey) <= 5 ? "-feira" : ""}, ${dayKeyShortLabel(selectedDayKey)} • ${filtered.length} agendamento${filtered.length === 1 ? "" : "s"}${selectedDayKey === todayKey ? " hoje" : ""}`
     : `${filtered.length} agendamento${filtered.length === 1 ? "" : "s"} • ${RANGES.find((r) => r.key === range)?.label ?? ""}`;
   const selectorKey = selectedDayKey ?? todayKey;
@@ -551,7 +548,7 @@ function Page() {
   return (
     <AppShell
       title="Agenda"
-      description={isMobile ? "Seus horários do dia" : desktopSubtitle}
+      description={subtitle}
       actions={
         pro ? (
           <div className="hidden items-center gap-2.5 lg:flex">
@@ -560,7 +557,7 @@ function Page() {
                 type="button"
                 onClick={() => pickDay(dayKeyAdd(selectorKey, -1))}
                 aria-label="Dia anterior"
-                className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -568,7 +565,7 @@ function Page() {
                 type="button"
                 onClick={() => pickDay(todayKey)}
                 aria-label={`Ir para hoje, ${dayKeyLabel(todayKey)}`}
-                className="inline-flex min-h-[40px] items-center gap-2 rounded-full px-2 text-sm font-semibold text-medal transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full px-2 text-sm font-semibold text-medal transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Calendar className="h-4 w-4 shrink-0" />
                 {dayKeyShortLabel(selectorKey)}
@@ -577,7 +574,7 @@ function Page() {
                 type="button"
                 onClick={() => pickDay(dayKeyAdd(selectorKey, 1))}
                 aria-label="Próximo dia"
-                className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -602,8 +599,8 @@ function Page() {
         <OnboardingCard />
       ) : (
         <div className="flex min-w-0 flex-col pb-4 lg:pb-0">
-          {/* Mobile (referência): CTA grande embaixo + pill do link
-              público centralizada. Desktop usa o topo à direita. */}
+          {/* Mobile: Novo sticky em largura total + pill do link
+              público no fim. Desktop usa o topo à direita. */}
           {/* Novo no topo, sticky sob o header — não só no fim da lista. */}
           <div className="sticky top-[76px] z-30 order-first mb-3 lg:hidden">
             <button
@@ -632,146 +629,100 @@ function Page() {
             )}
           </div>
 
+          {/* Mobile: mesma pill de data do header desktop
+              (< data > volta pra hoje), largura total, alvos 44px.
+              Desktop mantém a pill no topo à direita. */}
+          <div className="mb-3 flex min-h-[44px] items-center justify-between rounded-full border border-border bg-card px-1.5 lg:hidden">
+            <button
+              type="button"
+              onClick={() => pickDay(dayKeyAdd(selectorKey, -1))}
+              aria-label="Dia anterior"
+              className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => pickDay(todayKey)}
+              aria-label={`Ir para hoje, ${dayKeyLabel(todayKey)}`}
+              className="inline-flex min-h-[44px] min-w-0 items-center gap-2 rounded-full px-2 text-sm font-semibold text-medal transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Calendar className="h-4 w-4 shrink-0" />
+              <span className="truncate">{dayKeyShortLabel(selectorKey)}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => pickDay(dayKeyAdd(selectorKey, 1))}
+              aria-label="Próximo dia"
+              className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+
           {effectiveView !== "calendar" && (
-            <>
-              {/* Mobile (referência): Hoje / Amanhã / próximo dia em
-                  3 chips que preenchem a largura; os demais dias e o
-                  período (7/30/Todos, sem repetir "Hoje") ficam na
-                  rolagem horizontal do mesmo grupo. */}
-              <div
-                role="group"
-                aria-label="Dia ou período"
-                className="scrollbar-none -mx-1 mb-3 flex min-w-0 gap-2 overflow-x-auto px-1 pb-1 lg:hidden"
-              >
-                {/* Dia anterior/próximo como no desktop: sem isso o
-                    mobile não alcançava dia passado nem além de 6
-                    dias (só pelos períodos). */}
-                <button
-                  type="button"
-                  onClick={() => pickDay(dayKeyAdd(selectorKey, -1))}
-                  aria-label="Dia anterior"
-                  className="grid min-h-[48px] min-w-[44px] shrink-0 place-items-center rounded-[14px] border border-border bg-card text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                {Array.from({ length: 7 }, (_, i) => dayKeyAdd(todayKey, i)).map((key, i) => (
+            /* Faixa da semana Dom-Sáb igual mobile = desktop: dia
+               selecionado vinho sólido com pontinho. No mobile cada
+               dia tem no mínimo 44px de largura; em telas estreitas
+               a faixa rola na horizontal em vez de espremer/cortar. */
+            <div
+              role="group"
+              aria-label="Dia da semana"
+              className="scrollbar-none -mx-1 mb-3 flex min-w-0 gap-1.5 overflow-x-auto px-1 pb-1 lg:mx-0 lg:mb-4 lg:grid lg:grid-cols-7 lg:gap-2 lg:overflow-visible lg:px-0 lg:pb-0"
+            >
+              {Array.from({ length: 7 }, (_, i) =>
+                dayKeyAdd(
+                  selectedDayKey ?? todayKey,
+                  i - dayKeyWeekday(selectedDayKey ?? todayKey),
+                ),
+              ).map((key) => {
+                const count = dayCounts.get(key) ?? 0;
+                const selected = selectedDayKey === key;
+                return (
                   <button
                     key={key}
                     type="button"
                     onClick={() => pickDay(key)}
-                    aria-pressed={selectedDayKey === key}
-                    aria-label={dayKeyLabel(key)}
+                    aria-pressed={selected}
+                    aria-label={`${dayKeyLabel(key)}${count > 0 ? `, ${count} horários` : ""}`}
                     className={cn(
-                      "flex min-h-[48px] shrink-0 flex-col items-center justify-center gap-1 rounded-[14px] border px-4 text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      i < 3 && "min-w-[calc((100%-1rem)/3)] flex-1",
-                      selectedDayKey === key
-                        ? "border-medal bg-medal text-medal-foreground"
+                      "flex min-h-[64px] min-w-[44px] flex-1 flex-col items-center justify-center gap-1 rounded-[18px] border px-1 py-2 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-[76px] lg:min-w-0 lg:px-2 lg:py-2.5",
+                      selected
+                        ? "border-medal bg-medal text-medal-foreground shadow-[var(--shadow-card)]"
                         : "border-border bg-card text-foreground hover:bg-muted",
+                      !selected && key < todayKey && "text-muted-foreground",
                     )}
                   >
-                    {i === 0
-                      ? "Hoje"
-                      : i === 1
-                        ? "Amanhã"
-                        : `${WEEKDAYS_PT_SHORT[dayKeyWeekday(key)]}${i > 2 ? ` ${Number(key.slice(8))}` : ""}`}
+                    <span
+                      className={cn(
+                        "text-xs font-medium lg:text-[13px]",
+                        selected ? "text-medal-foreground" : "text-muted-foreground",
+                      )}
+                    >
+                      {WEEKDAYS_PT_SHORT[dayKeyWeekday(key)]}
+                    </span>
+                    <span className="text-lg font-bold leading-none tabular-nums lg:text-[22px]">
+                      {Number(key.slice(8))}
+                    </span>
                     <span
                       aria-hidden="true"
                       className={cn(
-                        "h-[3px] w-6 rounded-full bg-current",
-                        selectedDayKey === key ? "opacity-90" : "opacity-0",
+                        "h-1.5 w-1.5 rounded-full",
+                        selected
+                          ? "bg-medal-foreground"
+                          : key === todayKey
+                            ? "bg-medal"
+                            : "bg-transparent",
                       )}
                     />
                   </button>
-                ))}
-                <span aria-hidden className="mx-1 h-6 w-px shrink-0 self-center bg-border" />
-                {RANGES.filter((r) => r.key !== "today").map((r) => (
-                  <button
-                    key={r.key}
-                    type="button"
-                    onClick={() => pickRange(r.key)}
-                    aria-pressed={!selectedDayKey && range === r.key}
-                    className={cn(
-                      "min-h-[48px] shrink-0 rounded-[14px] border px-4 text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      !selectedDayKey && range === r.key
-                        ? "border-medal bg-medal text-medal-foreground"
-                        : "border-dashed border-border text-muted-foreground hover:bg-muted hover:text-foreground",
-                    )}
-                  >
-                    {r.label}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => pickDay(dayKeyAdd(selectorKey, 1))}
-                  aria-label="Próximo dia"
-                  className="grid min-h-[48px] min-w-[44px] shrink-0 place-items-center rounded-[14px] border border-border bg-card text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
-
-              {/* Desktop (referência): faixa da semana Dom-Sáb em
-                  largura total, dia selecionado vinho sólido com
-                  pontinho. Período fica na barra de ferramentas. */}
-              <div
-                role="group"
-                aria-label="Dia da semana"
-                className="mb-4 hidden min-w-0 grid-cols-7 gap-2 lg:grid"
-              >
-                {Array.from({ length: 7 }, (_, i) =>
-                  dayKeyAdd(
-                    selectedDayKey ?? todayKey,
-                    i - dayKeyWeekday(selectedDayKey ?? todayKey),
-                  ),
-                ).map((key) => {
-                  const count = dayCounts.get(key) ?? 0;
-                  const selected = selectedDayKey === key;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => pickDay(key)}
-                      aria-pressed={selected}
-                      aria-label={`${dayKeyLabel(key)}${count > 0 ? `, ${count} horários` : ""}`}
-                      className={cn(
-                        "flex min-h-[76px] min-w-0 flex-col items-center justify-center gap-1 rounded-[18px] border px-2 py-2.5 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        selected
-                          ? "border-medal bg-medal text-medal-foreground shadow-[var(--shadow-card)]"
-                          : "border-border bg-card text-foreground hover:bg-muted",
-                        !selected && key < todayKey && "text-muted-foreground",
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          "text-[13px] font-medium",
-                          selected ? "text-medal-foreground" : "text-muted-foreground",
-                        )}
-                      >
-                        {WEEKDAYS_PT_SHORT[dayKeyWeekday(key)]}
-                      </span>
-                      <span className="text-[22px] font-bold leading-none tabular-nums">
-                        {Number(key.slice(8))}
-                      </span>
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          "h-1.5 w-1.5 rounded-full",
-                          selected
-                            ? "bg-medal-foreground"
-                            : key === todayKey
-                              ? "bg-medal"
-                              : "bg-transparent",
-                        )}
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-            </>
+                );
+              })}
+            </div>
           )}
 
           <div className="mb-3 min-w-0 lg:mb-4">
-            <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3 lg:gap-x-4">
+            <div className="flex min-w-0 flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-4">
               <div className="relative min-w-0 flex-1 lg:min-w-[320px] lg:flex-[1_1_380px]">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <input
@@ -779,7 +730,7 @@ function Page() {
                   onChange={(e) => setSearch(e.target.value)}
                   aria-label="Buscar agendamentos"
                   placeholder="Buscar cliente ou serviço"
-                  className="h-[48px] w-full min-w-0 rounded-full border border-border bg-card pl-10 pr-11 text-base text-foreground shadow-[var(--shadow-card)] placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:h-[44px] sm:text-sm"
+                  className="h-[48px] w-full min-w-0 rounded-full border border-border bg-card pl-10 pr-11 text-base text-foreground shadow-[var(--shadow-card)] placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring lg:h-[44px] lg:text-sm"
                 />
                 {search && (
                   <button
@@ -793,12 +744,17 @@ function Page() {
                 )}
               </div>
 
-              <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 lg:ml-auto lg:gap-2.5">
+              {/* Mesma barra do desktop: Filtros + Lista/Grade/Semana
+                  + Próximos 7/30 dias e Todos + atualizar. No mobile
+                  quebra em linhas (Filtros/atualizar, visualização em
+                  largura total, períodos rolando na horizontal), tudo
+                  com alvo de 44px e sem corte. */}
+              <div className="flex min-w-0 flex-wrap items-center gap-2 lg:ml-auto lg:justify-end lg:gap-2.5">
                 <button
                   type="button"
                   onClick={() => setFiltersOpen(true)}
                   aria-expanded={filtersOpen}
-                  className="relative inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 panel-btn border border-border bg-background px-4 text-sm font-semibold text-foreground lg:flex-none"
+                  className="relative order-1 inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 panel-btn border border-border bg-background px-4 text-sm font-semibold text-foreground lg:flex-none"
                 >
                   <SlidersHorizontal className="h-4 w-4" /> Filtros
                   {activeFilters > 0 && (
@@ -807,45 +763,38 @@ function Page() {
                     </span>
                   )}
                 </button>
-                <span className="flex shrink-0 items-center gap-0.5 rounded-full border border-border bg-card p-1 lg:hidden">
-                  <button
-                    type="button"
-                    onClick={() => setMobileView("list")}
-                    aria-label="Visualizar em lista"
-                    aria-pressed={mobileView === "list"}
-                    data-selected={mobileView === "list" || undefined}
-                    className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full text-muted-foreground data-[selected]:bg-medal data-[selected]:text-medal-foreground"
-                  >
-                    <List className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMobileView("grid")}
-                    aria-label="Visualizar em cards"
-                    aria-pressed={mobileView === "grid"}
-                    data-selected={mobileView === "grid" || undefined}
-                    className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full text-muted-foreground data-[selected]:bg-medal data-[selected]:text-medal-foreground"
-                  >
-                    <Rows3 className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMobileView("calendar")}
-                    aria-label="Visualizar em calendário"
-                    aria-pressed={mobileView === "calendar"}
-                    data-selected={mobileView === "calendar" || undefined}
-                    className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full text-muted-foreground data-[selected]:bg-medal data-[selected]:text-medal-foreground"
-                  >
-                    <CalendarRange className="h-4 w-4" />
-                  </button>
+                <span
+                  role="group"
+                  aria-label="Visualização"
+                  className="order-3 flex w-full shrink-0 items-center gap-1 rounded-full border border-border bg-card p-1 lg:hidden"
+                >
+                  {(
+                    [
+                      { key: "list", label: "Lista", Icon: List },
+                      { key: "grid", label: "Grade", Icon: Rows3 },
+                      { key: "calendar", label: "Semana", Icon: CalendarRange },
+                    ] as const
+                  ).map(({ key, label, Icon }) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setView(key)}
+                      aria-pressed={view === key}
+                      data-selected={view === key || undefined}
+                      className="inline-flex min-h-[44px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-2 text-sm font-semibold text-muted-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[selected]:bg-medal data-[selected]:text-medal-foreground"
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{label}</span>
+                    </button>
+                  ))}
                 </span>
-                <span className="hidden shrink-0 lg:block">
+                <span className="order-2 hidden shrink-0 lg:block">
                   <ViewToggle value={view} onChange={setView} availableViews={APPOINTMENT_VIEWS} />
                 </span>
                 <span
                   role="group"
                   aria-label="Período"
-                  className="hidden shrink-0 items-center gap-1.5 lg:flex"
+                  className="scrollbar-none order-4 -mx-1 flex w-[calc(100%+0.5rem)] min-w-0 items-center gap-1.5 overflow-x-auto px-1 pb-1 lg:order-3 lg:mx-0 lg:w-auto lg:shrink-0 lg:overflow-visible lg:px-0 lg:pb-0"
                 >
                   {RANGES.filter((r) => r.key !== "today").map((r) => (
                     <button
@@ -871,7 +820,7 @@ function Page() {
                   aria-busy={isFetching || undefined}
                   aria-label="Atualizar agendamentos"
                   title="Atualizar"
-                  className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full border border-border bg-card text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                  className="order-2 grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full border border-border bg-card text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 lg:order-4"
                 >
                   <RefreshCw className={cn("h-4 w-4", isFetching && "animate-spin")} />
                 </button>
@@ -1024,33 +973,28 @@ function Page() {
               }
             />
           ) : effectiveView === "list" ? (
-            <>
-              <div className={cn(showProColumns && "lg:hidden")}>
-                <ApptsList
-                  hideGroupHeader={!!selectedDayKey}
-                  appts={filtered}
-                  freeWindows={freeWindows}
-                  onPickFree={openFreeSlot}
-                  timeZone={timeZone}
-                  onDetail={setDetail}
-                />
-              </div>
-              {showProColumns && (
-                <div className="hidden lg:block">
-                  <ProColumns
-                    employees={(filterEmployees ?? []).filter(
-                      (e) => employeeFilter === "all" || e.id === employeeFilter,
-                    )}
-                    showOrphans={employeeFilter === "all"}
-                    appts={filtered}
-                    freeWindows={freeWindows}
-                    onPickFree={openFreeSlot}
-                    timeZone={timeZone}
-                    onDetail={setDetail}
-                  />
-                </div>
-              )}
-            </>
+            showProColumns ? (
+              <ProColumns
+                employees={(filterEmployees ?? []).filter(
+                  (e) => employeeFilter === "all" || e.id === employeeFilter,
+                )}
+                showOrphans={employeeFilter === "all"}
+                appts={filtered}
+                freeWindows={freeWindows}
+                onPickFree={openFreeSlot}
+                timeZone={timeZone}
+                onDetail={setDetail}
+              />
+            ) : (
+              <ApptsList
+                hideGroupHeader={!!selectedDayKey}
+                appts={filtered}
+                freeWindows={freeWindows}
+                onPickFree={openFreeSlot}
+                timeZone={timeZone}
+                onDetail={setDetail}
+              />
+            )
           ) : (
             <div className="grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3 xl:grid-cols-3">
               {gridEntries
@@ -1060,27 +1004,11 @@ function Page() {
                 })
                 .map((entry) =>
                   entry.kind === "free" ? (
-                    isMobile ? (
-                      <FreeSlotRow
-                        key={`free-${entry.w.start.toISOString()}`}
-                        w={entry.w}
-                        timeZone={timeZone}
-                        onPick={() => openFreeSlot(entry.w)}
-                      />
-                    ) : (
-                      <FreeSlotCard
-                        key={`free-${entry.w.start.toISOString()}`}
-                        w={entry.w}
-                        timeZone={timeZone}
-                        onPick={() => openFreeSlot(entry.w)}
-                      />
-                    )
-                  ) : isMobile ? (
-                    <ApptRow
-                      key={entry.a.id}
-                      a={entry.a}
+                    <FreeSlotCard
+                      key={`free-${entry.w.start.toISOString()}`}
+                      w={entry.w}
                       timeZone={timeZone}
-                      onDetail={() => setDetail(entry.a)}
+                      onPick={() => openFreeSlot(entry.w)}
                     />
                   ) : (
                     <ApptCard
@@ -1174,12 +1102,12 @@ function durationLabel(a: Appt): string | null {
 function AgendamentosSkeleton() {
   return (
     <div role="status" aria-label="Carregando agendamentos" className="min-w-0">
-      <div className="mb-3 grid grid-cols-4 gap-2 lg:mb-4">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="skeleton h-11 !rounded-xl" />
+      <div className="mb-3 grid grid-cols-7 gap-1.5 lg:mb-4 lg:gap-2">
+        {Array.from({ length: 7 }).map((_, i) => (
+          <div key={i} className="skeleton h-16 !rounded-[18px] lg:h-[76px]" />
         ))}
       </div>
-      <div className="skeleton mb-3 h-11 w-full !rounded-full lg:mb-4" />
+      <div className="skeleton mb-3 h-12 w-full !rounded-full lg:mb-4 lg:h-11" />
       <ApptsListSkeleton />
     </div>
   );
@@ -1424,7 +1352,8 @@ function FreeSlotCard({
 }
 
 /**
- * Desktop, dia selecionado (referência): uma coluna por profissional
+ * Dia selecionado (referência desktop, igual no mobile com scroll
+ * horizontal das colunas): uma coluna por profissional
  * dentro de um card, gutter de horas à esquerda e blocos de timeline
  * posicionados pelo horário real. O próximo atendimento (ou o
  * primeiro do dia) é vinho sólido com relógio; os demais, rosa claro
@@ -1593,7 +1522,7 @@ function ProColumns({
                     // grade: nunca sobrepõe o próximo bloco nem corta a
                     // janela deixando vazio embaixo.
                     const height = Math.max(
-                      36,
+                      44,
                       Math.min(
                         ((w.end.getTime() - w.start.getTime()) / 3600000) * pxPerHour - 4,
                         bodyHeight - topOf(startMin) - 4,
@@ -1638,7 +1567,7 @@ function ProColumns({
                       6
                     : bodyHeight - topOf(startMin) - 6;
                   const height = Math.max(
-                    36,
+                    44,
                     Math.min(Math.max(60, (durationMin / 60) * pxPerHour - 6), laneSpace),
                   );
                   const compact = height < 64;
