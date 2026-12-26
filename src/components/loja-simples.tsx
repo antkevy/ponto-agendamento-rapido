@@ -30,6 +30,7 @@ import { parseCashbackConfig } from "@/lib/cashback";
 import { getStripeConnectStatus, startStripeOnboarding } from "@/lib/stripe-api";
 import { useMyProfessional } from "@/hooks/use-my-professional";
 import { Switch } from "@/components/ui/switch";
+import { CashbackSettings } from "@/components/cashback-settings";
 
 /*
  * Painel simples (conceito aprovado): "Configurar minha loja",
@@ -540,6 +541,7 @@ export function PagamentosSimples() {
   const qc = useQueryClient();
   const [saving, setSaving] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const [configuringCashback, setConfiguringCashback] = useState(false);
   const row = (pro ?? {}) as unknown as ProRow;
   const deposit = parseDepositConfig(row);
   const cashback = parseCashbackConfig(row);
@@ -686,25 +688,40 @@ export function PagamentosSimples() {
               )}
               <SimpleSwitch
                 label="Cashback para clientes"
-                checked={cashback.enabled}
+                checked={cashback.enabled || configuringCashback}
                 disabled={saving !== null || !pro}
                 onChange={(v) => {
-                  if (v && cashback.percent <= 0) {
-                    toast.error("Informe o percentual de cashback nos detalhes abaixo primeiro.");
-                    document
-                      .getElementById("config-cashback")
-                      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  if (!v) {
+                    setConfiguringCashback(false);
+                    if (cashback.enabled)
+                      void saveField(
+                        "cashback",
+                        { cashback_enabled: false },
+                        "Cashback desativado.",
+                      );
                     return;
                   }
-                  void saveField(
-                    "cashback",
-                    { cashback_enabled: v },
-                    v ? "Cashback ativado." : "Cashback desativado.",
-                  );
+                  if (cashback.percent <= 0) {
+                    // Sem percentual ainda: abre a configuração neste
+                    // mesmo bloco; salvar ali ativa o cashback.
+                    setConfiguringCashback(true);
+                    return;
+                  }
+                  void saveField("cashback", { cashback_enabled: true }, "Cashback ativado.");
                 }}
               />
             </span>
           </div>
+          {(cashback.enabled || configuringCashback) && (
+            <div className="mt-5 border-t border-border pt-5">
+              <CashbackSettings
+                embedded
+                hideMainToggle
+                forceEnabled={configuringCashback}
+                onSaved={() => setConfiguringCashback(false)}
+              />
+            </div>
+          )}
         </div>
       </div>
 

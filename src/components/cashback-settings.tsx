@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Coins, Loader2 } from "lucide-react";
 import { useMyProfessional } from "@/hooks/use-my-professional";
@@ -16,8 +17,19 @@ function parsePercent(text: string): number | null {
 }
 
 /** Configurações > Pagamentos: cashback geral ou por serviço. */
-export function CashbackSettings({ hideMainToggle = false }: { hideMainToggle?: boolean } = {}) {
+export function CashbackSettings({
+  hideMainToggle = false,
+  embedded = false,
+  forceEnabled = false,
+  onSaved,
+}: {
+  hideMainToggle?: boolean;
+  embedded?: boolean;
+  forceEnabled?: boolean;
+  onSaved?: () => void;
+} = {}) {
   const { data: pro } = useMyProfessional();
+  const qc = useQueryClient();
   const [installed, setInstalled] = useState<boolean | null>(null);
   const [enabled, setEnabled] = useState(false);
   const [percentText, setPercentText] = useState("");
@@ -98,7 +110,7 @@ export function CashbackSettings({ hideMainToggle = false }: { hideMainToggle?: 
   async function save() {
     if (!pro?.id) return;
     const percent = percentText.trim() === "" ? 0 : parsePercent(percentText);
-    if (percent === null) {
+    if (percent === null || (forceEnabled && percent <= 0)) {
       toast.error("Informe um percentual entre 0 e 90, por exemplo 5 ou 7,5.");
       return;
     }
@@ -111,7 +123,7 @@ export function CashbackSettings({ hideMainToggle = false }: { hideMainToggle?: 
     }
     setSaving(true);
     const { error } = await untypedFrom("profissionais")
-      .update({ cashback_enabled: enabled, cashback_percent: percent })
+      .update({ cashback_enabled: forceEnabled || enabled, cashback_percent: percent })
       .eq("id", pro.id);
     if (!error) {
       for (const s of services) {
@@ -123,24 +135,27 @@ export function CashbackSettings({ hideMainToggle = false }: { hideMainToggle?: 
     }
     setSaving(false);
     if (error) toast.error("Não foi possível salvar o cashback. Tente de novo.");
-    else toast.success("Cashback salvo.");
+    else {
+      toast.success(forceEnabled ? "Cashback ativado." : "Cashback salvo.");
+      await qc.invalidateQueries({ queryKey: ["my-professional"] });
+      await qc.invalidateQueries({ queryKey: ["public-store-config"] });
+      onSaved?.();
+    }
   }
 
   if (!pro || installed === null) return null;
-  return (
-    <section
-      id="config-cashback"
-      className="card-elevated scroll-mt-24 space-y-4 p-5 sm:p-6"
-      aria-label="Cashback"
-    >
-      <h3 className="text-lg font-bold tracking-tight">
-        <HelpLabel
-          label="Cashback"
-          className="text-lg font-bold tracking-tight"
-          purpose="devolve parte do valor como saldo pro cliente usar no próximo agendamento ou produto."
-          how="ative, escolha o percentual geral e, se quiser, um percentual diferente por serviço. Em branco usa o geral; 0 desliga naquele serviço."
-        />
-      </h3>
+  const content = (
+    <>
+      {!embedded && (
+        <h3 className="text-lg font-bold tracking-tight">
+          <HelpLabel
+            label="Cashback"
+            className="text-lg font-bold tracking-tight"
+            purpose="devolve parte do valor como saldo pro cliente usar no próximo agendamento ou produto."
+            how="ative, escolha o percentual geral e, se quiser, um percentual diferente por serviço. Em branco usa o geral; 0 desliga naquele serviço."
+          />
+        </h3>
+      )}
       {installed === false ? (
         <p className="text-sm text-muted-foreground">Cashback indisponível no momento.</p>
       ) : (
@@ -209,6 +224,16 @@ export function CashbackSettings({ hideMainToggle = false }: { hideMainToggle?: 
           </button>
         </>
       )}
+    </>
+  );
+  if (embedded) return <div className="space-y-4">{content}</div>;
+  return (
+    <section
+      id="config-cashback"
+      className="card-elevated scroll-mt-24 space-y-4 p-5 sm:p-6"
+      aria-label="Cashback"
+    >
+      {content}
     </section>
   );
 }
