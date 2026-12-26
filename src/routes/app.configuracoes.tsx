@@ -23,6 +23,7 @@ import {
   LogOut,
   ShieldCheck,
   Store,
+  UserRound,
   Wallet,
 } from "lucide-react";
 import { AppearanceSettings } from "@/components/appearance-settings";
@@ -338,7 +339,7 @@ function Page() {
         <div
           role="status"
           aria-label="Carregando configurações"
-          className="w-full max-w-3xl space-y-4"
+          className="w-full max-w-3xl space-y-4 xl:max-w-5xl"
         >
           {activeTab !== "seguranca" && (
             <div className="skeleton h-[52px] w-full !rounded-full" aria-hidden />
@@ -379,10 +380,10 @@ function Page() {
                     type="button"
                     onClick={() => handleTabChange(item.tab)}
                     aria-current={activeTab === item.tab ? "page" : undefined}
-                    className={`flex min-h-[52px] w-full items-center gap-3.5 rounded-xl px-4 text-left text-[15px] transition-colors ${
+                    className={`flex min-h-[52px] w-full items-center gap-3.5 rounded-xl px-4 text-left text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                       activeTab === item.tab
-                        ? "bg-medal/10 font-semibold text-medal"
-                        : "font-medium text-foreground/75 hover:bg-medal/[0.07] hover:text-foreground"
+                        ? "bg-medal font-semibold text-medal-foreground hover:bg-medal hover:text-medal-foreground"
+                        : "font-medium text-foreground/75 hover:bg-muted hover:text-foreground"
                     }`}
                   >
                     <item.icon className="h-5 w-5 shrink-0" /> {item.label}
@@ -393,7 +394,7 @@ function Page() {
               <div className="my-3 border-t border-border" />
               {(
                 [
-                  { tab: "perfil" as const, label: "Perfil do negócio", icon: Store },
+                  { tab: "perfil" as const, label: "Perfil do negócio", icon: UserRound },
                   { tab: "plano" as const, label: "Minha conta", icon: CreditCard },
                   { tab: "mensagens" as const, label: "Mensagens", icon: BellRing },
                   { tab: "seguranca" as const, label: "Segurança", icon: ShieldCheck },
@@ -404,10 +405,10 @@ function Page() {
                   type="button"
                   onClick={() => handleTabChange(item.tab)}
                   aria-current={activeTab === item.tab ? "page" : undefined}
-                  className={`flex min-h-[52px] w-full items-center gap-3.5 rounded-xl px-4 text-left text-[15px] transition-colors ${
+                  className={`flex min-h-[52px] w-full items-center gap-3.5 rounded-xl px-4 text-left text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                     activeTab === item.tab
-                      ? "bg-medal/10 font-semibold text-medal"
-                      : "font-medium text-foreground/75 hover:bg-medal/[0.07] hover:text-foreground"
+                      ? "bg-medal font-semibold text-medal-foreground hover:bg-medal hover:text-medal-foreground"
+                      : "font-medium text-foreground/75 hover:bg-muted hover:text-foreground"
                   }`}
                 >
                   <item.icon className="h-5 w-5 shrink-0" /> {item.label}
@@ -454,13 +455,13 @@ function Page() {
                 </span>
               </div>
 
-              <TabsContent value="loja" className={`${tabContentCls} max-w-3xl`}>
+              <TabsContent value="loja" className={`${tabContentCls} max-w-3xl xl:max-w-5xl`}>
                 <LojaChecklist />
               </TabsContent>
 
-              <TabsContent value="perfil" className={`${tabContentCls} max-w-3xl`}>
-                <div className="card-elevated space-y-6 p-5 sm:p-6">
-                  <div>
+              <TabsContent value="perfil" className={`${tabContentCls} max-w-3xl xl:max-w-5xl`}>
+                <div className="card-elevated space-y-6 p-5 sm:p-6 xl:grid xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] xl:gap-x-8 xl:gap-y-6 xl:space-y-0">
+                  <div className="xl:col-span-2">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                       <h3 className="text-lg font-bold tracking-tight">Perfil do negócio</h3>
                       <span className="text-xs font-semibold tabular-nums text-muted-foreground">
@@ -485,7 +486,8 @@ function Page() {
                     </div>
                     {completenessMissing.length > 0 && (
                       <p className="mt-2 text-xs text-muted-foreground">
-                        Falta preencher: {completenessMissing.join(", ")}.
+                        Falta preencher:{" "}
+                        {completenessMissing.join(", ")}.
                       </p>
                     )}
                   </div>
@@ -541,7 +543,7 @@ function Page() {
 
                   <section
                     aria-labelledby="config-endereco-publico"
-                    className="space-y-5 border-t border-border pt-6"
+                    className="space-y-5 border-t border-border pt-6 xl:border-l xl:border-t-0 xl:pl-8 xl:pt-0"
                   >
                     <div>
                       <h4 id="config-endereco-publico" className={sectionTitleCls}>
@@ -575,7 +577,7 @@ function Page() {
                   <section
                     id="config-localizacao"
                     aria-labelledby="config-localizacao-titulo"
-                    className="scroll-mt-24 space-y-5 border-t border-border pt-6"
+                    className="scroll-mt-24 space-y-5 border-t border-border pt-6 xl:col-span-2"
                   >
                     <h4 id="config-localizacao-titulo" className={sectionTitleCls}>
                       Localização & contato
@@ -638,7 +640,7 @@ function Page() {
                 </div>
               </TabsContent>
 
-              <TabsContent value="aparencia" className={`${tabContentCls} max-w-3xl`}>
+              <TabsContent value="aparencia" className={`${tabContentCls} max-w-3xl xl:max-w-5xl`}>
                 {/* Minha página: título próprio e preview real nesta aba
                     (não em Pagamentos). */}
                 <div>
@@ -665,7 +667,7 @@ function Page() {
               <TabsContent value="pagamentos" className={tabContentCls}>
                 {/* Simples primeiro (interruptores que salvam sozinhos) e os
                   detalhes de sempre logo abaixo, sem perder nada. */}
-                <div className="min-w-0 max-w-3xl">
+                <div className="min-w-0 max-w-3xl xl:max-w-5xl">
                   <div className="min-w-0 space-y-4 sm:space-y-6">
                     <PagamentosSimples />
                     <details className="group">
@@ -684,7 +686,7 @@ function Page() {
                 </div>
               </TabsContent>
 
-              <TabsContent value="plano" className={`${tabContentCls} max-w-3xl`}>
+              <TabsContent value="plano" className={`${tabContentCls} max-w-3xl xl:max-w-5xl`}>
                 {/* Minha conta: identidade, plano compacto e atalhos para
                     os fluxos que já existem (Mensagens, Segurança, Sair).
                     Sem lembrete aqui. */}
@@ -756,9 +758,9 @@ function Page() {
                 </nav>
               </TabsContent>
 
-              <TabsContent value="mensagens" className={`${tabContentCls} max-w-3xl`}>
-                <div className="card-elevated min-w-0 space-y-5 p-4 sm:p-6">
-                  <h3 className="text-lg font-bold tracking-tight">
+              <TabsContent value="mensagens" className={`${tabContentCls} max-w-3xl xl:max-w-5xl`}>
+                <div className="card-elevated min-w-0 space-y-5 p-4 sm:p-6 xl:grid xl:grid-cols-2 xl:gap-x-8 xl:gap-y-5 xl:space-y-0">
+                  <h3 className="text-lg font-bold tracking-tight xl:col-span-2">
                     <HelpLabel
                       label="Mensagens do WhatsApp"
                       className="text-lg font-bold tracking-tight"
@@ -766,7 +768,7 @@ function Page() {
                       how="escreva o texto e use as variáveis entre chaves: elas são trocadas pelos dados reais de cada agendamento. Se deixar vazio, vale o texto padrão."
                     />
                   </h3>
-                  <p className="text-xs text-muted-foreground -mt-3">
+                  <p className="text-xs text-muted-foreground -mt-3 xl:col-span-2">
                     Use{" "}
                     <code className="rounded bg-emerald-500/20 px-1 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
                       {"{nome}"}
@@ -828,7 +830,7 @@ function Page() {
                 </div>
               </TabsContent>
 
-              <TabsContent value="seguranca" className={`${tabContentCls} max-w-3xl`}>
+              <TabsContent value="seguranca" className={`${tabContentCls} max-w-3xl xl:max-w-5xl`}>
                 <SecuritySettings />
               </TabsContent>
             </Tabs>
@@ -919,8 +921,8 @@ const pillListCls =
 const pillTriggerCls =
   "min-h-[44px] shrink-0 snap-start whitespace-nowrap rounded-xl px-3.5 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4 data-[state=active]:bg-medal/10 data-[state=active]:text-medal data-[state=active]:shadow-none data-[state=active]:hover:text-medal";
 
-/* Largura única para todas as abas (max-w-3xl no formulário): o conteúdo
-   não pula ao trocar de aba. */
+/* Largura única para todas as abas (max-w-3xl, xl:max-w-5xl no desktop):
+   o conteúdo não pula ao trocar de aba nem deixa vazio à direita no 1920. */
 const tabContentCls = "mt-4 min-w-0 space-y-4 outline-none sm:mt-6 sm:space-y-6 lg:mt-0";
 const sectionTitleCls = "text-base font-bold tracking-tight";
 

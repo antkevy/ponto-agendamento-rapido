@@ -409,7 +409,12 @@ export function AppShell({
                   <span className="block text-sm font-semibold leading-tight text-sidebar-foreground">
                     {saasBlocked ? "Sua página está pausada" : "Sua página está ativa"}
                   </span>
-                  <span className="mt-0.5 block truncate text-xs text-sidebar-foreground/60">
+                  {/* URL longa quebra em até 2 linhas em vez de cortar
+                      com reticências (desktop e drawer). */}
+                  <span
+                    title={`zodyn.lovable.app/p/${pro.slug}`}
+                    className="mt-0.5 block break-words text-xs leading-snug text-sidebar-foreground/60 [overflow-wrap:anywhere] line-clamp-2"
+                  >
                     zodyn.lovable.app/p/{pro.slug}
                   </span>
                 </span>
@@ -421,7 +426,7 @@ export function AppShell({
                 <div className="absolute inset-x-0 bottom-full z-10 mb-2 space-y-1 rounded-2xl border border-border bg-popover p-2 shadow-[var(--shadow-overlay)]">
                   {user.email && (
                     <p
-                      className="truncate px-3 py-1.5 text-xs text-muted-foreground"
+                      className="break-words px-3 py-1.5 text-xs leading-snug text-muted-foreground [overflow-wrap:anywhere] line-clamp-2"
                       title={user.email}
                     >
                       {user.email}
@@ -459,8 +464,14 @@ export function AppShell({
                   {initials}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold leading-tight">{businessName}</span>
-                  <span className="block truncate text-[13px] text-sidebar-foreground/55">
+                  {/* Nome longo quebra em até 2 linhas, sem corte. */}
+                  <span
+                    title={businessName}
+                    className="block break-words font-semibold leading-tight [overflow-wrap:anywhere] line-clamp-2"
+                  >
+                    {businessName}
+                  </span>
+                  <span className="mt-0.5 block break-words text-[13px] leading-snug text-sidebar-foreground/55 line-clamp-2">
                     {adminOnly ? "Admin da plataforma" : planLabel}
                   </span>
                 </span>
@@ -473,7 +484,7 @@ export function AppShell({
         <main className="min-w-0 flex-1">
           <div className="mx-auto w-full min-w-0 max-w-[1440px] px-5 pb-32 pt-5 sm:px-6 lg:px-10 lg:py-9 lg:pb-12">
             {(title || actions) && (
-              <div className="mb-5 flex flex-wrap items-start justify-between gap-3 lg:mb-7">
+              <div className="mb-5 flex flex-wrap items-start justify-between gap-3 lg:mb-7 lg:gap-x-6 lg:gap-y-3">
                 <div className="min-w-0 flex-1">
                   {title && (
                     <h1 className="break-words text-[28px] font-bold leading-[1.15] tracking-tight text-foreground [overflow-wrap:anywhere] lg:text-[34px]">
@@ -481,7 +492,7 @@ export function AppShell({
                     </h1>
                   )}
                   {(description || descriptionAside) && (
-                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 lg:gap-x-5">
                       {description && (
                         <p className="min-w-0 text-sm leading-relaxed text-muted-foreground lg:text-[15px]">
                           {description}

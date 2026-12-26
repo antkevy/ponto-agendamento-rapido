@@ -1,7 +1,7 @@
 import { privatePageMetadata } from "@/lib/page-metadata";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { AppShell } from "@/components/app-shell";
 import { useMyProfessional } from "@/hooks/use-my-professional";
 import { supabase } from "@/integrations/supabase/client";
@@ -268,11 +268,15 @@ function Dashboard() {
     },
   });
 
-  // pt-BR curto: "dez. de 2026" (não "dezembro de 2026" quebrando o seletor).
-  const monthLabel = new Date(currentMonth.year, currentMonth.month - 1, 1).toLocaleDateString(
-    "pt-BR",
-    { month: "short", year: "numeric" },
-  );
+  // pt-BR curto: "Dez. de 2026" (não "dezembro de 2026" quebrando o
+  // seletor). Só a primeira letra maiúscula — `capitalize` no CSS
+  // gerava "Dez. De 2026".
+  const monthLabelRaw = new Date(
+    currentMonth.year,
+    currentMonth.month - 1,
+    1,
+  ).toLocaleDateString("pt-BR", { month: "short", year: "numeric" });
+  const monthLabel = monthLabelRaw.charAt(0).toUpperCase() + monthLabelRaw.slice(1);
   const formatPct = (value: number, digits = 1) =>
     `${value.toLocaleString("pt-BR", {
       minimumFractionDigits: digits,
@@ -288,14 +292,18 @@ function Dashboard() {
   // Referência: "terça-feira, 21 de maio" — sem ano.
   const todayLabel = (() => {
     try {
+      // Mês curto pt-BR já termina em ponto ("26 de dez."); sem tirar,
+      // a frase do subtítulo fechava com ponto duplo ("dez..").
       return new Intl.DateTimeFormat("pt-BR", {
         weekday: "long",
         day: "numeric",
         month: "short",
         ...(timeZone ? { timeZone } : {}),
-      }).format(new Date());
+      })
+        .format(new Date())
+        .replace(/\.$/, "");
     } catch {
-      return formatLongDate(new Date(), timeZone);
+      return formatLongDate(new Date(), timeZone).replace(/\.$/, "");
     }
   })();
   const hour = hourInTimeZone(new Date(), timeZone);
@@ -362,7 +370,11 @@ function Dashboard() {
           </span>
           <p className="mt-3 text-sm text-muted-foreground lg:mt-4 lg:text-[15px]">{k.label}</p>
           <div
-            className={k.deltaPill ? "mt-1 flex flex-wrap items-end justify-between gap-2" : "mt-1"}
+            className={
+              k.deltaPill
+                ? "mt-1 flex flex-wrap items-end justify-between gap-x-3 gap-y-2 lg:gap-x-4"
+                : "mt-1"
+            }
           >
             <p className="text-[26px] font-bold leading-none tracking-tight tabular-nums lg:text-[34px]">
               {k.value}
@@ -426,7 +438,7 @@ function Dashboard() {
       }
       actions={
         pro ? (
-          <span className="hidden items-center gap-2 lg:inline-flex">
+          <span className="hidden items-center gap-3 lg:inline-flex">
             {pro.slug && (
               <a
                 href={`/p/${pro.slug}`}
@@ -492,8 +504,8 @@ function Dashboard() {
           <div className="mb-4 grid items-start gap-3.5 lg:mb-6 lg:grid-cols-3 lg:gap-5">
             <div className="min-w-0 lg:col-span-2">
               <section className="panel-card min-w-0 p-5 lg:p-6" aria-label="Agendamentos de hoje">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
+                <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 lg:gap-x-6">
+                  <div className="min-w-0">
                     <h2 className="text-[24px] font-bold tracking-tight text-foreground lg:text-[20px]">
                       <span className="lg:hidden">Hoje</span>
                       <span className="hidden lg:inline">Agendamentos de hoje</span>
@@ -521,7 +533,7 @@ function Dashboard() {
                       </span>
                       <Link
                         to="/app/agendamentos"
-                        className="hidden min-h-[44px] items-center gap-1.5 text-[15px] font-semibold text-medal hover:underline lg:inline-flex"
+                        className="hidden min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap text-[15px] font-semibold text-medal hover:underline lg:inline-flex"
                       >
                         Ver agenda completa <span aria-hidden>→</span>
                       </Link>
@@ -675,7 +687,7 @@ function Dashboard() {
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
-                <span className="min-w-0 flex-1 truncate text-center text-sm font-semibold capitalize sm:min-w-36 sm:flex-none sm:text-base">
+                <span className="min-w-0 flex-1 truncate text-center text-sm font-semibold normal-case sm:min-w-36 sm:flex-none sm:text-base">
                   {monthLabel}
                 </span>
                 <button
@@ -777,8 +789,8 @@ function Dashboard() {
                     className="stat-card min-w-0 rounded-3xl p-4 sm:p-5 lg:col-span-2"
                     aria-label="Receita diária"
                   >
-                    <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2 sm:mb-4">
-                      <div>
+                    <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 sm:mb-4">
+                      <div className="min-w-0">
                         <h2 className="text-base font-semibold tracking-tight text-foreground">
                           Receita diária
                         </h2>
@@ -786,7 +798,7 @@ function Dashboard() {
                           Barras sólidas: realizado · hachuradas: previsto nos próximos dias
                         </p>
                       </div>
-                      <p className="text-sm font-bold tabular-nums">
+                      <p className="shrink-0 whitespace-nowrap text-sm font-bold tabular-nums">
                         {formatBRL(stats.totalRevenue)}
                       </p>
                     </div>
@@ -806,13 +818,13 @@ function Dashboard() {
                     className="stat-card min-w-0 rounded-3xl p-4 sm:p-5"
                     aria-label="Próximos agendamentos"
                   >
-                    <div className="mb-3 flex items-center justify-between gap-2">
-                      <h2 className="text-base font-semibold tracking-tight text-foreground">
+                    <div className="mb-3 flex items-center justify-between gap-3">
+                      <h2 className="min-w-0 text-base font-semibold tracking-tight text-foreground">
                         Próximos agendamentos
                       </h2>
                       <Link
                         to="/app/agendamentos"
-                        className="inline-flex min-h-[40px] items-center rounded-full px-2 text-xs font-semibold text-accent transition-colors duration-150 hover:bg-accent/10"
+                        className="inline-flex min-h-[40px] shrink-0 items-center whitespace-nowrap rounded-full px-2 text-xs font-semibold text-accent transition-colors duration-150 hover:bg-accent/10"
                       >
                         Ver todos
                       </Link>
@@ -843,7 +855,7 @@ function Dashboard() {
                                 {a.service_snapshot_name}
                               </p>
                             </div>
-                            <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-[11px] font-semibold tabular-nums text-muted-foreground">
+                            <span className="ml-1 shrink-0 whitespace-nowrap rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold tabular-nums text-muted-foreground">
                               {new Date(a.starts_at).toLocaleString("pt-BR", {
                                 day: "2-digit",
                                 month: "short",
@@ -936,8 +948,8 @@ function Dashboard() {
                   className="stat-card mt-3 min-w-0 rounded-3xl p-4 sm:p-5 lg:mt-4"
                   aria-label="Horários de pico"
                 >
-                  <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2 sm:mb-4">
-                    <div>
+                  <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 sm:mb-4">
+                    <div className="min-w-0">
                       <h2 className="text-base font-semibold tracking-tight text-foreground">
                         Horários de pico
                       </h2>
@@ -1003,13 +1015,16 @@ function DailyRevenueChart({
 }) {
   const max = Math.max(...data.map((d) => d.receita), 0);
   const [selected, setSelected] = useState<number | null>(null);
-  const step = Math.max(1, Math.ceil(data.length / (data.length > 28 ? 5 : 8)));
+  // ~6 rótulos no mês longo (1, 7, 13, 19, 25, 31): o último não
+  // encosta no anterior nem é cortado.
+  const step = Math.max(1, Math.ceil(data.length / (data.length > 28 ? 6 : 8)));
   return (
-    <div className="w-full min-w-0 max-w-full overflow-hidden">
+    <div className="w-full min-w-0 max-w-full overflow-x-clip">
       {/* Sem largura mínima por dia: 31 barras dividem a largura do card
           (antes eram 24px x 31 dias = ~750px, esticando a página no
-          mobile). O padding superior reserva espaço para o balão. */}
-      <div className="flex h-32 w-full min-w-0 items-end gap-px pt-7 sm:h-48 sm:pt-8">
+          mobile). No desktop, gap entre as barras-pílula e padding
+          superior maior para o balão de valor não sobrepor nem cortar. */}
+      <div className="flex h-32 w-full min-w-0 items-end gap-px pt-7 sm:h-48 sm:pt-8 lg:h-44 lg:gap-1 lg:pt-10">
         {data.map((d, i) => {
           const isZero = d.receita === 0;
           const height = isZero ? 3 : Math.max((d.receita / max) * 100, 8);
@@ -1025,7 +1040,7 @@ function DailyRevenueChart({
               className="group relative flex h-full min-h-[24px] min-w-0 flex-1 items-end"
             >
               <div
-                className={`mx-auto w-full max-w-3.5 rounded-full transition-colors ${
+                className={`mx-auto w-full max-w-3.5 rounded-full transition-colors lg:max-w-5 ${
                   isZero
                     ? "bg-muted-foreground/15"
                     : isForecast
@@ -1046,7 +1061,7 @@ function DailyRevenueChart({
                 title={`Dia ${d.day} — ${formatBRL(d.receita)}${isForecast ? " (previsto)" : ""}`}
               />
               <div
-                className={`pointer-events-none absolute -top-1 -translate-y-full whitespace-nowrap rounded-md border border-border bg-background px-2 py-1 text-[11px] font-semibold z-10 shadow-lg transition-opacity ${
+                className={`pointer-events-none absolute -top-1.5 z-20 -translate-y-full whitespace-nowrap rounded-md border border-border bg-background px-2.5 py-1 text-[11px] font-semibold tabular-nums shadow-lg transition-opacity ${
                   i === 0
                     ? "left-0"
                     : i === data.length - 1
@@ -1064,14 +1079,14 @@ function DailyRevenueChart({
           );
         })}
       </div>
-      <div className="mt-2 flex w-full min-w-0 gap-px" aria-hidden>
+      <div className="mt-2 flex w-full min-w-0 gap-px lg:gap-1" aria-hidden>
         {data.map((d) => {
           const show = (d.day - 1) % step === 0 || d.day === data.length;
           const isSelected = selected === d.day;
           return (
             <span
               key={d.day}
-              className={`min-w-0 flex-1 text-center text-[10px] sm:text-[11px] font-semibold tabular-nums leading-none truncate transition-colors ${
+              className={`min-w-0 flex-1 truncate text-center text-[10px] font-semibold tabular-nums leading-none transition-colors sm:text-[11px] lg:overflow-visible lg:text-clip ${
                 isSelected ? "text-accent" : "text-muted-foreground"
               }`}
             >
@@ -1089,8 +1104,14 @@ function PeakHoursChart({ data }: { data: { hour: number; count: number }[] }) {
   const [selected, setSelected] = useState<number | null>(null);
   const active = data.find((d) => d.hour === selected);
   return (
-    <div className="w-full min-w-0">
-      <div className="flex h-28 w-full min-w-0 items-end gap-1 sm:h-36">
+    // Desktop: largura proporcional às horas (72px/hora, centrada) —
+    // com poucas horas o gráfico não vira uma barra enorme num card
+    // vazio de 1920px. Mobile segue largura total.
+    <div
+      className="w-full min-w-0 lg:mx-auto lg:max-w-[var(--peak-chart-max)]"
+      style={{ "--peak-chart-max": `${Math.max(data.length, 1) * 72}px` } as CSSProperties}
+    >
+      <div className="flex h-28 w-full min-w-0 items-end gap-1 border-b border-border sm:h-36 lg:h-32 lg:gap-2">
         {data.map((d) => {
           const isPeak = d.count === max && d.count > 0;
           const isSelected = selected === d.hour;
@@ -1101,25 +1122,34 @@ function PeakHoursChart({ data }: { data: { hour: number; count: number }[] }) {
               onClick={() => setSelected(isSelected ? null : d.hour)}
               aria-label={`${d.hour}h — ${d.count} ${d.count === 1 ? "agendamento" : "agendamentos"}`}
               aria-pressed={isSelected}
-              className="flex h-full min-h-[24px] min-w-0 flex-1 items-end"
+              className="relative flex h-full min-h-[24px] min-w-0 flex-1 items-end"
             >
+              {/* Trilho vazio neutro atrás da barra (só desktop): a
+                  altura que falta lê como vazio, não como erro. */}
+              <span
+                aria-hidden
+                className="absolute bottom-0 left-1/2 hidden h-full w-full max-w-10 -translate-x-1/2 rounded-t-md bg-muted/60 lg:block"
+              />
               <span
                 aria-hidden
                 title={`${d.hour}h — ${d.count}`}
-                className={`mx-auto w-full max-w-8 rounded-t-md transition-colors ${
+                className={`relative mx-auto w-full max-w-8 rounded-t-md transition-colors lg:max-w-10 ${
                   d.count === 0
-                    ? "bg-muted-foreground/15"
+                    ? "bg-muted-foreground/25"
                     : isPeak || isSelected
                       ? "bg-accent"
                       : "bg-accent/50"
                 }`}
-                style={{ height: `${d.count === 0 ? 3 : Math.max((d.count / max) * 100, 8)}%` }}
+                style={{
+                  height: `${d.count === 0 ? 3 : Math.max((d.count / max) * 100, 8)}%`,
+                  minHeight: d.count === 0 ? 4 : undefined,
+                }}
               />
             </button>
           );
         })}
       </div>
-      <div className="mt-2 flex w-full min-w-0 gap-1" aria-hidden>
+      <div className="mt-2 flex w-full min-w-0 gap-1 lg:gap-2" aria-hidden>
         {data.map((d, i) => (
           <span
             key={d.hour}

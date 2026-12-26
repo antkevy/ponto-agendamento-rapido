@@ -751,8 +751,8 @@ function Page() {
           )}
 
           <div className="mb-3 min-w-0 lg:mb-4">
-            <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
-              <div className="relative min-w-0 flex-1">
+            <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3 lg:gap-x-4">
+              <div className="relative min-w-0 flex-1 lg:min-w-[320px] lg:flex-[1_1_380px]">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <input
                   value={search}
@@ -773,7 +773,7 @@ function Page() {
                 )}
               </div>
 
-              <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+              <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 lg:ml-auto lg:gap-2.5">
                 <button
                   type="button"
                   onClick={() => setFiltersOpen(true)}
@@ -1236,7 +1236,7 @@ function ApptsList({
         <section key={group.key} aria-label={`Agendamentos de ${group.label}`} className="min-w-0">
           {!hideGroupHeader && (
             <header className="flex items-center justify-between gap-3 pb-2">
-              <h2 className="min-w-0 truncate text-sm font-semibold capitalize text-foreground">
+              <h2 className="min-w-0 truncate text-sm font-semibold text-foreground first-letter:uppercase">
                 {group.label}
               </h2>
               <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-semibold tabular-nums text-medal">
@@ -1555,11 +1555,19 @@ function ProColumns({
                 aria-label={`Agendamentos de ${col.name}`}
                 className="relative min-w-0 border-l border-border"
               >
-                {freeWindows.map((w) => {
+                {freeWindows
+                  .filter((w) => w.end.getTime() - w.start.getTime() >= 20 * 60000)
+                  .map((w) => {
                   const startMin = minutesInTimeZone(w.start, timeZone);
+                  // Altura = duração real na escala, limitada ao fim da
+                  // grade: nunca sobrepõe o próximo bloco nem corta a
+                  // janela deixando vazio embaixo.
                   const height = Math.max(
-                    44,
-                    Math.min(56, ((w.end.getTime() - w.start.getTime()) / 3600000) * pxPerHour),
+                    36,
+                    Math.min(
+                      ((w.end.getTime() - w.start.getTime()) / 3600000) * pxPerHour - 4,
+                      bodyHeight - topOf(startMin) - 4,
+                    ),
                   );
                   return (
                     <button
@@ -1579,8 +1587,8 @@ function ProColumns({
                           : ""}
                       </span>
                     </button>
-                  );
-                })}
+                    );
+                  })}
                 {col.items.map((a, idx) => {
                   const startMin = minutesInTimeZone(new Date(a.starts_at), timeZone);
                   const durationMin = Math.max(
@@ -1589,7 +1597,21 @@ function ProColumns({
                       (new Date(a.ends_at).getTime() - new Date(a.starts_at).getTime()) / 60000,
                     ),
                   );
-                  const height = Math.max(60, (durationMin / 60) * pxPerHour - 6);
+                  // Teto = início do próximo atendimento da mesma faixa
+                  // (piso menor p/ duração curta não invadir o vizinho).
+                  const nextInLane = col.items
+                    .slice(idx + 1)
+                    .find((_, j) => lanes[idx + 1 + j] === lanes[idx]);
+                  const laneSpace = nextInLane
+                    ? topOf(minutesInTimeZone(new Date(nextInLane.starts_at), timeZone)) -
+                      topOf(startMin) -
+                      6
+                    : bodyHeight - topOf(startMin) - 6;
+                  const height = Math.max(
+                    36,
+                    Math.min(Math.max(60, (durationMin / 60) * pxPerHour - 6), laneSpace),
+                  );
+                  const compact = height < 64;
                   const solid = a.id === nextId;
                   const duration = durationLabel(a);
                   return (
@@ -1626,7 +1648,8 @@ function ProColumns({
                         </span>
                         <span
                           className={cn(
-                            "block truncate text-[13px]",
+                            "truncate text-[13px]",
+                            compact ? "hidden" : "block",
                             solid ? "text-medal-foreground/85" : "text-muted-foreground",
                           )}
                         >
@@ -2179,7 +2202,7 @@ function NewAppointmentForm({
           notes: notes.trim() || null,
         });
       }}
-      className="flex flex-col min-h-full -m-5 p-5 sm:-m-6 sm:p-6 lg:m-0 lg:p-0 lg:h-full"
+      className="flex w-full min-w-0 flex-col min-h-full -m-5 p-5 sm:-m-6 sm:p-6 lg:m-0 lg:p-0 lg:h-full"
     >
       <header className="flex items-center justify-between gap-3 mb-5 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
@@ -2191,7 +2214,12 @@ function NewAppointmentForm({
         </div>
       </header>
 
-      <div className="flex-1 min-h-0 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:overflow-visible lg:gap-10">
+      <div
+        className={cn(
+          "flex-1 min-h-0 grid w-full min-w-0 gap-6 lg:overflow-visible lg:gap-10",
+          summaryCard ? "lg:grid-cols-[minmax(0,1fr)_320px]" : "lg:grid-cols-[minmax(0,1fr)]",
+        )}
+      >
         <div className="space-y-6 min-h-0 lg:space-y-6 lg:overflow-y-auto lg:overflow-x-hidden overscroll-contain scrollbar-slim lg:pr-3">
           <section className="space-y-3">
             <SectionLabel>
@@ -2617,7 +2645,7 @@ function AvailabilityPicker({
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
-              <span className="font-semibold capitalize">
+              <span className="inline-block font-semibold first-letter:uppercase">
                 {monthStart.toLocaleDateString("pt-BR", {
                   month: "short",
                   year: "numeric",

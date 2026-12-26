@@ -107,7 +107,7 @@ function AppearancePreview({
         />
         <span className="text-xs text-muted-foreground">com seus dados reais</span>
       </div>
-      <div className="mx-auto w-full max-w-sm lg:mx-0">
+      <div className="mx-auto w-full max-w-sm lg:mx-0 xl:max-w-[360px]">
         <div
           className="rounded-[28px] p-3"
           style={{ ...appearanceCssVars(previewColors), background: "var(--background)" }}
@@ -136,7 +136,7 @@ function AppearancePreview({
                   </div>
                 )}
                 <div className="min-w-0">
-                  <p className="truncate text-[15px] font-bold leading-tight text-foreground">
+                  <p className="line-clamp-2 break-words text-[15px] font-bold leading-tight text-foreground" title={businessName}>
                     {businessName}
                   </p>
                   {page?.description?.trim() && (
@@ -155,7 +155,12 @@ function AppearancePreview({
                 </span>
               </div>
               {services.isLoading ? (
-                <div className="skeleton h-20 !rounded-2xl" aria-hidden />
+                <p
+                  role="status"
+                  className="rounded-2xl border border-[var(--border)] p-3 text-sm text-muted-foreground"
+                >
+                  Carregando serviços…
+                </p>
               ) : (services.data ?? []).length === 0 ? (
                 <p className="rounded-2xl border border-[var(--border)] p-3 text-sm text-muted-foreground">
                   Nenhum serviço ativo ainda. Cadastre serviços para eles aparecerem aqui e na
@@ -186,7 +191,7 @@ function AppearancePreview({
                         </span>
                       )}
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold text-foreground">
+                        <span className="block line-clamp-2 break-words text-sm font-semibold text-foreground" title={service.name}>
                           {service.name}
                         </span>
                         <span className="mt-0.5 inline-flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
@@ -339,7 +344,7 @@ export function AppearanceSettings({
   );
 
   return (
-    <UICard className="max-w-4xl p-4 sm:p-6">
+    <UICard className="w-full max-w-4xl p-4 sm:p-6 xl:max-w-none">
       <UICardHeader
         icon={Palette}
         title="Aparência — Cor da Marca"
@@ -390,7 +395,7 @@ export function AppearanceSettings({
         ))}
       </div>
 
-      <div className="grid min-w-0 gap-8 xl:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
+      <div className="grid min-w-0 gap-8 xl:grid-cols-[360px_minmax(0,1fr)] lg:items-start">
         <div className="order-2 min-w-0 lg:sticky lg:top-6 xl:order-1">
           <AppearancePreview colors={colors} mode={mode} proId={proId} page={page} />
         </div>
@@ -407,7 +412,7 @@ export function AppearanceSettings({
               escolha uma e ela é aplicada na hora
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2 xl:grid-cols-3">
             {COLOR_PRESETS.map((p) => {
               const selected = activePreset?.name === p.name;
               return (

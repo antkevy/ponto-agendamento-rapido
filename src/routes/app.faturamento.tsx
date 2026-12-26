@@ -788,7 +788,7 @@ function Page() {
           className="stat-card mb-4 min-w-0 rounded-3xl p-3 sm:p-5 lg:mb-4"
           aria-label="Intervalo personalizado"
         >
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="mx-auto mb-3 flex w-full flex-wrap items-center justify-between gap-3 lg:max-w-[680px]">
             <div className="flex min-w-0 items-center gap-3">
               <span
                 aria-hidden
@@ -809,17 +809,19 @@ function Page() {
               {periodLabel}
             </span>
           </div>
-          <PeriodCalendar
-            from={from}
-            to={to}
-            todayKey={todayKey}
-            timeZone={timeZone}
-            onChange={(nextFrom, nextTo) => {
-              setFrom(nextFrom);
-              setTo(nextTo);
-              setEditing(null);
-            }}
-          />
+          <div className="mx-auto w-full min-w-0 lg:max-w-[680px]">
+            <PeriodCalendar
+              from={from}
+              to={to}
+              todayKey={todayKey}
+              timeZone={timeZone}
+              onChange={(nextFrom, nextTo) => {
+                setFrom(nextFrom);
+                setTo(nextTo);
+                setEditing(null);
+              }}
+            />
+          </div>
         </section>
       )}
 
@@ -966,7 +968,7 @@ function Page() {
         <div className="mb-4 grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-stretch">
           <section
             aria-label="Entradas por semana"
-            className="stat-card hidden min-w-0 rounded-3xl p-5 lg:block"
+            className="stat-card hidden min-w-0 rounded-3xl p-5 lg:flex lg:flex-col"
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
@@ -1002,12 +1004,12 @@ function Page() {
               )}
             </div>
             {summary.weeklyEntradas.every((week) => week.value === 0) ? (
-              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+              <p className="mt-3 flex flex-1 items-center text-sm leading-relaxed text-muted-foreground">
                 Nada entrou neste período ainda. As semanas aparecem aqui com os atendimentos.
               </p>
             ) : (
               <>
-                <div className="mt-5 flex h-44 w-full min-w-0 items-end gap-3">
+                <div className="mt-5 flex h-44 w-full min-w-0 flex-1 items-end gap-3">
                   {summary.weeklyEntradas.map((week) => {
                     const maxWeek = Math.max(...summary.weeklyEntradas.map((w) => w.value), 1);
                     const isMax = week.value === maxWeek && week.value > 0;
@@ -1179,8 +1181,8 @@ function Page() {
             </span>
           )}
         </div>
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(290px,0.85fr)] lg:gap-0">
-          <div className="min-w-0">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.9fr)] lg:gap-6">
+          <div className="min-w-0 lg:pr-2">
             {!summary ? (
               <div className="space-y-2" role="status" aria-label="Carregando equipe">
                 {Array.from({ length: 3 }).map((_, index) => (
@@ -1195,12 +1197,14 @@ function Page() {
                 ))}
               </div>
             ) : summary.employees.length === 0 ? (
-              <EmptyState
-                icon={Users}
-                title="Ninguém da equipe atendeu no período"
-                description="Quando houver atendimentos da equipe neste período, as comissões aparecem aqui."
-                className="border-0 py-5 sm:py-8"
-              />
+              <div className="lg:flex lg:min-h-[220px] lg:items-center">
+                <EmptyState
+                  icon={Users}
+                  title="Ninguém da equipe atendeu no período"
+                  description="Quando houver atendimentos da equipe neste período, as comissões aparecem aqui."
+                  className="w-full border-0 py-5 sm:py-8"
+                />
+              </div>
             ) : (
               <>
                 <ul className="divide-y divide-border/60">
@@ -1238,14 +1242,14 @@ function Page() {
                               </span>
                             </p>
                           </div>
-                          <div className="shrink-0 text-right">
+                          <div className="lg:min-w-[92px] shrink-0 text-right">
                             <p className="text-[11px] font-medium text-muted-foreground">A pagar</p>
                             <p className="whitespace-nowrap text-sm font-bold tabular-nums text-foreground">
                               {formatBRL(due)}
                             </p>
                           </div>
                         </div>
-                        <div className="mt-2 flex items-center justify-between gap-x-3 gap-y-1 pl-[52px] sm:justify-start">
+                        <div className="mt-2 flex items-center justify-between gap-x-3 gap-y-1 pl-[52px] sm:justify-start lg:justify-between lg:pr-0">
                           <span
                             className={`text-[11px] font-medium text-muted-foreground ${editing === employee.id ? "hidden min-[420px]:inline" : ""}`}
                           >
@@ -1286,7 +1290,7 @@ function Page() {
             )}
           </div>
           <aside
-            className="min-w-0 border-t border-border/60 pt-5 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0"
+            className="min-w-0 border-t border-border/60 pt-5 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0"
             aria-label="Fechamento do período"
           >
             <div className="flex min-w-0 items-center gap-3">

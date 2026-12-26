@@ -164,7 +164,7 @@ function Page() {
             className={cn(
               pillTabsListCls,
               // Mobile: segmented. Desktop: abas com sublinhado.
-              "grid w-full grid-cols-3 rounded-2xl border-transparent bg-secondary lg:inline-flex lg:w-auto lg:gap-7 lg:rounded-none lg:border-x-0 lg:border-b lg:border-t-0 lg:border-border lg:bg-transparent lg:p-0 lg:shadow-none",
+              "scrollbar-none grid w-full max-w-full grid-cols-3 overflow-x-clip rounded-2xl border-transparent bg-secondary lg:inline-flex lg:w-auto lg:gap-7 lg:overflow-visible lg:rounded-none lg:border-x-0 lg:border-b lg:border-t-0 lg:border-border lg:bg-transparent lg:p-0 lg:shadow-none",
             )}
           >
             <TabsTrigger
@@ -369,7 +369,12 @@ function ServicosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
           message="Crie o primeiro serviço para começar a receber agendamentos."
         />
       ) : (
-        <div className="grid min-w-0 grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-2 lg:gap-5">
+        <div
+          className={cn(
+            "grid min-w-0 grid-cols-2 items-start gap-3 sm:gap-4 lg:grid-cols-2 lg:gap-5 xl:grid-cols-3",
+            visible.length === 1 && "lg:max-w-[560px] lg:grid-cols-1",
+          )}
+        >
           {visible.map((item, i) => (
             <CatalogCard
               eager={i < 6}
@@ -674,7 +679,12 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
           message="Crie o primeiro plano para oferecer assinaturas ou pacotes."
         />
       ) : (
-        <div className="grid min-w-0 grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-2 lg:gap-5">
+        <div
+          className={cn(
+            "grid min-w-0 grid-cols-2 items-start gap-3 sm:gap-4 lg:grid-cols-2 lg:gap-5 xl:grid-cols-3",
+            visiblePlans.length === 1 && "lg:max-w-[560px] lg:grid-cols-1",
+          )}
+        >
           {visiblePlans.map((item, i) => (
             <CatalogCard
               eager={i < 6}
@@ -895,7 +905,12 @@ function ProdutosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
           message="Cadastre itens para vender no seu estabelecimento."
         />
       ) : (
-        <div className="grid min-w-0 grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-2 lg:gap-5">
+        <div
+          className={cn(
+            "grid min-w-0 grid-cols-2 items-start gap-3 sm:gap-4 lg:grid-cols-2 lg:gap-5 xl:grid-cols-3",
+            visible.length === 1 && "lg:max-w-[560px] lg:grid-cols-1",
+          )}
+        >
           {visible.map((item, i) => (
             <CatalogCard
               eager={i < 6}
@@ -1201,11 +1216,13 @@ function CatalogCard({
         {meta && (
           <p className="hidden break-words text-sm text-muted-foreground lg:block">{meta}</p>
         )}
-        <div className="hidden lg:mt-1 lg:block">
-          <ItemBody item={item} />
-        </div>
+        {(item.detail || item.description) && (
+          <div className="hidden lg:mt-1 lg:block">
+            <ItemBody item={item} />
+          </div>
+        )}
         {!readOnly && (
-          <div className="mt-auto hidden pt-3 lg:block">
+          <div className="hidden pt-3 lg:block">
             <ItemActions item={item} onEdit={onEdit} />
           </div>
         )}

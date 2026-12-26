@@ -298,7 +298,7 @@ function Page() {
           {formOpen && (
             <form
               ref={formRef}
-              className="mt-4 min-w-0 rounded-[18px] border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:p-5"
+              className="mt-4 min-w-0 rounded-[18px] border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:p-5 lg:max-w-3xl"
               onSubmit={(e) => {
                 e.preventDefault();
                 setFormError("");
@@ -371,7 +371,7 @@ function Page() {
               icon={AlertTriangle}
               title="Não foi possível carregar os clientes"
               description="Os dados não vieram do servidor. Isso não significa que você não tem clientes."
-              className="mt-4 rounded-[18px]"
+              className="mx-auto mt-4 w-full rounded-[18px] lg:max-w-2xl"
               action={
                 <button
                   type="button"
@@ -396,10 +396,14 @@ function Page() {
                   ? "Tente outro nome, telefone ou e-mail."
                   : "Cadastre pelo botão Novo cliente ou aguarde alguém agendar pela sua página."
               }
-              className="mt-4 rounded-[18px]"
+              className="mx-auto mt-4 w-full rounded-[18px] lg:max-w-2xl"
             />
           ) : (
-            <ul className="mt-3 grid min-w-0 grid-cols-1 gap-3 lg:mt-5">
+            <ul
+              className={`mt-3 grid min-w-0 grid-cols-1 items-start gap-3 lg:mt-5 ${
+                filtered.length === 1 ? "lg:max-w-[720px]" : "lg:grid-cols-2"
+              }`}
+            >
               {filtered.map((c) => {
                 const visit = visits?.get(phoneKey(c.phone));
                 const nova = isNewThisMonth(c);
@@ -456,8 +460,22 @@ function Page() {
                     {/* Desktop: nome, telefone • pill de visitas, último/total
                         e pill Cliente fiel/Nova à direita. */}
                     <div className="hidden min-w-0 flex-1 lg:block">
-                      <p className="line-clamp-2 break-words text-lg font-bold leading-tight" title={c.name}>
-                        {c.name}
+                      <p className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+                        <span
+                          className="line-clamp-2 min-w-0 break-words text-lg font-bold leading-tight"
+                          title={c.name}
+                        >
+                          {c.name}
+                        </span>
+                        {(nova || fiel) && (
+                          <span
+                            className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
+                              nova ? "bg-success/15 text-success" : "bg-secondary text-medal"
+                            }`}
+                          >
+                            {nova ? "Nova" : "Cliente fiel"}
+                          </span>
+                        )}
                       </p>
                       <p className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
                         <span className="inline-flex min-w-0 items-center gap-1.5">
@@ -483,15 +501,6 @@ function Page() {
                             : "Ainda sem atendimento"}
                       </p>
                     </div>
-                    {(nova || fiel) && (
-                      <span
-                        className={`hidden shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold lg:inline-flex ${
-                          nova ? "bg-success/15 text-success" : "bg-secondary text-medal"
-                        }`}
-                      >
-                        {nova ? "Nova" : "Cliente fiel"}
-                      </span>
-                    )}
                   </li>
                 );
               })}
