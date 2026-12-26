@@ -586,11 +586,11 @@ export function AuthLayout({
       <div className="relative min-h-screen lg:min-h-0 flex flex-col overflow-x-clip">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-32 top-16 h-80 w-80 rounded-full bg-[#F7E3E9]/80 dark:bg-[#7F0D2D]/20"
+          className="pointer-events-none absolute -right-32 top-16 h-80 w-80 rounded-full bg-[#F7E3E9]/80 dark:bg-white/5"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -left-40 bottom-0 h-72 w-72 rounded-full bg-[#F9ECEF] dark:bg-[#7F0D2D]/10"
+          className="pointer-events-none absolute -left-40 bottom-0 h-72 w-72 rounded-full bg-[#F9ECEF] dark:bg-white/5"
         />
         <header className="relative max-w-6xl w-full mx-auto px-5 sm:px-8 h-16 flex items-center justify-between">
           <div className="lg:hidden">

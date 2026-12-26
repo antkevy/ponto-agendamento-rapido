@@ -310,7 +310,9 @@ function BookingPreview({ inModal = false }: { inModal?: boolean }) {
               )}
             >
               {t}
-              {i === 1 && <Check className="hidden h-3.5 w-3.5 min-[400px]:block" strokeWidth={3} />}
+              {i === 1 && (
+                <Check className="hidden h-3.5 w-3.5 min-[400px]:block" strokeWidth={3} />
+              )}
             </span>
           ))}
         </div>
@@ -358,8 +360,8 @@ function Confetti() {
           maskImage: "radial-gradient(circle, black 25%, transparent 72%)",
         }}
       />
-      <div className="absolute -right-32 top-24 h-96 w-96 rounded-full bg-[#F7E3E9]/70 dark:bg-[#7F0D2D]/15" />
-      <div className="absolute -left-40 bottom-0 h-80 w-80 rounded-full bg-[#F9ECEF]/80 dark:bg-[#7F0D2D]/10" />
+      <div className="absolute -right-32 top-24 h-96 w-96 rounded-full bg-[#F7E3E9]/70 dark:bg-white/5" />
+      <div className="absolute -left-40 bottom-0 h-80 w-80 rounded-full bg-[#F9ECEF]/80 dark:bg-white/5" />
     </div>
   );
 }
@@ -368,7 +370,7 @@ function Eyebrow({ children, center = false }: { children: string; center?: bool
   return (
     <p
       className={cn(
-        "inline-flex items-center gap-3.5 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.18em] text-[#8E1837] dark:text-[#F2A7BB]",
+        "inline-flex items-center gap-3.5 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.18em] text-[#8E1837] dark:text-[#E11D48]",
         center && "justify-center",
       )}
     >
@@ -471,7 +473,7 @@ function HeroMobileVisual() {
             key={label}
             className="flex items-center justify-center gap-3 px-2 py-3 text-left min-[520px]:flex-col min-[520px]:py-0 min-[520px]:text-center"
           >
-            <Icon className="h-6 w-6 text-[#8E1837] dark:text-[#F2A7BB]" strokeWidth={1.9} />
+            <Icon className="h-6 w-6 text-[#8E1837] dark:text-[#E11D48]" strokeWidth={1.9} />
             <span className="text-[12px] font-medium leading-snug text-[#4E4447] dark:text-white/75">
               {label}
             </span>
@@ -611,7 +613,7 @@ function Landing() {
               aria-hidden="true"
               className="pointer-events-none absolute -right-1 top-10 w-[5.25rem] select-none drop-shadow-[0_18px_24px_rgba(32,3,12,0.45)] min-[430px]:w-[7rem] sm:-right-1 sm:top-2 sm:w-[9rem] lg:hidden"
             />
-            <p className="animate-fade-in-up inline-flex items-center gap-3.5 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.16em] text-white/75 lg:text-[#8E1837] lg:dark:text-[#F2A7BB]">
+            <p className="animate-fade-in-up inline-flex items-center gap-3.5 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.16em] text-white/75 lg:text-[#8E1837] lg:dark:text-[#E11D48]">
               Agendamento para o Brasil
               <span aria-hidden="true" className="h-px w-8 bg-white/40 lg:bg-[#8E1837]/35" />
             </p>
@@ -639,7 +641,7 @@ function Landing() {
               <button
                 type="button"
                 onClick={() => setDemoOpen(true)}
-                className="inline-flex h-12 sm:h-[52px] w-full sm:w-auto items-center justify-center gap-2.5 rounded-full border border-white/45 bg-transparent px-7 sm:px-8 text-[15px] font-semibold text-white transition-all hover:bg-white/10 active:scale-[0.98] lg:border-[#7F0D2D]/45 lg:dark:border-[#F2A7BB]/50 lg:text-[#1C1215] lg:dark:text-white lg:hover:bg-[#7F0D2D]/5 lg:dark:hover:bg-white/5"
+                className="inline-flex h-12 sm:h-[52px] w-full sm:w-auto items-center justify-center gap-2.5 rounded-full border border-white/45 bg-transparent px-7 sm:px-8 text-[15px] font-semibold text-white transition-all hover:bg-white/10 active:scale-[0.98] lg:border-[#7F0D2D]/45 lg:dark:border-[#B3123F]/60 lg:text-[#1C1215] lg:dark:text-white lg:hover:bg-[#7F0D2D]/5 lg:dark:hover:bg-white/5"
               >
                 Ver demonstração
                 <Play className="h-3.5 w-3.5" strokeWidth={2} />
@@ -650,7 +652,7 @@ function Landing() {
               {["Grátis por 14 dias", "Cancele quando quiser"].map((item) => (
                 <li key={item} className="inline-flex items-center gap-2">
                   <Check
-                    className="h-3.5 w-3.5 text-[#F2A7BB] lg:text-[#8E1837] lg:dark:text-[#F2A7BB]"
+                    className="h-3.5 w-3.5 text-[#F2A7BB] lg:text-[#8E1837] lg:dark:text-[#E11D48]"
                     strokeWidth={2.75}
                   />
                   {item}
@@ -673,7 +675,7 @@ function Landing() {
 
               {/* Card branco "Horário confirmado" */}
               <div className="relative -mt-8 xl:-mt-10 self-end mr-0 xl:-mr-4 flex w-full max-w-[23.5rem] items-center gap-4 rounded-[18px] bg-white dark:bg-[#17171A] px-5 py-4 shadow-[0_26px_54px_-16px_rgba(34,3,13,0.5)]">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#F5E6EA] dark:bg-[#2B141C] text-[15px] font-semibold text-[#6E0B28] dark:text-[#F7CBD7]">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#F5E6EA] dark:bg-[#1F1F23] text-[15px] font-semibold text-[#6E0B28] dark:text-white">
                   M
                 </span>
                 <span className="min-w-0 flex-1 text-left">
@@ -717,7 +719,7 @@ function Landing() {
             >
               <X className="h-4 w-4" />
             </button>
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#8E1837] dark:text-[#F2A7BB]">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#8E1837] dark:text-[#E11D48]">
               Prévia da agenda
             </p>
             <h2 className="mt-1.5 text-xl font-bold tracking-tight text-foreground">
@@ -739,7 +741,7 @@ function Landing() {
       )}
 
       {/* Categories marquee */}
-      <section className="relative border-y border-[#8E1837]/10 dark:border-white/10 bg-[#FBF4F5] dark:bg-[#151114]">
+      <section className="relative border-y border-[#8E1837]/10 dark:border-white/10 bg-[#FBF4F5] dark:bg-[#101012]">
         <div className="relative overflow-hidden py-5 [mask-image:linear-gradient(90deg,transparent,black_15%,black_85%,transparent)]">
           <div className="flex w-max items-center gap-8 whitespace-nowrap motion-safe:animate-marquee text-sm font-medium text-[#6C5F63] dark:text-white/60">
             {[...CATEGORIES, ...CATEGORIES].map((c, i) => (
@@ -789,7 +791,7 @@ function Landing() {
                 <h2 className="mt-5 text-[2rem] leading-[1.12] sm:text-5xl lg:text-[3.4rem] font-bold tracking-[-0.03em] text-[#170F12] dark:text-white">
                   Tudo que você precisa
                   <br className="hidden sm:block" /> para lotar sua agenda
-                  <span className="text-[#8E1837] dark:text-[#F2A7BB]">.</span>
+                  <span className="text-[#8E1837] dark:text-[#E11D48]">.</span>
                 </h2>
               </div>
               <div className="relative">
@@ -804,9 +806,9 @@ function Landing() {
             {FEATURES.map(({ icon: Icon, title, desc }, i) => (
               <Reveal key={title} delay={(i % 3) * 90}>
                 <div className="group h-full rounded-[1.75rem] bg-white dark:bg-[#17171A] p-5 sm:p-7 shadow-[0_18px_40px_-24px_rgba(110,11,40,0.35)] ring-1 ring-[#8E1837]/5 dark:ring-white/10 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_28px_50px_-24px_rgba(110,11,40,0.45)] active:scale-[0.985]">
-                  <div className="grid h-12 w-12 sm:h-14 sm:w-14 place-items-center rounded-full bg-[#F7E8EC] dark:bg-[#2B141C] transition-transform duration-300 group-hover:scale-105">
+                  <div className="grid h-12 w-12 sm:h-14 sm:w-14 place-items-center rounded-full bg-[#F7E8EC] dark:bg-[#1F1F23] transition-transform duration-300 group-hover:scale-105">
                     <Icon
-                      className="h-5 w-5 sm:h-6 sm:w-6 text-[#8E1837] dark:text-[#F2A7BB]"
+                      className="h-5 w-5 sm:h-6 sm:w-6 text-[#8E1837] dark:text-[#E11D48]"
                       strokeWidth={1.9}
                     />
                   </div>
@@ -836,7 +838,7 @@ function Landing() {
               <h2 className="mt-5 text-[2rem] leading-[1.12] sm:text-5xl lg:text-[3.4rem] font-bold tracking-[-0.03em] text-[#170F12] dark:text-white">
                 Em 3 passos, sua agenda
                 <br className="hidden sm:block" /> no automático
-                <span className="text-[#8E1837] dark:text-[#F2A7BB]">.</span>
+                <span className="text-[#8E1837] dark:text-[#E11D48]">.</span>
               </h2>
               <p className="mt-4 text-base sm:text-lg text-[#4E4447] dark:text-white/75 max-w-xl mx-auto">
                 Simples de configurar. Fácil para o seu cliente agendar.
@@ -858,9 +860,9 @@ function Landing() {
                     </span>
                     <div className="min-w-0 flex-1 rounded-[1.75rem] bg-white dark:bg-[#17171A] p-4 sm:p-6 shadow-[0_18px_40px_-24px_rgba(110,11,40,0.35)] ring-1 ring-[#8E1837]/5 dark:ring-white/10 transition-all duration-300 hover:-translate-y-0.5">
                       <div className="flex items-start gap-4">
-                        <div className="grid h-10 w-10 sm:h-12 sm:w-12 shrink-0 place-items-center rounded-2xl bg-[#F7E8EC] dark:bg-[#2B141C]">
+                        <div className="grid h-10 w-10 sm:h-12 sm:w-12 shrink-0 place-items-center rounded-2xl bg-[#F7E8EC] dark:bg-[#1F1F23]">
                           <Icon
-                            className="h-6 w-6 text-[#8E1837] dark:text-[#F2A7BB]"
+                            className="h-6 w-6 text-[#8E1837] dark:text-[#E11D48]"
                             strokeWidth={1.9}
                           />
                         </div>
@@ -874,8 +876,8 @@ function Landing() {
                         </div>
                       </div>
                       {n === "2" && (
-                        <div className="mt-4 flex items-center gap-2 rounded-full border border-[#8E1837]/15 dark:border-white/15 bg-[#FBF4F5] dark:bg-[#151114] py-1.5 pl-4 pr-1.5">
-                          <Link2 className="h-4 w-4 shrink-0 text-[#8E1837] dark:text-[#F2A7BB]" />
+                        <div className="mt-4 flex items-center gap-2 rounded-full border border-[#8E1837]/15 dark:border-white/15 bg-[#FBF4F5] dark:bg-[#101012] py-1.5 pl-4 pr-1.5">
+                          <Link2 className="h-4 w-4 shrink-0 text-[#8E1837] dark:text-[#E11D48]" />
                           <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-[#4E4447] dark:text-white/75">
                             zodyn.lovable.app/p/seunegocio
                           </span>
@@ -889,7 +891,7 @@ function Landing() {
                           {chips.map((chip) => (
                             <span
                               key={chip}
-                              className="inline-flex items-center gap-1.5 rounded-full bg-[#F7E8EC] dark:bg-[#2B141C] px-3 py-1.5 text-xs font-medium text-[#6E0B28] dark:text-[#F7CBD7]"
+                              className="inline-flex items-center gap-1.5 rounded-full bg-[#F7E8EC] dark:bg-[#1F1F23] px-3 py-1.5 text-xs font-medium text-[#6E0B28] dark:text-white"
                             >
                               <Check className="h-3.5 w-3.5" strokeWidth={2.75} />
                               {chip}
@@ -913,14 +915,14 @@ function Landing() {
                   <p className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[13px] text-[#5C5155] dark:text-white/70 lg:justify-start">
                     <span className="inline-flex items-center gap-1.5">
                       <Check
-                        className="h-3.5 w-3.5 text-[#8E1837] dark:text-[#F2A7BB]"
+                        className="h-3.5 w-3.5 text-[#8E1837] dark:text-[#E11D48]"
                         strokeWidth={2.75}
                       />{" "}
                       Grátis por 14 dias
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                       <Check
-                        className="h-3.5 w-3.5 text-[#8E1837] dark:text-[#F2A7BB]"
+                        className="h-3.5 w-3.5 text-[#8E1837] dark:text-[#E11D48]"
                         strokeWidth={2.75}
                       />{" "}
                       Cancele quando quiser
@@ -935,7 +937,7 @@ function Landing() {
               <div className="relative mx-auto w-full max-w-md">
                 <div
                   aria-hidden="true"
-                  className="absolute -inset-8 rounded-full bg-[#F3D9E0]/70 dark:bg-[#7F0D2D]/25 blur-2xl"
+                  className="absolute -inset-8 rounded-full bg-[#F3D9E0]/70 dark:bg-[#B3123F]/20 blur-2xl"
                 />
                 <img
                   src="/raposa-como-funciona-pronta.svg?v=pb2"
@@ -967,7 +969,7 @@ function Landing() {
               <Eyebrow center>Planos</Eyebrow>
               <h2 className="mt-5 text-[2rem] leading-[1.12] sm:text-5xl lg:text-[3.4rem] font-bold tracking-[-0.03em] text-[#170F12] dark:text-white">
                 Preço simples, sem surpresa
-                <span className="text-[#8E1837] dark:text-[#F2A7BB]">.</span>
+                <span className="text-[#8E1837] dark:text-[#E11D48]">.</span>
               </h2>
               <p className="mt-4 text-base sm:text-lg text-[#4E4447] dark:text-white/75 max-w-xl mx-auto">
                 Comece grátis por 14 dias e evolua quando quiser, sem compromisso.
@@ -986,7 +988,7 @@ function Landing() {
                   )}
                 >
                   {plan.highlight && (
-                    <span className="absolute -top-3.5 right-4 sm:right-6 inline-flex items-center gap-1.5 rounded-full bg-[#F7CBD7] px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-widest text-[#6E0B28] shadow-md">
+                    <span className="absolute -top-3.5 right-4 sm:right-6 inline-flex items-center gap-1.5 rounded-full bg-[#F7CBD7] dark:bg-[#B3123F] dark:text-white px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-widest text-[#6E0B28] shadow-md">
                       <Star className="h-3.5 w-3.5 fill-[#6E0B28]" /> Mais escolhido
                     </span>
                   )}
@@ -996,7 +998,7 @@ function Landing() {
                         "grid h-12 w-12 shrink-0 place-items-center rounded-2xl",
                         plan.highlight
                           ? "bg-white/15 text-white"
-                          : "bg-[#F7E8EC] dark:bg-[#2B141C] text-[#8E1837] dark:text-[#F2A7BB]",
+                          : "bg-[#F7E8EC] dark:bg-[#1F1F23] text-[#8E1837] dark:text-[#E11D48]",
                       )}
                     >
                       {plan.highlight ? (
@@ -1049,7 +1051,7 @@ function Landing() {
                             "mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full",
                             plan.highlight
                               ? "bg-white text-[#7F0D2D]"
-                              : "bg-[#F7E8EC] dark:bg-[#2B141C] text-[#8E1837] dark:text-[#F2A7BB]",
+                              : "bg-[#F7E8EC] dark:bg-[#1F1F23] text-[#8E1837] dark:text-[#E11D48]",
                           )}
                         >
                           <Check className="h-3 w-3" strokeWidth={3.25} />
@@ -1064,7 +1066,7 @@ function Landing() {
                       "mt-auto inline-flex min-h-[52px] w-full min-w-0 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold text-center transition-all active:scale-[0.98]",
                       plan.highlight
                         ? "bg-white text-[#7F0D2D] shadow-lg hover:bg-[#FDF3F5]"
-                        : "border border-[#7F0D2D]/45 dark:border-[#F2A7BB]/50 text-[#7F0D2D] dark:text-[#F2A7BB] hover:bg-[#7F0D2D]/5 dark:hover:bg-white/5",
+                        : "border border-[#7F0D2D]/45 dark:border-[#B3123F]/60 text-[#7F0D2D] dark:text-[#E11D48] hover:bg-[#7F0D2D]/5 dark:hover:bg-white/5",
                     )}
                   >
                     Começar grátis
@@ -1077,19 +1079,19 @@ function Landing() {
           <Reveal>
             <ul className="mt-9 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-sm font-medium text-[#4E4447] dark:text-white/75">
               <li className="inline-flex items-center gap-2">
-                <Check className="h-4 w-4 text-[#8E1837] dark:text-[#F2A7BB]" strokeWidth={3} /> 14
+                <Check className="h-4 w-4 text-[#8E1837] dark:text-[#E11D48]" strokeWidth={3} /> 14
                 dias grátis
               </li>
               <li className="inline-flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-[#8E1837] dark:text-[#F2A7BB]" /> Sem
+                <ShieldCheck className="h-4 w-4 text-[#8E1837] dark:text-[#E11D48]" /> Sem
                 fidelidade
               </li>
               <li className="inline-flex items-center gap-2">
-                <RotateCcw className="h-4 w-4 text-[#8E1837] dark:text-[#F2A7BB]" /> Cancele quando
+                <RotateCcw className="h-4 w-4 text-[#8E1837] dark:text-[#E11D48]" /> Cancele quando
                 quiser
               </li>
             </ul>
-            <p className="mx-auto mt-6 w-fit max-w-full rounded-full bg-[#F7E8EC] dark:bg-[#2B141C] px-5 py-2.5 text-center text-[13px] font-medium text-[#6E0B28] dark:text-[#F7CBD7]">
+            <p className="mx-auto mt-6 w-fit max-w-full rounded-full bg-[#F7E8EC] dark:bg-[#1F1F23] px-5 py-2.5 text-center text-[13px] font-medium text-[#6E0B28] dark:text-white">
               ✦ Sem taxa de instalação. Comece em menos de 2 minutos.
             </p>
           </Reveal>
@@ -1108,7 +1110,7 @@ function Landing() {
               <Eyebrow>Perguntas frequentes</Eyebrow>
               <h2 className="mt-5 text-[2rem] leading-[1.12] sm:text-5xl lg:text-[3.4rem] font-bold tracking-[-0.03em] text-[#170F12] dark:text-white">
                 Perguntas frequentes
-                <span className="text-[#8E1837] dark:text-[#F2A7BB]">.</span>
+                <span className="text-[#8E1837] dark:text-[#E11D48]">.</span>
               </h2>
               <p className="mt-4 text-base sm:text-lg text-[#4E4447] dark:text-white/75 max-w-xl mx-auto lg:mx-0">
                 Tudo o que você precisa saber para começar a agendar sem complicação.
@@ -1118,10 +1120,10 @@ function Landing() {
           <div className="mt-10 sm:mt-12 grid gap-3 sm:gap-4 lg:grid-cols-2 lg:items-start">
             {FAQ.map((f, i) => (
               <Reveal key={f.q} delay={(i % 2) * 70}>
-                <details className="group rounded-[1.5rem] bg-white dark:bg-[#17171A] shadow-[0_16px_36px_-24px_rgba(110,11,40,0.35)] ring-1 ring-[#8E1837]/5 dark:ring-white/10 transition-all duration-300 open:bg-[#FDF3F5] dark:open:bg-[#1D1216] open:ring-[#8E1837]/25 dark:open:ring-white/20 hover:shadow-[0_22px_44px_-24px_rgba(110,11,40,0.45)]">
+                <details className="group rounded-[1.5rem] bg-white dark:bg-[#17171A] shadow-[0_16px_36px_-24px_rgba(110,11,40,0.35)] ring-1 ring-[#8E1837]/5 dark:ring-white/10 transition-all duration-300 open:bg-[#FDF3F5] dark:open:bg-[#1A1A1E] open:ring-[#8E1837]/25 dark:open:ring-white/20 hover:shadow-[0_22px_44px_-24px_rgba(110,11,40,0.45)]">
                   <summary className="flex min-h-[60px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-4 sm:gap-4 sm:px-5 font-semibold text-[#1A1115] dark:text-white [&::-webkit-details-marker]:hidden">
                     <span className="text-[15px] sm:text-base leading-snug">{f.q}</span>
-                    <span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[#8E1837]/30 dark:border-white/25 text-[#8E1837] dark:text-[#F2A7BB] transition-all duration-300 group-open:border-[#7F0D2D] group-open:bg-[#7F0D2D] group-open:text-white">
+                    <span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[#8E1837]/30 dark:border-white/25 text-[#8E1837] dark:text-[#E11D48] transition-all duration-300 group-open:border-[#7F0D2D] group-open:bg-[#7F0D2D] group-open:text-white">
                       <Plus className="h-4 w-4 transition-opacity duration-200 group-open:opacity-0" />
                       <Minus className="absolute h-4 w-4 opacity-0 transition-opacity duration-200 group-open:opacity-100" />
                     </span>
@@ -1224,13 +1226,13 @@ function Landing() {
           <span className="flex items-center gap-5 font-medium">
             <Link
               to="/termos"
-              className="inline-flex min-h-[44px] items-center hover:text-[#8E1837] dark:hover:text-[#F2A7BB] transition-colors"
+              className="inline-flex min-h-[44px] items-center hover:text-[#8E1837] dark:hover:text-[#E11D48] transition-colors"
             >
               Termos de uso
             </Link>
             <Link
               to="/privacidade"
-              className="inline-flex min-h-[44px] items-center hover:text-[#8E1837] dark:hover:text-[#F2A7BB] transition-colors"
+              className="inline-flex min-h-[44px] items-center hover:text-[#8E1837] dark:hover:text-[#E11D48] transition-colors"
             >
               Privacidade
             </Link>
