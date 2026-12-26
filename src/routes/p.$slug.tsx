@@ -2539,6 +2539,7 @@ function WhenStep({
     return d;
   });
   const [selectedDay, setSelectedDay] = useState<Date | null>(initialDay);
+  const [dayView, setDayView] = useState<"lista" | "calendario">("lista");
 
   // Professional-wide availability (fallback when employee has none).
   const { data: proAvail } = useQuery({
@@ -2656,6 +2657,11 @@ function WhenStep({
     return cells;
   }, [monthStart, pro.timezone]);
 
+  const listDays = useMemo(() => {
+    const [y, m, d] = zonedTodayKey(pro.timezone).split("-").map(Number);
+    return Array.from({ length: 14 }, (_, i) => new Date(y, m - 1, d + i));
+  }, [pro.timezone]);
+
   const todayKey = useMemo(() => zonedTodayKey(pro.timezone), [pro.timezone]);
 
   const dayHasAvailability = (day: Date) => {
@@ -2726,91 +2732,163 @@ function WhenStep({
         </span>
       </div>
 
+      <div
+        className="mb-4 inline-flex rounded-full border border-border bg-muted/50 p-1"
+        role="group"
+        aria-label="Visualização dos dias"
+      >
+        {(
+          [
+            ["lista", "Lista"],
+            ["calendario", "Calendário"],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={dayView === value}
+            onClick={() => setDayView(value)}
+            className={`min-h-[40px] rounded-full px-4 text-sm font-bold transition-colors ${
+              dayView === value
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)] lg:items-start">
         <div className="grid gap-4 sm:grid-cols-2 lg:items-start">
-          <div className="ui-card rounded-[1.75rem] p-4">
-            <div className="flex items-center justify-between mb-3">
-              <button
-                onClick={() => {
-                  const d = new Date(monthStart);
-                  d.setMonth(d.getMonth() - 1);
-                  const target = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-                  if (target >= todayKey.slice(0, 7)) setMonthStart(d);
-                }}
-                className="p-2 min-h-[44px] min-w-[44px] grid place-items-center rounded-md hover:bg-muted"
-                aria-label="Mês anterior"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <span className="font-semibold whitespace-nowrap first-letter:uppercase">
-                {monthStart.toLocaleDateString("pt-BR", {
-                  month: "long",
-                  year: "numeric",
+          {dayView === "lista" ? (
+            <div className="ui-card rounded-[1.75rem] p-4">
+              <div className="grid grid-cols-4 gap-2">
+                {listDays.map((d) => {
+                  const pad = (n: number) => String(n).padStart(2, "0");
+                  const key = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+                  const blocked = dayFullyBlocked(d);
+                  const canSelect = dayHasAvailability(d) && !blocked;
+                  const selected =
+                    selectedDay &&
+                    key ===
+                      `${selectedDay.getFullYear()}-${pad(selectedDay.getMonth() + 1)}-${pad(selectedDay.getDate())}`;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      disabled={!canSelect}
+                      aria-pressed={!!selected}
+                      aria-label={`${formatLongDate(d, pro.timezone)}${blocked ? " — indisponível" : !canSelect ? " — sem horários" : ""}`}
+                      onClick={() => {
+                        setSelectedDay(d);
+                        setMonthStart(new Date(d.getFullYear(), d.getMonth(), 1));
+                      }}
+                      className={`flex min-h-[72px] flex-col items-center justify-center rounded-[1.25rem] border transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
+                        selected
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-background hover:bg-muted"
+                      }`}
+                    >
+                      <span
+                        className={`text-[11px] font-bold uppercase tracking-wider ${selected ? "text-primary-foreground/80" : "text-muted-foreground"}`}
+                      >
+                        {d.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "")}
+                      </span>
+                      <span className="text-xl font-extrabold tabular-nums">{d.getDate()}</span>
+                    </button>
+                  );
                 })}
-              </span>
-              <button
-                onClick={() => {
-                  const d = new Date(monthStart);
-                  d.setMonth(d.getMonth() + 1);
-                  setMonthStart(d);
-                }}
-                className="p-2 min-h-[44px] min-w-[44px] grid place-items-center rounded-md hover:bg-muted"
-                aria-label="Próximo mês"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
+              </div>
+              <p className="mt-3 text-xs text-muted-foreground">
+                Próximos 14 dias. Para outra data, use a visualização em calendário.
+              </p>
             </div>
-            <div className="grid grid-cols-7 gap-1 text-center text-xs text-muted-foreground mb-1">
-              {WEEKDAYS_PT_SHORT.map((w) => (
-                <span key={w}>{w}</span>
-              ))}
+          ) : (
+            <div className="ui-card rounded-[1.75rem] p-4">
+              <div className="flex items-center justify-between mb-3">
+                <button
+                  onClick={() => {
+                    const d = new Date(monthStart);
+                    d.setMonth(d.getMonth() - 1);
+                    const target = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+                    if (target >= todayKey.slice(0, 7)) setMonthStart(d);
+                  }}
+                  className="p-2 min-h-[44px] min-w-[44px] grid place-items-center rounded-md hover:bg-muted"
+                  aria-label="Mês anterior"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <span className="font-semibold whitespace-nowrap first-letter:uppercase">
+                  {monthStart.toLocaleDateString("pt-BR", {
+                    month: "long",
+                    year: "numeric",
+                  })}
+                </span>
+                <button
+                  onClick={() => {
+                    const d = new Date(monthStart);
+                    d.setMonth(d.getMonth() + 1);
+                    setMonthStart(d);
+                  }}
+                  className="p-2 min-h-[44px] min-w-[44px] grid place-items-center rounded-md hover:bg-muted"
+                  aria-label="Próximo mês"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="grid grid-cols-7 gap-1 text-center text-xs text-muted-foreground mb-1">
+                {WEEKDAYS_PT_SHORT.map((w) => (
+                  <span key={w}>{w}</span>
+                ))}
+              </div>
+              <div className="grid grid-cols-7 gap-1">
+                {daysGrid.map((d, i) => {
+                  if (!d) return <div key={i} />;
+                  const pad = (n: number) => String(n).padStart(2, "0");
+                  const key = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+                  const past = key < todayKey;
+                  const blocked = dayFullyBlocked(d);
+                  const canSelect = !past && dayHasAvailability(d) && !blocked;
+                  const selected =
+                    selectedDay &&
+                    key ===
+                      `${selectedDay.getFullYear()}-${pad(selectedDay.getMonth() + 1)}-${pad(selectedDay.getDate())}`;
+                  const isToday = key === todayKey;
+                  return (
+                    <button
+                      key={i}
+                      type="button"
+                      disabled={!canSelect}
+                      onClick={() => setSelectedDay(d)}
+                      aria-label={`${formatLongDate(d, pro.timezone)}${isToday ? " — hoje" : ""}${blocked ? " — indisponível" : !canSelect ? " — sem horários" : ""}`}
+                      title={blocked ? "Dia indisponível" : undefined}
+                      data-selected={selected || undefined}
+                      data-today={isToday || undefined}
+                      className={`aspect-square w-full max-w-11 justify-self-center rounded-full text-sm font-semibold tabular-nums transition-colors disabled:cursor-not-allowed ${
+                        blocked && !past
+                          ? "bg-muted text-muted-foreground line-through opacity-70"
+                          : "disabled:opacity-30 hover:bg-muted"
+                      } data-[today]:ring-2 data-[today]:ring-primary data-[selected]:!bg-primary data-[selected]:!text-primary-foreground data-[selected]:ring-0`}
+                    >
+                      {d.getDate()}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] font-semibold text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1">
+                  <span className="h-2.5 w-2.5 rounded-full ring-2 ring-primary" /> Hoje
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1">
+                  <span className="h-2.5 w-2.5 rounded-full bg-primary" /> Selecionado
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1">
+                  <span className="h-2.5 w-2.5 rounded-full bg-muted line-through" /> Indisponível
+                </span>
+              </div>
             </div>
-            <div className="grid grid-cols-7 gap-1">
-              {daysGrid.map((d, i) => {
-                if (!d) return <div key={i} />;
-                const pad = (n: number) => String(n).padStart(2, "0");
-                const key = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-                const past = key < todayKey;
-                const blocked = dayFullyBlocked(d);
-                const canSelect = !past && dayHasAvailability(d) && !blocked;
-                const selected =
-                  selectedDay &&
-                  key ===
-                    `${selectedDay.getFullYear()}-${pad(selectedDay.getMonth() + 1)}-${pad(selectedDay.getDate())}`;
-                const isToday = key === todayKey;
-                return (
-                  <button
-                    key={i}
-                    type="button"
-                    disabled={!canSelect}
-                    onClick={() => setSelectedDay(d)}
-                    aria-label={`${formatLongDate(d, pro.timezone)}${isToday ? " — hoje" : ""}${blocked ? " — indisponível" : !canSelect ? " — sem horários" : ""}`}
-                    title={blocked ? "Dia indisponível" : undefined}
-                    data-selected={selected || undefined}
-                    data-today={isToday || undefined}
-                    className={`aspect-square w-full max-w-11 justify-self-center rounded-full text-sm font-semibold tabular-nums transition-colors disabled:cursor-not-allowed ${
-                      blocked && !past
-                        ? "bg-muted text-muted-foreground line-through opacity-70"
-                        : "disabled:opacity-30 hover:bg-muted"
-                    } data-[today]:ring-2 data-[today]:ring-primary data-[selected]:!bg-primary data-[selected]:!text-primary-foreground data-[selected]:ring-0`}
-                  >
-                    {d.getDate()}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] font-semibold text-muted-foreground">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1">
-                <span className="h-2.5 w-2.5 rounded-full ring-2 ring-primary" /> Hoje
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1">
-                <span className="h-2.5 w-2.5 rounded-full bg-primary" /> Selecionado
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1">
-                <span className="h-2.5 w-2.5 rounded-full bg-muted line-through" /> Indisponível
-              </span>
-            </div>
-          </div>
+          )}
 
           <div className="animate-fade-in-up lg:min-h-[320px]">
             {selectedDay ? (
