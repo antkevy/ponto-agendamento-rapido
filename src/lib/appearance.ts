@@ -137,7 +137,48 @@ export function loadAppearance(mode: "light" | "dark", saved?: Appearance | null
   // As cores salvas no banco (visíveis para o público) têm prioridade sobre o
   // ajuste local do dono, para que todos vejam o mesmo visual.
   if (saved) merged = { ...merged, ...saved };
-  return merged;
+  return sanitizeSurfaces(mode, merged);
+}
+
+/** Luminância relativa (WCAG) de uma cor hex; -1 se não for hex de 6 dígitos. */
+function luminance(color: string): number {
+  if (!/^#[0-9a-fA-F]{6}$/.test(color)) return -1;
+  const hex = color.slice(1);
+  const toLin = (v: number) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  };
+  return (
+    0.2126 * toLin(parseInt(hex.slice(0, 2), 16)) +
+    0.7152 * toLin(parseInt(hex.slice(2, 4), 16)) +
+    0.0722 * toLin(parseInt(hex.slice(4, 6), 16))
+  );
+}
+
+/**
+ * Garante que o modo escolhido apareça de verdade na página pública: se as
+ * superfícies salvas (banco ou ajuste local antigo) forem do modo oposto —
+ * fundo claro no escuro ou fundo escuro no claro — elas voltam ao preset do
+ * modo, mantendo as cores da marca (primária, botões, ícones etc.). Sem
+ * isso, alternar para o tema escuro podia deixar a página pública clara.
+ */
+export function sanitizeSurfaces(mode: "light" | "dark", a: Appearance): Appearance {
+  const bg = luminance(a.background);
+  const wrongMode = mode === "dark" ? bg > 0.35 : bg >= 0 && bg < 0.05;
+  if (!wrongMode) return a;
+  const preset = mode === "dark" ? DARK_PRESET : LIGHT_PRESET;
+  return {
+    ...a,
+    secondary: preset.secondary,
+    card: preset.card,
+    border: preset.border,
+    background: preset.background,
+    header: preset.header,
+    input: preset.input,
+    hover: preset.hover,
+    text: preset.text,
+    textMuted: preset.textMuted,
+  };
 }
 
 export function saveAppearance(mode: "light" | "dark", value: Appearance) {

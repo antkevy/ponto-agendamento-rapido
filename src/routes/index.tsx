@@ -955,7 +955,6 @@ function Landing() {
               <p className="mt-4 text-base sm:text-lg text-[#4E4447] dark:text-white/75 max-w-xl mx-auto">
                 Comece grátis por 14 dias e evolua quando quiser. Sem cartão, sem compromisso.
               </p>
-              <ZodynMascoteDBranco className="pointer-events-none absolute -top-6 right-0 hidden w-28 select-none lg:block xl:-right-10" />
             </div>
           </Reveal>
           <div className="mt-10 sm:mt-14 grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-5 items-stretch max-w-3xl mx-auto">
@@ -970,7 +969,7 @@ function Landing() {
                   )}
                 >
                   {plan.highlight && (
-                    <span className="absolute -top-3.5 right-6 inline-flex items-center gap-1.5 rounded-full bg-[#F7CBD7] px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-widest text-[#6E0B28] dark:text-[#F7CBD7] shadow-md">
+                    <span className="absolute -top-3.5 right-6 inline-flex items-center gap-1.5 rounded-full bg-[#F7CBD7] px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-widest text-[#6E0B28] shadow-md">
                       <Star className="h-3.5 w-3.5 fill-[#6E0B28]" /> Mais escolhido
                     </span>
                   )}

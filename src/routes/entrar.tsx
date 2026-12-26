@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { BrandLogo } from "@/components/brand-logo";
-import { ZodynMascoteD, ZodynMascoteDBranco } from "@/components/zodym-mascots";
+import { ZodynMascoteD } from "@/components/zodym-mascots";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
   ArrowRight,
@@ -551,7 +551,6 @@ export function AuthLayout({
           aria-hidden="true"
           className="pointer-events-none absolute -bottom-40 -left-24 h-96 w-96 rounded-full bg-[#C2254A]/40 blur-2xl"
         />
-        <ZodynMascoteDBranco className="pointer-events-none absolute -right-10 bottom-24 w-64 select-none opacity-95 xl:w-72" />
         <div className="relative z-10 h-full flex flex-col justify-between gap-10 p-10 xl:p-14">
           <div className="flex items-center gap-2.5 text-white">
             <ZodynMascoteD className="h-11 w-11 object-contain" />

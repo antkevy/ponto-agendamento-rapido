@@ -10,6 +10,7 @@ import { useBookingTheme } from "@/hooks/use-booking-theme";
 import {
   appearanceCssVars,
   DARK_PRESET,
+  sanitizeSurfaces,
   type Appearance,
   type ProfessionalTheme,
 } from "@/lib/appearance";
@@ -446,7 +447,7 @@ function BookingPage() {
   const ssrAppearance = useMemo<Appearance>(() => {
     const base: Appearance = { ...DARK_PRESET };
     if (pro.theme_colors?.dark) Object.assign(base, pro.theme_colors.dark);
-    return base;
+    return sanitizeSurfaces("dark", base);
   }, [pro.theme_colors]);
   // SSR usa a mesma cor primária que o hook aplica em --brand no cliente.
   const ssrBrand = ssrAppearance.primary;
