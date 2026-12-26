@@ -450,12 +450,22 @@ async function ensureStripePrice(stripe: Stripe, plan: PlanRow): Promise<string>
   }
   const existing = await stripe.prices.list({ lookup_keys: [lookupKey], active: true, limit: 1 });
   if (usable(existing.data[0])) return existing.data[0].id;
+  // stripe_product_id gravado pode ser do outro modo (sandbox x live):
+  // só reusa se existir neste modo, senão cria produto novo aqui.
+  const storedProduct = plan.stripe_product_id
+    ? await stripe.products.retrieve(plan.stripe_product_id).catch(() => undefined)
+    : undefined;
+  const featureItems =
+    plan.features && Array.isArray((plan.features as { items?: unknown }).items)
+      ? ((plan.features as { items: string[] }).items ?? [])
+      : [];
   const productId =
-    plan.stripe_product_id ??
+    storedProduct?.id ??
     (
       await stripe.products.create({
         name: `Zodyn ${plan.name}`,
         description: plan.description ?? undefined,
+        marketing_features: featureItems.map((name) => ({ name })),
         metadata: { kind: "saas", plan_slug: plan.slug },
       })
     ).id;
