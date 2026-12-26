@@ -254,7 +254,8 @@ export function ZodynMascoteDBranco({ className = "" }: { className?: string }) 
 }
 
 // Símbolo Zodyn (logo fundo vinho aprovada): calendário branco/vinho com
-// relógio e selo de check — versão pura, sem 3D.
+// relógio e selo de check — versão pura, sem 3D. Geometria simétrica:
+// corpo centrado, argolas alinhadas e dobra reta no canto superior direito.
 export function ZodynLogoSymbol({
   className = "",
   branco = false,
@@ -266,40 +267,40 @@ export function ZodynLogoSymbol({
   const detail = branco ? "#6E0B28" : "#FFFFFF";
   return (
     <svg viewBox="0 0 120 120" className={className} role="img" aria-label="Zodyn">
-      <rect x="12" y="24" width="86" height="80" rx="16" fill={body} />
-      <path d="M70 24 L98 52 L84 52 Q70 52 70 38 Z" fill={detail} opacity={branco ? 1 : 0.35} />
+      <rect x="16" y="26" width="80" height="76" rx="15" fill={body} />
+      <path d="M72 26 L96 50 L72 50 Z" fill={detail} opacity={branco ? 1 : 0.35} />
       <rect
-        x="30"
-        y="12"
-        width="10"
+        x="33"
+        y="14"
+        width="11"
         height="24"
-        rx="5"
+        rx="5.5"
         fill={body}
         stroke={detail}
         strokeWidth="3"
       />
       <rect
-        x="66"
-        y="12"
-        width="10"
+        x="68"
+        y="14"
+        width="11"
         height="24"
-        rx="5"
+        rx="5.5"
         fill={body}
         stroke={detail}
         strokeWidth="3"
       />
-      <circle cx="50" cy="68" r="21" fill="none" stroke={detail} strokeWidth="4.5" />
+      <circle cx="52" cy="70" r="20" fill="none" stroke={detail} strokeWidth="4.5" />
       <path
-        d="M50 68 V55 M50 68 L59 74"
+        d="M52 70 V57 M52 70 L61 76"
         fill="none"
         stroke={detail}
         strokeWidth="4.5"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <circle cx="92" cy="94" r="17" fill="#4E0619" />
+      <circle cx="93" cy="95" r="16" fill="#4E0619" stroke="#FFFFFF" strokeWidth="3" />
       <path
-        d="M84 94 L90 100 L101 87"
+        d="M86 95 L91.5 100.5 L101 88"
         fill="none"
         stroke="#FFFFFF"
         strokeWidth="5"

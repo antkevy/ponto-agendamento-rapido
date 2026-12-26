@@ -592,7 +592,7 @@ function Landing() {
           {/* Coluna esquerda: texto e CTAs */}
           <div className="relative text-left lg:pr-8">
             <img
-              src="/raposa-hero.svg"
+              src="/raposa-hero.svg?v=preta"
               alt=""
               aria-hidden="true"
               className="pointer-events-none absolute -right-3 top-6 w-[6rem] select-none drop-shadow-[0_18px_24px_rgba(32,3,12,0.45)] sm:-right-1 sm:top-2 sm:w-[9rem] lg:hidden"
@@ -652,7 +652,7 @@ function Landing() {
           >
             <div className="relative w-full max-w-[30rem] flex flex-col items-center">
               <img
-                src="/raposa-hero.svg"
+                src="/raposa-hero.svg?v=preta"
                 alt="Raposa mascote do Zodyn acenando"
                 className="h-[25rem] xl:h-[28rem] w-auto select-none drop-shadow-[0_30px_35px_rgba(32,3,12,0.45)]"
               />
@@ -920,7 +920,7 @@ function Landing() {
                   className="absolute -inset-8 rounded-full bg-[#F3D9E0]/70 dark:bg-[#7F0D2D]/25 blur-2xl"
                 />
                 <img
-                  src="/raposa-como-funciona.svg"
+                  src="/raposa-como-funciona.svg?v=preta"
                   alt="Raposa mascote do Zodyn mostrando o agendamento no celular"
                   loading="lazy"
                   className="relative z-10 mx-auto -mb-5 h-44 w-auto select-none drop-shadow-[0_22px_26px_rgba(110,11,40,0.35)] sm:h-52"
@@ -1181,7 +1181,7 @@ function Landing() {
                 >
                   <div className="absolute inset-6 rounded-full bg-[#F2A7BB]/25 blur-xl" />
                   <img
-                    src="/raposa-cta.svg"
+                    src="/raposa-cta.svg?v=preta"
                     alt="Raposa mascote do Zodyn comemorando"
                     loading="lazy"
                     className="relative mx-auto h-72 w-auto select-none drop-shadow-[0_26px_30px_rgba(32,3,12,0.5)] lg:h-80"
