@@ -46,6 +46,7 @@ import {
   assertSaasPublicPageActive,
   assertScheduleAvailable,
 } from "./public-booking.server";
+import { notifyOwnerDepositPaid } from "./push.server";
 import {
   decideThinWebhookHandling,
   isThinNotificationType,
@@ -1543,6 +1544,8 @@ type DepositMetadata = {
   paid_full?: boolean;
   cashback_used_cents?: number;
   finalized_at?: string;
+  /** Claim do aviso ao dono: só quem grava isto dispara o push (1 vez). */
+  owner_notified_at?: string;
   conflict?: boolean;
   refunded?: boolean;
 };
@@ -1551,6 +1554,7 @@ type DepositTransactionRow = {
   id: string;
   professional_id: string | null;
   provider_payment_id: string | null;
+  amount_cents?: number | null;
   metadata: DepositMetadata | null;
 };
 
@@ -1908,8 +1912,49 @@ export async function handleDepositStatus(request: Request): Promise<Response> {
 }
 
 /**
+ * Avisa o dono (push) uma única vez por sinal/total confirmado. O claim é
+ * o PATCH condicional em metadata.owner_notified_at: webhook, retorno do
+ * checkout e reentrega disputam, só um grava e só esse envia. Falha de
+ * push nunca derruba a confirmação — o comprovante em Dinheiro é o
+ * registro; se o envio falhar depois do claim, o badge do painel cobre.
+ */
+async function claimAndNotifyOwnerDeposit(
+  transaction: DepositTransactionRow,
+  metadata: DepositMetadata,
+): Promise<void> {
+  if (metadata.owner_notified_at) return;
+  try {
+    const claimed = await rest<unknown[]>(
+      "payment_transactions",
+      { id: `eq.${transaction.id}`, "metadata->>owner_notified_at": "is.null" },
+      {
+        method: "PATCH",
+        prefer: "return=representation",
+        body: {
+          metadata: { ...metadata, owner_notified_at: new Date().toISOString() },
+        },
+      },
+    );
+    if (!Array.isArray(claimed) || claimed.length === 0) return;
+    await notifyOwnerDepositPaid({
+      professionalId: metadata.professional_id,
+      transactionId: transaction.id,
+      amountCents: metadata.deposit_cents ?? transaction.amount_cents ?? 0,
+      paidFull: metadata.paid_full === true,
+      clientName: metadata.client_name ?? null,
+      serviceName: metadata.service_snapshot_name ?? null,
+      startsAt: metadata.starts_at ?? null,
+    });
+  } catch (error) {
+    console.error("[deposit] aviso ao dono falhou (comprovante no painel segue)", error);
+  }
+}
+
+/**
  * Grava o agendamento depois do Pix confirmado. Idempotente pelo id do
  * agendamento; em conflito de horário, reembolsa o sinal automaticamente.
+ * Ao confirmar, dispara o aviso ao dono (push, 1 vez) — o comprovante
+ * visível é esta mesma linha em payment_transactions (Dinheiro).
  */
 async function finalizeDepositPayment(
   stripe: Stripe,
@@ -1934,7 +1979,7 @@ async function finalizeDepositPayment(
   if (!depositId) return empty;
 
   const transaction = await restOne<DepositTransactionRow>("payment_transactions", {
-    select: "id,professional_id,provider_payment_id,metadata",
+    select: "id,professional_id,provider_payment_id,amount_cents,metadata",
     id: `eq.${depositId}`,
   });
   const metadata = transaction?.metadata;
@@ -1946,12 +1991,18 @@ async function finalizeDepositPayment(
     startsAt: metadata.starts_at ?? null,
     serviceName: metadata.service_snapshot_name ?? null,
   };
-  if (metadata.finalized_at) return { ...base, conflict: false };
   if (metadata.conflict) return { ...base, conflict: true };
 
   const account = await getAccountForPro(metadata.professional_id);
   if (account?.stripe_account_id !== accountId) {
     logTenantMismatch("deposit.finalize");
+    return { ...base, conflict: false };
+  }
+
+  if (metadata.finalized_at) {
+    // Já confirmado antes (webhook/retorno): se o aviso ao dono ficou
+    // pendente (queda entre confirmar e avisar), o claim tenta agora.
+    await claimAndNotifyOwnerDeposit(transaction, metadata);
     return { ...base, conflict: false };
   }
 
@@ -2004,10 +2055,21 @@ async function finalizeDepositPayment(
     return { ...base, conflict: true };
   }
 
-  await updateRow("payment_transactions", transaction.id, {
-    status: "confirmed",
-    metadata: { ...metadata, finalized_at: new Date().toISOString() },
-  });
+  // Confirmação condicional: webhook e retorno do checkout podem chegar
+  // juntos; quem perde não sobrescreve o metadata (nem apaga o claim do
+  // aviso ao dono) de quem venceu.
+  const finalizedAt = new Date().toISOString();
+  const finalizedMetadata = { ...metadata, finalized_at: finalizedAt };
+  await rest(
+    "payment_transactions",
+    { id: `eq.${transaction.id}`, "metadata->>finalized_at": "is.null" },
+    {
+      method: "PATCH",
+      prefer: "return=minimal",
+      body: { status: "confirmed", metadata: finalizedMetadata },
+    },
+  );
+  await claimAndNotifyOwnerDeposit(transaction, finalizedMetadata);
   return { ...base, conflict: false };
 }
 
@@ -2914,6 +2976,18 @@ async function processStripeEvent(stripe: Stripe, event: Stripe.Event): Promise<
     case "checkout.session.async_payment_failed":
     case "checkout.session.expired": {
       const session = event.data.object as Stripe.Checkout.Session;
+      // Sinal/total antecipado com confirmação assíncrona (Pix/boleto):
+      // sem isto o pagamento confirmava no Stripe e o horário nunca
+      // gravava nem o dono era avisado.
+      if (session.mode === "payment" && session.metadata?.kind === "deposit" && accountId) {
+        if (
+          event.type === "checkout.session.async_payment_succeeded" &&
+          session.payment_status === "paid"
+        ) {
+          await finalizeDepositPayment(stripe, session, accountId);
+        }
+        return;
+      }
       if (session.mode === "payment" && session.metadata?.kind === "product_order" && accountId) {
         if (event.type === "checkout.session.async_payment_succeeded") {
           await finalizeProductOrderPayment(session, accountId);

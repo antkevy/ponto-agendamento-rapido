@@ -1,4 +1,4 @@
-# Web Push — confirmação e lembrete 1h antes
+# Web Push — confirmação, lembrete 1h antes e aviso de sinal pago ao dono
 
 Recurso do plano **Profissional**. O período grátis libera como demonstração
 (em qualquer plano); ao fim do trial, só o Profissional mantém. Essencial pago
@@ -17,6 +17,27 @@ não oferece nem envia. O dono liga/desliga em Configurações > Mensagens
    (claim atômico em `reminder_sent_at`; subscription 404/410 é apagada).
 4. iOS: push só com a página instalada na tela inicial (iOS 16.4+); a UI
    explica isso em vez de mostrar botão que falha.
+
+## Aviso ao dono: sinal / total antecipado pago
+
+- O dono ativa em **Dinheiro > Sinais e pagamentos antecipados > Ativar
+  neste aparelho** (`POST /api/push/owner-subscribe`, JWT do painel;
+  `DELETE` no mesmo caminho desativa). Mesmo gate acima.
+- Sem tabela/migração nova: a subscription do dono mora em
+  `push_subscriptions` com `agendamento_id` NULL (cliente sempre tem
+  agendamento), então lembrete nunca alcança o dono e aviso de pagamento
+  nunca alcança cliente.
+- Ao confirmar o sinal/prepay — `checkout.session.completed` pago ou
+  `checkout.session.async_payment_succeeded` — `finalizeDepositPayment`
+  grava o agendamento, confirma `payment_transactions` e dispara o push
+  **uma vez** (claim atômico em `metadata.owner_notified_at`; webhook,
+  retorno do checkout e reentrega não duplicam). Conflito com reembolso
+  não avisa. Falha de push não derruba a confirmação.
+- Comprovante visível para qualquer plano, sem push: lista em Dinheiro +
+  badge no menu Dinheiro/sino para sinal pago ainda não visto neste
+  aparelho (marca local; abrir Dinheiro zera). Fonte: a mesma linha
+  `payment_transactions` confirmada (`src/lib/deposit-receipts.ts`).
+  O texto não crava Pix/cartão porque o checkout segue a conta Connect.
 
 ## Secrets do Worker (Lovable)
 

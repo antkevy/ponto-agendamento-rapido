@@ -22,6 +22,7 @@ import {
   bytesToBase64Url,
   confirmationPayload,
   encryptPushPayload,
+  ownerDepositPayload,
   parsePushSubscription,
   pushGate,
   reminderPayload,
@@ -32,6 +33,7 @@ import {
   type PushPayload,
   type PushSubscriptionInput,
 } from "./push.ts";
+import { supabaseAdmin } from "../integrations/supabase/client.server";
 
 export class PushError extends Error {
   constructor(
@@ -130,6 +132,37 @@ async function fetchProById(id: string): Promise<ProRow | null> {
       id: `eq.${id}`,
     }).then((row) => (row ? { ...row, timezone: null } : null)),
   );
+}
+
+async function fetchProByUserId(userId: string): Promise<ProRow | null> {
+  return restOne<ProRow>("profissionais", {
+    select: "id,slug,business_name,timezone,push_reminders_enabled",
+    user_id: `eq.${userId}`,
+  }).catch(() =>
+    restOne<ProRow>("profissionais", {
+      select: "id,slug,business_name",
+      user_id: `eq.${userId}`,
+    }).then((row) => (row ? { ...row, timezone: null } : null)),
+  );
+}
+
+/**
+ * Dono autenticado a partir do JWT do painel (mesma barreira dos outros
+ * endpoints do dono). Sem token válido, nenhum vínculo de aparelho é
+ * criado/apagado em nome de estabelecimento nenhum.
+ */
+async function authenticatedOwnerPro(request: Request): Promise<ProRow> {
+  const authorization = request.headers.get("authorization") ?? "";
+  const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  if (!token) throw new PushError(401, "Entre na sua conta para continuar.");
+  const { data, error } = await supabaseAdmin.auth.getUser(token);
+  const user = data.user;
+  if (error || !user || !UUID_RE.test(user.id)) {
+    throw new PushError(401, "Sessão inválida. Entre novamente.");
+  }
+  const pro = await fetchProByUserId(user.id);
+  if (!pro) throw new PushError(403, "Perfil do estabelecimento não encontrado.");
+  return pro;
 }
 
 async function gateForPro(pro: ProRow): Promise<PushGate> {
@@ -356,6 +389,146 @@ async function deleteSubscription(endpoint: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// Push do dono (sinal / total antecipado confirmado)
+// ---------------------------------------------------------------------------
+//
+// Sem tabela nova: a subscription do aparelho do dono mora na mesma
+// push_subscriptions, com agendamento_id NULL — cliente sempre tem
+// agendamento_id, então os lembretes nunca alcançam a linha do dono e o
+// aviso de pagamento nunca alcança cliente. Mesmo gate do lembrete
+// (Profissional/trial, interruptor do dono): nenhuma regra de plano nova.
+
+/**
+ * POST /api/push/owner-subscribe — dono logado ativa neste aparelho o
+ * aviso de sinal/total antecipado pago. DELETE no mesmo caminho desativa
+ * (apaga só a linha do dono deste estabelecimento, nunca a de cliente).
+ */
+export async function handleOwnerPushSubscribe(request: Request): Promise<Response> {
+  if (request.method !== "POST" && request.method !== "DELETE") {
+    throw new PushError(405, "Método não permitido.");
+  }
+  const url = new URL(request.url);
+  const origin = request.headers.get("origin");
+  if (origin && origin !== url.origin) throw new PushError(403, "Origem não permitida.");
+  if (!pushConfigured()) throw new PushError(503, "Notificações indisponíveis no momento.");
+
+  const pro = await authenticatedOwnerPro(request);
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!body) throw new PushError(400, "Requisição inválida.");
+
+  if (request.method === "DELETE") {
+    const endpoint = typeof body.endpoint === "string" ? body.endpoint : "";
+    if (!endpoint) throw new PushError(400, "Aparelho inválido.");
+    await restRaw(
+      "push_subscriptions",
+      {
+        endpoint: `eq.${endpoint}`,
+        professional_id: `eq.${pro.id}`,
+        agendamento_id: "is.null",
+      },
+      { method: "DELETE", prefer: "return=minimal" },
+    ).catch(() => undefined);
+    return jsonResponse({ ok: true, enabled: false });
+  }
+
+  const gate = await gateForPro(pro);
+  if (!gate.allowed) {
+    throw new PushError(
+      403,
+      "Aviso de pagamento por notificação é do plano Profissional (liberado no período grátis). O comprovante continua em Dinheiro.",
+    );
+  }
+  const subscription = parsePushSubscription(body.subscription);
+  if (!subscription) throw new PushError(400, "Não foi possível ativar as notificações.");
+
+  const upsert = await restRaw(
+    "push_subscriptions",
+    { on_conflict: "endpoint" },
+    {
+      method: "POST",
+      prefer: "resolution=merge-duplicates,return=minimal",
+      body: {
+        professional_id: pro.id,
+        agendamento_id: null,
+        endpoint: subscription.endpoint,
+        p256dh: subscription.keys.p256dh,
+        auth: subscription.keys.auth,
+        reminder_sent_at: null,
+        updated_at: new Date().toISOString(),
+      },
+    },
+  );
+  if (!upsert.ok) {
+    throw new PushError(503, "Notificações ainda não estão disponíveis. Tente mais tarde.");
+  }
+  return jsonResponse({ ok: true, enabled: true });
+}
+
+export type OwnerDepositPushResult = { sent: number; cleaned: number; skipped: boolean };
+
+/**
+ * Avisa os aparelhos do dono que um sinal/total antecipado foi confirmado.
+ * Best-effort: quem chama (webhook) nunca falha por causa do push — o
+ * comprovante no painel é o registro; isto é só o toque na hora.
+ */
+export async function notifyOwnerDepositPaid(input: {
+  professionalId: string;
+  transactionId: string;
+  amountCents: number;
+  paidFull: boolean;
+  clientName: string | null;
+  serviceName: string | null;
+  startsAt: string | null;
+}): Promise<OwnerDepositPushResult> {
+  const result: OwnerDepositPushResult = { sent: 0, cleaned: 0, skipped: false };
+  if (!pushConfigured()) return { ...result, skipped: true };
+  const pro = await fetchProById(input.professionalId).catch(() => null);
+  if (!pro) return { ...result, skipped: true };
+  const gate = await gateForPro(pro).catch(() => ({ allowed: false, reason: "inativo" as const }));
+  if (!gate.allowed) return { ...result, skipped: true };
+
+  const subscriptions = await restList<{
+    endpoint: string;
+    p256dh: string;
+    auth: string;
+  }>("push_subscriptions", {
+    select: "endpoint,p256dh,auth",
+    professional_id: `eq.${pro.id}`,
+    agendamento_id: "is.null",
+    limit: "20",
+  }).catch(() => []);
+  if (subscriptions.length === 0) return { ...result, skipped: true };
+
+  const payload = ownerDepositPayload({
+    transactionId: input.transactionId,
+    amountCents: input.amountCents,
+    paidFull: input.paidFull,
+    clientName: input.clientName,
+    serviceName: input.serviceName,
+    startsAt: input.startsAt ? new Date(input.startsAt) : null,
+    timeZone: pro.timezone,
+  });
+  for (const row of subscriptions) {
+    try {
+      const sent = await sendPush(
+        { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } },
+        payload,
+        { ttlSeconds: 24 * 3600, urgency: "high" },
+      );
+      if (sent.ok) {
+        result.sent++;
+      } else if (sent.gone) {
+        await deleteSubscription(row.endpoint);
+        result.cleaned++;
+      }
+    } catch {
+      // Um aparelho falhando não segura os outros nem o webhook.
+    }
+  }
+  return result;
+}
+
+// ---------------------------------------------------------------------------
 // Lembretes (~1h antes)
 // ---------------------------------------------------------------------------
 
@@ -517,6 +690,8 @@ export async function handlePushRoute(request: Request, pathname: string): Promi
       return handlePushConfig(request);
     case "/api/push/subscribe":
       return handlePushSubscribe(request);
+    case "/api/push/owner-subscribe":
+      return handleOwnerPushSubscribe(request);
     case "/api/push/reminders/run":
       return handlePushRemindersRun(request);
     default:

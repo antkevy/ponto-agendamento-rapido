@@ -659,7 +659,10 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
           type="button"
           disabled={planReadOnly || publish.isPending}
           onClick={() => publish.mutate()}
-          className={cn(outlinePillCls, "shrink-0 disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0")}
+          className={cn(
+            outlinePillCls,
+            "shrink-0 disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0",
+          )}
         >
           <Sparkles className="h-4 w-4" />
           {publish.isPending ? "Publicando..." : "Publicar planos"}
@@ -1028,7 +1031,12 @@ function CatalogError({ message, onRetry }: { message: string; onRetry: () => vo
 
 function PriceText({ item, className }: { item: CatalogItem; className?: string }) {
   return (
-    <span className={cn("inline-flex shrink-0 items-baseline gap-1 whitespace-nowrap tabular-nums", className)}>
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-baseline gap-1 whitespace-nowrap tabular-nums",
+        className,
+      )}
+    >
       <span className="whitespace-nowrap text-[clamp(13px,4.2vw,16px)] font-bold text-medal lg:text-2xl lg:text-foreground">
         {formatBRL(Math.round(item.price_cents))}
       </span>
@@ -1217,7 +1225,7 @@ function CatalogCard({
           <p className="hidden break-words text-sm text-muted-foreground lg:block">{meta}</p>
         )}
         {(item.detail || item.description) && (
-          <div className="hidden lg:mt-1 lg:block">
+          <div className="mt-1">
             <ItemBody item={item} />
           </div>
         )}
@@ -1373,7 +1381,13 @@ function ServiceForm({
           className={inputCls}
         />
       </label>
-      <button disabled={saving} className={cn(solidPillCls, "w-full disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0")}>
+      <button
+        disabled={saving}
+        className={cn(
+          solidPillCls,
+          "w-full disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0",
+        )}
+      >
         {saving ? "Salvando..." : "Salvar"}
       </button>
     </form>
@@ -1647,7 +1661,13 @@ function PlanoForm({
             );
           })}
       </fieldset>
-      <Button disabled={saving} className={cn(solidPillCls, "w-full disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0")}>
+      <Button
+        disabled={saving}
+        className={cn(
+          solidPillCls,
+          "w-full disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0",
+        )}
+      >
         {saving ? "Salvando..." : "Salvar"}
       </Button>
     </form>
@@ -1817,7 +1837,13 @@ function ProdutoForm({
           className={inputCls}
         />
       </label>
-      <button disabled={saving} className={cn(solidPillCls, "w-full disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0")}>
+      <button
+        disabled={saving}
+        className={cn(
+          solidPillCls,
+          "w-full disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0",
+        )}
+      >
         {saving ? "Salvando..." : "Salvar"}
       </button>
     </form>

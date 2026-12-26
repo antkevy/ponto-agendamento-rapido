@@ -1,6 +1,6 @@
 import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchIsPlatformAdmin } from "@/lib/platform-admin-api";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -10,6 +10,12 @@ import { BrandLogo } from "@/components/brand-logo";
 import { useMyProfessional } from "@/hooks/use-my-professional";
 import { useSaasStatus } from "@/hooks/use-saas-status";
 import { untypedFrom } from "@/lib/untyped-db";
+import {
+  depositReceiptsSeenKey,
+  parseDepositReceipts,
+  unseenDepositReceiptCount,
+  type DepositReceiptRow,
+} from "@/lib/deposit-receipts";
 import {
   Banknote,
   BarChart3,
@@ -178,6 +184,46 @@ export function AppShell({
     },
   });
 
+  // Badge de sinal/total antecipado pago ainda não visto neste aparelho.
+  // Fonte real: payment_transactions confirmada pelo webhook (a mesma
+  // lista de comprovantes em Dinheiro). "Visto" é local (sem tabela
+  // nova): abrir Dinheiro marca; em outro aparelho o badge pode repetir
+  // até abrir lá também. Refetch de 1 min = aviso na hora com painel aberto.
+  const queryClient = useQueryClient();
+  const { data: newDeposits } = useQuery({
+    queryKey: ["sinais-novos", pro?.id],
+    enabled: !!pro?.id && !adminOnly,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await untypedFrom<DepositReceiptRow[]>("payment_transactions")
+        .select("id,amount_cents,created_at,metadata")
+        .eq("professional_id", pro!.id)
+        .eq("status", "confirmed")
+        .eq("kind", "single")
+        .order("created_at", { ascending: false })
+        .limit(50);
+      if (error) return 0;
+      let lastSeen: string | null = null;
+      try {
+        lastSeen = window.localStorage.getItem(depositReceiptsSeenKey(pro!.id));
+      } catch {
+        lastSeen = null;
+      }
+      return unseenDepositReceiptCount(parseDepositReceipts(data ?? []), lastSeen);
+    },
+  });
+  useEffect(() => {
+    if (!pro?.id || pathname !== "/app/faturamento" || !(newDeposits ?? 0)) return;
+    try {
+      window.localStorage.setItem(depositReceiptsSeenKey(pro.id), new Date().toISOString());
+    } catch {
+      // Sem storage o badge só não zera neste aparelho; lista segue certa.
+    }
+    void queryClient.invalidateQueries({ queryKey: ["sinais-novos", pro.id] });
+  }, [pathname, pro?.id, newDeposits, queryClient]);
+
   useEffect(() => {
     if (!loading && !user) router.navigate({ to: "/entrar" });
   }, [loading, user, router]);
@@ -276,6 +322,14 @@ export function AppShell({
           {newOrders}
         </span>
       )}
+      {l.to === "/app/faturamento" && (newDeposits ?? 0) > 0 && (
+        <span
+          className="inline-flex min-h-[22px] min-w-[22px] shrink-0 items-center justify-center rounded-full bg-medal px-1.5 text-[11px] font-bold tabular-nums text-medal-foreground"
+          aria-label={`${newDeposits} sinais pagos novos`}
+        >
+          {newDeposits}
+        </span>
+      )}
     </Link>
   );
 
@@ -303,13 +357,27 @@ export function AppShell({
   const maisCurrent = maisActive ? allLinks.find((l) => isCurrentLink(l)) : undefined;
   const bell = (
     <Link
-      to={(newOrders ?? 0) > 0 ? "/app/pedidos" : "/app/configuracoes"}
-      search={(newOrders ?? 0) > 0 ? undefined : ({ tab: "loja" } as never)}
-      aria-label={(newOrders ?? 0) > 0 ? `${newOrders} pedidos novos` : "Pendências da sua loja"}
+      to={
+        (newOrders ?? 0) > 0
+          ? "/app/pedidos"
+          : (newDeposits ?? 0) > 0
+            ? "/app/faturamento"
+            : "/app/configuracoes"
+      }
+      search={
+        (newOrders ?? 0) > 0 || (newDeposits ?? 0) > 0 ? undefined : ({ tab: "loja" } as never)
+      }
+      aria-label={
+        (newOrders ?? 0) > 0
+          ? `${newOrders} pedidos novos`
+          : (newDeposits ?? 0) > 0
+            ? `${newDeposits} sinais pagos novos`
+            : "Pendências da sua loja"
+      }
       className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Bell className="h-5 w-5" strokeWidth={2} />
-      {(newOrders ?? 0) > 0 && (
+      {((newOrders ?? 0) > 0 || (newDeposits ?? 0) > 0) && (
         <span aria-hidden className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-medal" />
       )}
     </Link>
@@ -385,9 +453,12 @@ export function AppShell({
                     </div>
                   ))}
                 </div>
-                {/* Desktop: sidebar só com as 6 áreas da referência.
-                    As demais telas ficam no "Mais" do mobile. */}
-                <div className="space-y-1 lg:hidden">
+                {/* Paridade: as demais telas (Horários, Equipe,
+                    Pedidos, Assinantes, Cupons, Relatório) aparecem
+                    no drawer mobile e também na sidebar desktop —
+                    antes o desktop só chegava nelas por URL direta
+                    ou pelo checklist da loja (Horários/Equipe). */}
+                <div className="space-y-1">
                   {moreLinks.map((l) => (
                     <div key={l.to}>{renderLink(l)}</div>
                   ))}
@@ -582,17 +653,18 @@ export function AppShell({
             className="relative flex min-h-[68px] min-w-0 flex-col items-center justify-center gap-1 px-1 text-[13px] font-medium text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[active=true]:font-semibold data-[active=true]:text-medal after:absolute after:bottom-1.5 after:h-[3px] after:w-9 after:rounded-full after:bg-medal after:opacity-0 data-[active=true]:after:opacity-100"
           >
             <MoreHorizontal className="h-6 w-6 shrink-0" strokeWidth={2} />
-            <span className="max-w-full truncate">
-              {maisCurrent ? maisCurrent.label : "Mais"}
-            </span>
+            <span className="max-w-full truncate">{maisCurrent ? maisCurrent.label : "Mais"}</span>
             {maisCurrent && <span className="sr-only">(aba atual, dentro de Mais)</span>}
-            {(newOrders ?? 0) > 0 && (
+            {((newOrders ?? 0) > 0 || (newDeposits ?? 0) > 0) && (
               <span
                 className="absolute right-[calc(50%-18px)] top-2 h-2 w-2 rounded-full bg-medal"
                 aria-hidden
               />
             )}
             {(newOrders ?? 0) > 0 && <span className="sr-only">{newOrders} pedidos novos</span>}
+            {(newDeposits ?? 0) > 0 && (
+              <span className="sr-only">{newDeposits} sinais pagos novos</span>
+            )}
           </button>
         )}
         {adminOnly && (

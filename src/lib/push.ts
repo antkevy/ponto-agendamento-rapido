@@ -120,6 +120,44 @@ export function reminderPayload(info: PushAppointmentInfo): PushPayload {
   };
 }
 
+export type OwnerDepositPushInfo = {
+  /** Id da linha em payment_transactions: tag única por pagamento. */
+  transactionId: string;
+  amountCents: number;
+  /** true = total pago antecipado (prepay); false = só o sinal. */
+  paidFull: boolean;
+  clientName: string | null;
+  serviceName: string | null;
+  startsAt: Date | null;
+  timeZone?: string | null;
+};
+
+/**
+ * Push pro dono quando o webhook confirma sinal/total antecipado. O
+ * checkout aceita Pix/cartão conforme a conta Connect, então o texto não
+ * crava o meio de pagamento. Tocar abre Dinheiro, onde fica o comprovante.
+ */
+export function ownerDepositPayload(info: OwnerDepositPushInfo): PushPayload {
+  const amount = new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  }).format(Math.max(0, info.amountCents) / 100);
+  const client = info.clientName?.trim() || "Cliente";
+  const service = info.serviceName?.trim() || "Atendimento";
+  const when =
+    info.startsAt && !Number.isNaN(info.startsAt.getTime())
+      ? ` · ${dateLabel(info.startsAt, info.timeZone)} às ${timeLabel(info.startsAt, info.timeZone)}`
+      : "";
+  return {
+    title: info.paidFull
+      ? `Pagamento antecipado recebido — ${amount}`
+      : `Sinal recebido — ${amount}`,
+    body: `${client} · ${service}${when}. Comprovante em Dinheiro.`,
+    url: "/app/faturamento",
+    tag: `zodyn-sinal-${info.transactionId}`,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // base64url + validação da subscription vinda do navegador
 // ---------------------------------------------------------------------------

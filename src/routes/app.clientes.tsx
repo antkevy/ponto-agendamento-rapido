@@ -432,7 +432,10 @@ function Page() {
                     {/* Mobile: nome + veio N vezes • último há N dias, ou a
                         pill verde de nova cliente; chevron à direita. */}
                     <div className="min-w-0 flex-1 lg:hidden">
-                      <p className="line-clamp-2 break-words font-semibold leading-tight" title={c.name}>
+                      <p
+                        className="line-clamp-2 break-words font-semibold leading-tight"
+                        title={c.name}
+                      >
                         {c.name}
                       </p>
                       {visit ? (
@@ -451,6 +454,15 @@ function Page() {
                           {c.phone ? displayPhoneBR(c.phone) : c.email || "Sem contato"}
                         </p>
                       )}
+                      {/* Paridade de informação com o desktop:
+                          contato e total/desde também no mobile. */}
+                      <p className="mt-1 break-words text-sm leading-snug text-muted-foreground">
+                        {visit
+                          ? `${c.phone ? displayPhoneBR(c.phone) : c.email || "Sem contato"} • ${formatBRL(visit.totalCents)} total`
+                          : since
+                            ? `Ainda sem atendimento • cliente desde ${since}`
+                            : "Ainda sem atendimento"}
+                      </p>
                     </div>
                     <ChevronRight
                       aria-hidden
@@ -506,7 +518,6 @@ function Page() {
               })}
             </ul>
           )}
-
         </div>
       )}
     </AppShell>

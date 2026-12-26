@@ -321,6 +321,7 @@ const CREATION_LIMITS: Record<string, { scope: string; limit: number; windowMs: 
   "/api/store/coupon/validate": { scope: "coupon-validate", limit: 30, windowMs: 5 * 60_000 },
   "/api/stripe/checkout": { scope: "plan-checkout", limit: 20, windowMs: 5 * 60_000 },
   "/api/push/subscribe": { scope: "push-subscribe", limit: 20, windowMs: 5 * 60_000 },
+  "/api/push/owner-subscribe": { scope: "push-owner-subscribe", limit: 20, windowMs: 5 * 60_000 },
   "/api/cashback/balance": { scope: "cashback-balance", limit: 30, windowMs: 5 * 60_000 },
 };
 

@@ -6,6 +6,7 @@ import {
   confirmationPayload,
   encryptPushPayload,
   isReminderDue,
+  ownerDepositPayload,
   parsePushSubscription,
   pushGate,
   reminderPayload,
@@ -117,6 +118,35 @@ describe("payloads", () => {
   });
   test("sem serviço usa texto genérico", () =>
     assert.match(reminderPayload({ ...info, serviceName: null }).body, /Seu horário/));
+  test("aviso ao dono: sinal com valor, cliente, horário e Dinheiro", () => {
+    const payload = ownerDepositPayload({
+      transactionId: "tx-1",
+      amountCents: 3000,
+      paidFull: false,
+      clientName: "Maria",
+      serviceName: "Corte",
+      startsAt: new Date("2026-12-24T17:00:00Z"),
+      timeZone: "America/Fortaleza",
+    });
+    assert.match(payload.title, /Sinal recebido/);
+    assert.match(payload.title, /30,00/);
+    assert.match(payload.body, /Maria · Corte/);
+    assert.match(payload.body, /24\/12 às 14:00/);
+    assert.equal(payload.url, "/app/faturamento");
+    assert.equal(payload.tag, "zodyn-sinal-tx-1");
+  });
+  test("aviso ao dono: prepay vira pagamento antecipado", () => {
+    const payload = ownerDepositPayload({
+      transactionId: "tx-2",
+      amountCents: 10000,
+      paidFull: true,
+      clientName: null,
+      serviceName: null,
+      startsAt: null,
+    });
+    assert.match(payload.title, /Pagamento antecipado recebido/);
+    assert.match(payload.body, /Cliente · Atendimento/);
+  });
 });
 
 describe("parsePushSubscription", () => {

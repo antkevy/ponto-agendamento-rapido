@@ -48,6 +48,7 @@ import {
   SlidersHorizontal,
   CalendarRange,
   Rows3,
+  List,
   Link2,
 } from "lucide-react";
 import { displayPhoneBR, isValidPhoneBR } from "@/lib/phone";
@@ -188,10 +189,10 @@ function Page() {
   // inteira (lista + calendário) a cada tecla.
   const deferredSearch = useDeferredValue(search);
   const [view, setView] = useState<ViewMode>("list");
-  // Mobile: cards padrão + ícone calendário (semana). Sem lista/grade.
-  // Desktop mantém as três visualizações.
+  // Mobile e desktop com as três visualizações (lista, cards,
+  // calendário); padrão mobile segue cards.
   const isMobile = useIsMobile();
-  const [mobileView, setMobileView] = useState<"grid" | "calendar">("grid");
+  const [mobileView, setMobileView] = useState<ViewMode>("grid");
   const effectiveView: ViewMode = isMobile ? mobileView : view;
   const [employeeFilter, setEmployeeFilter] = useState("all");
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -642,6 +643,17 @@ function Page() {
                 aria-label="Dia ou período"
                 className="scrollbar-none -mx-1 mb-3 flex min-w-0 gap-2 overflow-x-auto px-1 pb-1 lg:hidden"
               >
+                {/* Dia anterior/próximo como no desktop: sem isso o
+                    mobile não alcançava dia passado nem além de 6
+                    dias (só pelos períodos). */}
+                <button
+                  type="button"
+                  onClick={() => pickDay(dayKeyAdd(selectorKey, -1))}
+                  aria-label="Dia anterior"
+                  className="grid min-h-[48px] min-w-[44px] shrink-0 place-items-center rounded-[14px] border border-border bg-card text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
                 {Array.from({ length: 7 }, (_, i) => dayKeyAdd(todayKey, i)).map((key, i) => (
                   <button
                     key={key}
@@ -688,6 +700,14 @@ function Page() {
                     {r.label}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => pickDay(dayKeyAdd(selectorKey, 1))}
+                  aria-label="Próximo dia"
+                  className="grid min-h-[48px] min-w-[44px] shrink-0 place-items-center rounded-[14px] border border-border bg-card text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
               </div>
 
               {/* Desktop (referência): faixa da semana Dom-Sáb em
@@ -788,6 +808,16 @@ function Page() {
                   )}
                 </button>
                 <span className="flex shrink-0 items-center gap-0.5 rounded-full border border-border bg-card p-1 lg:hidden">
+                  <button
+                    type="button"
+                    onClick={() => setMobileView("list")}
+                    aria-label="Visualizar em lista"
+                    aria-pressed={mobileView === "list"}
+                    data-selected={mobileView === "list" || undefined}
+                    className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full text-muted-foreground data-[selected]:bg-medal data-[selected]:text-medal-foreground"
+                  >
+                    <List className="h-4 w-4" />
+                  </button>
                   <button
                     type="button"
                     onClick={() => setMobileView("grid")}
@@ -1029,41 +1059,41 @@ function Page() {
                   return all.filter((e) => e.kind === "free").indexOf(entry) < 3;
                 })
                 .map((entry) =>
-                entry.kind === "free" ? (
-                  isMobile ? (
-                    <FreeSlotRow
-                      key={`free-${entry.w.start.toISOString()}`}
-                      w={entry.w}
+                  entry.kind === "free" ? (
+                    isMobile ? (
+                      <FreeSlotRow
+                        key={`free-${entry.w.start.toISOString()}`}
+                        w={entry.w}
+                        timeZone={timeZone}
+                        onPick={() => openFreeSlot(entry.w)}
+                      />
+                    ) : (
+                      <FreeSlotCard
+                        key={`free-${entry.w.start.toISOString()}`}
+                        w={entry.w}
+                        timeZone={timeZone}
+                        onPick={() => openFreeSlot(entry.w)}
+                      />
+                    )
+                  ) : isMobile ? (
+                    <ApptRow
+                      key={entry.a.id}
+                      a={entry.a}
                       timeZone={timeZone}
-                      onPick={() => openFreeSlot(entry.w)}
+                      onDetail={() => setDetail(entry.a)}
                     />
                   ) : (
-                    <FreeSlotCard
-                      key={`free-${entry.w.start.toISOString()}`}
-                      w={entry.w}
+                    <ApptCard
+                      key={entry.a.id}
+                      a={entry.a}
+                      businessName={pro.business_name}
                       timeZone={timeZone}
-                      onPick={() => openFreeSlot(entry.w)}
+                      msgConfirmed={pro.msg_confirmed}
+                      msgCancelled={pro.msg_cancelled}
+                      onUpdate={(st) => update.mutate({ id: entry.a.id, status: st })}
+                      onDetail={() => setDetail(entry.a)}
                     />
-                  )
-                ) : isMobile ? (
-                  <ApptRow
-                    key={entry.a.id}
-                    a={entry.a}
-                    timeZone={timeZone}
-                    onDetail={() => setDetail(entry.a)}
-                  />
-                ) : (
-                  <ApptCard
-                    key={entry.a.id}
-                    a={entry.a}
-                    businessName={pro.business_name}
-                    timeZone={timeZone}
-                    msgConfirmed={pro.msg_confirmed}
-                    msgCancelled={pro.msg_cancelled}
-                    onUpdate={(st) => update.mutate({ id: entry.a.id, status: st })}
-                    onDetail={() => setDetail(entry.a)}
-                  />
-                ),
+                  ),
                 )}
               {freeWindows.length > 3 && (
                 <button
@@ -1558,35 +1588,35 @@ function ProColumns({
                 {freeWindows
                   .filter((w) => w.end.getTime() - w.start.getTime() >= 20 * 60000)
                   .map((w) => {
-                  const startMin = minutesInTimeZone(w.start, timeZone);
-                  // Altura = duração real na escala, limitada ao fim da
-                  // grade: nunca sobrepõe o próximo bloco nem corta a
-                  // janela deixando vazio embaixo.
-                  const height = Math.max(
-                    36,
-                    Math.min(
-                      ((w.end.getTime() - w.start.getTime()) / 3600000) * pxPerHour - 4,
-                      bodyHeight - topOf(startMin) - 4,
-                    ),
-                  );
-                  return (
-                    <button
-                      key={w.start.toISOString()}
-                      type="button"
-                      onClick={() => onPickFree(w, col.id === "__none__" ? undefined : col.id)}
-                      aria-label={freeWindowLabel(w, timeZone)}
-                      title={freeWindowLabel(w, timeZone)}
-                      className="absolute left-2.5 right-2.5 flex items-center justify-center gap-1.5 rounded-[14px] border border-dashed border-medal/35 bg-card px-3 text-sm text-muted-foreground transition-colors duration-150 hover:bg-secondary hover:text-medal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      style={{ top: topOf(startMin) + 2, height }}
-                    >
-                      <Plus className="h-4 w-4 shrink-0" />
-                      <span className="truncate">
-                        Horário livre
-                        {w.end.getTime() - w.start.getTime() > 3600000
-                          ? ` ${formatTime(w.start, timeZone)}–${formatTime(w.end, timeZone)}`
-                          : ""}
-                      </span>
-                    </button>
+                    const startMin = minutesInTimeZone(w.start, timeZone);
+                    // Altura = duração real na escala, limitada ao fim da
+                    // grade: nunca sobrepõe o próximo bloco nem corta a
+                    // janela deixando vazio embaixo.
+                    const height = Math.max(
+                      36,
+                      Math.min(
+                        ((w.end.getTime() - w.start.getTime()) / 3600000) * pxPerHour - 4,
+                        bodyHeight - topOf(startMin) - 4,
+                      ),
+                    );
+                    return (
+                      <button
+                        key={w.start.toISOString()}
+                        type="button"
+                        onClick={() => onPickFree(w, col.id === "__none__" ? undefined : col.id)}
+                        aria-label={freeWindowLabel(w, timeZone)}
+                        title={freeWindowLabel(w, timeZone)}
+                        className="absolute left-2.5 right-2.5 flex items-center justify-center gap-1.5 rounded-[14px] border border-dashed border-medal/35 bg-card px-3 text-sm text-muted-foreground transition-colors duration-150 hover:bg-secondary hover:text-medal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        style={{ top: topOf(startMin) + 2, height }}
+                      >
+                        <Plus className="h-4 w-4 shrink-0" />
+                        <span className="truncate">
+                          Horário livre
+                          {w.end.getTime() - w.start.getTime() > 3600000
+                            ? ` ${formatTime(w.start, timeZone)}–${formatTime(w.end, timeZone)}`
+                            : ""}
+                        </span>
+                      </button>
                     );
                   })}
                 {col.items.map((a, idx) => {

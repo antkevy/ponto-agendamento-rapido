@@ -271,11 +271,10 @@ function Dashboard() {
   // pt-BR curto: "Dez. de 2026" (não "dezembro de 2026" quebrando o
   // seletor). Só a primeira letra maiúscula — `capitalize` no CSS
   // gerava "Dez. De 2026".
-  const monthLabelRaw = new Date(
-    currentMonth.year,
-    currentMonth.month - 1,
-    1,
-  ).toLocaleDateString("pt-BR", { month: "short", year: "numeric" });
+  const monthLabelRaw = new Date(currentMonth.year, currentMonth.month - 1, 1).toLocaleDateString(
+    "pt-BR",
+    { month: "short", year: "numeric" },
+  );
   const monthLabel = monthLabelRaw.charAt(0).toUpperCase() + monthLabelRaw.slice(1);
   const formatPct = (value: number, digits = 1) =>
     `${value.toLocaleString("pt-BR", {
@@ -667,6 +666,12 @@ function Dashboard() {
             </div>
             <ParaResolver />
           </div>
+
+          {/* Paridade: os KPIs (hoje vs ontem, recebido no mês,
+              novos clientes) só apareciam no desktop. No mobile
+              entram depois de Hoje/Para resolver, sem empurrar o
+              Novo agendamento para baixo da dobra. */}
+          <div className="mb-4 lg:hidden">{kpiCards}</div>
 
           <details
             className="group"

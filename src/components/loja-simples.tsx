@@ -427,7 +427,7 @@ export function ParaResolver() {
       aria-label="Para resolver"
       className="min-w-0 lg:rounded-[18px] lg:border lg:border-border lg:bg-card lg:shadow-[var(--shadow-card)] lg:p-6"
     >
-      <div className="hidden items-center gap-2.5 lg:flex">
+      <div className="flex items-center gap-2.5">
         <h2 className="text-xl font-bold tracking-tight text-foreground">Para resolver</h2>
         {tasks.length > 0 && (
           <span className="inline-flex min-h-[24px] min-w-[24px] items-center justify-center rounded-full bg-medal px-1.5 text-xs font-bold tabular-nums text-medal-foreground">
@@ -435,7 +435,7 @@ export function ParaResolver() {
           </span>
         )}
       </div>
-      <p className="mt-1.5 hidden text-sm text-muted-foreground lg:block">
+      <p className="mt-1.5 text-sm text-muted-foreground">
         Tarefas rápidas para deixar seu dia tranquilo.
       </p>
       {loading ? (
@@ -452,7 +452,7 @@ export function ParaResolver() {
           {shown.map((task, idx) => (
             <li
               key={task.key}
-              className={`rounded-[18px] border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:p-5 lg:shadow-none ${idx > 0 ? "hidden lg:block" : ""}`}
+              className="rounded-[18px] border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:p-5 lg:shadow-none"
             >
               <div className="flex flex-wrap items-start gap-3.5">
                 <span
@@ -497,7 +497,7 @@ export function ParaResolver() {
       <Link
         to="/app/configuracoes"
         search={{ tab: "loja" } as never}
-        className="mt-4 hidden min-h-[44px] items-center gap-1 text-sm font-semibold text-medal hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:inline-flex"
+        className="mt-4 inline-flex min-h-[44px] items-center gap-1 text-sm font-semibold text-medal hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         Configurar minha loja <ChevronRight className="h-4 w-4" />
       </Link>

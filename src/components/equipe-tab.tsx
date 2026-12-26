@@ -5,6 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
 import { preparedRpc } from "@/lib/untyped-db";
 import { WEEKDAYS_PT } from "@/lib/booking";
+import { ordenarFaixas, pausasDoDia, planoPausa } from "@/lib/pausa";
+import { PausaForm } from "@/components/disponibilidade-tabs";
 import { optimizedImageUrl } from "@/lib/image";
 import { ImageUpload } from "@/components/image-upload";
 import { Modal } from "@/components/modal";
@@ -13,6 +15,7 @@ import {
   CalendarOff,
   Check,
   ChevronRight,
+  Coffee,
   Plus,
   Power,
   SearchX,
@@ -751,6 +754,7 @@ function EmployeeServicesTab({ employee }: { employee: Employee }) {
 
 function EmployeeHoursTab({ employee }: { employee: Employee }) {
   const qc = useQueryClient();
+  const [pausingWeekday, setPausingWeekday] = useState<number | null>(null);
   const {
     data: rows,
     isLoading,
@@ -794,6 +798,77 @@ function EmployeeHoursTab({ employee }: { employee: Employee }) {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  /*
+   * Pausa no horário próprio: mesmo vão entre faixas de Horários
+   * (ver lib/pausa). Sem ela aqui, quem tem faixa própria 08–18
+   * continuaria recebendo agendamento no almoço da loja, porque a
+   * disponibilidade própria substitui a do negócio.
+   */
+  const addPausa = useMutation({
+    mutationFn: async (v: { weekday: number; inicio: string; fim: string }) => {
+      const dayRows = (rows ?? []).filter((r) => r.weekday === v.weekday);
+      const plano = planoPausa(dayRows, v.inicio, v.fim);
+      if (!plano.ok) throw new Error(plano.erro);
+      let insertedId: string | null = null;
+      if (plano.novaFaixa) {
+        const { data, error } = await supabase
+          .from(db.disponibilidadeFuncionario)
+          .insert({ employee_id: employee.id, weekday: v.weekday, ...plano.novaFaixa })
+          .select("id")
+          .single();
+        if (error) throw error;
+        insertedId = (data as { id: string }).id;
+      }
+      const { error } = await supabase
+        .from(db.disponibilidadeFuncionario)
+        .update({
+          end_time: plano.novoFim,
+          ...(plano.novoInicio ? { start_time: plano.novoInicio } : {}),
+        })
+        .eq("id", plano.faixa.id)
+        .eq("employee_id", employee.id);
+      if (error) {
+        if (insertedId) {
+          await supabase
+            .from(db.disponibilidadeFuncionario)
+            .delete()
+            .eq("id", insertedId)
+            .eq("employee_id", employee.id);
+        }
+        throw error;
+      }
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["employee-availability", employee.id] });
+      setPausingWeekday(null);
+      toast.success("Pausa salva. Nenhum horário é oferecido nesse intervalo.");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const removePausa = useMutation({
+    mutationFn: async (v: { antesId: string; depoisId: string; novoFim: string }) => {
+      const { error } = await supabase
+        .from(db.disponibilidadeFuncionario)
+        .update({ end_time: v.novoFim })
+        .eq("id", v.antesId)
+        .eq("employee_id", employee.id);
+      if (error) throw error;
+      const { data: deleted, error: deleteError } = await supabase
+        .from(db.disponibilidadeFuncionario)
+        .delete()
+        .eq("id", v.depoisId)
+        .eq("employee_id", employee.id)
+        .select("id");
+      if (deleteError) throw deleteError;
+      assertDeleted(deleted, "a faixa depois da pausa");
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["employee-availability", employee.id] });
+      toast.success("Pausa removida.");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
   if (isLoading) return <ListSkeleton rows={4} label="Carregando horários do funcionário" />;
   if (isError) {
     return (
@@ -819,7 +894,8 @@ function EmployeeHoursTab({ employee }: { employee: Employee }) {
         folga. Para folga ou férias, use a aba Bloqueios.
       </p>
       {WEEKDAYS_PT.map((label, wd) => {
-        const day = (rows ?? []).filter((r) => r.weekday === wd);
+        const day = ordenarFaixas((rows ?? []).filter((r) => r.weekday === wd));
+        const pausas = pausasDoDia(day);
         return (
           <div
             key={wd}
@@ -857,15 +933,57 @@ function EmployeeHoursTab({ employee }: { employee: Employee }) {
                     </button>
                   </li>
                 ))}
+                {pausas.map((pausa) => (
+                  <li
+                    key={`${pausa.antes.id}-${pausa.depois.id}`}
+                    className="inline-flex max-w-full items-center gap-1 rounded-full bg-muted py-1 pl-3.5 pr-1 text-sm"
+                  >
+                    <Coffee aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                    <span className="truncate font-semibold tabular-nums text-muted-foreground">
+                      Pausa {pausa.inicio}–{pausa.fim}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={removePausa.isPending}
+                      onClick={() =>
+                        removePausa.mutate({
+                          antesId: pausa.antes.id,
+                          depoisId: pausa.depois.id,
+                          novoFim: pausa.depois.end_time,
+                        })
+                      }
+                      aria-label={`Remover pausa das ${pausa.inicio} às ${pausa.fim} de ${label}`}
+                      className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </li>
+                ))}
               </ul>
             )}
-            <div className="mt-3">
+            <div className="mt-3 flex flex-wrap items-center gap-2">
               <QuickAdd
                 onAdd={(start, end) =>
                   add.mutate({ weekday: wd, start_time: start, end_time: end })
                 }
               />
+              {day.length > 0 && pausingWeekday !== wd && (
+                <button
+                  type="button"
+                  onClick={() => setPausingWeekday(wd)}
+                  className={outlinePillCls}
+                >
+                  <Coffee className="h-4 w-4" /> Adicionar pausa
+                </button>
+              )}
             </div>
+            {pausingWeekday === wd && (
+              <PausaForm
+                saving={addPausa.isPending}
+                onCancel={() => setPausingWeekday(null)}
+                onSave={(inicio, fim) => addPausa.mutate({ weekday: wd, inicio, fim })}
+              />
+            )}
           </div>
         );
       })}
