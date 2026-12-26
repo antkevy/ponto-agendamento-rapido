@@ -8,6 +8,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
 import {
   formatBRL,
+  formatLongDate,
+  formatTime,
+  hourInTimeZone,
   zonedDateKey,
   zonedDayBounds,
   zonedMonthBounds,
@@ -18,24 +21,27 @@ import {
   CalendarClock,
   DollarSign,
   CheckCircle2,
-  TrendingUp,
   ChevronLeft,
   ChevronRight,
   Percent,
   RefreshCw,
   Inbox,
   AlertTriangle,
+  Plus,
+  ChevronRight,
+  ExternalLink,
 } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { OnboardingCard } from "@/components/onboarding-card";
 import { useAuth } from "@/hooks/use-auth";
 import { fetchIsPlatformAdmin } from "@/lib/platform-admin-api";
 import { StatCard } from "@/components/ui/stat-card";
+import { ParaResolver } from "@/components/loja-simples";
 
 export const Route = createFileRoute("/app/")({
   head: () =>
     privatePageMetadata(
-      "Painel — Zodyn",
+      "Início — Zodyn",
       "Acompanhe a agenda, os atendimentos e os indicadores do seu estabelecimento na Zodyn.",
     ),
   component: Dashboard,
@@ -112,7 +118,9 @@ function Dashboard() {
           .lt("starts_at", prevMonthEnd.toISOString()),
         supabase
           .from(db.agendamentos)
-          .select("id, starts_at, client_name, service_snapshot_name, status")
+          .select(
+            "id, starts_at, client_name, service_snapshot_name, service_snapshot_price_cents, status",
+          )
           .eq("professional_id", proId)
           .gte("starts_at", dayStart.toISOString())
           .lt("starts_at", dayEnd.toISOString())
@@ -212,11 +220,37 @@ function Dashboard() {
   };
 
   const todayDay = monthOffset === 0 ? Number(todayKey.split("-")[2]) : null;
+  const hour = hourInTimeZone(new Date(), timeZone);
+  const greeting = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
+  const businessName = pro?.business_name?.trim();
 
   return (
     <AppShell
-      title="Painel"
-      description={`Resumo de ${monthLabel} · agenda, receita e próximos atendimentos`}
+      title={businessName ? `${greeting}, ${businessName}` : "Início"}
+      description={`Veja o resumo do seu dia · ${formatLongDate(new Date(), timeZone)}`}
+      actions={
+        pro ? (
+          <span className="hidden items-center gap-2 lg:inline-flex">
+            {pro.slug && (
+              <a
+                href={`/p/${pro.slug}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-border bg-card px-5 text-sm font-semibold transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <ExternalLink className="h-4 w-4" /> Ver minha página
+              </a>
+            )}
+            <Link
+              to="/app/agendamentos"
+              search={{ novo: "1" } as never}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-medal px-5 text-sm font-semibold text-medal-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Plus className="h-4 w-4" /> Novo agendamento
+            </Link>
+          </span>
+        ) : undefined
+      }
     >
       {isLoading || (!pro && adminCheckPending) ? (
         <div className="space-y-3 lg:space-y-4" role="status" aria-label="Carregando painel">
@@ -246,6 +280,127 @@ function Dashboard() {
         <OnboardingCard />
       ) : (
         <>
+          {/* Início simples: página no ar, hoje, novo agendamento e
+              o que falta resolver — antes dos números e gráficos. */}
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            {pro.slug ? (
+              <a
+                href={`/p/${pro.slug}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[36px] items-center gap-2 rounded-full bg-success/10 px-3.5 text-sm font-semibold text-success transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span aria-hidden className="h-2 w-2 rounded-full bg-success" />
+                Sua página está no ar
+              </a>
+            ) : (
+              <Link
+                to="/app/configuracoes"
+                search={{ tab: "loja" } as never}
+                className="inline-flex min-h-[36px] items-center gap-2 rounded-full bg-warning/10 px-3.5 text-sm font-semibold text-warning focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Configure sua página
+              </Link>
+            )}
+            {pro.slug && (
+              <span className="truncate text-xs text-muted-foreground">
+                zodyn.lovable.app/p/{pro.slug}
+              </span>
+            )}
+          </div>
+
+          <div className="mb-4 grid items-start gap-3 lg:mb-6 lg:grid-cols-3 lg:gap-4">
+            <div className="min-w-0 lg:col-span-2">
+              <section
+                className="stat-card min-w-0 rounded-3xl p-4 sm:p-5"
+                aria-label="Agendamentos de hoje"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h2 className="text-lg font-bold tracking-tight text-foreground">Hoje</h2>
+                    <p className="text-sm capitalize text-muted-foreground">
+                      {formatLongDate(new Date(), timeZone)}
+                    </p>
+                  </div>
+                  {stats && (
+                    <span className="rounded-full bg-medal/10 px-3 py-1 text-xs font-semibold text-medal">
+                      {stats.today.length} agendamento(s)
+                    </span>
+                  )}
+                </div>
+                {!stats ? (
+                  <div className="mt-4 space-y-2" role="status" aria-label="Carregando hoje">
+                    <div className="skeleton h-14 !rounded-2xl" />
+                    <div className="skeleton h-14 !rounded-2xl" />
+                  </div>
+                ) : stats.today.length === 0 ? (
+                  <EmptyState
+                    icon={Calendar}
+                    title="Nenhum agendamento hoje"
+                    description="A agenda de hoje está livre."
+                    className="border-0 py-5 sm:py-8"
+                  />
+                ) : (
+                  <ul className="mt-2 divide-y divide-border">
+                    {stats.today.map((a) => (
+                      <li key={a.id}>
+                        <Link
+                          to="/app/agendamentos"
+                          className="flex min-h-[64px] min-w-0 items-center gap-3 rounded-2xl px-2 py-2.5 transition-colors duration-150 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <span className="w-[68px] shrink-0">
+                            <span className="block font-bold tabular-nums text-medal">
+                              {formatTime(new Date(a.starts_at), timeZone)}
+                            </span>
+                            <span className="block text-[11px] capitalize leading-tight text-muted-foreground">
+                              {a.status === "confirmed"
+                                ? "confirmado"
+                                : a.status === "completed"
+                                  ? "concluído"
+                                  : a.status === "cancelled"
+                                    ? "cancelado"
+                                    : a.status}
+                            </span>
+                          </span>
+                          <span
+                            aria-hidden
+                            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-medal/10 text-sm font-bold text-medal"
+                          >
+                            {a.client_name.trim().slice(0, 2).toUpperCase() || "?"}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-semibold">{a.client_name}</span>
+                            <span className="block truncate text-sm text-muted-foreground">
+                              {a.service_snapshot_name}
+                            </span>
+                          </span>
+                          <span className="hidden shrink-0 font-semibold tabular-nums sm:block">
+                            {formatBRL(a.service_snapshot_price_cents)}
+                          </span>
+                          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <Link
+                  to="/app/agendamentos"
+                  className="mt-2 flex min-h-[48px] items-center justify-center gap-1 rounded-full text-sm font-semibold text-medal transition-colors hover:bg-medal/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Ver agenda completa <ChevronRight className="h-4 w-4" />
+                </Link>
+              </section>
+              <Link
+                to="/app/agendamentos"
+                search={{ novo: "1" } as never}
+                className="mt-3 flex min-h-[60px] w-full items-center justify-center gap-2 rounded-full bg-medal px-6 text-base font-semibold text-medal-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+              >
+                <Plus className="h-5 w-5" /> Novo agendamento
+              </Link>
+            </div>
+            <ParaResolver />
+          </div>
+
           {/* Seletor de mês em pílula + atualizar */}
           <div className="mb-3 flex items-center justify-between gap-2 lg:mb-5 lg:gap-3">
             <div className="flex min-w-0 flex-1 items-center gap-0.5 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:flex-none sm:gap-1">
@@ -310,7 +465,7 @@ function Dashboard() {
 
           {/* KPIs: cards neutros arredondados, delta em pill.
               O único card colorido da tela é a meta, no topo direito. */}
-          <div className="mb-3 grid grid-cols-2 gap-3 lg:mb-4 lg:grid-cols-4 lg:gap-4">
+          <div className="mb-3 grid grid-cols-2 gap-3 lg:mb-4 lg:grid-cols-3 lg:gap-4">
             {!stats || isError ? (
               Array.from({ length: 4 }).map((_, i) => (
                 <div
@@ -328,7 +483,7 @@ function Dashboard() {
               <>
                 <StatCard
                   icon={Calendar}
-                  label="Hoje"
+                  label="Agendamentos hoje"
                   value={stats.today.length}
                   hint="agendamentos"
                   tone="accent"
@@ -337,7 +492,7 @@ function Dashboard() {
                 />
                 <StatCard
                   icon={CheckCircle2}
-                  label="Atendimentos"
+                  label="Atendimentos no mês"
                   value={stats.monthCount}
                   hint="no mês"
                   tone="accent"
@@ -347,24 +502,14 @@ function Dashboard() {
                 />
                 <StatCard
                   icon={DollarSign}
-                  label="Receita"
+                  label="Receita do mês"
                   value={stats.totalRevenue}
                   hint="agendado + concluído"
                   tone="accent"
                   trend={pct(stats.totalRevenue, stats.prevRevenue)}
                   ticker
                   formatTicker={(n) => formatBRL(Math.round(n))}
-                  className="min-w-0 rounded-3xl"
-                />
-                <StatCard
-                  icon={TrendingUp}
-                  label="Ticket médio"
-                  value={stats.avgTicket}
-                  hint="por atendimento"
-                  tone="accent"
-                  ticker
-                  formatTicker={(n) => formatBRL(Math.round(n))}
-                  className="min-w-0 rounded-3xl"
+                  className="col-span-2 min-w-0 rounded-3xl lg:col-span-1"
                 />
               </>
             )}
@@ -460,52 +605,7 @@ function Dashboard() {
               </div>
 
               {/* Bento: hoje, serviços e status/comparação */}
-              <div className="grid gap-3 lg:grid-cols-3 lg:gap-4">
-                <section
-                  className="stat-card min-w-0 rounded-3xl p-4 sm:p-5"
-                  aria-label="Agendamentos de hoje"
-                >
-                  <h2 className="mb-3 text-base font-semibold tracking-tight text-foreground">
-                    Agendamentos de hoje
-                  </h2>
-                  {stats.today.length === 0 ? (
-                    <EmptyState
-                      icon={Calendar}
-                      title="Nenhum agendamento hoje"
-                      description="A agenda de hoje está livre."
-                      className="border-0 py-5 sm:py-8"
-                    />
-                  ) : (
-                    <ul className="space-y-1">
-                      {stats.today.map((a) => (
-                        <li
-                          key={a.id}
-                          className="flex items-center gap-3 rounded-2xl px-2 py-2.5 transition-colors duration-150 hover:bg-muted/60"
-                        >
-                          <span
-                            aria-hidden
-                            className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent/10 text-sm font-bold text-accent"
-                          >
-                            {a.client_name.trim().charAt(0).toUpperCase() || "?"}
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-medium">{a.client_name}</p>
-                            <p className="truncate text-xs text-muted-foreground">
-                              {a.service_snapshot_name}
-                            </p>
-                          </div>
-                          <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-[11px] font-semibold tabular-nums text-muted-foreground">
-                            {new Date(a.starts_at).toLocaleTimeString("pt-BR", {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-
+              <div className="grid gap-3 lg:grid-cols-2 lg:gap-4">
                 <section
                   className="stat-card min-w-0 rounded-3xl p-4 sm:p-5"
                   aria-label="Receita por serviço"

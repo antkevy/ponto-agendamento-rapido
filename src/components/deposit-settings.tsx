@@ -41,10 +41,39 @@ export function DepositSettings() {
   const [valueText, setValueText] = useState("30");
   const [saving, setSaving] = useState(false);
   const loadedForRef = useRef<string | null>(null);
+  const loadedSignatureRef = useRef<string | null>(null);
+  const configRef = useRef<DepositConfig | null>(null);
+  configRef.current = config;
 
   useEffect(() => {
-    if (!pro?.id || loadedForRef.current === pro.id) return;
+    if (!pro?.id) return;
+    const row0 = pro as unknown as Record<string, unknown>;
+    const parsed0 = parseDepositConfig(row0);
+    const signature = JSON.stringify([
+      parsed0.enabled,
+      parsed0.type,
+      parsed0.value,
+      parsed0.cancelHours,
+      parsed0.prepayEnabled,
+    ]);
+    if (loadedForRef.current === pro.id && loadedSignatureRef.current === signature) return;
+    // Mudança externa (interruptor simples de Pagamentos): recarrega só
+    // se não há edição local pendente, para não apagar o que foi digitado.
+    if (
+      loadedForRef.current === pro.id &&
+      configRef.current &&
+      JSON.stringify([
+        configRef.current.enabled,
+        configRef.current.type,
+        configRef.current.value,
+        configRef.current.cancelHours,
+        configRef.current.prepayEnabled,
+      ]) !== loadedSignatureRef.current
+    ) {
+      return;
+    }
     loadedForRef.current = pro.id;
+    loadedSignatureRef.current = signature;
     let cancelled = false;
     void (async () => {
       // pro vem do RPC get_my_professional (linha completa). Ler as

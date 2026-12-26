@@ -78,6 +78,10 @@ import {
 } from "@/components/ui-kit";
 
 export const Route = createFileRoute("/app/agendamentos")({
+  // ?novo=1 abre direto o formulário (botão "+ Novo agendamento" do Início).
+  validateSearch: (search: Record<string, unknown>) => ({
+    novo: search.novo === "1" || search.novo === 1 ? "1" : undefined,
+  }),
   head: () =>
     privatePageMetadata(
       "Agendamentos — Zodyn",
@@ -128,7 +132,8 @@ function Page() {
   });
   const activeFilters =
     (employeeFilter !== "all" ? 1 : 0) + (status !== "all" ? 1 : 0) + (range !== "week" ? 1 : 0);
-  const [creating, setCreating] = useState(false);
+  const { novo } = Route.useSearch();
+  const [creating, setCreating] = useState(novo === "1");
   const [detail, setDetail] = useState<Appt | null>(null);
   const qc = useQueryClient();
 

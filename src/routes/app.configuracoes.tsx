@@ -25,12 +25,14 @@ import { SaasPlanSettings } from "@/components/saas-plan-settings";
 import { PushReminderSettings } from "@/components/push-reminder-settings";
 import { TemplateTextarea } from "@/components/template-textarea";
 import { DepositHelp } from "@/components/deposit-help";
+import { LojaChecklist, PagamentosSimples, PublicPagePreview } from "@/components/loja-simples";
 import { LocationMapPicker, type LatLng } from "@/components/location-map-picker";
 import type { ProfessionalTheme } from "@/lib/appearance";
 
 /* Abas visíveis, numa fileira só. Localização & Contato fundiu no Perfil
    (endereço e telefone são identidade do negócio). */
 const CONFIG_TABS = [
+  "loja",
   "perfil",
   "aparencia",
   "pagamentos",
@@ -46,7 +48,7 @@ type ConfigTab = (typeof CONFIG_TABS)[number];
 function resolveTab(tab: string | undefined): ConfigTab {
   if (tab === "localizacao") return "perfil";
   if (tab === "apariencia") return "aparencia";
-  return (CONFIG_TABS as readonly string[]).includes(tab ?? "") ? (tab as ConfigTab) : "perfil";
+  return (CONFIG_TABS as readonly string[]).includes(tab ?? "") ? (tab as ConfigTab) : "loja";
 }
 
 /* Só Perfil e Mensagens usam o formulário desta página e a barra de
@@ -264,7 +266,7 @@ function Page() {
   function navigateTab(value: ConfigTab) {
     void navigate({
       to: "/app/configuracoes",
-      search: { tab: value === "perfil" ? undefined : value },
+      search: { tab: value === "loja" ? undefined : value },
       replace: true,
     });
   }
@@ -307,7 +309,7 @@ function Page() {
   return (
     <AppShell
       title="Configurações"
-      description="Perfil, aparência, pagamentos, mensagens e segurança do seu negócio."
+      description="Sua loja, perfil, aparência, pagamentos, mensagens e segurança."
     >
       {isLoading ? (
         <div
@@ -329,12 +331,12 @@ function Page() {
             e.preventDefault();
             save.mutate(form);
           }}
-          className="w-full min-w-0 max-w-3xl space-y-4 sm:space-y-6"
+          className="w-full min-w-0 space-y-4 sm:space-y-6"
         >
           {/* Faixa compacta da página pública: uma linha só, e some em
               Segurança, que é conta do usuário, não do estabelecimento. */}
           {activeTab !== "seguranca" && (
-            <div className="flex min-w-0 items-center gap-2 rounded-full bg-medal py-1.5 pl-4 pr-1.5 text-medal-foreground shadow-[var(--shadow-card)]">
+            <div className="flex min-w-0 max-w-3xl items-center gap-2 rounded-full bg-medal py-1.5 pl-4 pr-1.5 text-medal-foreground shadow-[var(--shadow-card)]">
               <span className="sr-only">Sua página pública:</span>
               <span className="min-w-0 flex-1 truncate font-mono text-sm font-semibold">
                 /p/{publicSlug}
@@ -367,8 +369,11 @@ function Page() {
           )}
 
           <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full min-w-0">
-            <div ref={tabsWrapRef} className="min-w-0">
+            <div ref={tabsWrapRef} className="min-w-0 max-w-3xl">
               <TabsList className={pillListCls}>
+                <TabsTrigger value="loja" className={pillTriggerCls}>
+                  Minha loja
+                </TabsTrigger>
                 <TabsTrigger value="perfil" className={pillTriggerCls}>
                   Perfil
                 </TabsTrigger>
@@ -392,7 +397,11 @@ function Page() {
               </TabsList>
             </div>
 
-            <TabsContent value="perfil" className={tabContentCls}>
+            <TabsContent value="loja" className={`${tabContentCls} max-w-3xl`}>
+              <LojaChecklist />
+            </TabsContent>
+
+            <TabsContent value="perfil" className={`${tabContentCls} max-w-3xl`}>
               <div className="card-elevated space-y-6 p-5 sm:p-6">
                 <div>
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -572,7 +581,7 @@ function Page() {
               </div>
             </TabsContent>
 
-            <TabsContent value="aparencia" className={tabContentCls}>
+            <TabsContent value="aparencia" className={`${tabContentCls} max-w-3xl`}>
               <AppearanceSettings
                 proId={pro.id}
                 initialTheme={pro.theme_colors as ProfessionalTheme | null}
@@ -580,19 +589,29 @@ function Page() {
             </TabsContent>
 
             <TabsContent value="pagamentos" className={tabContentCls}>
-              {/* Ordem de tarefa: receber, cobrar sinal, e só então o guia. */}
-              <StripeConnectSettings />
-              <DepositSettings />
-              <ProductOrderSettings />
-              <CashbackSettings />
-              <DepositHelp />
+              {/* Simples primeiro (interruptores que salvam sozinhos),
+                  prévia da página pública ao lado no desktop e os
+                  detalhes de sempre logo abaixo, sem perder nada. */}
+              <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+                <div className="min-w-0 space-y-4 sm:space-y-6">
+                  <PagamentosSimples />
+                  <StripeConnectSettings />
+                  <DepositSettings />
+                  <ProductOrderSettings />
+                  <CashbackSettings />
+                  <DepositHelp />
+                </div>
+                <div className="min-w-0 lg:sticky lg:top-6">
+                  <PublicPagePreview />
+                </div>
+              </div>
             </TabsContent>
 
-            <TabsContent value="plano" className={tabContentCls}>
+            <TabsContent value="plano" className={`${tabContentCls} max-w-3xl`}>
               <SaasPlanSettings />
             </TabsContent>
 
-            <TabsContent value="mensagens" className={tabContentCls}>
+            <TabsContent value="mensagens" className={`${tabContentCls} max-w-3xl`}>
               <div className="card-elevated space-y-5 p-5 sm:p-6">
                 <h3 className="text-lg font-bold tracking-tight">
                   <HelpLabel
@@ -665,7 +684,7 @@ function Page() {
               <PushReminderSettings />
             </TabsContent>
 
-            <TabsContent value="seguranca" className={tabContentCls}>
+            <TabsContent value="seguranca" className={`${tabContentCls} max-w-3xl`}>
               <SecuritySettings />
             </TabsContent>
           </Tabs>

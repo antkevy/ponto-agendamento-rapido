@@ -17,10 +17,12 @@ import {
   Briefcase,
   Calendar,
   CalendarClock,
-  LayoutDashboard,
+  ChevronDown,
+  Home,
   LogOut,
   Menu,
   Moon,
+  MoreHorizontal,
   Repeat,
   Settings,
   ShieldCheck,
@@ -34,53 +36,31 @@ import {
 } from "lucide-react";
 
 type NavLink = { to: string; label: string; icon: LucideIcon; exact?: boolean };
-type NavGroup = { label: string; links: NavLink[] };
 
 /*
- * Navegação agrupada por intenção, não por ordem de criação das telas:
- * operação do dia a dia, o que se vende e quando/quem atende (catálogo,
- * disponibilidade e equipe), financeiro e, por último, a conta
- * (configurações + sair ficam no rodapé da sidebar).
- * /app/servicos continua sendo a rota do Catálogo para nenhum link
- * quebrar; Disponibilidade e Equipe ganharam telas próprias.
+ * Painel simples (conceito aprovado): a navegação principal tem só
+ * 6 áreas — Início, Agenda, Catálogo, Clientes, Dinheiro e
+ * Configurações. As telas que já existiam (Assinantes, Pedidos,
+ * Cupons, Disponibilidade, Equipe e Relatório) continuam com as
+ * mesmas rotas, agrupadas em "Mais" para não quebrar nenhum link.
  */
-const navGroups: NavGroup[] = [
-  {
-    label: "Operação",
-    links: [
-      { to: "/app", label: "Painel", icon: LayoutDashboard, exact: true },
-      { to: "/app/agendamentos", label: "Agendamentos", icon: Calendar },
-      { to: "/app/assinantes", label: "Assinantes", icon: Repeat },
-      { to: "/app/pedidos", label: "Pedidos", icon: ShoppingBag },
-      { to: "/app/cupons", label: "Cupons", icon: Ticket },
-    ],
-  },
-  {
-    label: "Catálogo",
-    links: [
-      { to: "/app/servicos", label: "Catálogo", icon: Briefcase },
-      {
-        to: "/app/disponibilidade",
-        label: "Disponibilidade",
-        icon: CalendarClock,
-      },
-      { to: "/app/equipe", label: "Equipe", icon: Users },
-    ],
-  },
-  {
-    label: "Financeiro",
-    links: [
-      { to: "/app/faturamento", label: "Faturamento", icon: Wallet },
-      { to: "/app/relatorio", label: "Relatório", icon: BarChart3 },
-    ],
-  },
+const primaryLinks: NavLink[] = [
+  { to: "/app", label: "Início", icon: Home, exact: true },
+  { to: "/app/agendamentos", label: "Agenda", icon: Calendar },
+  { to: "/app/servicos", label: "Catálogo", icon: Briefcase },
+  { to: "/app/clientes", label: "Clientes", icon: Users },
+  { to: "/app/faturamento", label: "Dinheiro", icon: Wallet },
+  { to: "/app/configuracoes", label: "Configurações", icon: Settings },
 ];
 
-const accountLink: NavLink = {
-  to: "/app/configuracoes",
-  label: "Configurações",
-  icon: Settings,
-};
+const moreLinks: NavLink[] = [
+  { to: "/app/disponibilidade", label: "Horários", icon: CalendarClock },
+  { to: "/app/equipe", label: "Equipe", icon: Users },
+  { to: "/app/pedidos", label: "Pedidos", icon: ShoppingBag },
+  { to: "/app/assinantes", label: "Assinantes", icon: Repeat },
+  { to: "/app/cupons", label: "Cupons", icon: Ticket },
+  { to: "/app/relatorio", label: "Relatório", icon: BarChart3 },
+];
 
 const platformAdminLink: NavLink = {
   to: "/admin",
@@ -89,18 +69,17 @@ const platformAdminLink: NavLink = {
 };
 
 /*
- * Barra inferior mobile: os 4 destinos de uso diário. O resto (Assinantes,
- * Disponibilidade, Equipe, Relatório e Configurações) vive no menu da
- * barra superior, que mostra os mesmos grupos da sidebar.
+ * Barra inferior mobile: 4 itens — Início, Agenda, Catálogo e Mais.
+ * "Mais" abre o menu com Clientes, Dinheiro, Configurações e as
+ * demais telas.
  */
 const mobileLinks: NavLink[] = [
-  { to: "/app", label: "Painel", icon: LayoutDashboard, exact: true },
+  { to: "/app", label: "Início", icon: Home, exact: true },
   { to: "/app/agendamentos", label: "Agenda", icon: Calendar },
   { to: "/app/servicos", label: "Catálogo", icon: Briefcase },
-  { to: "/app/faturamento", label: "Financeiro", icon: Wallet },
 ];
 
-const allLinks: NavLink[] = [...navGroups.flatMap((g) => g.links), accountLink];
+const allLinks: NavLink[] = [...primaryLinks, ...moreLinks];
 
 let prefetchedMenuRoutes = false;
 
@@ -123,6 +102,7 @@ export function AppShell({
   const { theme, toggle } = useTheme();
   const isMobile = useIsMobile();
   const [open, setOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   // Pill de medalha mobile: recolhida fica ao lado do ícone de tema;
   // expandida volta ao centro da topbar, como estava.
   const [medalExpanded, setMedalExpanded] = useState(false);
@@ -350,21 +330,49 @@ export function AppShell({
                 <div className="space-y-0.5">{renderLink(platformAdminLink)}</div>
               </div>
             ) : (
-              navGroups.map((group) => (
-                <div key={group.label} className="mb-5 last:mb-0">
-                  <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-sidebar-foreground/45">
-                    {group.label}
-                  </p>
-                  <div className="space-y-0.5">{group.links.map(renderLink)}</div>
-                </div>
-              ))
+              <>
+                <div className="space-y-0.5">{primaryLinks.map(renderLink)}</div>
+                <button
+                  type="button"
+                  onClick={() => setMoreOpen(!moreOpen)}
+                  aria-expanded={moreOpen}
+                  className="mt-1 flex min-h-[40px] w-full items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium text-sidebar-foreground/70 transition-colors duration-150 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                >
+                  <MoreHorizontal className="h-[18px] w-[18px] shrink-0" strokeWidth={2} />
+                  Mais
+                  {(newOrders ?? 0) > 0 && !moreOpen && (
+                    <span className="ml-auto inline-flex min-h-[22px] min-w-[22px] items-center justify-center rounded-full bg-foreground px-1.5 text-[11px] font-bold tabular-nums text-background">
+                      {newOrders}
+                    </span>
+                  )}
+                  <ChevronDown
+                    className={`h-4 w-4 shrink-0 transition-transform duration-150 ${moreOpen ? "rotate-180" : ""} ${(newOrders ?? 0) > 0 && !moreOpen ? "" : "ml-auto"}`}
+                  />
+                </button>
+                {moreOpen && <div className="space-y-0.5 pl-3">{moreLinks.map(renderLink)}</div>}
+                {pro?.slug && (
+                  <a
+                    href={`/p/${pro.slug}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-5 block rounded-3xl bg-sidebar-accent px-4 py-3 transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                  >
+                    <span className="flex items-center gap-2 text-sm font-semibold text-sidebar-foreground">
+                      <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-success" />
+                      Sua página está no ar
+                    </span>
+                    <span className="mt-0.5 block truncate text-xs text-sidebar-foreground/60">
+                      zodyn.lovable.app/p/{pro.slug}
+                    </span>
+                  </a>
+                )}
+              </>
             )}
           </nav>
 
-          {/* Rodapé da conta: configurações, tema (mobile) e sair */}
+          {/* Rodapé da conta: admin (se houver) e sair */}
           <div className="border-t border-sidebar-border px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 lg:pb-3">
             {!adminOnly && isPlatformAdmin && renderLink(platformAdminLink)}
-            {!adminOnly && renderLink(accountLink)}
             <button
               type="button"
               onClick={handleSignOut}
@@ -474,6 +482,21 @@ export function AppShell({
             <span className="max-w-full truncate">{l.label}</span>
           </Link>
         ))}
+        {!adminOnly && (
+          <button
+            type="button"
+            onClick={() => {
+              setMoreOpen(true);
+              setOpen(true);
+            }}
+            aria-label="Mais opções do painel"
+            className="flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[11px] font-medium text-muted-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          >
+            <MoreHorizontal className="h-5 w-5 shrink-0" strokeWidth={2} />
+            <span className="max-w-full truncate">Mais</span>
+            {(newOrders ?? 0) > 0 && <span className="sr-only">{newOrders} pedidos novos</span>}
+          </button>
+        )}
         {adminOnly && (
           <button
             type="button"

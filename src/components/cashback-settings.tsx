@@ -128,7 +128,11 @@ export function CashbackSettings() {
 
   if (!pro || installed === null) return null;
   return (
-    <section className="card-elevated space-y-4 p-5 sm:p-6" aria-label="Cashback">
+    <section
+      id="config-cashback"
+      className="card-elevated scroll-mt-24 space-y-4 p-5 sm:p-6"
+      aria-label="Cashback"
+    >
       <h3 className="text-lg font-bold tracking-tight">
         <HelpLabel
           label="Cashback"
