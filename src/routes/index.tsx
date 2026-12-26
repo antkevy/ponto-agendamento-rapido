@@ -1212,7 +1212,6 @@ function Landing() {
             >
               Privacidade
             </a>
-            <ThemeToggle />
           </span>
           <span className="text-xs">
             © {new Date().getFullYear()} Zodyn. Todos os direitos reservados.
