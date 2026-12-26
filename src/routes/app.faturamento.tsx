@@ -1080,7 +1080,7 @@ function Page() {
             </h2>
             <section
               aria-label="Últimas entradas"
-              className="stat-card h-full min-w-0 rounded-3xl p-4 sm:p-5"
+              className="stat-card min-w-0 rounded-3xl p-4 sm:p-5 lg:h-full"
             >
               <h2 className="hidden text-base font-bold tracking-tight text-foreground lg:block">
                 O que entrou recentemente
