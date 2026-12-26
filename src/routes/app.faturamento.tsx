@@ -96,6 +96,15 @@ const PERIODS: { key: PeriodKey; label: string; recebido: string }[] = [
   { key: "custom", label: "Período", recebido: "Recebido no período" },
 ];
 
+/** Percentual pt-BR: 199,7% / +199,7% (vírgula, sem espaço antes do %). */
+const formatPercent = (pct: number, digits = 1, signed = false) =>
+  new Intl.NumberFormat("pt-BR", {
+    style: "percent",
+    signDisplay: signed ? "exceptZero" : "auto",
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(pct / 100);
+
 function anchorKey(todayKey: string, period: PeriodKey, offset: number): string {
   if (offset === 0 || period === "custom") return todayKey;
   const [year, month, day] = todayKey.split("-").map(Number);
@@ -272,7 +281,7 @@ function CommissionEditor({
           aria-label="Salvar comissão"
           onClick={onCommit}
           disabled={pending}
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-accent/15 text-accent transition-colors hover:bg-accent/25 disabled:opacity-50"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-accent/15 text-accent transition-colors hover:bg-accent/25 disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0"
         >
           <Check className="h-4 w-4" />
         </button>
@@ -293,9 +302,9 @@ function CommissionEditor({
       type="button"
       disabled={!canEdit || !ready}
       onClick={onStart}
-      className="inline-flex min-h-[44px] items-center gap-1.5 panel-btn bg-muted px-3 font-semibold tabular-nums text-foreground transition-colors hover:bg-accent/10 disabled:cursor-default disabled:hover:bg-muted"
+      className="inline-flex min-h-[44px] items-center gap-1.5 panel-btn bg-muted px-3 font-semibold tabular-nums text-foreground transition-colors hover:bg-accent/10 disabled:cursor-not-allowed disabled:text-muted-foreground disabled:opacity-60 disabled:saturate-0 disabled:hover:bg-muted"
     >
-      {employee.commission.toFixed(2).replace(".", ",")}%
+      {formatPercent(employee.commission, 2)}
       {canEdit && ready && <Pencil className="h-3.5 w-3.5 text-accent" />}
     </button>
   );
@@ -695,7 +704,7 @@ function Page() {
           type="button"
           onClick={exportEntradasCsv}
           disabled={!summary || summary.entradas.length === 0}
-          className="hidden min-h-[48px] items-center gap-2 rounded-full border border-border bg-card px-5 font-semibold text-foreground shadow-[var(--shadow-card)] transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:inline-flex"
+          className="hidden min-h-[48px] items-center gap-2 rounded-full border border-border bg-card px-5 font-semibold text-foreground shadow-[var(--shadow-card)] transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:inline-flex"
         >
           <Download className="h-4 w-4" /> Exportar
         </button>
@@ -743,7 +752,7 @@ function Page() {
                 setOffset(0);
                 setEditing(null);
               }}
-              className="min-h-[44px] min-w-0 flex-1 truncate panel-btn px-1 text-xs font-semibold min-[380px]:px-3 min-[380px]:text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground sm:flex-none sm:px-4 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground data-[selected=true]:hover:text-medal-foreground"
+              className="min-h-[44px] min-w-0 flex-1 whitespace-nowrap panel-btn px-1 text-xs font-semibold min-[380px]:px-3 min-[380px]:text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground sm:flex-none sm:px-4 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground data-[selected=true]:hover:text-medal-foreground"
             >
               {item.label}
             </button>
@@ -759,7 +768,7 @@ function Page() {
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <span className="min-w-0 flex-1 truncate px-1 text-center text-[13px] font-semibold capitalize text-foreground sm:min-w-32 sm:flex-none sm:text-sm">
+            <span className="min-w-0 flex-1 break-words px-1 text-center text-[13px] font-semibold leading-snug text-foreground sm:min-w-32 sm:flex-none sm:text-sm">
               {periodLabel}
             </span>
             <button
@@ -871,8 +880,7 @@ function Page() {
                         : "bg-destructive/10 text-destructive"
                     }`}
                   >
-                    {deltaPct >= 0 ? "↑" : "↓"} {deltaPct >= 0 ? "+" : "−"}
-                    {Math.abs(deltaPct).toFixed(0).replace(".", ",")}%
+                    {deltaPct >= 0 ? "↑" : "↓"} {formatPercent(deltaPct, 1, true)}
                   </span>
                 )}
               </div>
@@ -883,7 +891,7 @@ function Page() {
                     deltaPct >= 0 ? "text-success" : "text-destructive"
                   }`}
                 >
-                  {deltaPct >= 0 ? "↑" : "↓"} {Math.abs(deltaPct).toFixed(0).replace(".", ",")}%{" "}
+                  {deltaPct >= 0 ? "↑" : "↓"} {formatPercent(deltaPct, 1, true)}{" "}
                   {deltaLabel}
                 </p>
               )}
@@ -979,7 +987,7 @@ function Page() {
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
-                  <span className="min-w-0 truncate text-sm font-semibold capitalize text-foreground">
+                  <span className="min-w-0 break-words text-sm font-semibold capitalize text-foreground">
                     {chartNavLabel}
                   </span>
                   <button
@@ -1097,12 +1105,12 @@ function Page() {
                           </span>
                           <div className="min-w-0 flex-1">
                             <p
-                              className="truncate text-sm font-semibold text-foreground"
+                              className="line-clamp-2 break-words text-sm font-semibold text-foreground"
                               title={entry.clientName}
                             >
                               {entry.clientName}
                             </p>
-                            <p className="truncate text-xs tabular-nums text-muted-foreground">
+                            <p className="break-words text-xs leading-snug tabular-nums text-muted-foreground">
                               {entry.name} · {entryWhen(entry.startsAt, todayKey, timeZone)}
                             </p>
                           </div>
@@ -1218,7 +1226,7 @@ function Page() {
                             )}
                           </span>
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-semibold text-foreground">
+                            <p className="line-clamp-2 break-words text-sm font-semibold text-foreground">
                               {employee.name}
                             </p>
                             <p className="text-xs leading-snug text-muted-foreground">
@@ -1232,7 +1240,7 @@ function Page() {
                           </div>
                           <div className="shrink-0 text-right">
                             <p className="text-[11px] font-medium text-muted-foreground">A pagar</p>
-                            <p className="truncate text-sm font-bold tabular-nums text-foreground">
+                            <p className="whitespace-nowrap text-sm font-bold tabular-nums text-foreground">
                               {formatBRL(due)}
                             </p>
                           </div>
@@ -1328,11 +1336,11 @@ function Page() {
                 </dl>
                 <div className="mt-5">
                   <div className="mb-2 flex justify-between gap-3 text-xs font-medium">
-                    <span className="min-w-0 truncate text-muted-foreground">
+                    <span className="min-w-0 break-words text-muted-foreground">
                       Comissão sobre o que entrou
                     </span>
                     <span className="shrink-0 font-semibold tabular-nums text-foreground">
-                      {commissionRate.toFixed(1).replace(".", ",")}%
+                      {formatPercent(commissionRate, 1)}
                     </span>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-muted">
@@ -1434,7 +1442,7 @@ function Page() {
 
       {/* Receita por serviço saiu daqui: o ranking vive no Relatório
           ("Serviços mais vendidos"), sem repetir o mesmo dado em 3 telas. */}
-      <details className="group stat-card min-w-0 rounded-3xl" aria-label="Regras do cálculo">
+      <details className="group stat-card mb-[calc(6.5rem+env(safe-area-inset-bottom))] min-w-0 rounded-3xl lg:mb-0" aria-label="Regras do cálculo">
         <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-3 p-4 sm:p-5 [&::-webkit-details-marker]:hidden">
           <span
             aria-hidden

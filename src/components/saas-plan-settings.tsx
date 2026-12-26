@@ -136,7 +136,7 @@ export function SaasPlanSettings() {
       <section className="ui-card rounded-[1.75rem] p-4 sm:p-5" aria-label="Plano atual">
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-base font-bold tracking-tight text-foreground">
+            <h2 className="break-words text-base font-bold leading-snug tracking-tight text-foreground">
               Plano {subscription.planName ?? "do Zodyn"}
               {currentPlan && (
                 <span className="font-semibold tabular-nums text-muted-foreground">
@@ -145,7 +145,7 @@ export function SaasPlanSettings() {
                 </span>
               )}
             </h2>
-            <p className="mt-0.5 truncate text-sm text-muted-foreground">
+            <p className="mt-0.5 break-words text-sm leading-snug text-muted-foreground">
               {STATUS_LABEL[subscription.status] ?? subscription.status}
               {subscription.status === "trialing" && trialEnd
                 ? ` até ${trialEnd}`
@@ -167,7 +167,7 @@ export function SaasPlanSettings() {
             type="button"
             aria-expanded={showPlans}
             onClick={() => setShowPlans((v) => !v)}
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-full bg-foreground px-5 text-sm font-semibold text-background transition-opacity hover:opacity-90"
+            className="order-3 inline-flex min-h-[48px] w-full shrink-0 items-center justify-center rounded-full bg-foreground px-5 text-sm font-semibold text-background transition-opacity hover:opacity-90 sm:order-none sm:min-h-[44px] sm:w-auto"
           >
             {showPlans
               ? "Fechar planos"
@@ -187,7 +187,7 @@ export function SaasPlanSettings() {
             type="button"
             onClick={portal}
             disabled={busy !== null}
-            className="mt-3 inline-flex min-h-[44px] items-center justify-center rounded-full border border-border bg-card px-5 text-sm font-semibold text-foreground transition-colors hover:bg-muted disabled:opacity-60"
+            className="mt-3 inline-flex min-h-[48px] w-full items-center justify-center whitespace-normal rounded-full border border-border bg-card px-5 text-center text-sm font-semibold leading-snug text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-50 sm:w-auto"
           >
             {busy === "portal" ? "Abrindo..." : "Gerenciar cobrança (cartão, faturas, cancelar)"}
           </button>
@@ -228,7 +228,11 @@ export function SaasPlanSettings() {
                   type="button"
                   disabled={busy !== null || isPaidCurrent}
                   onClick={() => subscribe(plan.slug)}
-                  className="mt-4 inline-flex min-h-[48px] w-full items-center justify-center rounded-full bg-foreground px-5 text-sm font-semibold text-background transition-opacity hover:opacity-90 disabled:opacity-50"
+                  className={`mt-4 inline-flex min-h-[48px] w-full items-center justify-center rounded-full px-5 text-sm font-semibold transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-50 ${
+                    isPaidCurrent
+                      ? "bg-muted text-muted-foreground"
+                      : "bg-foreground text-background"
+                  }`}
                 >
                   {busy === plan.slug
                     ? "Abrindo checkout..."

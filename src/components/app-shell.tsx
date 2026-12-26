@@ -252,6 +252,8 @@ export function AppShell({
     </button>
   );
 
+  const isCurrentLink = (l: NavLink) =>
+    l.exact ? pathname === l.to : pathname === l.to || pathname.startsWith(`${l.to}/`);
   const renderLink = (l: NavLink) => (
     <Link
       key={l.to}
@@ -263,9 +265,14 @@ export function AppShell({
       className={navItemClass}
     >
       <l.icon className="h-5 w-5 shrink-0" strokeWidth={2} />
-      {l.label}
+      <span className="min-w-0 flex-1 truncate">{l.label}</span>
+      {isCurrentLink(l) && (
+        <span className="ml-auto shrink-0 rounded-full bg-medal px-2 py-0.5 text-[11px] font-bold text-medal-foreground">
+          Atual
+        </span>
+      )}
       {l.to === "/app/pedidos" && (newOrders ?? 0) > 0 && (
-        <span className="ml-auto inline-flex min-h-[22px] min-w-[22px] items-center justify-center rounded-full bg-medal px-1.5 text-[11px] font-bold tabular-nums text-medal-foreground">
+        <span className="inline-flex min-h-[22px] min-w-[22px] shrink-0 items-center justify-center rounded-full bg-medal px-1.5 text-[11px] font-bold tabular-nums text-medal-foreground">
           {newOrders}
         </span>
       )}
@@ -291,6 +298,9 @@ export function AppShell({
   const maisActive = !mobileLinks.some((l) =>
     l.exact ? pathname === l.to : pathname.startsWith(l.to),
   );
+  // Qual aba do "Mais" está aberta (Clientes/Dinheiro/Configurações/…):
+  // a barra inferior mostra esse nome em vez de só acender o "Mais".
+  const maisCurrent = maisActive ? allLinks.find((l) => isCurrentLink(l)) : undefined;
   const bell = (
     <Link
       to={(newOrders ?? 0) > 0 ? "/app/pedidos" : "/app/configuracoes"}
@@ -341,8 +351,8 @@ export function AppShell({
           inert={isMobile && !open}
           className={`fixed bottom-0 left-0 top-[68px] z-30 flex w-[292px] max-w-[86vw] flex-col overflow-y-auto border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xl transition-transform duration-200 ease-out lg:sticky lg:inset-auto lg:top-0 lg:h-screen lg:w-[292px] lg:shrink-0 lg:translate-x-0 lg:shadow-none ${open ? "translate-x-0" : "pointer-events-none -translate-x-full lg:pointer-events-auto"}`}
         >
-          <div className="flex items-start justify-between px-6 pb-2 pt-6 lg:pt-8">
-            <div>
+          <div className="flex items-start justify-between px-6 pb-0 pt-3 lg:pb-2 lg:pt-8">
+            <div className="hidden lg:block">
               <BrandLogo to={adminOnly ? "/admin" : "/app"} size="lg" />
               <p className="mt-1 pl-0.5 text-[13px] text-sidebar-foreground/55">
                 agendamento simples
@@ -352,13 +362,13 @@ export function AppShell({
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Fechar menu"
-              className="grid h-10 w-10 place-items-center rounded-full text-sidebar-foreground/70 hover:bg-sidebar-accent lg:hidden"
+              className="ml-auto grid h-11 w-11 place-items-center rounded-full text-sidebar-foreground/70 hover:bg-sidebar-accent lg:hidden"
             >
               <X className="h-5 w-5" />
             </button>
           </div>
 
-          <nav aria-label="Menu do painel" className="flex-1 px-4 py-4">
+          <nav aria-label="Menu do painel" className="min-h-0 flex-1 px-4 py-4">
             {adminOnly ? (
               <div className="mb-5">
                 <p className="px-4 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-sidebar-foreground/45">
@@ -386,7 +396,7 @@ export function AppShell({
             )}
           </nav>
 
-          <div className="space-y-3 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 lg:pb-6">
+          <div className="sticky bottom-0 z-10 space-y-3 bg-sidebar px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 lg:pb-6">
             {!adminOnly && pro?.slug && (
               <a
                 href={`/p/${pro.slug}`}
@@ -464,9 +474,9 @@ export function AppShell({
           <div className="mx-auto w-full min-w-0 max-w-[1440px] px-5 pb-32 pt-5 sm:px-6 lg:px-10 lg:py-9 lg:pb-12">
             {(title || actions) && (
               <div className="mb-5 flex flex-wrap items-start justify-between gap-3 lg:mb-7">
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   {title && (
-                    <h1 className="text-[34px] font-bold leading-[1.1] tracking-tight text-foreground lg:text-[34px]">
+                    <h1 className="break-words text-[28px] font-bold leading-[1.15] tracking-tight text-foreground [overflow-wrap:anywhere] lg:text-[34px]">
                       {title}
                     </h1>
                   )}
@@ -511,7 +521,10 @@ export function AppShell({
               </div>
             )}
             {saasBlocked && !onPlanTab ? (
-              <div aria-disabled="true" className="pointer-events-none select-none opacity-70">
+              <div
+                aria-disabled="true"
+                className="pointer-events-none cursor-not-allowed select-none opacity-50 saturate-50"
+              >
                 {children}
               </div>
             ) : (
@@ -548,13 +561,20 @@ export function AppShell({
             onClick={() => {
               setOpen(true);
             }}
-            aria-label="Mais opções do painel"
+            aria-label={
+              maisCurrent
+                ? `Mais opções do painel — você está em ${maisCurrent.label}`
+                : "Mais opções do painel"
+            }
             aria-current={maisActive ? "page" : undefined}
             data-active={maisActive || undefined}
             className="relative flex min-h-[68px] min-w-0 flex-col items-center justify-center gap-1 px-1 text-[13px] font-medium text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[active=true]:font-semibold data-[active=true]:text-medal after:absolute after:bottom-1.5 after:h-[3px] after:w-9 after:rounded-full after:bg-medal after:opacity-0 data-[active=true]:after:opacity-100"
           >
             <MoreHorizontal className="h-6 w-6 shrink-0" strokeWidth={2} />
-            <span className="max-w-full truncate">Mais</span>
+            <span className="max-w-full truncate">
+              {maisCurrent ? maisCurrent.label : "Mais"}
+            </span>
+            {maisCurrent && <span className="sr-only">(aba atual, dentro de Mais)</span>}
             {(newOrders ?? 0) > 0 && (
               <span
                 className="absolute right-[calc(50%-18px)] top-2 h-2 w-2 rounded-full bg-medal"

@@ -32,15 +32,15 @@ export function TemplateTextarea({
   rows?: number;
 }) {
   const backdropRef = useRef<HTMLDivElement>(null);
-  const textCls = "px-4 py-2.5 text-base leading-normal sm:text-sm";
+  const textCls = "px-4 py-3 font-[inherit] text-base leading-6 sm:text-sm";
   return (
-    <span className="relative mt-1 block">
+    <span className="relative mt-1 block min-w-0">
       <span
         ref={backdropRef}
         aria-hidden
         className={`pointer-events-none absolute inset-0 overflow-hidden rounded-2xl border border-border bg-background ${textCls}`}
       >
-        <span className="block whitespace-pre-wrap break-words">
+        <span className="block whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
           {value ? (
             highlightTemplate(value)
           ) : (
@@ -61,7 +61,7 @@ export function TemplateTextarea({
           }
         }}
         placeholder={placeholder}
-        className={`relative block min-h-[48px] w-full min-w-0 resize-y rounded-2xl border border-transparent bg-transparent text-transparent caret-foreground outline-none transition-colors placeholder:text-transparent selection:bg-emerald-500/30 focus-visible:ring-2 focus-visible:ring-ring ${textCls}`}
+        className={`relative block min-h-[188px] w-full min-w-0 resize-y box-border sm:min-h-[128px] rounded-2xl border border-transparent bg-transparent text-transparent caret-foreground outline-none transition-colors placeholder:text-transparent selection:bg-emerald-500/30 focus-visible:ring-2 focus-visible:ring-ring ${textCls}`}
       />
     </span>
   );

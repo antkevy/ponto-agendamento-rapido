@@ -351,7 +351,7 @@ function ServicosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
   const visible = services ?? [];
 
   return (
-    <div className="flex min-w-0 flex-col gap-4 pb-4 lg:pb-0">
+    <div className="flex min-w-0 flex-col gap-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-0">
       {readOnly && <ReadOnlyNotice />}
       <CatalogCreateCta
         label="Novo serviço"
@@ -616,7 +616,7 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-4 pb-4 lg:pb-0">
+    <div className="flex min-w-0 flex-col gap-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-0">
       {readOnly && <ReadOnlyNotice />}
       <CatalogCreateCta
         label="Novo plano"
@@ -654,7 +654,7 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
           type="button"
           disabled={planReadOnly || publish.isPending}
           onClick={() => publish.mutate()}
-          className={cn(outlinePillCls, "shrink-0")}
+          className={cn(outlinePillCls, "shrink-0 disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0")}
         >
           <Sparkles className="h-4 w-4" />
           {publish.isPending ? "Publicando..." : "Publicar planos"}
@@ -881,7 +881,7 @@ function ProdutosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
   const visible = produtos ?? [];
 
   return (
-    <div className="flex min-w-0 flex-col gap-4 pb-4 lg:pb-0">
+    <div className="flex min-w-0 flex-col gap-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-0">
       {readOnly && <ReadOnlyNotice />}
       <CatalogCreateCta label="Novo produto" readOnly={readOnly} onCreate={() => setEditing({})} />
       {isLoading ? (
@@ -952,9 +952,9 @@ type CatalogItem = {
 };
 
 /**
- * CTA único de criação da aba: embaixo e largura total no mobile
- * (conceito), no topo à direita no desktop. O estado vazio não
- * repete um segundo botão de criar.
+ * CTA único de criação da aba: topo da lista e sticky no mobile
+ * (nunca no fim, atrás da nav inferior), topo à direita no desktop.
+ * O estado vazio não repete um segundo botão de criar.
  */
 function CatalogCreateCta({
   label,
@@ -972,7 +972,7 @@ function CatalogCreateCta({
       onClick={onCreate}
       className={cn(
         solidPillCls,
-        "order-last min-h-[56px] w-full text-base lg:absolute lg:-top-[90px] lg:right-0 lg:z-10 lg:min-h-[44px] lg:w-auto lg:px-5 lg:text-[15px]",
+        "sticky top-2 z-20 min-h-[56px] w-full text-base shadow-[var(--shadow-card)] lg:absolute lg:-top-[90px] lg:right-0 lg:z-10 lg:min-h-[44px] lg:w-auto lg:px-5 lg:text-[15px]",
       )}
     >
       <Plus className="h-4 w-4 shrink-0" /> {label}
@@ -1013,12 +1013,12 @@ function CatalogError({ message, onRetry }: { message: string; onRetry: () => vo
 
 function PriceText({ item, className }: { item: CatalogItem; className?: string }) {
   return (
-    <span className={cn("inline-flex min-w-0 items-baseline gap-1 tabular-nums", className)}>
-      <span className="truncate text-base font-bold text-medal lg:text-2xl lg:text-foreground">
+    <span className={cn("inline-flex shrink-0 items-baseline gap-1 whitespace-nowrap tabular-nums", className)}>
+      <span className="whitespace-nowrap text-[clamp(13px,4.2vw,16px)] font-bold text-medal lg:text-2xl lg:text-foreground">
         {formatBRL(Math.round(item.price_cents))}
       </span>
       {item.priceSuffix && (
-        <span className="shrink-0 text-xs font-medium text-muted-foreground">
+        <span className="shrink-0 whitespace-nowrap text-xs font-medium text-muted-foreground">
           {item.priceSuffix}
         </span>
       )}
@@ -1108,17 +1108,22 @@ function CatalogCard({
   const meta = metaLine(item);
   const toggle =
     !readOnly && onToggleActive ? (
-      <span className="flex min-h-[44px] shrink-0 items-center">
+      <span className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-end">
         <Switch
           checked={item.is_active}
           disabled={togglePending}
           onCheckedChange={onToggleActive}
           aria-label={`${item.is_active ? "Desativar" : "Ativar"} ${item.name}`}
-          className="data-[state=checked]:bg-medal"
+          className="shrink-0 data-[state=checked]:bg-medal disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0"
         />
       </span>
     ) : (
-      <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-semibold text-medal">
+      <span
+        className={cn(
+          "shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold",
+          item.is_active ? "bg-secondary text-medal" : "bg-muted text-muted-foreground",
+        )}
+      >
         {item.is_active ? "Ativo" : "Inativo"}
       </span>
     );
@@ -1171,20 +1176,31 @@ function CatalogCard({
             type="button"
             onClick={onEdit}
             disabled={readOnly}
-            className="min-w-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
             title={item.name}
           >
-            <span className="line-clamp-1 text-[15px] font-semibold leading-snug text-foreground lg:line-clamp-2 lg:text-[17px]">
+            <span className="line-clamp-2 break-words text-[15px] font-semibold leading-snug text-foreground lg:text-[17px]">
               {item.name}
             </span>
           </button>
           <span className="hidden shrink-0 lg:block">{toggle}</span>
         </div>
-        <div className="flex min-w-0 items-center justify-between gap-2 lg:hidden">
-          <PriceText item={item} className="min-w-0" />
-          {toggle}
+        <div className="min-w-0 lg:hidden">
+          <PriceText item={item} />
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            {meta ? (
+              <p className="min-w-0 flex-1 break-words text-[13px] leading-snug text-muted-foreground">
+                {meta}
+              </p>
+            ) : (
+              <span />
+            )}
+            {toggle}
+          </div>
         </div>
-        {meta && <p className="truncate text-[13px] text-muted-foreground lg:text-sm">{meta}</p>}
+        {meta && (
+          <p className="hidden break-words text-sm text-muted-foreground lg:block">{meta}</p>
+        )}
         <div className="hidden lg:mt-1 lg:block">
           <ItemBody item={item} />
         </div>
@@ -1340,7 +1356,7 @@ function ServiceForm({
           className={inputCls}
         />
       </label>
-      <button disabled={saving} className={cn(solidPillCls, "w-full")}>
+      <button disabled={saving} className={cn(solidPillCls, "w-full disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0")}>
         {saving ? "Salvando..." : "Salvar"}
       </button>
     </form>
@@ -1614,7 +1630,7 @@ function PlanoForm({
             );
           })}
       </fieldset>
-      <Button disabled={saving} className={cn(solidPillCls, "w-full")}>
+      <Button disabled={saving} className={cn(solidPillCls, "w-full disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0")}>
         {saving ? "Salvando..." : "Salvar"}
       </Button>
     </form>
@@ -1784,7 +1800,7 @@ function ProdutoForm({
           className={inputCls}
         />
       </label>
-      <button disabled={saving} className={cn(solidPillCls, "w-full")}>
+      <button disabled={saving} className={cn(solidPillCls, "w-full disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0")}>
         {saving ? "Salvando..." : "Salvar"}
       </button>
     </form>

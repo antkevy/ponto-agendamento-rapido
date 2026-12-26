@@ -24,7 +24,6 @@ import {
   Users,
   ChevronLeft,
   ChevronRight,
-  Percent,
   RefreshCw,
   Inbox,
   AlertTriangle,
@@ -269,10 +268,16 @@ function Dashboard() {
     },
   });
 
+  // pt-BR curto: "dez. de 2026" (não "dezembro de 2026" quebrando o seletor).
   const monthLabel = new Date(currentMonth.year, currentMonth.month - 1, 1).toLocaleDateString(
     "pt-BR",
-    { month: "long", year: "numeric" },
+    { month: "short", year: "numeric" },
   );
+  const formatPct = (value: number, digits = 1) =>
+    `${value.toLocaleString("pt-BR", {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    })}%`;
 
   const pct = (current: number, previous: number) => {
     if (!previous) return null;
@@ -286,7 +291,7 @@ function Dashboard() {
       return new Intl.DateTimeFormat("pt-BR", {
         weekday: "long",
         day: "numeric",
-        month: "long",
+        month: "short",
         ...(timeZone ? { timeZone } : {}),
       }).format(new Date());
     } catch {
@@ -300,7 +305,7 @@ function Dashboard() {
   const [monthOpen, setMonthOpen] = useState<boolean | null>(null);
   const prevMonthName = new Date(currentMonth.year, currentMonth.month - 2, 1).toLocaleDateString(
     "pt-BR",
-    { month: "long" },
+    { month: "short" },
   );
 
   const kpiCards = (
@@ -325,7 +330,7 @@ function Dashboard() {
           value: stats ? formatBRL(stats.revenueCompleted) : "—",
           delta:
             stats && pct(stats.revenueCompleted, stats.prevCompletedRevenue) !== null
-              ? `${pct(stats.revenueCompleted, stats.prevCompletedRevenue)! >= 0 ? "↑" : "↓"} ${Math.abs(pct(stats.revenueCompleted, stats.prevCompletedRevenue)!).toFixed(0)}% em relação a ${prevMonthName}`
+              ? `${pct(stats.revenueCompleted, stats.prevCompletedRevenue)! >= 0 ? "↑ +" : "↓ −"}${formatPct(Math.abs(pct(stats.revenueCompleted, stats.prevCompletedRevenue)!))} em relação a ${prevMonthName}`
               : "Atendimentos concluídos no mês",
           deltaPill: false,
           tone: "bg-success/15 text-success",
@@ -474,6 +479,16 @@ function Dashboard() {
           {/* Início simples: página no ar, hoje, novo agendamento e
               o que falta resolver — antes dos números e gráficos. */}
           <div className="mb-5 hidden lg:block">{kpiCards}</div>
+          {/* Novo acessível no topo (sticky sob o header), não só no fim. */}
+          <div className="sticky top-[76px] z-30 mb-4 lg:hidden">
+            <Link
+              to="/app/agendamentos"
+              search={{ novo: true }}
+              className="panel-btn flex min-h-[56px] w-full items-center justify-center gap-2.5 bg-medal px-6 text-[17px] font-semibold text-medal-foreground shadow-[var(--shadow-card)] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Plus className="h-5 w-5" /> Novo agendamento
+            </Link>
+          </div>
           <div className="mb-4 grid items-start gap-3.5 lg:mb-6 lg:grid-cols-3 lg:gap-5">
             <div className="min-w-0 lg:col-span-2">
               <section className="panel-card min-w-0 p-5 lg:p-6" aria-label="Agendamentos de hoje">
@@ -494,7 +509,13 @@ function Dashboard() {
                   </div>
                   {stats && (
                     <>
-                      <span className="rounded-lg bg-medal/10 px-3 py-1.5 text-[13px] font-semibold text-medal lg:hidden">
+                      <span
+                        className={`rounded-lg px-3 py-1.5 text-[13px] font-semibold lg:hidden ${
+                          stats.todayActiveCount === 0
+                            ? "bg-muted text-muted-foreground"
+                            : "bg-medal/10 text-medal"
+                        }`}
+                      >
                         {stats.todayActiveCount}{" "}
                         {stats.todayActiveCount === 1 ? "agendamento" : "agendamentos"}
                       </span>
@@ -517,7 +538,7 @@ function Dashboard() {
                     icon={Calendar}
                     title="Nenhum agendamento hoje"
                     description="A agenda de hoje está livre."
-                    className="border-0 py-5 sm:py-8"
+                    className="border-border bg-muted/30 py-5 sm:py-8 [&>span]:bg-card [&>span]:text-muted-foreground"
                   />
                 ) : (
                   <ul className="mt-3 divide-y divide-border">
@@ -631,13 +652,6 @@ function Dashboard() {
                   Ver agenda completa <span aria-hidden>→</span>
                 </Link>
               </section>
-              <Link
-                to="/app/agendamentos"
-                search={{ novo: true }}
-                className="panel-btn mt-4 flex min-h-[64px] w-full items-center justify-center gap-2.5 bg-medal px-6 text-[18px] font-semibold text-medal-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
-              >
-                <Plus className="h-5 w-5" /> Novo agendamento
-              </Link>
             </div>
             <ParaResolver />
           </div>
@@ -687,11 +701,11 @@ function Dashboard() {
                 title="Atualizar dados"
                 className={`grid min-h-[44px] min-w-[44px] shrink-0 place-items-center panel-btn border bg-card shadow-[var(--shadow-card)] transition-colors duration-150 ${
                   isFetching
-                    ? "border-accent/40 text-accent disabled:opacity-100"
-                    : "border-border text-muted-foreground hover:bg-muted disabled:opacity-60"
+                    ? "border-border text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                    : "border-border text-muted-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
                 }`}
               >
-                <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin text-accent" : ""}`} />
+                <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />
               </button>
             </div>
 
@@ -731,7 +745,7 @@ function Dashboard() {
                       value: String(stats.cancelledCount),
                       sub:
                         stats.monthCount + stats.cancelledCount > 0
-                          ? `${((stats.cancelledCount / (stats.monthCount + stats.cancelledCount)) * 100).toFixed(0)}% do total`
+                          ? `${formatPct((stats.cancelledCount / (stats.monthCount + stats.cancelledCount)) * 100, 0)} do total`
                           : "nenhum no mês",
                     },
                     {
@@ -890,23 +904,27 @@ function Dashboard() {
                         <div className="grid grid-cols-2 gap-4">
                           <div className="min-w-0">
                             <p className="text-xs text-muted-foreground">Receita</p>
-                            <p className="truncate text-lg font-bold tabular-nums">
-                              {formatBRL(stats.totalRevenue)}
-                            </p>
-                            <ComparisonBadge
-                              current={stats.totalRevenue}
-                              previous={stats.prevRevenue}
-                            />
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <p className="truncate text-lg font-bold tabular-nums">
+                                {formatBRL(stats.totalRevenue)}
+                              </p>
+                              <ComparisonBadge
+                                current={stats.totalRevenue}
+                                previous={stats.prevRevenue}
+                              />
+                            </div>
                           </div>
                           <div className="min-w-0">
                             <p className="text-xs text-muted-foreground">Atendimentos</p>
-                            <p className="truncate text-lg font-bold tabular-nums">
-                              {stats.monthCount}
-                            </p>
-                            <ComparisonBadge
-                              current={stats.monthCount}
-                              previous={stats.prevCount}
-                            />
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <p className="truncate text-lg font-bold tabular-nums">
+                                {stats.monthCount}
+                              </p>
+                              <ComparisonBadge
+                                current={stats.monthCount}
+                                previous={stats.prevCount}
+                              />
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -927,7 +945,7 @@ function Dashboard() {
                         Agendamentos do mês por hora de início
                       </p>
                     </div>
-                    {stats.peakHours.length > 0 && (
+                    {stats.peakHours.some((h) => h.count > 0) && (
                       <p className="text-sm font-bold tabular-nums">
                         Pico às{" "}
                         {
@@ -938,12 +956,12 @@ function Dashboard() {
                       </p>
                     )}
                   </div>
-                  {stats.peakHours.length === 0 ? (
+                  {!stats.peakHours.some((h) => h.count > 0) ? (
                     <EmptyState
                       icon={CalendarClock}
-                      title="Nenhum horário no período"
-                      description="Os horários mais procurados aparecem com os agendamentos do mês."
-                      className="border-0 py-5 sm:py-8"
+                      title="Sem horários de pico ainda"
+                      description="Nenhum agendamento neste mês — os horários mais procurados aparecem aqui quando houver atendimentos."
+                      className="border-border bg-muted/30 py-5 sm:py-8 [&>span]:bg-card [&>span]:text-muted-foreground"
                     />
                   ) : (
                     <PeakHoursChart data={stats.peakHours} />
@@ -964,11 +982,14 @@ function ComparisonBadge({ current, previous }: { current: number; previous: num
   const isUp = pct >= 0;
   return (
     <span
-      className={`mt-1 inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums ${isUp ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}
+      className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums ${isUp ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}
     >
-      {isUp ? "+" : ""}
-      {pct.toFixed(1)}%
-      <Percent className="h-3 w-3" />
+      {isUp ? "+" : "−"}
+      {Math.abs(pct).toLocaleString("pt-BR", {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      })}
+      %
     </span>
   );
 }
@@ -1141,8 +1162,8 @@ function ServiceBars({ data }: { data: { name: string; receita: number; count: n
                   style={{ width: `${pct}%`, opacity: Math.max(0.35, 1 - i * 0.15) }}
                 />
               </div>
-              <span className="text-xs text-muted-foreground w-9 text-right tabular-nums shrink-0">
-                {pct.toFixed(0)}%
+              <span className="w-12 shrink-0 whitespace-nowrap text-right text-xs tabular-nums text-muted-foreground">
+                {pct.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}%
               </span>
             </div>
           </div>

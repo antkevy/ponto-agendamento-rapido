@@ -58,18 +58,18 @@ export function SubscriptionCard({
       {/* Cabeçalho compacto: iniciais duplas, nome, plano/telefone,
           renova dia e status numa linha só de metadados. Detalhes
           (benefícios, pagamentos, histórico, ações) seguem abaixo. */}
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2">
         <span
           aria-hidden
           className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent text-[13px] font-bold tracking-wide text-accent-foreground"
         >
           {initials}
         </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-base font-bold leading-tight tracking-tight" title={title}>
+        <div className="min-w-[9rem] flex-1">
+          <h2 className="line-clamp-2 break-words text-base font-bold leading-tight tracking-tight" title={title}>
             {title}
           </h2>
-          <p className="mt-0.5 truncate text-[13px] font-medium tabular-nums text-foreground/75">
+          <p className="mt-0.5 break-words text-[13px] font-medium leading-snug tabular-nums text-foreground/75">
             {customer
               ? sub.professional_business_name
               : `${sub.plan_name} · ${displayPhoneBR(sub.client_phone)}`}
@@ -78,7 +78,7 @@ export function SubscriptionCard({
         </div>
         <span
           className={cn(
-            "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold",
+            "ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold",
             status.tone,
           )}
         >
@@ -95,7 +95,7 @@ export function SubscriptionCard({
             {current.benefits.map((benefit) => (
               <li key={benefit.service_id} className="text-xs space-y-1.5">
                 <div className="flex flex-wrap justify-between gap-x-2 gap-y-1">
-                  <span className="font-medium break-words">{benefit.name}</span>
+                  <span className="min-w-0 flex-1 font-medium break-words">{benefit.name}</span>
                   <span className="tabular-nums text-muted-foreground">
                     {benefit.used}/{benefit.quantity} usados ·{" "}
                     {remainingAllowance(benefit.quantity, benefit.used)} restantes

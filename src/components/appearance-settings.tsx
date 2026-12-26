@@ -107,7 +107,7 @@ function AppearancePreview({
         />
         <span className="text-xs text-muted-foreground">com seus dados reais</span>
       </div>
-      <div className="mx-auto w-full max-w-xs lg:mx-0">
+      <div className="mx-auto w-full max-w-sm lg:mx-0">
         <div
           className="rounded-[28px] p-3"
           style={{ ...appearanceCssVars(previewColors), background: "var(--background)" }}
@@ -211,7 +211,7 @@ function AppearancePreview({
         </div>
         {slug && (
           <div className="mt-3 space-y-2">
-            <p className="truncate text-center font-mono text-xs text-muted-foreground">
+            <p className="break-all text-center font-mono text-xs text-muted-foreground">
               /p/{slug}
             </p>
             <div className="grid grid-cols-2 gap-2">
@@ -375,7 +375,7 @@ export function AppearanceSettings({
           how="toque em Tema claro ou Tema escuro e confira se a cor continua legível nos dois."
         />
       </p>
-      <div className="mb-6 flex w-fit max-w-full items-center gap-0.5 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:gap-1">
+      <div className="mb-6 grid w-full max-w-full grid-cols-2 items-center gap-0.5 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:flex sm:w-fit sm:gap-1">
         {(["light", "dark"] as const).map((m) => (
           <button
             key={m}
@@ -383,20 +383,20 @@ export function AppearanceSettings({
             onClick={() => setMode(m)}
             data-selected={mode === m || undefined}
             aria-pressed={mode === m}
-            className="min-h-[44px] shrink-0 rounded-full px-4 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground data-[selected]:bg-medal data-[selected]:text-medal-foreground data-[selected]:hover:text-medal-foreground"
+            className="min-h-[44px] min-w-0 shrink-0 whitespace-nowrap rounded-full px-3 text-sm font-semibold sm:px-4 text-muted-foreground transition-colors duration-150 hover:text-foreground data-[selected]:bg-medal data-[selected]:text-medal-foreground data-[selected]:hover:text-medal-foreground"
           >
             {m === "light" ? "Tema claro" : "Tema escuro"}
           </button>
         ))}
       </div>
 
-      <div className="grid gap-8 xl:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
-        <div className="lg:sticky lg:top-6">
+      <div className="grid min-w-0 gap-8 xl:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
+        <div className="order-2 min-w-0 lg:sticky lg:top-6 xl:order-1">
           <AppearancePreview colors={colors} mode={mode} proId={proId} page={page} />
         </div>
 
-        <div>
-          <div className="flex items-baseline gap-2 mb-3">
+        <div className="order-1 min-w-0 xl:order-2">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 mb-3">
             <HelpLabel
               label="Cores predefinidas"
               className="text-sm font-semibold"
@@ -407,7 +407,7 @@ export function AppearanceSettings({
               escolha uma e ela é aplicada na hora
             </span>
           </div>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-2">
             {COLOR_PRESETS.map((p) => {
               const selected = activePreset?.name === p.name;
               return (
@@ -416,10 +416,10 @@ export function AppearanceSettings({
                   type="button"
                   onClick={() => applyPreset(p)}
                   data-selected={selected || undefined}
-                  className="flex min-h-[56px] min-w-0 items-center gap-3 rounded-2xl border border-border p-2.5 transition-colors duration-150 hover:bg-[var(--hover-color)] data-[selected]:border-accent data-[selected]:ring-2 data-[selected]:ring-accent/30"
+                  className="flex min-h-[56px] min-w-0 items-center gap-2 rounded-2xl border border-border p-2 sm:gap-3 sm:p-2.5 transition-colors duration-150 hover:bg-[var(--hover-color)] data-[selected]:border-accent data-[selected]:ring-2 data-[selected]:ring-accent/30"
                 >
                   <span
-                    className="h-9 w-9 shrink-0 rounded-lg border border-border grid place-items-center"
+                    className="grid aspect-square h-8 w-8 flex-none shrink-0 place-items-center rounded-lg border border-border sm:h-9 sm:w-9"
                     style={{
                       background: p.darkColor
                         ? `linear-gradient(135deg, ${p.color} 50%, ${p.darkColor} 50%)`

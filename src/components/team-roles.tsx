@@ -70,12 +70,12 @@ export function TeamRoles() {
   });
 
   return (
-    <section className="card-elevated p-6 space-y-5">
-      <div className="flex items-center gap-3">
-        <span className="ui-icon-bubble h-10 w-10 grid place-items-center rounded-xl">
+    <section className="card-elevated min-w-0 space-y-5 p-4 sm:p-6">
+      <div className="flex min-w-0 items-start gap-3 sm:items-center">
+        <span className="ui-icon-bubble grid aspect-square h-10 w-10 flex-none shrink-0 place-items-center rounded-xl">
           <Users className="h-5 w-5" />
         </span>
-        <div>
+        <div className="min-w-0 flex-1">
           <h3 className="text-lg font-bold tracking-tight">Equipe e permissões</h3>
           <p className="text-xs text-muted-foreground">
             Administradores podem editar tudo; editores podem gerenciar catálogo e horários.
@@ -99,7 +99,7 @@ export function TeamRoles() {
               placeholder="email@do-funcionario.com"
               autoComplete="email"
               aria-label="E-mail do funcionário"
-              className="min-h-[44px] flex-1 rounded-lg border border-border bg-background px-3 text-sm"
+              className="min-h-[48px] w-full min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-base sm:text-sm"
             />
             <SheetSelect
               title="Papel do convidado"
@@ -109,13 +109,13 @@ export function TeamRoles() {
                 { value: "user", label: "Usuário (somente leitura)" },
                 { value: "editor", label: "Editor (catálogo e horários)" },
               ]}
-              className="sm:w-64"
+              className="w-full sm:w-64"
             />
             <button
               type="button"
               disabled={!inviteEmail.trim() || invite.isPending}
               onClick={() => invite.mutate()}
-              className="btn-brand min-h-[44px] disabled:opacity-60"
+              className="btn-brand min-h-[48px] w-full disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-50 sm:w-auto"
             >
               {invite.isPending ? "Convidando..." : "Convidar"}
             </button>
@@ -124,12 +124,14 @@ export function TeamRoles() {
             <div className="rounded-lg bg-muted p-3 text-sm space-y-2">
               {inviteResult.alreadyMember ? (
                 <p>
-                  <strong>{inviteResult.email}</strong> já faz parte da equipe.
+                  <strong className="break-all">{inviteResult.email}</strong> já faz parte da
+                  equipe.
                 </p>
               ) : (
                 <>
                   <p>
-                    Acesso de <strong>{inviteResult.email}</strong> criado como{" "}
+                    Acesso de <strong className="break-all">{inviteResult.email}</strong> criado
+                    como{" "}
                     {ROLE_LABEL[inviteResult.role as keyof typeof ROLE_LABEL] ?? inviteResult.role}.
                   </p>
                   {inviteResult.tempPassword ? (
@@ -179,55 +181,95 @@ export function TeamRoles() {
       ) : !members || members.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nenhum usuário encontrado.</p>
       ) : (
-        <div className="overflow-x-auto scrollbar-slim">
-          <table className="w-full min-w-[520px] text-sm">
-            <thead className="bg-muted/50 text-left">
-              <tr>
-                <th scope="col" className="px-3 py-2 font-semibold">
-                  Usuário
-                </th>
-                <th scope="col" className="px-3 py-2 font-semibold">
-                  2FA
-                </th>
-                <th scope="col" className="px-3 py-2 font-semibold">
-                  Papel
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {members.map((m) => {
-                const isSelf = m.user_id === user?.id;
-                return (
-                  <tr key={m.user_id} className="border-b border-border/60 last:border-0">
-                    <td className="px-3 py-3">
-                      <span className="font-medium">{m.email}</span>
-                      {isSelf && <span className="ml-2 text-xs text-muted-foreground">(você)</span>}
-                    </td>
-                    <td className="px-3 py-3">
-                      <span
-                        className={`ui-badge text-xs ${
-                          m.mfa_enabled ? "text-[var(--success)]" : "text-[var(--warning)]"
-                        }`}
-                      >
-                        {m.mfa_enabled ? "Ativo" : "Inativo"}
-                      </span>
-                    </td>
-                    <td className="px-3 py-3">
-                      <SheetSelect
-                        title="Papel"
-                        ariaLabel={`Papel de ${m.email}`}
-                        value={ROLES.includes(m.role as (typeof ROLES)[number]) ? m.role : "user"}
-                        disabled={isSelf || changeRole.isPending}
-                        onChange={(v) => changeRole.mutate({ userId: m.user_id, role: v })}
-                        options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] ?? r }))}
-                      />
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <>
+          <ul className="space-y-2.5 sm:hidden">
+            {members.map((m) => {
+              const isSelf = m.user_id === user?.id;
+              return (
+                <li key={m.user_id} className="min-w-0 rounded-2xl border border-border p-3.5">
+                  <p className="break-all text-sm font-medium leading-snug">
+                    {m.email}
+                    {isSelf && <span className="ml-2 text-xs text-muted-foreground">(você)</span>}
+                  </p>
+                  <div className="mt-2.5 flex min-w-0 flex-wrap items-center gap-2">
+                    <span
+                      className={`ui-badge shrink-0 text-xs ${
+                        m.mfa_enabled ? "text-[var(--success)]" : "text-[var(--warning)]"
+                      }`}
+                    >
+                      2FA {m.mfa_enabled ? "ativo" : "inativo"}
+                    </span>
+                  </div>
+                  <div className="mt-2.5 min-w-0">
+                    <span className="mb-1 block text-xs font-semibold text-muted-foreground">
+                      Papel
+                    </span>
+                    <SheetSelect
+                      title="Papel"
+                      ariaLabel={`Papel de ${m.email}`}
+                      value={ROLES.includes(m.role as (typeof ROLES)[number]) ? m.role : "user"}
+                      disabled={isSelf || changeRole.isPending}
+                      onChange={(v) => changeRole.mutate({ userId: m.user_id, role: v })}
+                      options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] ?? r }))}
+                      className="w-full"
+                    />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden overflow-x-auto scrollbar-slim sm:block">
+            <table className="w-full min-w-[520px] text-sm">
+              <thead className="bg-muted/50 text-left">
+                <tr>
+                  <th scope="col" className="px-3 py-2 font-semibold">
+                    Usuário
+                  </th>
+                  <th scope="col" className="px-3 py-2 font-semibold">
+                    2FA
+                  </th>
+                  <th scope="col" className="px-3 py-2 font-semibold">
+                    Papel
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {members.map((m) => {
+                  const isSelf = m.user_id === user?.id;
+                  return (
+                    <tr key={m.user_id} className="border-b border-border/60 last:border-0">
+                      <td className="px-3 py-3">
+                        <span className="font-medium">{m.email}</span>
+                        {isSelf && (
+                          <span className="ml-2 text-xs text-muted-foreground">(você)</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3">
+                        <span
+                          className={`ui-badge text-xs ${
+                            m.mfa_enabled ? "text-[var(--success)]" : "text-[var(--warning)]"
+                          }`}
+                        >
+                          {m.mfa_enabled ? "Ativo" : "Inativo"}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3">
+                        <SheetSelect
+                          title="Papel"
+                          ariaLabel={`Papel de ${m.email}`}
+                          value={ROLES.includes(m.role as (typeof ROLES)[number]) ? m.role : "user"}
+                          disabled={isSelf || changeRole.isPending}
+                          onChange={(v) => changeRole.mutate({ userId: m.user_id, role: v })}
+                          options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] ?? r }))}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </section>
   );

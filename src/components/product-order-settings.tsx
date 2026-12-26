@@ -218,6 +218,7 @@ export function ProductOrderSettings({
           <Switch
             checked={config.enabled}
             disabled={disabled}
+            className="disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-50"
             onCheckedChange={(checked: boolean) => setConfig({ ...config, enabled: checked })}
             aria-label="Ativar venda de produtos na página pública"
           />
@@ -273,7 +274,7 @@ export function ProductOrderSettings({
                     onChange={(e) => setFeeText(e.target.value)}
                     inputMode="decimal"
                     placeholder="8,00"
-                    className="ui-field-input"
+                    className="ui-field-input w-full min-w-0 tabular-nums"
                   />
                 </label>
                 <label className="block">
@@ -290,7 +291,7 @@ export function ProductOrderSettings({
                     onChange={(e) => setFreeAboveText(e.target.value)}
                     inputMode="decimal"
                     placeholder="80,00"
-                    className="ui-field-input"
+                    className="ui-field-input w-full min-w-0 tabular-nums"
                   />
                 </label>
               </div>
@@ -308,7 +309,7 @@ export function ProductOrderSettings({
                   onChange={(e) => setConfig({ ...config, deliveryEtaText: e.target.value })}
                   maxLength={120}
                   placeholder="Hoje até 18h"
-                  className="ui-field-input"
+                  className="ui-field-input w-full min-w-0 tabular-nums"
                 />
               </label>
               <label className="block">
@@ -325,7 +326,7 @@ export function ProductOrderSettings({
                   onChange={(e) => setConfig({ ...config, deliveryAreaText: e.target.value })}
                   maxLength={200}
                   placeholder="Centro e bairros próximos"
-                  className="ui-field-input"
+                  className="ui-field-input w-full min-w-0 tabular-nums"
                 />
               </label>
               <p className="text-xs text-muted-foreground">
@@ -379,14 +380,14 @@ export function ProductOrderSettings({
                     />
                   </div>
                   {config.discounts.pixEnabled && (
-                    <label className="mt-3 block max-w-[220px]">
+                    <label className="mt-3 block w-full sm:max-w-[220px]">
                       <span className="mb-1.5 block text-sm font-semibold">Desconto (%)</span>
                       <input
                         value={pixPercentText}
                         onChange={(e) => setPixPercentText(e.target.value)}
                         inputMode="decimal"
                         placeholder="10"
-                        className="ui-field-input"
+                        className="ui-field-input w-full min-w-0 tabular-nums"
                       />
                     </label>
                   )}
@@ -434,7 +435,7 @@ export function ProductOrderSettings({
                           onChange={(e) => setQtyMinText(e.target.value)}
                           inputMode="numeric"
                           placeholder="3"
-                          className="ui-field-input"
+                          className="ui-field-input w-full min-w-0 tabular-nums"
                         />
                       </label>
                       <div>
@@ -483,7 +484,7 @@ export function ProductOrderSettings({
                           onChange={(e) => setQtyValueText(e.target.value)}
                           inputMode="decimal"
                           placeholder={config.discounts.qtyType === "percent" ? "10" : "15,00"}
-                          className="ui-field-input"
+                          className="ui-field-input w-full min-w-0 tabular-nums"
                         />
                       </label>
                     </div>
@@ -505,7 +506,7 @@ export function ProductOrderSettings({
         disabled={saving || disabled}
         className={cn(
           "btn-brand inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-6 sm:w-auto",
-          (saving || disabled) && "opacity-60",
+          (saving || disabled) && "cursor-not-allowed opacity-40 saturate-50",
         )}
       >
         {saving && <Loader2 className="h-4 w-4 animate-spin" />}

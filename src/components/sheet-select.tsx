@@ -95,7 +95,7 @@ export function SheetSelect({
           setOpen(true);
         }}
         className={cn(
-          "flex h-[44px] disabled:cursor-not-allowed disabled:opacity-60 w-full min-w-0 cursor-pointer items-center gap-2 truncate rounded-full border border-border bg-background px-3 text-left text-sm font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-ring",
+          "flex h-[44px] disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:opacity-40 disabled:saturate-50 w-full min-w-0 cursor-pointer items-center gap-2 truncate rounded-full border border-border bg-background px-3 text-left text-sm font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-ring",
           buttonClassName,
         )}
       >

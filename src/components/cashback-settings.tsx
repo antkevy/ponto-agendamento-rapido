@@ -175,22 +175,25 @@ export function CashbackSettings({
               value={percentText}
               onChange={(e) => setPercentText(e.target.value)}
               placeholder="Ex.: 5"
-              className="min-h-11 w-full rounded-xl border bg-background px-3"
+              className="min-h-11 w-full min-w-0 rounded-xl border bg-background px-3 text-base tabular-nums"
             />
           </label>
           {services.length > 0 && (
             <div className="space-y-2">
               <p className="text-sm font-semibold">Por serviço (opcional)</p>
               {services.map((s) => (
-                <label key={s.id} className="flex min-h-11 items-center justify-between gap-3">
-                  <span className="min-w-0 truncate text-sm">{s.name}</span>
+                <label
+                  key={s.id}
+                  className="flex min-h-11 min-w-0 items-center justify-between gap-3"
+                >
+                  <span className="min-w-0 flex-1 break-words text-sm leading-snug">{s.name}</span>
                   <input
                     inputMode="decimal"
                     aria-label={`Cashback de ${s.name} em %`}
                     value={serviceTexts[s.id] ?? ""}
                     onChange={(e) => setServiceTexts({ ...serviceTexts, [s.id]: e.target.value })}
                     placeholder="geral"
-                    className="min-h-11 w-24 rounded-xl border bg-background px-3 text-right"
+                    className="min-h-11 w-[7.5rem] shrink-0 rounded-xl border bg-background px-3 text-right text-base tabular-nums sm:w-32"
                   />
                 </label>
               ))}
@@ -218,7 +221,7 @@ export function CashbackSettings({
             type="button"
             onClick={() => void save()}
             disabled={saving}
-            className="inline-flex min-h-11 items-center gap-2 panel-btn bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-60"
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 panel-btn bg-primary px-5 font-semibold text-primary-foreground sm:w-auto disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-50"
           >
             {saving && <Loader2 className="h-4 w-4 animate-spin" />} Salvar cashback
           </button>

@@ -113,7 +113,7 @@ function Page() {
 
   return (
     <AppShell title="Assinantes" description="Clientes que pagam todo mês">
-      <div className="min-w-0 space-y-3 sm:space-y-4">
+      <div className="min-w-0 space-y-3 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-0 sm:space-y-4">
         {loadingProfessional || (pro && query.isPending) ? (
           <div role="status" aria-label="Carregando assinantes" className="space-y-3 sm:space-y-4">
             <div className="skeleton h-[104px] w-full !rounded-[18px]" aria-hidden />
@@ -195,6 +195,15 @@ function Page() {
                 </div>
               </section>
 
+              <Button
+                asChild
+                variant="outline"
+                className="sticky top-2 z-20 min-h-12 bg-card shadow-[var(--shadow-card)] w-full rounded-full border-accent/50 font-semibold text-accent hover:bg-accent/10 hover:text-accent sm:w-auto sm:px-6"
+              >
+                <Link to="/app/servicos" search={{ tab: "planos" } as never}>
+                  <Plus className="h-4 w-4" /> Novo plano para clientes
+                </Link>
+              </Button>
               <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
                 <label className="relative min-w-0 flex-1 sm:max-w-sm">
                   <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -225,7 +234,7 @@ function Page() {
                         setFilter(item.id);
                         setPage(0);
                       }}
-                      className="min-h-[44px] min-w-0 flex-1 truncate panel-btn px-1 text-[11px] font-semibold min-[360px]:text-xs min-[420px]:px-3 min-[420px]:text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground sm:flex-none sm:px-4 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground data-[selected=true]:hover:text-medal-foreground"
+                      className="min-h-[44px] min-w-0 flex-1 whitespace-nowrap panel-btn px-1 text-[11px] font-semibold min-[360px]:text-xs min-[420px]:px-3 min-[420px]:text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground sm:flex-none sm:px-4 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground data-[selected=true]:hover:text-medal-foreground"
                     >
                       {item.label}
                     </button>
@@ -290,7 +299,7 @@ function Page() {
               <div className="flex items-center justify-between gap-2">
                 <Button
                   variant="outline"
-                  className="min-h-11 rounded-full px-4"
+                  className="min-h-11 rounded-full px-4 disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0"
                   disabled={page === 0}
                   onClick={() => setPage(page - 1)}
                 >
@@ -302,7 +311,7 @@ function Page() {
                 </span>
                 <Button
                   variant="outline"
-                  className="min-h-11 rounded-full px-4"
+                  className="min-h-11 rounded-full px-4 disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0"
                   disabled={(page + 1) * 20 >= dashboard.total}
                   onClick={() => setPage(page + 1)}
                 >
@@ -310,15 +319,6 @@ function Page() {
                   <ChevronRight />
                 </Button>
               </div>
-              <Button
-                asChild
-                variant="outline"
-                className="min-h-12 w-full rounded-full border-accent/50 font-semibold text-accent hover:bg-accent/10 hover:text-accent sm:w-auto sm:px-6"
-              >
-                <Link to="/app/servicos" search={{ tab: "planos" } as never}>
-                  <Plus className="h-4 w-4" /> Novo plano para clientes
-                </Link>
-              </Button>
             </>
           )
         )}
@@ -354,7 +354,7 @@ function SubscriptionActions({
         </strong>
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button asChild variant="outline" className="min-h-11 rounded-full px-4">
+        <Button asChild variant="outline" className="min-h-11 rounded-full px-4 disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0">
           <a
             href={`https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`}
             target="_blank"
@@ -365,7 +365,7 @@ function SubscriptionActions({
         </Button>
         <Button
           variant="outline"
-          className="min-h-11 rounded-full px-4 text-destructive"
+          className="min-h-11 rounded-full px-4 text-destructive disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0"
           disabled={alreadyScheduled || cancelPending}
           onClick={onCancel}
         >

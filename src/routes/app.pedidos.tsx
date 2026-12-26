@@ -238,7 +238,7 @@ function Page() {
 
   return (
     <AppShell title="Pedidos" description="Produtos que seus clientes compraram">
-      <div className="min-w-0 space-y-3 sm:space-y-4">
+      <div className="min-w-0 space-y-3 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-0 sm:space-y-4">
         {loadingProfessional || (pro && query.isPending) ? (
           <div role="status" aria-label="Carregando pedidos" className="space-y-3">
             <div className="skeleton h-11 w-full !rounded-full sm:w-96" aria-hidden />
@@ -274,7 +274,7 @@ function Page() {
                   onClick={() => setFilter(option.id)}
                   className="inline-flex min-h-[44px] min-w-0 flex-1 items-center justify-center gap-1.5 panel-btn px-2 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground sm:flex-none sm:px-4 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground"
                 >
-                  <span className="truncate">{option.label}</span>
+                  <span className="whitespace-nowrap">{option.label}</span>
                   {option.id === "ativos" && newPaid > 0 && (
                     <span
                       aria-label={`${newPaid} novo${newPaid > 1 ? "s" : ""} pago${newPaid > 1 ? "s" : ""}`}
@@ -319,8 +319,8 @@ function Page() {
                     <article key={pedido.id} className="card-elevated min-w-0 space-y-3 p-4 sm:p-5">
                       <div className="flex min-w-0 items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <h3 className="truncate font-bold text-foreground">{summary}</h3>
-                          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                          <h3 className="line-clamp-2 break-words font-bold text-foreground" title={summary}>{summary}</h3>
+                          <p className="mt-0.5 break-words text-xs leading-snug text-muted-foreground">
                             {pedido.client_name} ·{" "}
                             {new Date(pedido.created_at).toLocaleString("pt-BR", {
                               day: "2-digit",
@@ -330,7 +330,7 @@ function Page() {
                             })}
                           </p>
                         </div>
-                        <span className="shrink-0 text-base font-bold tabular-nums text-foreground">
+                        <span className="shrink-0 whitespace-nowrap text-base font-bold tabular-nums text-foreground">
                           {formatBRL(pedido.total_cents)}
                         </span>
                       </div>
@@ -377,7 +377,7 @@ function Page() {
                         <ul className="space-y-1 text-sm">
                           {itens.map((item) => (
                             <li key={item.id} className="flex items-baseline justify-between gap-3">
-                              <span className="min-w-0 truncate text-foreground">
+                              <span className="min-w-0 flex-1 break-words text-foreground">
                                 {item.quantity}× {item.name}
                               </span>
                               <span className="shrink-0 tabular-nums text-muted-foreground">
@@ -448,7 +448,7 @@ function Page() {
                             disabled={advance.isPending}
                             onClick={() => advance.mutate({ id: pedido.id, status })}
                             className={cn(
-                              "inline-flex min-h-[44px] items-center panel-btn px-4 text-sm font-semibold disabled:opacity-60",
+                              "inline-flex min-h-[44px] items-center panel-btn px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0",
                               status === "cancelado"
                                 ? "border border-border text-muted-foreground"
                                 : "bg-medal text-medal-foreground",
@@ -470,7 +470,7 @@ function Page() {
                 type="button"
                 disabled={query.isFetching}
                 onClick={() => setLimit((current) => current + 100)}
-                className="btn-brand flex min-h-[52px] w-full items-center justify-center panel-btn px-5 text-base font-bold disabled:opacity-60"
+                className="btn-brand flex min-h-[52px] w-full items-center justify-center panel-btn px-5 text-base font-bold disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0"
               >
                 {query.isFetching
                   ? "Carregando..."

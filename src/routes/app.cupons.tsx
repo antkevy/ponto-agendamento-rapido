@@ -277,7 +277,7 @@ function Page() {
 
   return (
     <AppShell title="Cupons" description="Desconto para trazer cliente de volta">
-      <div className="min-w-0 space-y-3 sm:space-y-4">
+      <div className="min-w-0 space-y-3 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-0 sm:space-y-4">
         {loadingProfessional || (pro && query.isPending) ? (
           <div role="status" aria-label="Carregando cupons" className="space-y-3">
             <div className="skeleton h-11 w-full !rounded-full sm:w-96" aria-hidden />
@@ -303,6 +303,15 @@ function Page() {
           />
         ) : (
           <>
+            {!form && (
+              <button
+                type="button"
+                onClick={() => openForm({ ...EMPTY_FORM })}
+                className="btn-brand sticky top-2 z-20 flex shadow-[var(--shadow-card)] min-h-[52px] w-full items-center justify-center gap-2 panel-btn px-5 text-base font-bold"
+              >
+                <Plus className="h-5 w-5" /> Criar cupom
+              </button>
+            )}
             {form && (
               <form
                 ref={formRef}
@@ -459,18 +468,30 @@ function Page() {
                   </div>
                 </div>
                 <div className="flex items-center justify-between gap-3 rounded-2xl border border-border p-4">
-                  <p className="text-sm font-semibold">Cupom ativo</p>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold">Cupom ativo</p>
+                    {form.endsAt && new Date(form.endsAt).getTime() < Date.now() && (
+                      <p className="mt-0.5 text-xs font-semibold text-muted-foreground">
+                        Validade vencida: ajuste “Termina em” para o cupom voltar a valer.
+                      </p>
+                    )}
+                  </div>
                   <Switch
-                    checked={form.isActive}
+                    checked={
+                      form.isActive &&
+                      !(form.endsAt && new Date(form.endsAt).getTime() < Date.now())
+                    }
+                    disabled={!!form.endsAt && new Date(form.endsAt).getTime() < Date.now()}
                     onCheckedChange={(checked: boolean) => setForm({ ...form, isActive: checked })}
                     aria-label="Cupom ativo"
+                    className="shrink-0 disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0"
                   />
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="submit"
                     disabled={save.isPending}
-                    className="btn-brand inline-flex min-h-[48px] items-center gap-2 panel-btn px-6 text-sm font-bold disabled:opacity-60"
+                    className="btn-brand inline-flex min-h-[48px] items-center gap-2 panel-btn px-6 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0"
                   >
                     {save.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                     {form.id ? "Salvar cupom" : "Criar cupom"}
@@ -522,7 +543,7 @@ function Page() {
                       key={coupon.id}
                       className={cn(
                         "min-w-0 space-y-3 rounded-3xl border border-dashed bg-card p-4 text-card-foreground shadow-[var(--shadow-card)] sm:p-5",
-                        active ? "border-medal/60" : "border-border",
+                        active ? "border-medal/60" : "border-border saturate-50",
                       )}
                     >
                       <div className="flex min-w-0 items-start gap-3">
@@ -537,13 +558,13 @@ function Page() {
                         <div className="min-w-0 flex-1">
                           <h3
                             className={cn(
-                              "truncate font-bold tracking-wide",
+                              "line-clamp-2 break-all font-bold tracking-wide",
                               active ? "text-foreground" : "text-muted-foreground",
                             )}
                           >
                             {coupon.code}
                           </h3>
-                          <p className="text-sm text-muted-foreground">
+                          <p className="break-words text-sm text-muted-foreground">
                             {coupon.type === "percent"
                               ? couponValueLabel(coupon)
                               : `${formatBRL(coupon.value)} OFF`}{" "}
@@ -584,13 +605,33 @@ function Page() {
                         >
                           <Pencil className="h-4 w-4" /> Editar
                         </button>
-                        <span className="inline-flex min-h-[44px] items-center panel-btn border border-border px-3">
+                        <span
+                          className={cn(
+                            "inline-flex min-h-[44px] items-center gap-2 panel-btn border border-border px-3",
+                            (status === "Expirado" || status === "Esgotado") &&
+                              "bg-muted text-muted-foreground",
+                          )}
+                        >
                           <Switch
-                            checked={coupon.isActive}
-                            disabled={toggleActive.isPending}
+                            checked={active || status === "Agendado"}
+                            disabled={
+                              toggleActive.isPending ||
+                              status === "Expirado" ||
+                              status === "Esgotado"
+                            }
                             onCheckedChange={() => toggleActive.mutate(coupon)}
-                            aria-label={`Ativar ou desativar cupom ${coupon.code}`}
+                            aria-label={
+                              status === "Expirado"
+                                ? `Cupom ${coupon.code} expirado. Edite a validade para reativar`
+                                : status === "Esgotado"
+                                  ? `Cupom ${coupon.code} esgotado. Edite o limite para reativar`
+                                  : `Ativar ou desativar cupom ${coupon.code}`
+                            }
+                            className="shrink-0 disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0"
                           />
+                          {(status === "Expirado" || status === "Esgotado") && (
+                            <span className="text-xs font-semibold">{status}</span>
+                          )}
                         </span>
                         {confirmDeleteId === coupon.id ? (
                           <>
@@ -598,7 +639,7 @@ function Page() {
                               type="button"
                               disabled={remove.isPending}
                               onClick={() => remove.mutate(coupon)}
-                              className="inline-flex min-h-[44px] items-center gap-1.5 panel-btn bg-destructive px-4 text-sm font-bold text-destructive-foreground disabled:opacity-60"
+                              className="inline-flex min-h-[44px] items-center gap-1.5 panel-btn bg-destructive px-4 text-sm font-bold text-destructive-foreground disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0"
                             >
                               <Trash2 className="h-4 w-4" /> Excluir mesmo
                             </button>
@@ -626,15 +667,6 @@ function Page() {
               </div>
             )}
 
-            {!form && (
-              <button
-                type="button"
-                onClick={() => openForm({ ...EMPTY_FORM })}
-                className="btn-brand flex min-h-[52px] w-full items-center justify-center gap-2 panel-btn px-5 text-base font-bold"
-              >
-                <Plus className="h-5 w-5" /> Criar cupom
-              </button>
-            )}
           </>
         )}
       </div>

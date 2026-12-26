@@ -257,7 +257,7 @@ function Page() {
       ) : !pro ? (
         <OnboardingCard />
       ) : (
-        <div className="min-w-0 pb-4">
+        <div className="min-w-0 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-0">
           {/* Desktop: subtítulo da referência. Mobile não tem subtítulo:
               título grande, busca e chip rosa, nessa ordem. */}
           {data && (
@@ -267,6 +267,11 @@ function Page() {
             </p>
           )}
 
+          {/* Novo cliente no topo e sticky no mobile (nunca no fim da
+              lista, atrás da nav); desktop: topo à direita do título. */}
+          {novoClienteButton(
+            "sticky top-2 z-20 mb-3 flex min-h-[56px] w-full items-center justify-center gap-2 panel-btn bg-medal px-5 text-base font-semibold text-medal-foreground shadow-[var(--shadow-card)] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden",
+          )}
           <label className="relative block w-full">
             <span className="sr-only">Buscar cliente</span>
             <Search
@@ -353,7 +358,7 @@ function Page() {
               <button
                 type="submit"
                 disabled={createCliente.isPending}
-                className="mt-4 flex min-h-[52px] w-full items-center justify-center panel-btn bg-medal px-5 font-semibold text-medal-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex sm:w-auto"
+                className="mt-4 flex min-h-[52px] w-full items-center justify-center panel-btn bg-medal px-5 font-semibold text-medal-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex sm:w-auto"
               >
                 {createCliente.isPending ? "Cadastrando…" : "Cadastrar cliente"}
               </button>
@@ -423,11 +428,11 @@ function Page() {
                     {/* Mobile: nome + veio N vezes • último há N dias, ou a
                         pill verde de nova cliente; chevron à direita. */}
                     <div className="min-w-0 flex-1 lg:hidden">
-                      <p className="truncate font-semibold leading-tight" title={c.name}>
+                      <p className="line-clamp-2 break-words font-semibold leading-tight" title={c.name}>
                         {c.name}
                       </p>
                       {visit ? (
-                        <p className="mt-1 truncate text-sm text-muted-foreground">
+                        <p className="mt-1 break-words text-sm leading-snug text-muted-foreground">
                           veio {visit.count} {visit.count === 1 ? "vez" : "vezes"} •{" "}
                           {lastVisitLabel(visit.lastAt)}
                         </p>
@@ -438,7 +443,7 @@ function Page() {
                           </span>
                         </p>
                       ) : (
-                        <p className="mt-1 truncate text-sm text-muted-foreground">
+                        <p className="mt-1 break-words text-sm leading-snug text-muted-foreground">
                           {c.phone ? displayPhoneBR(c.phone) : c.email || "Sem contato"}
                         </p>
                       )}
@@ -451,13 +456,13 @@ function Page() {
                     {/* Desktop: nome, telefone • pill de visitas, último/total
                         e pill Cliente fiel/Nova à direita. */}
                     <div className="hidden min-w-0 flex-1 lg:block">
-                      <p className="truncate text-lg font-bold leading-tight" title={c.name}>
+                      <p className="line-clamp-2 break-words text-lg font-bold leading-tight" title={c.name}>
                         {c.name}
                       </p>
                       <p className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
                         <span className="inline-flex min-w-0 items-center gap-1.5">
                           <User aria-hidden className="h-4 w-4 shrink-0" />
-                          <span className="truncate tabular-nums">
+                          <span className="break-all tabular-nums">
                             {c.phone ? displayPhoneBR(c.phone) : c.email || "Sem contato"}
                           </span>
                         </span>
@@ -470,7 +475,7 @@ function Page() {
                           </>
                         )}
                       </p>
-                      <p className="mt-1.5 truncate text-sm text-muted-foreground">
+                      <p className="mt-1.5 break-words text-sm leading-snug text-muted-foreground">
                         {visit
                           ? `${lastVisitLabel(visit.lastAt, true)} • ${formatBRL(visit.totalCents)} total`
                           : since
@@ -493,11 +498,6 @@ function Page() {
             </ul>
           )}
 
-          {/* CTA da referência no mobile: largura total no fim da lista.
-              No desktop o botão fica no topo, à direita do título. */}
-          {novoClienteButton(
-            "mt-5 flex min-h-[56px] w-full items-center justify-center gap-2 panel-btn bg-medal px-5 text-base font-semibold text-medal-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden",
-          )}
         </div>
       )}
     </AppShell>

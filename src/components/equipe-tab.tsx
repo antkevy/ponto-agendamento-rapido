@@ -273,7 +273,7 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
                       ) : (
                         <InitialBadge
                           name={e.name}
-                          className="h-12 w-12 rounded-full border-0 bg-medal/15 text-medal"
+                          className="aspect-square h-12 w-12 flex-none shrink-0 rounded-full border-0 bg-medal/15 text-medal"
                         />
                       )}
                       <div className="min-w-0 flex-1">
@@ -309,7 +309,7 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
                         aria-label={e.is_active ? `Desativar ${e.name}` : `Ativar ${e.name}`}
                         title={e.is_active ? "Desativar" : "Ativar"}
                         disabled={toggle.isPending}
-                        className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                        className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-50"
                       >
                         <Power className="h-4 w-4" />
                       </button>
@@ -327,7 +327,7 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
                         }}
                         aria-label={`Excluir ${e.name}`}
                         title="Excluir"
-                        className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                        className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-50"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -418,7 +418,13 @@ function NewEmployeeForm({
         shape="circle"
         folder="employees"
       />
-      <button disabled={saving} className={cn(solidPillCls, "w-full")}>
+      <button
+        disabled={saving}
+        className={cn(
+          solidPillCls,
+          "w-full disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-50",
+        )}
+      >
         {saving ? "Salvando..." : "Adicionar pessoa"}
       </button>
     </form>
@@ -447,9 +453,12 @@ function EmployeeEditor({
             className="h-12 w-12 shrink-0 rounded-full border border-border bg-muted object-cover"
           />
         ) : (
-          <InitialBadge name={employee.name} className="h-12 w-12 rounded-full" />
+          <InitialBadge
+            name={employee.name}
+            className="aspect-square h-12 w-12 flex-none shrink-0 rounded-full"
+          />
         )}
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h2 className="truncate text-xl font-bold tracking-tight text-foreground">
             {employee.name}
           </h2>
@@ -460,31 +469,39 @@ function EmployeeEditor({
           </div>
         </div>
       </div>
-      <div
-        role="tablist"
-        aria-label="Seções do funcionário"
-        className="flex gap-0.5 overflow-x-auto rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)]"
-      >
-        {(
-          [
-            ["data", "Dados"],
-            ["services", "Serviços"],
-            ["hours", "Horários próprios"],
-            ["blocks", "Bloqueios"],
-          ] as const
-        ).map(([k, l]) => (
-          <button
-            key={k}
-            type="button"
-            role="tab"
-            aria-selected={tab === k}
-            onClick={() => setTab(k)}
-            data-selected={tab === k || undefined}
-            className="min-h-[44px] min-w-0 flex-1 truncate rounded-full px-1.5 text-[13px] font-semibold sm:px-3 sm:text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[selected]:bg-medal data-[selected]:text-medal-foreground data-[selected]:hover:text-medal-foreground"
-          >
-            {l}
-          </button>
-        ))}
+      <div className="relative min-w-0">
+        <div
+          role="tablist"
+          aria-label="Seções do funcionário"
+          className="flex snap-x gap-0.5 overflow-x-auto scroll-px-2 rounded-full border border-border bg-card p-1 pr-11 shadow-[var(--shadow-card)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {(
+            [
+              ["data", "Dados"],
+              ["services", "Serviços"],
+              ["hours", "Horários próprios"],
+              ["blocks", "Bloqueios"],
+            ] as const
+          ).map(([k, l]) => (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={tab === k}
+              onClick={() => setTab(k)}
+              data-selected={tab === k || undefined}
+              className="min-h-[44px] shrink-0 snap-start whitespace-nowrap rounded-full px-3.5 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[selected]:bg-medal data-[selected]:text-medal-foreground data-[selected]:hover:text-medal-foreground"
+            >
+              {l}
+            </button>
+          ))}
+        </div>
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 right-0 flex w-11 items-center justify-end rounded-r-full bg-gradient-to-l from-card via-card/85 to-transparent pr-1.5"
+        >
+          <ChevronRight className="h-4 w-4 text-muted-foreground" />
+        </span>
       </div>
       {tab === "data" && <DataTab employee={employee} onSaved={onClose} />}
       {tab === "services" && <EmployeeServicesTab employee={employee} />}
@@ -539,7 +556,13 @@ function DataTab({ employee, onSaved }: { employee: Employee; onSaved: () => voi
         folder="employees"
       />
 
-      <button disabled={save.isPending} className={cn(solidPillCls, "w-full")}>
+      <button
+        disabled={save.isPending}
+        className={cn(
+          solidPillCls,
+          "w-full disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-50",
+        )}
+      >
         {save.isPending ? "Salvando..." : "Salvar dados"}
       </button>
     </form>
@@ -809,11 +832,6 @@ function EmployeeHoursTab({ employee }: { employee: Employee }) {
                   {day.length > 0 ? "Horário próprio" : "Horário geral"}
                 </MetaPill>
               </div>
-              <QuickAdd
-                onAdd={(start, end) =>
-                  add.mutate({ weekday: wd, start_time: start, end_time: end })
-                }
-              />
             </div>
             {day.length === 0 ? (
               <p className="text-xs text-muted-foreground">
@@ -841,6 +859,13 @@ function EmployeeHoursTab({ employee }: { employee: Employee }) {
                 ))}
               </ul>
             )}
+            <div className="mt-3">
+              <QuickAdd
+                onAdd={(start, end) =>
+                  add.mutate({ weekday: wd, start_time: start, end_time: end })
+                }
+              />
+            </div>
           </div>
         );
       })}
@@ -918,49 +943,6 @@ function EmployeeBlocksTab({ employee }: { employee: Employee }) {
         Folgas, férias e imprevistos de {employee.name}: nesses períodos ele não recebe
         agendamentos.
       </p>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          add.mutate();
-        }}
-        className={cn(surfaceCls, "grid grid-cols-1 gap-3 p-4 min-[420px]:grid-cols-2")}
-      >
-        <label className="block min-w-0">
-          <span className="text-sm font-medium">Início</span>
-          <input
-            type="datetime-local"
-            value={start}
-            onChange={(e) => setStart(e.target.value)}
-            placeholder="Data e hora de início"
-            className={inputCls}
-          />
-        </label>
-        <label className="block min-w-0">
-          <span className="text-sm font-medium">Fim</span>
-          <input
-            type="datetime-local"
-            value={end}
-            onChange={(e) => setEnd(e.target.value)}
-            placeholder="Data e hora de fim"
-            className={inputCls}
-          />
-        </label>
-        <label className="block min-w-0 min-[420px]:col-span-2">
-          <span className="text-sm font-medium">Motivo (opcional)</span>
-          <input
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="Férias, feriado..."
-            className={inputCls}
-          />
-        </label>
-        <button
-          disabled={add.isPending}
-          className={cn(solidPillCls, "w-full min-[420px]:col-span-2")}
-        >
-          {add.isPending ? "Salvando..." : "Adicionar bloqueio"}
-        </button>
-      </form>
       {isLoading ? (
         <ListSkeleton rows={2} label="Carregando bloqueios do funcionário" />
       ) : isError ? (
@@ -1026,6 +1008,52 @@ function EmployeeBlocksTab({ employee }: { employee: Employee }) {
           ))}
         </ul>
       )}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          add.mutate();
+        }}
+        className={cn(surfaceCls, "grid grid-cols-1 gap-3 p-4 min-[420px]:grid-cols-2")}
+      >
+        <label className="block min-w-0">
+          <span className="text-sm font-medium">Início</span>
+          <input
+            type="datetime-local"
+            value={start}
+            onChange={(e) => setStart(e.target.value)}
+            placeholder="Data e hora de início"
+            className={inputCls}
+          />
+        </label>
+        <label className="block min-w-0">
+          <span className="text-sm font-medium">Fim</span>
+          <input
+            type="datetime-local"
+            value={end}
+            onChange={(e) => setEnd(e.target.value)}
+            placeholder="Data e hora de fim"
+            className={inputCls}
+          />
+        </label>
+        <label className="block min-w-0 min-[420px]:col-span-2">
+          <span className="text-sm font-medium">Motivo (opcional)</span>
+          <input
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Férias, feriado..."
+            className={inputCls}
+          />
+        </label>
+        <button
+          disabled={add.isPending}
+          className={cn(
+            solidPillCls,
+            "w-full disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-50 min-[420px]:col-span-2",
+          )}
+        >
+          {add.isPending ? "Salvando..." : "Adicionar bloqueio"}
+        </button>
+      </form>
     </div>
   );
 }

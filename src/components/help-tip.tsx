@@ -71,6 +71,23 @@ export function HelpTip({
     // No mobile há barra inferior fixa (navegação/salvar): reserva
     // espaço para o balão não abrir atrás dela nem cortado na borda.
     const bottomSafe = vw < 640 ? 88 : VIEWPORT_MARGIN;
+    // Mobile: posição consistente — folha ancorada logo acima da barra
+    // inferior fixa (navegação/salvar), largura total com margem. Não
+    // cobre conteúdo nem a navegação e não muda de lugar conforme o "?".
+    if (vw < 640) {
+      const width = vw - VIEWPORT_MARGIN * 2;
+      panel.style.maxHeight = "none";
+      const naturalHeight = panel.offsetHeight;
+      const maxHeight = Math.max(offsetTop + vh - bottomSafe - VIEWPORT_MARGIN, 80);
+      const height = Math.min(naturalHeight, maxHeight);
+      setPos({
+        left: offsetLeft + VIEWPORT_MARGIN,
+        top: offsetTop + vh - bottomSafe - height,
+        width,
+        maxHeight,
+      });
+      return;
+    }
     const width = Math.min(PANEL_MAX_WIDTH, vw - VIEWPORT_MARGIN * 2);
     const desiredLeft = align === "end" ? rect.right - width : rect.left;
     const left = Math.min(

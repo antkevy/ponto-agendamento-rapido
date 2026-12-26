@@ -72,10 +72,12 @@ export function UICardHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-3 mb-5">
+    <div className="mb-5 flex flex-wrap items-center gap-3">
       {Icon && <UIIconBubble icon={Icon} />}
-      <h3 className="text-lg font-bold tracking-tight text-foreground flex-1 min-w-0">{title}</h3>
-      {action}
+      <h3 className="min-w-[9rem] flex-1 text-lg font-bold leading-snug tracking-tight text-foreground">
+        {title}
+      </h3>
+      {action && <span className="ml-auto shrink-0">{action}</span>}
     </div>
   );
 }
@@ -92,7 +94,7 @@ export function UIIconBubble({
   return (
     <span
       className={cn(
-        "ui-icon-bubble shrink-0 grid place-items-center rounded-xl",
+        "ui-icon-bubble grid aspect-square flex-none shrink-0 place-items-center rounded-xl",
         size === "sm" ? "h-8 w-8" : "h-11 w-11",
       )}
     >

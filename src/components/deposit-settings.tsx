@@ -181,6 +181,7 @@ export function DepositSettings({ hidePrepayToggle = false }: { hidePrepayToggle
         <Switch
           checked={config.enabled}
           disabled={disabled}
+          className="disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-50"
           onCheckedChange={(checked: boolean) => setConfig({ ...config, enabled: checked })}
           aria-label="Ativar sinal via Pix"
         />
@@ -203,7 +204,7 @@ export function DepositSettings({ hidePrepayToggle = false }: { hidePrepayToggle
                 how="Porcentagem cobra uma parte do preço, Valor fixo cobra sempre o mesmo valor e Valor total cobra o atendimento inteiro."
               />
             </p>
-            <div className="flex w-fit max-w-full flex-wrap items-center gap-0.5 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:gap-1">
+            <div className="grid w-full max-w-full grid-cols-3 items-center gap-0.5 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:flex sm:w-fit sm:gap-1">
               {TYPE_OPTIONS.map((option) => (
                 <button
                   key={option.value}
@@ -216,7 +217,7 @@ export function DepositSettings({ hidePrepayToggle = false }: { hidePrepayToggle
                     );
                   }}
                   disabled={option.value === "full" && false}
-                  className="min-h-[44px] shrink-0 panel-btn px-3 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground sm:px-4 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground data-[selected=true]:hover:text-medal-foreground"
+                  className="min-h-[44px] min-w-0 shrink-0 whitespace-nowrap panel-btn px-1.5 text-[13px] font-semibold disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-50 sm:px-4 sm:text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground data-[selected=true]:hover:text-medal-foreground"
                 >
                   {option.label}
                 </button>
@@ -247,7 +248,7 @@ export function DepositSettings({ hidePrepayToggle = false }: { hidePrepayToggle
                 onChange={(e) => setValueText(e.target.value)}
                 inputMode="decimal"
                 placeholder={config.type === "percent" ? "30" : "20,00"}
-                className="ui-field-input"
+                className="ui-field-input w-full min-w-0 tabular-nums"
               />
             </label>
           )}
@@ -267,7 +268,7 @@ export function DepositSettings({ hidePrepayToggle = false }: { hidePrepayToggle
               max={720}
               value={config.cancelHours}
               onChange={(e) => setConfig({ ...config, cancelHours: Number(e.target.value) })}
-              className="ui-field-input"
+              className="ui-field-input w-full min-w-0 tabular-nums"
             />
           </label>
 
@@ -302,7 +303,7 @@ export function DepositSettings({ hidePrepayToggle = false }: { hidePrepayToggle
         disabled={saving || disabled}
         className={cn(
           "btn-brand inline-flex min-h-[48px] w-full items-center justify-center gap-2 panel-btn px-6 sm:w-auto",
-          (saving || disabled) && "opacity-60",
+          (saving || disabled) && "cursor-not-allowed opacity-40 saturate-50",
         )}
       >
         {saving && <Loader2 className="h-4 w-4 animate-spin" />}

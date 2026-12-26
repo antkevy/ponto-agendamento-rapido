@@ -213,7 +213,7 @@ function ItemIcon({
   return (
     <span
       aria-hidden
-      className={`grid h-12 w-12 shrink-0 place-items-center bg-medal/10 text-medal ${
+      className={`grid aspect-square h-12 w-12 flex-none shrink-0 place-items-center bg-medal/10 text-medal ${
         square ? "rounded-2xl" : "rounded-full"
       }`}
     >
@@ -252,7 +252,7 @@ export function LojaChecklist() {
 
   return (
     <section aria-label="Configurar minha loja" className="min-w-0">
-      <h2 className="text-[34px] font-bold leading-[1.12] tracking-tight text-foreground lg:text-[38px]">
+      <h2 className="text-[28px] font-bold leading-[1.08] tracking-tight text-foreground sm:text-[34px] lg:text-[38px]">
         Configurar minha loja
       </h2>
       <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
@@ -290,7 +290,7 @@ export function LojaChecklist() {
           return (
             <li
               key={item.key}
-              className={`flex min-w-0 items-center gap-3.5 rounded-[18px] border p-4 shadow-[var(--shadow-card)] sm:gap-4 sm:p-5 ${
+              className={`grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-3.5 rounded-[18px] border p-4 shadow-[var(--shadow-card)] sm:flex sm:gap-4 sm:p-5 ${
                 !item.done && item.key === firstPending
                   ? "border-medal/50 bg-medal/[0.06]"
                   : "border-border bg-card"
@@ -304,7 +304,7 @@ export function LojaChecklist() {
                 <p className="mt-0.5 text-sm leading-snug text-muted-foreground">{item.desc}</p>
               </div>
               {item.key === "produtos" ? (
-                <span className="inline-flex shrink-0 items-center gap-2">
+                <span className="inline-flex shrink-0 items-center justify-self-end gap-2">
                   {savingProducts && (
                     <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
                   )}
@@ -313,7 +313,7 @@ export function LojaChecklist() {
                     disabled={savingProducts || loading}
                     onCheckedChange={(v: boolean) => void toggleProducts(v)}
                     aria-label="Produtos para vender"
-                    className="h-9 w-16 data-[state=checked]:bg-medal [&>span]:h-8 [&>span]:w-8 [&>span]:data-[state=checked]:translate-x-7"
+                    className="h-9 w-16 disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-50 data-[state=checked]:bg-medal [&>span]:h-8 [&>span]:w-8 [&>span]:data-[state=checked]:translate-x-7"
                   />
                 </span>
               ) : item.done ? (
@@ -321,7 +321,7 @@ export function LojaChecklist() {
                   to={item.to as never}
                   search={item.search as never}
                   aria-label={`${item.title}: pronto. Abrir`}
-                  className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-medal text-medal-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="grid h-11 w-11 shrink-0 place-items-center justify-self-end rounded-full bg-medal text-medal-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Check className="h-5 w-5" strokeWidth={2.5} />
                 </Link>
@@ -329,7 +329,7 @@ export function LojaChecklist() {
                 <Link
                   to={item.to as never}
                   search={item.search as never}
-                  className="panel-btn inline-flex min-h-[48px] shrink-0 items-center justify-center bg-medal px-5 text-[15px] font-semibold text-medal-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-6"
+                  className="panel-btn col-span-2 inline-flex min-h-[48px] w-full shrink-0 items-center justify-center bg-medal px-5 text-[15px] font-semibold text-medal-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:col-span-1 sm:w-auto sm:px-6"
                 >
                   {item.action}
                 </Link>
@@ -454,7 +454,7 @@ export function ParaResolver() {
               key={task.key}
               className={`rounded-[18px] border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:p-5 lg:shadow-none ${idx > 0 ? "hidden lg:block" : ""}`}
             >
-              <div className="flex items-start gap-3.5">
+              <div className="flex flex-wrap items-start gap-3.5">
                 <span
                   aria-hidden
                   className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${
@@ -472,7 +472,7 @@ export function ParaResolver() {
                 <Link
                   to={task.to as never}
                   search={task.search as never}
-                  className="panel-btn inline-flex min-h-[44px] shrink-0 items-center justify-center border border-medal px-4 text-sm font-semibold text-medal transition-colors hover:bg-medal/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+                  className="panel-btn order-3 inline-flex min-h-[48px] w-full shrink-0 items-center justify-center border border-medal px-4 text-sm font-semibold text-medal transition-colors hover:bg-medal/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
                 >
                   {task.action === "Confirmar agora" || task.action === "Revisar agora"
                     ? "Resolver"
@@ -522,7 +522,7 @@ function SimpleSwitch({
       disabled={disabled}
       onCheckedChange={onChange}
       aria-label={label}
-      className="h-10 w-[72px] shrink-0 data-[state=checked]:bg-medal [&>span]:h-9 [&>span]:w-9 [&>span]:data-[state=checked]:translate-x-8"
+      className="h-9 w-16 shrink-0 disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-50 data-[state=checked]:bg-medal [&>span]:h-8 [&>span]:w-8 [&>span]:data-[state=checked]:translate-x-7 sm:h-10 sm:w-[72px] sm:[&>span]:h-9 sm:[&>span]:w-9 sm:[&>span]:data-[state=checked]:translate-x-8"
     />
   );
 }
@@ -578,7 +578,7 @@ export function PagamentosSimples() {
 
   return (
     <section aria-label="Pagamentos" className="min-w-0">
-      <h2 className="text-[34px] font-bold leading-[1.12] tracking-tight text-foreground lg:text-[38px]">
+      <h2 className="text-[28px] font-bold leading-[1.08] tracking-tight text-foreground sm:text-[34px] lg:text-[38px]">
         Pagamentos
       </h2>
       <p className="mt-2 text-[15px] text-muted-foreground">
@@ -591,7 +591,7 @@ export function PagamentosSimples() {
             pixAtivo ? "border-medal/40 bg-card" : "border-border bg-card"
           }`}
         >
-          <div className="flex min-w-0 items-start gap-3 sm:gap-4">
+          <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-3 sm:flex sm:gap-4">
             <ItemIcon icon={CreditCard} square />
             <div className="min-w-0 flex-1">
               <p className="text-[17px] font-semibold leading-snug">Aceitar Pix e cartão</p>
@@ -620,7 +620,7 @@ export function PagamentosSimples() {
               type="button"
               onClick={() => onboarding.mutate()}
               disabled={onboarding.isPending || connect.isLoading}
-              className={`panel-btn inline-flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 px-5 text-sm font-semibold transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 ${
+              className={`panel-btn col-span-2 inline-flex min-h-[48px] w-full shrink-0 items-center justify-center gap-1.5 px-5 text-sm font-semibold transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-50 sm:col-span-1 sm:w-auto ${
                 pixAtivo ? "border border-border text-foreground" : "bg-medal text-medal-foreground"
               }`}
             >

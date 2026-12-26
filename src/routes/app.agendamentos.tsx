@@ -93,8 +93,8 @@ type Filter = "today" | "week" | "month" | "all";
 
 const RANGES: { key: Filter; label: string }[] = [
   { key: "today", label: "Hoje" },
-  { key: "week", label: "7 dias" },
-  { key: "month", label: "30 dias" },
+  { key: "week", label: "Próximos 7 dias" },
+  { key: "month", label: "Próximos 30 dias" },
   { key: "all", label: "Todos" },
 ];
 
@@ -127,25 +127,25 @@ function dayKeyLabel(key: string): string {
   return formatLongDate(new Date(Date.UTC(y, m - 1, d, 12)), "UTC");
 }
 
-const MONTHS_PT = [
-  "janeiro",
-  "fevereiro",
-  "março",
-  "abril",
-  "maio",
-  "junho",
-  "julho",
-  "agosto",
-  "setembro",
-  "outubro",
-  "novembro",
-  "dezembro",
+const MONTHS_PT_SHORT = [
+  "jan.",
+  "fev.",
+  "mar.",
+  "abr.",
+  "mai.",
+  "jun.",
+  "jul.",
+  "ago.",
+  "set.",
+  "out.",
+  "nov.",
+  "dez.",
 ];
 
 /** "21 de maio" da chave de dia (seletor de data do desktop). */
 function dayKeyShortLabel(key: string): string {
   const [, m, d] = key.split("-").map(Number);
-  return `${d} de ${MONTHS_PT[m - 1]}`;
+  return `${d} de ${MONTHS_PT_SHORT[m - 1]}`;
 }
 
 /** Minutos desde a meia-noite no fuso do estabelecimento (timeline). */
@@ -195,6 +195,7 @@ function Page() {
   const effectiveView: ViewMode = isMobile ? mobileView : view;
   const [employeeFilter, setEmployeeFilter] = useState("all");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [showAllFreeGrid, setShowAllFreeGrid] = useState(false);
   // Dia selecionado no seletor: undefined = hoje (padrão da referência),
   // null = período inteiro (chips Hoje/7 dias/30 dias/Todos mandam).
   const [dayKey, setDayKey] = useState<string | null | undefined>(undefined);
@@ -602,17 +603,20 @@ function Page() {
         <div className="flex min-w-0 flex-col pb-4 lg:pb-0">
           {/* Mobile (referência): CTA grande embaixo + pill do link
               público centralizada. Desktop usa o topo à direita. */}
-          <div className="order-last mt-4 flex flex-col items-center gap-3 lg:hidden">
+          {/* Novo no topo, sticky sob o header — não só no fim da lista. */}
+          <div className="sticky top-[76px] z-30 order-first mb-3 lg:hidden">
             <button
               type="button"
               onClick={() => {
                 setPrefill(null);
                 setCreating(true);
               }}
-              className="btn-brand inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-[18px] text-base font-bold"
+              className="btn-brand inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-[18px] text-base font-bold shadow-[var(--shadow-card)]"
             >
               <Plus className="h-5 w-5 shrink-0" /> Novo agendamento
             </button>
+          </div>
+          <div className="order-last mt-4 flex flex-col items-center gap-3 lg:hidden">
             {pro.slug && (
               <a
                 href={`/p/${pro.slug}`}
@@ -636,7 +640,7 @@ function Page() {
               <div
                 role="group"
                 aria-label="Dia ou período"
-                className="scrollbar-slim -mx-1 mb-3 flex min-w-0 gap-2 overflow-x-auto px-1 pb-1 lg:hidden"
+                className="scrollbar-none -mx-1 mb-3 flex min-w-0 gap-2 overflow-x-auto px-1 pb-1 lg:hidden"
               >
                 {Array.from({ length: 7 }, (_, i) => dayKeyAdd(todayKey, i)).map((key, i) => (
                   <button
@@ -837,7 +841,7 @@ function Page() {
                   aria-busy={isFetching || undefined}
                   aria-label="Atualizar agendamentos"
                   title="Atualizar"
-                  className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full border border-border bg-card text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                  className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full border border-border bg-card text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <RefreshCw className={cn("h-4 w-4", isFetching && "animate-spin")} />
                 </button>
@@ -1019,7 +1023,12 @@ function Page() {
             </>
           ) : (
             <div className="grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3 xl:grid-cols-3">
-              {gridEntries.map((entry) =>
+              {gridEntries
+                .filter((entry, _i, all) => {
+                  if (entry.kind !== "free" || showAllFreeGrid) return true;
+                  return all.filter((e) => e.kind === "free").indexOf(entry) < 3;
+                })
+                .map((entry) =>
                 entry.kind === "free" ? (
                   isMobile ? (
                     <FreeSlotRow
@@ -1055,6 +1064,18 @@ function Page() {
                     onDetail={() => setDetail(entry.a)}
                   />
                 ),
+                )}
+              {freeWindows.length > 3 && (
+                <button
+                  type="button"
+                  aria-expanded={showAllFreeGrid}
+                  onClick={() => setShowAllFreeGrid((v) => !v)}
+                  className="flex min-h-[44px] items-center justify-center rounded-[14px] border border-dashed border-border bg-card px-4 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:col-span-2 xl:col-span-3"
+                >
+                  {showAllFreeGrid
+                    ? "Mostrar menos horários livres"
+                    : `Mostrar mais ${freeWindows.length - 3} horários livres`}
+                </button>
               )}
             </div>
           )}
@@ -1170,6 +1191,7 @@ function ApptsList({
   timeZone?: string | null;
   onDetail: (a: Appt) => void;
 }) {
+  const [expandedFreeDays, setExpandedFreeDays] = useState<ReadonlySet<string>>(new Set());
   // Agrupamento por dia no fuso do estabelecimento, uma passagem só.
   const groups = useMemo(() => {
     const todayKey = zonedTodayKey(timeZone);
@@ -1223,36 +1245,70 @@ function ApptsList({
             </header>
           )}
           <div className="space-y-2.5">
-            {[
-              ...group.items.map((a) => ({
-                kind: "appt" as const,
-                start: new Date(a.starts_at).getTime(),
-                a,
-              })),
-              ...group.windows.map((w) => ({
-                kind: "free" as const,
-                start: w.start.getTime(),
-                w,
-              })),
-            ]
-              .sort((x, y) => x.start - y.start)
-              .map((entry) =>
-                entry.kind === "free" ? (
-                  <FreeSlotRow
-                    key={`free-${entry.w.start.toISOString()}`}
-                    w={entry.w}
-                    timeZone={timeZone}
-                    onPick={() => onPickFree?.(entry.w)}
-                  />
-                ) : (
-                  <ApptRow
-                    key={entry.a.id}
-                    a={entry.a}
-                    timeZone={timeZone}
-                    onDetail={() => onDetail(entry.a)}
-                  />
-                ),
-              )}
+            {(() => {
+              const entries = [
+                ...group.items.map((a) => ({
+                  kind: "appt" as const,
+                  start: new Date(a.starts_at).getTime(),
+                  a,
+                })),
+                ...group.windows.map((w) => ({
+                  kind: "free" as const,
+                  start: w.start.getTime(),
+                  w,
+                })),
+              ].sort((x, y) => x.start - y.start);
+              // "Livre" repetido: no máx. 3 janelas livres por dia; o
+              // resto fica atrás de um toque (nada some de verdade).
+              const expanded = expandedFreeDays.has(group.key);
+              let freeShown = 0;
+              const visible = entries.filter((entry) => {
+                if (entry.kind !== "free" || expanded) return true;
+                freeShown += 1;
+                return freeShown <= 3;
+              });
+              const hiddenFree = group.windows.length - Math.min(group.windows.length, 3);
+              return (
+                <>
+                  {visible.map((entry) =>
+                    entry.kind === "free" ? (
+                      <FreeSlotRow
+                        key={`free-${entry.w.start.toISOString()}`}
+                        w={entry.w}
+                        timeZone={timeZone}
+                        onPick={() => onPickFree?.(entry.w)}
+                      />
+                    ) : (
+                      <ApptRow
+                        key={entry.a.id}
+                        a={entry.a}
+                        timeZone={timeZone}
+                        onDetail={() => onDetail(entry.a)}
+                      />
+                    ),
+                  )}
+                  {hiddenFree > 0 && (
+                    <button
+                      type="button"
+                      aria-expanded={expanded}
+                      onClick={() =>
+                        setExpandedFreeDays((prev) => {
+                          const next = new Set(prev);
+                          if (expanded) next.delete(group.key);
+                          else next.add(group.key);
+                          return next;
+                        })
+                      }
+                      className="flex min-h-[44px] w-full items-center justify-center rounded-[14px] border border-dashed border-border bg-card px-4 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {expanded
+                        ? "Mostrar menos horários livres"
+                        : `Mostrar mais ${hiddenFree} ${hiddenFree === 1 ? "horário livre" : "horários livres"}`}
+                    </button>
+                  )}
+                </>
+              );
+            })()}
           </div>
         </section>
       ))}
@@ -1289,7 +1345,9 @@ function FreeSlotRow({
         <span className="block text-base font-bold leading-tight tabular-nums text-medal">
           {formatTime(w.start, timeZone)}
         </span>
-        <span className="mt-0.5 block text-xs text-muted-foreground">Livre</span>
+        <span className="mt-0.5 block text-xs tabular-nums text-muted-foreground">
+          até {formatTime(w.end, timeZone)}
+        </span>
       </span>
       <span className="min-w-0 flex-1 text-center text-sm font-semibold text-medal">
         Livre — toque para agendar
@@ -2398,7 +2456,7 @@ function NewAppointmentForm({
           </UIButton>
           <UIButton
             type="submit"
-            className="flex-[1.6] !rounded-full"
+            className="flex-[1.6] !rounded-full disabled:cursor-not-allowed disabled:opacity-50"
             icon={CalendarPlus}
             disabled={saving}
           >
@@ -2555,13 +2613,13 @@ function AvailabilityPicker({
                 }}
                 disabled={!canGoPrev}
                 aria-label="Mês anterior"
-                className="grid min-h-[44px] min-w-[44px] place-items-center panel-btn text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+                className="grid min-h-[44px] min-w-[44px] place-items-center panel-btn text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
               <span className="font-semibold capitalize">
                 {monthStart.toLocaleDateString("pt-BR", {
-                  month: "long",
+                  month: "short",
                   year: "numeric",
                 })}
               </span>

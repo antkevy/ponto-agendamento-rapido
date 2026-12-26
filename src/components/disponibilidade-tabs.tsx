@@ -183,7 +183,7 @@ export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean })
               }
             }}
             aria-label={`${label}: ${open ? "aberto" : "fechado"}`}
-            className="origin-right shrink-0 scale-125"
+            className="origin-right shrink-0 scale-125 disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-50"
           />
         </div>
 
@@ -209,7 +209,7 @@ export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean })
 
         {closing && !readOnly && (
           <div className="mt-3 grid grid-cols-2 items-center gap-2 rounded-[18px] border border-border bg-muted/50 p-3 sm:flex sm:flex-wrap">
-            <p className="min-w-0 flex-1 text-sm text-foreground">
+            <p className="col-span-2 min-w-0 flex-1 text-sm text-foreground sm:col-span-1">
               Fechar {label.toLowerCase()}? As faixas desse dia serão removidas.
             </p>
             <button
@@ -411,10 +411,6 @@ export function BloqueiosTab({
         </button>
       )}
 
-      {showForm && !readOnly && (
-        <BlockForm onSubmit={(v) => add.mutate(v)} saving={add.isPending} timeZone={pro.timezone} />
-      )}
-
       {isLoading ? (
         <ListSkeleton rows={1} label="Carregando bloqueios" />
       ) : isError ? (
@@ -443,7 +439,7 @@ export function BloqueiosTab({
                   {new Date(b.ends_at).toLocaleString("pt-BR")}
                 </p>
                 {b.reason && (
-                  <p className="mt-0.5 truncate text-sm text-muted-foreground">{b.reason}</p>
+                  <p className="mt-0.5 break-words text-sm text-muted-foreground">{b.reason}</p>
                 )}
               </div>
               {!readOnly && (
@@ -460,6 +456,19 @@ export function BloqueiosTab({
           ))}
         </ul>
       ) : null}
+
+      {showForm && !readOnly && (
+        <BlockForm onSubmit={(v) => add.mutate(v)} saving={add.isPending} timeZone={pro.timezone} />
+      )}
+      {!showForm && !readOnly && (blocks ?? []).length > 0 && (
+        <button
+          type="button"
+          onClick={() => setShowForm(true)}
+          className="panel-btn flex min-h-[56px] w-full items-center justify-center gap-2 border border-border bg-card px-5 text-[15px] font-semibold text-foreground shadow-[var(--shadow-card)] transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Plus className="h-4 w-4" /> Novo bloqueio
+        </button>
+      )}
     </div>
   );
 }
@@ -569,7 +578,13 @@ function BlockForm({
           className={inputCls}
         />
       </label>
-      <button disabled={saving} className={cn(solidPillCls, "w-full sm:col-span-2")}>
+      <button
+        disabled={saving}
+        className={cn(
+          solidPillCls,
+          "w-full disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-50 sm:col-span-2",
+        )}
+      >
         {saving ? "Salvando..." : "Salvar bloqueio"}
       </button>
     </form>

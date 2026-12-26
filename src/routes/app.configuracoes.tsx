@@ -418,7 +418,7 @@ function Page() {
           </aside>
           <div className="min-w-0 space-y-4 sm:space-y-6">
             <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full min-w-0">
-              <div ref={tabsWrapRef} className="min-w-0 max-w-3xl xl:hidden">
+              <div ref={tabsWrapRef} className="relative min-w-0 max-w-3xl xl:hidden">
                 <TabsList className={pillListCls}>
                   <TabsTrigger value="loja" className={pillTriggerCls}>
                     Minha loja
@@ -444,6 +444,14 @@ function Page() {
                     Segurança
                   </TabsTrigger>
                 </TabsList>
+                {/* Affordance de rolagem: fade + seta indicam que há
+                    mais subabas cortadas à direita (peek). */}
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute inset-y-0 right-0 flex w-12 items-center justify-end rounded-r-2xl bg-gradient-to-l from-card via-card/85 to-transparent pr-1.5"
+                >
+                  <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                </span>
               </div>
 
               <TabsContent value="loja" className={`${tabContentCls} max-w-3xl`}>
@@ -634,7 +642,7 @@ function Page() {
                 {/* Minha página: título próprio e preview real nesta aba
                     (não em Pagamentos). */}
                 <div>
-                  <h2 className="text-[34px] font-bold leading-[1.12] tracking-tight text-foreground lg:text-[38px]">
+                  <h2 className="text-[28px] font-bold leading-[1.08] tracking-tight text-foreground sm:text-[34px] lg:text-[38px]">
                     Minha página
                   </h2>
                   <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
@@ -681,7 +689,7 @@ function Page() {
                     os fluxos que já existem (Mensagens, Segurança, Sair).
                     Sem lembrete aqui. */}
                 <div>
-                  <h2 className="text-[34px] font-bold leading-[1.12] tracking-tight text-foreground lg:text-[38px]">
+                  <h2 className="text-[28px] font-bold leading-[1.08] tracking-tight text-foreground sm:text-[34px] lg:text-[38px]">
                     Minha conta
                   </h2>
                   <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
@@ -690,20 +698,28 @@ function Page() {
                 </div>
                 <section
                   aria-label="Identidade da conta"
-                  className="card-elevated flex min-w-0 items-center gap-3.5 p-5 sm:p-6"
+                  className="card-elevated flex min-w-0 flex-row items-center gap-3.5 p-5 sm:p-6"
                 >
                   <span
                     aria-hidden
-                    className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-medal text-sm font-bold text-medal-foreground"
+                    className="grid aspect-square h-12 w-12 flex-none shrink-0 place-items-center self-center rounded-full bg-medal text-sm font-bold text-medal-foreground"
                   >
                     {accountInitials || "?"}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-base font-bold tracking-tight">
+                    <p
+                      className="line-clamp-2 break-words text-base font-bold leading-snug tracking-tight"
+                      title={accountName || undefined}
+                    >
                       {accountName || "Sua conta"}
                     </p>
                     {user?.email && (
-                      <p className="mt-0.5 truncate text-sm text-muted-foreground">{user.email}</p>
+                      <p
+                        className="mt-0.5 break-all text-sm leading-snug text-muted-foreground"
+                        title={user.email}
+                      >
+                        {user.email}
+                      </p>
                     )}
                   </div>
                 </section>
@@ -741,7 +757,7 @@ function Page() {
               </TabsContent>
 
               <TabsContent value="mensagens" className={`${tabContentCls} max-w-3xl`}>
-                <div className="card-elevated space-y-5 p-5 sm:p-6">
+                <div className="card-elevated min-w-0 space-y-5 p-4 sm:p-6">
                   <h3 className="text-lg font-bold tracking-tight">
                     <HelpLabel
                       label="Mensagens do WhatsApp"
@@ -829,7 +845,7 @@ function Page() {
                 <button
                   type="submit"
                   disabled={save.isPending}
-                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center panel-btn bg-medal-foreground px-5 text-sm font-semibold text-medal transition-opacity duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-medal disabled:opacity-60"
+                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center panel-btn bg-medal-foreground px-5 text-sm font-semibold text-medal transition-opacity duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-medal disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-50"
                 >
                   {save.isPending ? "Salvando..." : "Salvar"}
                 </button>
@@ -899,9 +915,9 @@ function Page() {
 /* Abas em pílula numa fileira só; a lista rola na horizontal dentro dela
    mesma no mobile, sem empurrar a página e sem barra de rolagem visível. */
 const pillListCls =
-  "relative h-auto w-full min-w-0 justify-start gap-1 overflow-x-auto rounded-2xl border border-border bg-card p-1.5 shadow-[var(--shadow-card)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+  "relative h-auto w-full min-w-0 snap-x justify-start gap-1 overflow-x-auto scroll-px-2 rounded-2xl border border-border bg-card p-1.5 pr-12 shadow-[var(--shadow-card)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 const pillTriggerCls =
-  "min-h-[44px] shrink-0 rounded-xl px-3.5 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4 data-[state=active]:bg-medal/10 data-[state=active]:text-medal data-[state=active]:shadow-none data-[state=active]:hover:text-medal";
+  "min-h-[44px] shrink-0 snap-start whitespace-nowrap rounded-xl px-3.5 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4 data-[state=active]:bg-medal/10 data-[state=active]:text-medal data-[state=active]:shadow-none data-[state=active]:hover:text-medal";
 
 /* Largura única para todas as abas (max-w-3xl no formulário): o conteúdo
    não pula ao trocar de aba. */

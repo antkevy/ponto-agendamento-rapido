@@ -45,9 +45,18 @@ type PeriodKey = "7d" | "30d" | "90d";
 
 const PERIODS: { key: PeriodKey; label: string; days: number }[] = [
   { key: "7d", label: "7 dias", days: 7 },
-  { key: "90d", label: "3 meses", days: 90 },
   { key: "30d", label: "30 dias", days: 30 },
+  { key: "90d", label: "3 meses", days: 90 },
 ];
+
+/** Percentual pt-BR com sinal: +199,7% (vírgula, sem espaço antes do %). */
+const formatPercentSigned = (pct: number) =>
+  new Intl.NumberFormat("pt-BR", {
+    style: "percent",
+    signDisplay: "exceptZero",
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(pct / 100);
 
 /** Soma dias a uma chave civil "AAAA-MM-DD" sem depender do fuso local. */
 function addDaysKey(key: string, days: number): string {
@@ -440,8 +449,8 @@ function Page() {
       ) : !pro ? (
         <OnboardingCard />
       ) : (
-        <div className="min-w-0 space-y-3 sm:space-y-4">
-          {/* Segmented da referência: 7 dias / 3 meses / 30 dias,
+        <div className="min-w-0 space-y-3 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-0 sm:space-y-4">
+          {/* Segmented em ordem lógica: 7 dias / 30 dias / 3 meses,
               selecionado em vinho. */}
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <div
@@ -457,7 +466,7 @@ function Page() {
                   aria-selected={period === item.key}
                   data-selected={period === item.key}
                   onClick={() => setPeriod(item.key)}
-                  className="min-h-[44px] min-w-0 flex-1 truncate rounded-xl px-3 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground sm:flex-none sm:px-5 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground data-[selected=true]:hover:text-medal-foreground"
+                  className="min-h-[44px] min-w-0 flex-1 whitespace-nowrap rounded-xl px-2 text-[13px] min-[380px]:px-3 min-[380px]:text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground sm:flex-none sm:px-5 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground data-[selected=true]:hover:text-medal-foreground"
                 >
                   {item.label}
                 </button>
@@ -666,12 +675,12 @@ function RankRow({
           </span>
         )}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold" title={name}>
+          <p className="line-clamp-2 break-words text-sm font-semibold" title={name}>
             {name}
           </p>
-          <p className="truncate text-xs tabular-nums text-muted-foreground">{detail}</p>
+          <p className="break-words text-xs leading-snug tabular-nums text-muted-foreground">{detail}</p>
         </div>
-        <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-xs font-bold tabular-nums text-secondary-foreground">
+        <span className="shrink-0 whitespace-nowrap rounded-full bg-secondary px-2.5 py-1 text-xs font-bold tabular-nums text-secondary-foreground">
           {value}
         </span>
       </div>
@@ -705,7 +714,7 @@ function Section({
           <Icon className="h-[18px] w-[18px]" strokeWidth={2} />
         </span>
         <div className="min-w-0">
-          <h2 className="truncate text-base font-bold tracking-tight sm:text-lg">{title}</h2>
+          <h2 className="break-words text-base font-bold tracking-tight sm:text-lg">{title}</h2>
           <p className="text-xs text-muted-foreground sm:text-sm">{subtitle}</p>
         </div>
       </div>
@@ -755,12 +764,11 @@ function ReceivedChart({
             ) : (
               <TrendingDown className="h-4 w-4" />
             )}
-            {variationPct >= 0 ? "+" : ""}
-            {variationPct.toFixed(1).replace(".", ",")}%
+            {formatPercentSigned(variationPct)}
           </span>
         )}
       </div>
-      <p className="mt-0.5 text-sm text-muted-foreground">recebido nos últimos {periodLabel}</p>
+      <p className="mt-0.5 text-sm text-muted-foreground">{`recebido nos últimos ${periodLabel}`}</p>
       {buckets.every((b) => b.value === 0) ? (
         <p className="mt-5 text-sm text-muted-foreground">
           Nada recebido neste período ainda. Quando houver atendimentos, o gráfico aparece aqui.
@@ -837,9 +845,9 @@ function SummaryLine({
       >
         <Icon className="h-5 w-5" strokeWidth={2} />
       </span>
-      <span className="min-w-0 flex-1 truncate text-[15px] text-foreground">{label}</span>
+      <span className="min-w-0 flex-1 break-words text-[15px] text-foreground">{label}</span>
       <span
-        className="shrink-0 text-right text-sm font-bold tabular-nums [overflow-wrap:anywhere]"
+        className="min-w-0 max-w-[55%] shrink text-right text-sm font-bold tabular-nums [overflow-wrap:anywhere]"
         title={value}
       >
         {value}
