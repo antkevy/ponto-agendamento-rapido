@@ -1,5 +1,4 @@
 import { Link } from "@tanstack/react-router";
-import { ZodynLogoSymbol, ZodynWordmark } from "@/components/zodym-mascots";
 
 export function BrandLogo({
   to = "/",
@@ -10,13 +9,14 @@ export function BrandLogo({
   size?: "sm" | "md" | "lg";
   className?: string;
 }) {
-  const dim = size === "lg" ? "w-11 h-11" : size === "sm" ? "w-8 h-8" : "w-10 h-10";
-  const text = size === "lg" ? "text-2xl" : size === "sm" ? "text-lg" : "text-2xl";
-
+  const dim = size === "lg" ? "h-12" : size === "sm" ? "h-8" : "h-10";
   return (
-    <Link to={to} className={`flex items-center gap-2.5 ${className}`}>
-      <ZodynLogoSymbol className={`${dim} object-contain`} />
-      <ZodynWordmark className={`${text} text-foreground`} />
+    <Link to={to} className={`inline-flex shrink-0 ${className}`} aria-label="Zodyn">
+      <img
+        src="/zodyn-logo-pronta.svg?v=pronta"
+        alt="Zodyn"
+        className={`${dim} w-auto rounded-lg object-contain`}
+      />
     </Link>
   );
 }

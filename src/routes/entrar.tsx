@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { BrandLogo } from "@/components/brand-logo";
-import { ZodynLogoSymbol, ZodynWordmark } from "@/components/zodym-mascots";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
   ArrowRight,
@@ -552,10 +551,11 @@ export function AuthLayout({
           className="pointer-events-none absolute -bottom-40 -left-24 h-96 w-96 rounded-full bg-[#C2254A]/40 blur-2xl"
         />
         <div className="relative z-10 h-full flex flex-col justify-between gap-10 p-10 xl:p-14">
-          <div className="flex items-center gap-2.5 text-white">
-            <ZodynLogoSymbol className="h-11 w-11 object-contain" />
-            <ZodynWordmark className="text-[1.7rem]" />
-          </div>
+          <img
+            src="/zodyn-logo-pronta.svg?v=pronta"
+            alt="Zodyn"
+            className="h-14 w-auto rounded-xl object-contain"
+          />
 
           <div className="space-y-8">
             <div>

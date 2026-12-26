@@ -3,7 +3,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Reveal } from "@/components/reveal";
 import { cn } from "@/lib/utils";
-import { ZodynLogoSymbol, ZodynWordmark } from "@/components/zodym-mascots";
 import {
   ArrowRight,
   Check,
@@ -228,7 +227,7 @@ function BookingPreview({ inModal = false }: { inModal?: boolean }) {
       <div
         className={cn(
           "relative rounded-[1.75rem] border border-[#8E1837]/10 bg-white shadow-[0_30px_60px_-25px_rgba(110,11,40,0.35)]",
-          inModal ? "p-5" : "p-5 sm:p-6",
+          inModal ? "p-4 sm:p-5" : "p-4 sm:p-6",
         )}
       >
         {/* Cabeçalho do negócio, como na página pública */}
@@ -283,7 +282,7 @@ function BookingPreview({ inModal = false }: { inModal?: boolean }) {
         </div>
 
         <p className="mt-5 text-sm font-bold text-[#1A1115]">Escolha data e horário</p>
-        <div className="mt-2.5 grid grid-cols-4 gap-2">
+        <div className="mt-2.5 grid grid-cols-4 gap-1.5 sm:gap-2">
           {days.map(([d, n], i) => (
             <span
               key={d}
@@ -299,12 +298,12 @@ function BookingPreview({ inModal = false }: { inModal?: boolean }) {
             </span>
           ))}
         </div>
-        <div className="mt-2 grid grid-cols-4 gap-2">
+        <div className="mt-2 grid grid-cols-4 gap-1.5 sm:gap-2">
           {times.map((t, i) => (
             <span
               key={t}
               className={cn(
-                "inline-flex items-center justify-center gap-1 rounded-full border py-2 text-[13px] font-semibold",
+                "inline-flex min-w-0 items-center justify-center gap-0.5 rounded-full border px-0.5 py-2 text-[12px] font-semibold sm:gap-1 sm:text-[13px]",
                 i === 1
                   ? "border-[#7F0D2D] bg-[#7F0D2D] text-white shadow-md shadow-[#7F0D2D]/30"
                   : "border-[#1A1115]/10 text-[#1A1115]",
@@ -466,9 +465,12 @@ function HeroMobileVisual() {
   ];
   return (
     <div className="relative lg:hidden">
-      <ul className="grid grid-cols-3 divide-x divide-[#8E1837]/10 rounded-[1.75rem] bg-white px-2 py-5 shadow-[0_24px_50px_-20px_rgba(32,3,12,0.55)] dark:bg-[#17171A] dark:divide-white/10">
+      <ul className="grid grid-cols-1 divide-y divide-[#8E1837]/10 rounded-[1.75rem] bg-white px-4 py-2 min-[520px]:grid-cols-3 min-[520px]:divide-x min-[520px]:divide-y-0 min-[520px]:px-2 min-[520px]:py-5 shadow-[0_24px_50px_-20px_rgba(32,3,12,0.55)] dark:bg-[#17171A] dark:divide-white/10">
         {benefits.map(({ icon: Icon, label }) => (
-          <li key={label} className="flex flex-col items-center gap-2 px-2 text-center">
+          <li
+            key={label}
+            className="flex items-center justify-center gap-3 px-2 py-3 text-left min-[520px]:flex-col min-[520px]:py-0 min-[520px]:text-center"
+          >
             <Icon className="h-6 w-6 text-[#8E1837] dark:text-[#F2A7BB]" strokeWidth={1.9} />
             <span className="text-[12px] font-medium leading-snug text-[#4E4447] dark:text-white/75">
               {label}
@@ -492,11 +494,12 @@ function Landing() {
         {/* Header sobreposto ao split sem linha divisória */}
         <header className="relative z-30">
           <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-14 xl:px-20 h-[4.5rem] lg:h-20 flex items-center justify-between gap-2">
-            <Link to="/" className="flex items-center gap-2 shrink-0">
-              <ZodynLogoSymbol branco className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 lg:hidden" />
-              <ZodynLogoSymbol className="hidden w-10 h-10 shrink-0 lg:block lg:dark:hidden" />
-              <ZodynLogoSymbol branco className="hidden w-10 h-10 shrink-0 lg:dark:block" />
-              <ZodynWordmark className="text-[1.35rem] sm:text-[1.55rem] text-white lg:text-[#1A1115] lg:dark:text-white" />
+            <Link to="/" className="shrink-0" aria-label="Zodyn">
+              <img
+                src="/zodyn-logo-pronta.svg?v=pronta"
+                alt="Zodyn"
+                className="h-9 w-auto rounded-lg object-contain sm:h-11 lg:h-12"
+              />
             </Link>
 
             <div className="flex items-center gap-2 sm:gap-3 lg:gap-8">
@@ -518,7 +521,7 @@ function Landing() {
 
               <Link
                 to="/entrar"
-                className="inline-flex items-center justify-center rounded-full border border-white/55 px-4 sm:px-6 py-2 text-[13px] sm:text-sm font-medium text-white hover:bg-white/10 transition-colors"
+                className="hidden min-[430px]:inline-flex items-center justify-center rounded-full border border-white/55 px-4 sm:px-6 py-2 text-[13px] sm:text-sm font-medium text-white hover:bg-white/10 transition-colors"
               >
                 Entrar
               </Link>
@@ -590,23 +593,23 @@ function Landing() {
           {/* Coluna esquerda: texto e CTAs */}
           <div className="relative text-left lg:pr-8">
             <img
-              src="/raposa-hero.svg?v=preta"
+              src="/raposa-hero-pronta.svg?v=pronta"
               alt=""
               aria-hidden="true"
-              className="pointer-events-none absolute -right-3 top-6 w-[6rem] select-none drop-shadow-[0_18px_24px_rgba(32,3,12,0.45)] sm:-right-1 sm:top-2 sm:w-[9rem] lg:hidden"
+              className="pointer-events-none absolute -right-1 top-10 w-[5.25rem] select-none drop-shadow-[0_18px_24px_rgba(32,3,12,0.45)] min-[430px]:w-[7rem] sm:-right-1 sm:top-2 sm:w-[9rem] lg:hidden"
             />
             <p className="animate-fade-in-up inline-flex items-center gap-3.5 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.16em] text-white/75 lg:text-[#8E1837] lg:dark:text-[#F2A7BB]">
               Agendamento para o Brasil
               <span aria-hidden="true" className="h-px w-8 bg-white/40 lg:bg-[#8E1837]/35" />
             </p>
 
-            <h1 className="mt-5 sm:mt-6 max-w-[15rem] sm:max-w-[24rem] lg:max-w-none text-[2.35rem] leading-[1.08] sm:text-[3.35rem] lg:text-[3.1rem] xl:text-[3.6rem] 2xl:text-[4.1rem] font-sans font-bold tracking-[-0.032em] text-white lg:text-[#170F12] lg:dark:text-white">
+            <h1 className="mt-5 sm:mt-6 max-w-[12.75rem] min-[430px]:max-w-[15rem] sm:max-w-[24rem] lg:max-w-none text-[2.15rem] min-[430px]:text-[2.35rem] leading-[1.08] sm:text-[3.35rem] lg:text-[3.1rem] xl:text-[3.6rem] 2xl:text-[4.1rem] font-sans font-bold tracking-[-0.032em] text-white lg:text-[#170F12] lg:dark:text-white">
               Sua agenda,
               <br />
               <span className="lg:whitespace-nowrap">sem complicação.</span>
             </h1>
 
-            <p className="mt-5 sm:mt-7 max-w-[15.5rem] sm:max-w-[22rem] lg:max-w-none text-[1.05rem] sm:text-[1.125rem] leading-[1.58] text-white/85 lg:text-[#4E4447] lg:dark:text-white/75">
+            <p className="mt-5 sm:mt-7 max-w-[13.5rem] min-[430px]:max-w-[15.5rem] sm:max-w-[22rem] lg:max-w-none text-[1.05rem] sm:text-[1.125rem] leading-[1.58] text-white/85 lg:text-[#4E4447] lg:dark:text-white/75">
               Agende, confirme e lembre seus
               <br className="hidden sm:block" /> clientes automaticamente.
               <br className="hidden sm:block" /> Mais tempo para o que importa.
@@ -650,7 +653,7 @@ function Landing() {
           >
             <div className="relative w-full max-w-[30rem] flex flex-col items-center">
               <img
-                src="/raposa-hero.svg?v=preta"
+                src="/raposa-hero-pronta.svg?v=pronta"
                 alt="Raposa mascote do Zodyn acenando"
                 className="h-[25rem] xl:h-[28rem] w-auto select-none drop-shadow-[0_30px_35px_rgba(32,3,12,0.45)]"
               />
@@ -690,7 +693,7 @@ function Landing() {
           onClick={() => setDemoOpen(false)}
         >
           <div
-            className="relative w-full max-w-md rounded-3xl bg-background p-6 sm:p-8 shadow-2xl border border-border"
+            className="relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-3xl bg-background p-4 sm:p-8 shadow-2xl border border-border"
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -780,7 +783,7 @@ function Landing() {
               </div>
             </div>
           </Reveal>
-          <div className="mt-10 sm:mt-14 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
+          <div className="mt-10 sm:mt-14 grid grid-cols-1 gap-3 min-[560px]:grid-cols-2 sm:gap-5 lg:grid-cols-3">
             {FEATURES.map(({ icon: Icon, title, desc }, i) => (
               <Reveal key={title} delay={(i % 3) * 90}>
                 <div className="group h-full rounded-[1.75rem] bg-white dark:bg-[#17171A] p-5 sm:p-7 shadow-[0_18px_40px_-24px_rgba(110,11,40,0.35)] ring-1 ring-[#8E1837]/5 dark:ring-white/10 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_28px_50px_-24px_rgba(110,11,40,0.45)] active:scale-[0.985]">
@@ -828,17 +831,17 @@ function Landing() {
             <div className="relative space-y-4 sm:space-y-5">
               <div
                 aria-hidden="true"
-                className="absolute bottom-10 left-6 top-10 border-l-2 border-dashed border-[#E3A9BA] dark:border-[#7F0D2D] sm:left-7"
+                className="absolute bottom-10 left-5 top-10 border-l-2 border-dashed border-[#E3A9BA] dark:border-[#7F0D2D] sm:left-7"
               />
               {STEPS.map(({ n, icon: Icon, title, desc, chips }, i) => (
                 <Reveal key={n} delay={i * 110}>
-                  <div className="relative flex items-start gap-4 sm:gap-5">
-                    <span className="z-10 grid h-12 w-12 sm:h-14 sm:w-14 shrink-0 place-items-center rounded-full bg-gradient-to-b from-[#9B1439] to-[#6E0B28] text-lg sm:text-xl font-bold text-white shadow-lg shadow-[#7F0D2D]/35 ring-4 ring-[#FAF6F5] dark:ring-[#0B0B0D]">
+                  <div className="relative flex items-start gap-3 sm:gap-5">
+                    <span className="z-10 grid h-10 w-10 sm:h-14 sm:w-14 shrink-0 place-items-center rounded-full bg-gradient-to-b from-[#9B1439] to-[#6E0B28] text-lg sm:text-xl font-bold text-white shadow-lg shadow-[#7F0D2D]/35 ring-4 ring-[#FAF6F5] dark:ring-[#0B0B0D]">
                       {n}
                     </span>
-                    <div className="min-w-0 flex-1 rounded-[1.75rem] bg-white dark:bg-[#17171A] p-5 sm:p-6 shadow-[0_18px_40px_-24px_rgba(110,11,40,0.35)] ring-1 ring-[#8E1837]/5 dark:ring-white/10 transition-all duration-300 hover:-translate-y-0.5">
+                    <div className="min-w-0 flex-1 rounded-[1.75rem] bg-white dark:bg-[#17171A] p-4 sm:p-6 shadow-[0_18px_40px_-24px_rgba(110,11,40,0.35)] ring-1 ring-[#8E1837]/5 dark:ring-white/10 transition-all duration-300 hover:-translate-y-0.5">
                       <div className="flex items-start gap-4">
-                        <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#F7E8EC] dark:bg-[#2B141C]">
+                        <div className="grid h-10 w-10 sm:h-12 sm:w-12 shrink-0 place-items-center rounded-2xl bg-[#F7E8EC] dark:bg-[#2B141C]">
                           <Icon
                             className="h-6 w-6 text-[#8E1837] dark:text-[#F2A7BB]"
                             strokeWidth={1.9}
@@ -885,12 +888,12 @@ function Landing() {
                 <div className="pt-2 text-center lg:text-left lg:pl-[4.75rem]">
                   <Link
                     to="/cadastrar"
-                    className="inline-flex h-[52px] items-center justify-center gap-2.5 rounded-full bg-[#7F0D2D] px-8 text-[15px] font-semibold text-white shadow-[0_14px_28px_-12px_rgba(127,13,45,0.7)] transition-all hover:bg-[#680A24] active:scale-[0.98]"
+                    className="inline-flex h-[52px] w-full sm:w-auto items-center justify-center gap-2.5 rounded-full bg-[#7F0D2D] px-6 sm:px-8 text-[15px] font-semibold text-white shadow-[0_14px_28px_-12px_rgba(127,13,45,0.7)] transition-all hover:bg-[#680A24] active:scale-[0.98]"
                   >
                     Começar agora grátis
                     <ArrowRight className="h-4 w-4" strokeWidth={2.25} />
                   </Link>
-                  <p className="mt-4 flex items-center justify-center gap-5 text-[13px] text-[#5C5155] dark:text-white/70 lg:justify-start">
+                  <p className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[13px] text-[#5C5155] dark:text-white/70 lg:justify-start">
                     <span className="inline-flex items-center gap-1.5">
                       <Check
                         className="h-3.5 w-3.5 text-[#8E1837] dark:text-[#F2A7BB]"
@@ -918,10 +921,10 @@ function Landing() {
                   className="absolute -inset-8 rounded-full bg-[#F3D9E0]/70 dark:bg-[#7F0D2D]/25 blur-2xl"
                 />
                 <img
-                  src="/raposa-como-funciona.svg?v=preta"
+                  src="/raposa-como-funciona-pronta.svg?v=pronta"
                   alt="Raposa mascote do Zodyn mostrando o agendamento no celular"
                   loading="lazy"
-                  className="relative z-10 mx-auto -mb-5 h-44 w-auto select-none drop-shadow-[0_22px_26px_rgba(110,11,40,0.35)] sm:h-52"
+                  className="relative z-10 mx-auto -mb-3 h-36 w-auto sm:-mb-5 select-none drop-shadow-[0_22px_26px_rgba(110,11,40,0.35)] sm:h-52"
                 />
                 <div className="relative">
                   <BookingPreview />
@@ -959,14 +962,14 @@ function Landing() {
               <Reveal key={plan.name} delay={i * 110}>
                 <div
                   className={cn(
-                    "relative flex h-full flex-col rounded-[1.75rem] p-6 sm:p-8 transition-all duration-300 hover:-translate-y-1",
+                    "relative flex h-full flex-col rounded-[1.75rem] p-5 sm:p-8 transition-all duration-300 hover:-translate-y-1",
                     plan.highlight
                       ? "bg-gradient-to-b from-[#8F1034] via-[#7F0D2D] to-[#5D0820] text-white shadow-[0_34px_60px_-25px_rgba(110,11,40,0.65)]"
                       : "bg-white dark:bg-[#17171A] text-[#1A1115] dark:text-white shadow-[0_18px_40px_-24px_rgba(110,11,40,0.35)] ring-1 ring-[#8E1837]/5 dark:ring-white/10",
                   )}
                 >
                   {plan.highlight && (
-                    <span className="absolute -top-3.5 right-6 inline-flex items-center gap-1.5 rounded-full bg-[#F7CBD7] px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-widest text-[#6E0B28] shadow-md">
+                    <span className="absolute -top-3.5 right-4 sm:right-6 inline-flex items-center gap-1.5 rounded-full bg-[#F7CBD7] px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-widest text-[#6E0B28] shadow-md">
                       <Star className="h-3.5 w-3.5 fill-[#6E0B28]" /> Mais escolhido
                     </span>
                   )}
@@ -1099,14 +1102,14 @@ function Landing() {
             {FAQ.map((f, i) => (
               <Reveal key={f.q} delay={(i % 2) * 70}>
                 <details className="group rounded-[1.5rem] bg-white dark:bg-[#17171A] shadow-[0_16px_36px_-24px_rgba(110,11,40,0.35)] ring-1 ring-[#8E1837]/5 dark:ring-white/10 transition-all duration-300 open:bg-[#FDF3F5] dark:open:bg-[#1D1216] open:ring-[#8E1837]/25 dark:open:ring-white/20 hover:shadow-[0_22px_44px_-24px_rgba(110,11,40,0.45)]">
-                  <summary className="flex min-h-[60px] cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-semibold text-[#1A1115] dark:text-white [&::-webkit-details-marker]:hidden">
+                  <summary className="flex min-h-[60px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-4 sm:gap-4 sm:px-5 font-semibold text-[#1A1115] dark:text-white [&::-webkit-details-marker]:hidden">
                     <span className="text-[15px] sm:text-base leading-snug">{f.q}</span>
                     <span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[#8E1837]/30 dark:border-white/25 text-[#8E1837] dark:text-[#F2A7BB] transition-all duration-300 group-open:border-[#7F0D2D] group-open:bg-[#7F0D2D] group-open:text-white">
                       <Plus className="h-4 w-4 transition-opacity duration-200 group-open:opacity-0" />
                       <Minus className="absolute h-4 w-4 opacity-0 transition-opacity duration-200 group-open:opacity-100" />
                     </span>
                   </summary>
-                  <p className="px-5 pb-5 text-sm sm:text-[15px] leading-relaxed text-[#6C5F63] dark:text-white/60">
+                  <p className="px-4 pb-5 text-sm sm:px-5 sm:text-[15px] leading-relaxed text-[#6C5F63] dark:text-white/60">
                     {f.a}
                   </p>
                 </details>
@@ -1134,7 +1137,7 @@ function Landing() {
                 aria-hidden="true"
                 className="pointer-events-none absolute -bottom-32 -left-20 h-72 w-72 rounded-full bg-[#C2254A]/50 blur-2xl"
               />
-              <div className="relative grid items-center gap-2 p-7 sm:p-12 lg:grid-cols-[1.25fr_1fr] lg:p-14">
+              <div className="relative grid items-center gap-2 p-5 sm:p-12 lg:grid-cols-[1.25fr_1fr] lg:p-14">
                 <div>
                   <p className="inline-flex items-center gap-3.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/75">
                     Comece agora
@@ -1151,7 +1154,7 @@ function Landing() {
                   <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
                     <Link
                       to="/cadastrar"
-                      className="inline-flex h-[52px] items-center justify-center gap-2.5 rounded-full bg-white px-8 text-[15px] font-semibold text-[#7F0D2D] shadow-lg transition-all hover:bg-[#FDF3F5] active:scale-[0.98]"
+                      className="inline-flex h-[52px] w-full sm:w-auto items-center justify-center gap-2.5 rounded-full bg-white px-6 sm:px-8 text-[15px] font-semibold text-[#7F0D2D] shadow-lg transition-all hover:bg-[#FDF3F5] active:scale-[0.98]"
                     >
                       Começar grátis
                       <ArrowRight className="h-4 w-4" strokeWidth={2.25} />
@@ -1159,7 +1162,7 @@ function Landing() {
                     <Link
                       to="/meus-agendamentos"
                       search={{ pro: undefined }}
-                      className="inline-flex h-[52px] items-center justify-center rounded-full px-6 text-sm font-medium text-white/90 ring-1 ring-inset ring-white/30 transition-colors hover:bg-white/10"
+                      className="inline-flex h-[52px] w-full sm:w-auto items-center justify-center rounded-full px-4 sm:px-6 text-sm text-center font-medium text-white/90 ring-1 ring-inset ring-white/30 transition-colors hover:bg-white/10"
                     >
                       Sou cliente, consultar agendamento
                     </Link>
@@ -1179,10 +1182,10 @@ function Landing() {
                 >
                   <div className="absolute inset-6 rounded-full bg-[#F2A7BB]/25 blur-xl" />
                   <img
-                    src="/raposa-cta.svg?v=preta"
+                    src="/raposa-cta-pronta.svg?v=pronta"
                     alt="Raposa mascote do Zodyn comemorando"
                     loading="lazy"
-                    className="relative mx-auto h-72 w-auto select-none drop-shadow-[0_26px_30px_rgba(32,3,12,0.5)] lg:h-80"
+                    className="relative mx-auto h-56 w-auto sm:h-72 select-none drop-shadow-[0_26px_30px_rgba(32,3,12,0.5)] lg:h-80"
                   />
                 </div>
               </div>
@@ -1194,11 +1197,11 @@ function Landing() {
       <footer className="bg-[#FAF6F5] dark:bg-[#0B0B0D] border-t border-[#8E1837]/10 dark:border-white/10">
         <div className="max-w-6xl mx-auto px-5 sm:px-8 py-10 flex flex-col items-center gap-4 text-center text-sm text-[#6C5F63] dark:text-white/60 sm:flex-row sm:justify-between sm:text-left">
           <span className="flex flex-col items-center gap-1.5 sm:items-start">
-            <span className="flex items-center gap-2">
-              <ZodynLogoSymbol className="w-9 h-9 shrink-0 dark:hidden" />
-              <ZodynLogoSymbol branco className="hidden w-9 h-9 shrink-0 dark:block" />
-              <ZodynWordmark className="text-[#1A1115] dark:text-white text-xl" />
-            </span>
+            <img
+              src="/zodyn-logo-pronta.svg?v=pronta"
+              alt="Zodyn"
+              className="h-11 w-auto rounded-lg object-contain"
+            />
             <span className="text-xs">Agendamento para o Brasil, sem complicação.</span>
           </span>
           <span className="flex items-center gap-5 font-medium">
