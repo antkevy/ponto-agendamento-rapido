@@ -116,17 +116,17 @@ describe("saasAccess — canceled", () => {
 });
 
 describe("limite de equipe e preços", () => {
-  test("essencial 0 funcionários ok, 1 bloqueia", () => {
+  test("essencial funcionários ilimitados", () => {
     assert.equal(canAddEmployee("essencial", 0).ok, true);
-    assert.equal(canAddEmployee("essencial", 1).ok, false);
+    assert.equal(canAddEmployee("essencial", 999).ok, true);
   });
   test("profissional ilimitado", () => assert.equal(canAddEmployee("profissional", 999).ok, true));
-  test("plano desconhecido cai para 1 (fail-closed)", () => {
-    assert.equal(maxEmployeesForPlan("x"), 1);
-    assert.equal(maxEmployeesForPlan(null), 1);
+  test("plano desconhecido sem limite de funcionários", () => {
+    assert.equal(maxEmployeesForPlan("x"), null);
+    assert.equal(maxEmployeesForPlan(null), null);
   });
-  test("preços mensais 2990/5990 inalterados", () => {
-    assert.equal(SAAS_PLANS[0].monthlyPriceCents, 2990);
+  test("preços mensais 2790/5990", () => {
+    assert.equal(SAAS_PLANS[0].monthlyPriceCents, 2790);
     assert.equal(SAAS_PLANS[1].monthlyPriceCents, 5990);
   });
 });

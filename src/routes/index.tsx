@@ -112,7 +112,7 @@ const FEATURES = [
   {
     icon: Bell,
     title: "Lembrete automático",
-    desc: "Reduza faltas com lembrete automático pro cliente antes do horário.",
+    desc: "No plano Profissional: reduza faltas com lembrete automático pro cliente antes do horário.",
   },
   {
     icon: BarChart3,
@@ -140,7 +140,7 @@ const STEPS = [
     n: "3",
     icon: CalendarCheck2,
     title: "Receba agendamentos",
-    desc: "Confirmações e lembretes automáticos, sem você precisar fazer nada.",
+    desc: "Confirmação automática do agendamento, sem você precisar fazer nada.",
     chips: ["Confirmação automática"],
   },
 ];
@@ -148,14 +148,15 @@ const STEPS = [
 const PLANS = [
   {
     name: "Essencial",
-    price: "R$ 29,90",
+    price: "R$ 27,90",
     desc: "Para quem está começando",
     features: [
-      "1 profissional",
+      "Funcionários ilimitados",
       "Agendamento online 24h",
       "Página pública do seu negócio",
       "Serviços, horários e bloqueios",
-      "Clientes agendam sem criar conta",
+      "Planos e produtos para vender",
+      "Faturamento e relatórios",
     ],
     highlight: false,
   },
@@ -165,10 +166,8 @@ const PLANS = [
     desc: "Para quem quer crescer",
     features: [
       "Tudo do plano Essencial",
-      "Equipe ilimitada, cada um com sua agenda",
-      "Planos e produtos para vender",
-      "Faturamento e relatórios",
-      "Lembrete automático pro cliente",
+      "Confirmação automática no celular do cliente",
+      "Lembrete automático antes do horário",
     ],
     highlight: true,
   },
@@ -181,7 +180,7 @@ const FAQ = [
   },
   {
     q: "Como funciona o período grátis?",
-    a: "Você testa grátis por 14 dias, com os recursos do plano escolhido. Depois, continue no Essencial por R$ 29,90/mês ou no Profissional por R$ 59,90/mês.",
+    a: "Você testa grátis por 14 dias, com os recursos do plano escolhido. Depois, continue no Essencial por R$ 27,90/mês ou no Profissional por R$ 59,90/mês.",
   },
   {
     q: "Meus clientes precisam criar conta?",

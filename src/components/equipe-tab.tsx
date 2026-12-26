@@ -119,8 +119,7 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
     onError: (e: Error) => toast.error(e.message),
   });
 
-  // Limite do plano da Zodyn: Essencial = 1 profissional. Quem já tem
-  // equipe maior não perde ninguém; só bloqueia adicionar além do limite.
+  // Funcionários ilimitados nos dois planos (canAddEmployee sempre ok).
   const { data: saas } = useSaasStatus();
   const employeeLimit = canAddEmployee(saas?.subscription.planSlug, (employees ?? []).length);
   const tryCreate = () => {

@@ -78,10 +78,10 @@ describe("preço/lookup do SaaS", () => {
   });
 
   test("Price reusado só se valor/moeda/intervalo/ativo conferem", () => {
-    const plan = { slug: "essencial", monthly_price_cents: 2990 };
+    const plan = { slug: "essencial", monthly_price_cents: 2790 };
     const good = {
       active: true,
-      unit_amount: 2990,
+      unit_amount: 2790,
       currency: "brl",
       recurring: { interval: "month" },
     } as never;

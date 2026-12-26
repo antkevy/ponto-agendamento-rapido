@@ -215,7 +215,41 @@ async function ensurePlans(): Promise<PlanRow[]> {
     });
   }
   for (const def of SAAS_PLANS) {
-    if (plans.some((p) => p.slug === def.slug)) continue;
+    const existing = plans.find((p) => p.slug === def.slug);
+    if (existing) {
+      // Sincroniza preço/descrição/features com a definição em código
+      // (ex.: Essencial R$ 27,90 e funcionários ilimitados) sem depender
+      // de migração manual; o Price novo na Stripe nasce no checkout,
+      // pois ensureStripePrice valida o valor e transfere a lookup_key.
+      const features = { max_employees: def.maxEmployees, items: [...def.features] };
+      const diverged =
+        existing.name !== def.name ||
+        existing.description !== def.description ||
+        existing.monthly_price_cents !== def.monthlyPriceCents ||
+        existing.trial_days !== def.trialDays ||
+        JSON.stringify(existing.features ?? null) !== JSON.stringify(features);
+      if (diverged) {
+        const patched = await rest<PlanRow[]>(
+          "saas_plans",
+          { id: `eq.${existing.id}` },
+          {
+            method: "PATCH",
+            prefer: "return=representation",
+            body: {
+              name: def.name,
+              description: def.description,
+              monthly_price_cents: def.monthlyPriceCents,
+              annual_price_cents: def.annualPriceCents,
+              trial_days: def.trialDays,
+              is_active: true,
+              features,
+            },
+          },
+        ).catch(() => null);
+        if (patched?.[0]) Object.assign(existing, patched[0]);
+      }
+      continue;
+    }
     const inserted = await rest<PlanRow[]>(
       "saas_plans",
       { on_conflict: "slug" },

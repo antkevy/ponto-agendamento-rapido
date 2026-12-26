@@ -1,8 +1,10 @@
 /**
  * Regras de acesso do plano da Zodyn (SaaS), puras e testáveis.
  *
- * Decisão do Antony (2026-12-21): Essencial R$ 29,90 (1 profissional),
- * Profissional R$ 59,90 (equipe ilimitada), 14 dias grátis,
+ * Decisão do Antony (2026-12-21, revisada 2026-12-25): Essencial
+ * R$ 27,90 e Profissional R$ 59,90, ambos com funcionários ilimitados,
+ * 14 dias grátis. Único recurso exclusivo do Profissional hoje é o
+ * lembrete automático (push) pro cliente; o restante é igual nos dois.
  * atraso com 7 dias de carência e depois painel em leitura + página
  * pública pausada até regularizar.
  */
@@ -11,26 +13,32 @@ export const SAAS_PLANS = [
   {
     slug: "essencial",
     name: "Essencial",
-    description: "Para quem atende sozinho: agendamento online e página pública.",
-    monthlyPriceCents: 2990,
+    description: "Agendamento online, página pública e equipe ilimitada para o seu negócio.",
+    monthlyPriceCents: 2790,
     annualPriceCents: 0,
     trialDays: 14,
-    maxEmployees: 1,
-    features: ["1 profissional", "Agendamento online", "Página pública"],
+    maxEmployees: null as number | null,
+    features: [
+      "Funcionários ilimitados",
+      "Agendamento online 24h",
+      "Página pública do seu negócio",
+      "Serviços, horários e bloqueios",
+      "Planos e produtos para vender",
+      "Faturamento e relatórios",
+    ],
   },
   {
     slug: "profissional",
     name: "Profissional",
-    description: "Para equipes: funcionários ilimitados, planos, produtos e faturamento.",
+    description: "Tudo do Essencial, com lembrete automático pro cliente.",
     monthlyPriceCents: 5990,
     annualPriceCents: 0,
     trialDays: 14,
     maxEmployees: null as number | null,
     features: [
-      "Equipe ilimitada",
-      "Planos e produtos",
-      "Faturamento completo",
-      "Lembrete automático pro cliente",
+      "Tudo do plano Essencial",
+      "Confirmação automática no celular do cliente",
+      "Lembrete automático antes do horário",
     ],
   },
 ] as const;
@@ -214,7 +222,7 @@ export function saasAccess(sub: SaasSubscriptionLike, now: Date = new Date()): S
 /** Limite de funcionários do plano; null = ilimitado. */
 export function maxEmployeesForPlan(slug: string | null | undefined): number | null {
   const plan = SAAS_PLANS.find((p) => p.slug === slug);
-  return plan ? plan.maxEmployees : 1;
+  return plan ? plan.maxEmployees : null;
 }
 
 export function canAddEmployee(
@@ -225,7 +233,6 @@ export function canAddEmployee(
   if (max === null || currentCount < max) return { ok: true, message: "" };
   return {
     ok: false,
-    message:
-      "O plano Essencial inclui 1 profissional. Faça upgrade para o Profissional para adicionar mais pessoas à equipe.",
+    message: "Limite de funcionários do plano atingido.",
   };
 }
