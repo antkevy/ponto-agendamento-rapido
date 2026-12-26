@@ -2825,14 +2825,16 @@ function WhenStep({
       <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)] lg:items-start">
         <div
           className={
-            dayView === "lista" ? "grid gap-0" : "grid gap-4 sm:grid-cols-2 lg:items-start"
+            dayView === "lista"
+              ? "ui-card grid gap-0 rounded-[1.75rem] p-4 sm:p-5"
+              : "grid gap-4 sm:grid-cols-2 lg:items-start"
           }
         >
           {dayView === "lista" ? (
-            <div className="ui-card rounded-[1.75rem] rounded-b-none border-b-0 shadow-none p-4 pb-3 sm:p-5 sm:pb-3">
+            <div className="min-w-0">
               <div
                 ref={dayListRef}
-                className="flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                className="flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:grid lg:grid-cols-7 lg:overflow-visible lg:pb-0"
                 aria-label="Próximos 14 dias"
               >
                 {listDays.map((d) => {
@@ -2855,7 +2857,7 @@ function WhenStep({
                         setSelectedDay(d);
                         setMonthStart(new Date(d.getFullYear(), d.getMonth(), 1));
                       }}
-                      className={`flex h-[92px] shrink-0 basis-[calc((100%-1.5rem)/4.35)] sm:basis-[calc((100%-3rem)/7)] snap-start flex-col items-center justify-center gap-1 rounded-[1.75rem] border transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
+                      className={`flex h-[92px] shrink-0 basis-[calc((100%-1.5rem)/4.35)] sm:basis-[calc((100%-3rem)/7)] lg:w-full lg:basis-auto snap-start flex-col items-center justify-center gap-1 rounded-[1.75rem] border transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
                         selected
                           ? "border-primary bg-primary text-primary-foreground shadow-lg shadow-primary/25"
                           : "border-border bg-background hover:bg-muted"
@@ -2967,12 +2969,12 @@ function WhenStep({
             </div>
           )}
 
-          <div className="animate-fade-in-up lg:min-h-[320px]">
+          <div className={`animate-fade-in-up ${dayView === "lista" ? "" : "lg:min-h-[320px]"}`}>
             {selectedDay ? (
               <div
                 className={
                   dayView === "lista"
-                    ? "ui-card h-full rounded-[1.75rem] rounded-t-none border-t-0 shadow-none p-4 pt-2 sm:p-5 sm:pt-2"
+                    ? "h-full border-t border-border pt-4 mt-4"
                     : "ui-card h-full rounded-[1.75rem] p-4"
                 }
               >
@@ -3125,7 +3127,7 @@ function WhenStep({
               <div
                 className={
                   dayView === "lista"
-                    ? "ui-card grid h-full min-h-[180px] place-items-center rounded-[1.75rem] rounded-t-none border-t-0 shadow-none p-4 text-center"
+                    ? "grid h-full min-h-[180px] place-items-center border-t border-border pt-4 mt-4 text-center"
                     : "ui-card grid h-full place-items-center rounded-[1.75rem] p-4 text-center"
                 }
               >
