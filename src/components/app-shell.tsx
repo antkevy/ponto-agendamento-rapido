@@ -251,14 +251,20 @@ export function AppShell({
     });
   }, [user, router, adminOnly]);
 
-  // Esc fecha o drawer mobile.
+  // Esc fecha o drawer mobile; aberto, trava o scroll do body para a
+  // página atrás não rolar junto (só o drawer rola, com overscroll).
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previousOverflow;
+    };
   }, [open]);
 
   async function handleSignOut() {
@@ -417,14 +423,11 @@ export function AppShell({
         <aside
           id="sidebar-mobile"
           inert={isMobile && !open}
-          className={`fixed bottom-0 left-0 top-[68px] z-30 flex w-[292px] max-w-[86vw] flex-col overflow-y-auto border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xl transition-transform duration-200 ease-out lg:sticky lg:inset-auto lg:top-0 lg:h-screen lg:w-[292px] lg:shrink-0 lg:translate-x-0 lg:shadow-none ${open ? "translate-x-0" : "pointer-events-none -translate-x-full lg:pointer-events-auto"}`}
+          className={`fixed left-0 top-[68px] z-30 flex h-[calc(100dvh-68px)] w-[292px] max-w-[86vw] flex-col overflow-y-auto overscroll-contain border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xl transition-transform duration-200 ease-out lg:sticky lg:inset-auto lg:top-0 lg:h-dvh lg:w-[292px] lg:shrink-0 lg:translate-x-0 lg:shadow-none ${open ? "translate-x-0" : "pointer-events-none -translate-x-full lg:pointer-events-auto"}`}
         >
           <div className="flex items-start justify-between px-6 pb-0 pt-3 lg:pb-2 lg:pt-8">
             <div className="hidden lg:block">
               <BrandLogo to={adminOnly ? "/admin" : "/app"} size="lg" />
-              <p className="mt-1 pl-0.5 text-[13px] text-sidebar-foreground/55">
-                agendamento simples
-              </p>
             </div>
             <button
               type="button"

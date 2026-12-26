@@ -6,9 +6,11 @@ import { base64UrlToBytes } from "@/lib/push";
 
 type PushConfig = { enabled: boolean; vapidPublicKey: string };
 
-async function fetchPushConfig(slug: string): Promise<PushConfig> {
+export async function fetchPushConfig(slug: string): Promise<PushConfig> {
   const response = await fetch(`/api/push/config?slug=${encodeURIComponent(slug)}`);
-  if (!response.ok) return { enabled: false, vapidPublicKey: "" };
+  // !ok lança (não vira "desligado"): com retry, um erro transitório do
+  // servidor não esconde o opt-in para sempre nesta tela.
+  if (!response.ok) throw new Error(`push config ${response.status}`);
   return (await response.json()) as PushConfig;
 }
 
@@ -41,7 +43,7 @@ export function PushOptIn({
     queryKey: ["push-config", slug],
     queryFn: () => fetchPushConfig(slug),
     staleTime: 5 * 60 * 1000,
-    retry: false,
+    retry: 2,
   });
   const [state, setState] = useState<"idle" | "loading" | "done" | "denied">("idle");
   const [supported, setSupported] = useState<boolean | null>(null);

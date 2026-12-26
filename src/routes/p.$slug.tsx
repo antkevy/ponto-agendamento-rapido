@@ -37,7 +37,7 @@ import { Turnstile } from "@/components/turnstile";
 import { publicRuntimeEnv } from "@/lib/runtime-env";
 import { copyText } from "@/lib/clipboard";
 import { fetchPublicPagePaused } from "@/lib/saas-api";
-import { PushOptIn } from "@/components/push-opt-in";
+import { PushOptIn, fetchPushConfig } from "@/components/push-opt-in";
 import { createPublicBooking } from "@/lib/booking-api";
 import { clearDraft } from "@/lib/draft";
 import { clearBenefitAccess, loadBenefitAccess, saveBenefitAccess } from "@/lib/benefit-access";
@@ -602,6 +602,17 @@ function BookingPage() {
       if (attempts > 40) return false;
       return attempts > 10 ? 5000 : 3000;
     },
+    retry: 2,
+  });
+
+  // Prefetch da config de push já no formulário e no retorno do sinal:
+  // na tela de sucesso o PushOptIn lê do cache (mesma queryKey), sem
+  // esperar a rede para aparecer logo após o resumo.
+  useQuery({
+    queryKey: ["push-config", pro.slug],
+    queryFn: () => fetchPushConfig(pro.slug),
+    enabled: step === "form" || !!depositReturn,
+    staleTime: 5 * 60 * 1000,
     retry: 2,
   });
 
@@ -3866,6 +3877,7 @@ function DoneStep({
         <p className="text-sm text-muted-foreground">às {formatTime(when, pro.timezone)}</p>
         {employee && <p className="text-sm text-muted-foreground">com {employee.name}</p>}
       </div>
+      <PushOptIn slug={pro.slug} agendamentoId={agendamentoId} accessCode={accessCode} />
       {accessCode && (
         <div className="ui-card mx-auto mt-4 max-w-sm rounded-[1.75rem] p-5 text-center">
           <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
@@ -3896,7 +3908,6 @@ function DoneStep({
           </button>
         </div>
       )}
-      <PushOptIn slug={pro.slug} agendamentoId={agendamentoId} accessCode={accessCode} />
       <div className="ui-card mx-auto mt-4 max-w-sm rounded-[1.75rem] p-5 text-left">
         <p className="font-bold text-foreground">Próximos passos</p>
         <ol className="mt-3 space-y-2.5 text-sm text-muted-foreground">

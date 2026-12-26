@@ -4,14 +4,7 @@ import { toast } from "sonner";
 import { Bell, BellOff, BellRing, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { base64UrlToBytes } from "@/lib/push";
-
-type PushConfig = { enabled: boolean; vapidPublicKey: string };
-
-async function fetchPushConfig(slug: string): Promise<PushConfig> {
-  const response = await fetch(`/api/push/config?slug=${encodeURIComponent(slug)}`);
-  if (!response.ok) return { enabled: false, vapidPublicKey: "" };
-  return (await response.json()) as PushConfig;
-}
+import { fetchPushConfig } from "@/components/push-opt-in";
 
 async function authHeaders(): Promise<Record<string, string>> {
   const { data } = await supabase.auth.getSession();
@@ -44,7 +37,7 @@ export function OwnerPushSettings({ slug }: { slug: string }) {
     queryFn: () => fetchPushConfig(slug),
     enabled: !!slug,
     staleTime: 5 * 60 * 1000,
-    retry: false,
+    retry: 2,
   });
   const [state, setState] = useState<OwnerPushState>("checking");
 

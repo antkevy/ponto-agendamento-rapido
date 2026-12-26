@@ -312,9 +312,6 @@ function Page() {
   const completenessPercent = Math.round((completenessDone / completeness.length) * 100);
   const completenessMissing = completeness.filter((item) => !item.done).map((item) => item.label);
 
-  /* Faixa e ações apontam para a página publicada, não para um slug
-     ainda não salvo digitado no Perfil. */
-  const publicSlug = pro?.slug || form.slug;
   /* Identidade da conta: nome do login quando existe, senão o nome do
      negócio; e-mail é o da sessão. Nada inventado. */
   const accountName =
@@ -486,8 +483,7 @@ function Page() {
                     </div>
                     {completenessMissing.length > 0 && (
                       <p className="mt-2 text-xs text-muted-foreground">
-                        Falta preencher:{" "}
-                        {completenessMissing.join(", ")}.
+                        Falta preencher: {completenessMissing.join(", ")}.
                       </p>
                     )}
                   </div>
@@ -641,26 +637,20 @@ function Page() {
               </TabsContent>
 
               <TabsContent value="aparencia" className={`${tabContentCls} max-w-3xl xl:max-w-5xl`}>
-                {/* Minha página: título próprio e preview real nesta aba
-                    (não em Pagamentos). */}
+                {/* Minha página: título próprio e pré-visualização da
+                    Aparência nesta aba (não em Pagamentos). */}
                 <div>
                   <h2 className="text-[28px] font-bold leading-[1.08] tracking-tight text-foreground sm:text-[34px] lg:text-[38px]">
                     Minha página
                   </h2>
                   <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
                     É assim que o cliente vê seu negócio ao agendar. Escolha a cor e confira na
-                    pré-visualização com seus dados reais.
+                    pré-visualização.
                   </p>
                 </div>
                 <AppearanceSettings
                   proId={pro.id}
                   initialTheme={pro.theme_colors as ProfessionalTheme | null}
-                  page={{
-                    businessName: pro.business_name,
-                    slug: publicSlug,
-                    description: pro.description,
-                    logoUrl: pro.logo_url,
-                  }}
                 />
               </TabsContent>
 

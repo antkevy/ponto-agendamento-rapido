@@ -307,7 +307,7 @@ function Page() {
               <button
                 type="button"
                 onClick={() => openForm({ ...EMPTY_FORM })}
-                className="btn-brand sticky top-2 z-20 flex shadow-[var(--shadow-card)] min-h-[52px] w-full items-center justify-center gap-2 panel-btn px-5 text-base font-bold"
+                className="btn-brand sticky top-[76px] z-20 lg:top-2 flex shadow-[var(--shadow-card)] min-h-[52px] w-full items-center justify-center gap-2 panel-btn px-5 text-base font-bold"
               >
                 <Plus className="h-5 w-5" /> Criar cupom
               </button>
@@ -666,7 +666,6 @@ function Page() {
                 })}
               </div>
             )}
-
           </>
         )}
       </div>

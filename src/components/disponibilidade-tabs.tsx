@@ -5,13 +5,20 @@ import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
 import { preparedRpc } from "@/lib/untyped-db";
 import { WEEKDAYS_PT } from "@/lib/booking";
-import { ordenarFaixas, pausasDoDia, planoPausa } from "@/lib/pausa";
+import {
+  agruparDiasIdenticos,
+  faixasComPausa,
+  ordenarFaixas,
+  pausasDoDia,
+  rotuloGrupoDias,
+} from "@/lib/pausa";
 import {
   AlertTriangle,
   CalendarOff,
   Check,
   ChevronRight,
   Coffee,
+  Pencil,
   Plus,
   Trash2,
   X,
@@ -34,19 +41,30 @@ import {
 type Block = { id: string; starts_at: string; ends_at: string; reason: string | null };
 type HorarioRow = { id: string; weekday: number; start_time: string; end_time: string };
 
-/* Segunda a domingo, como no conceito (o banco guarda 0 = domingo). */
-const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
+/** Faixa(s) em edição: uma faixa, ou as duas vizinhas de uma pausa
+ *  (expediente inteiro + pausa pré-preenchida no mesmo formulário). */
+export type EditandoHorario = {
+  weekday: number;
+  ids: string[];
+  inicio: string;
+  fim: string;
+  pausaInicio?: string;
+  pausaFim?: string;
+};
 
 /*
  * Horários da loja: uma linha por dia (dia + faixa + toggle), domingo
- * fechado quando não tem faixa. Ligar o toggle de um dia fechado abre a
- * escolha da faixa e Salvar grava; desligar pede confirmação e remove as
- * faixas do dia. Horários próprios de cada pessoa ficam só em Equipe.
+ * fechado quando não tem faixa. Ligar o toggle de um dia fechado abre o
+ * formulário do horário — com a pausa como opção visível e opcional
+ * logo ali, no mesmo salvar; editar uma faixa (lápis) abre o mesmo
+ * formulário preenchido. Desligar pede confirmação e remove as faixas
+ * do dia. Horários próprios de cada pessoa ficam só em Equipe, com o
+ * mesmo formulário.
  */
 export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
   const qc = useQueryClient();
   const [addingWeekday, setAddingWeekday] = useState<number | null>(null);
-  const [pausingWeekday, setPausingWeekday] = useState<number | null>(null);
+  const [editing, setEditing] = useState<EditandoHorario | null>(null);
   const [closingWeekday, setClosingWeekday] = useState<number | null>(null);
   /* Grupos de dias idênticos expandidos para edição dia a dia
      (chave = primeiro dia do grupo). */
@@ -72,13 +90,69 @@ export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean })
     },
   });
 
+  /*
+   * Criar/editar horário com a pausa como opção do mesmo formulário
+   * (HorarioForm): o salvar grava 1 faixa, ou 2 faixas com o vão da
+   * pausa entre elas — sem tabela nova e sem etapa separada. A
+   * página pública (computeSlots) e o servidor
+   * (assertScheduleAvailable) já exigem o atendimento inteiro dentro
+   * de uma faixa, então nada é oferecido nem aceito na pausa.
+   */
   const add = useMutation({
-    mutationFn: async (v: { weekday: number; start_time: string; end_time: string }) => {
-      const { error } = await supabase.from(db.horarios).insert({ professional_id: pro.id, ...v });
+    mutationFn: async (v: {
+      weekday: number;
+      faixas: Array<{ start_time: string; end_time: string }>;
+    }) => {
+      const { error } = await supabase
+        .from(db.horarios)
+        .insert(v.faixas.map((f) => ({ professional_id: pro.id, weekday: v.weekday, ...f })));
       if (error) throw error;
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["availability"] });
+      setAddingWeekday(null);
+      toast.success("Horário salvo.");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  /* Editar substitui a(s) faixa(s) antiga(s) pela(s) nova(s) do
+     formulário: insere as novas antes de apagar as antigas e, se o
+     delete falhar, apaga as inseridas — erro no meio nunca deixa o
+     dia sem horário. */
+  const edit = useMutation({
+    mutationFn: async (v: {
+      weekday: number;
+      ids: string[];
+      faixas: Array<{ start_time: string; end_time: string }>;
+    }) => {
+      const { data: inserted, error } = await supabase
+        .from(db.horarios)
+        .insert(v.faixas.map((f) => ({ professional_id: pro.id, weekday: v.weekday, ...f })))
+        .select("id");
+      if (error) throw error;
+      const insertedIds = ((inserted ?? []) as Array<{ id: string }>).map((r) => r.id);
+      const { data: deleted, error: deleteError } = await supabase
+        .from(db.horarios)
+        .delete()
+        .in("id", v.ids)
+        .eq("professional_id", pro.id)
+        .select("id");
+      if (deleteError || !deleted || deleted.length !== v.ids.length) {
+        if (insertedIds.length > 0) {
+          await supabase
+            .from(db.horarios)
+            .delete()
+            .in("id", insertedIds)
+            .eq("professional_id", pro.id);
+        }
+        if (deleteError) throw deleteError;
+        throw new Error("Não foi possível editar o horário. Tente novamente.");
+      }
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["availability"] });
+      setEditing(null);
       toast.success("Horário salvo.");
     },
     onError: (e: Error) => toast.error(e.message),
@@ -96,58 +170,6 @@ export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean })
       assertDeleted(deleted, "o horário");
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["availability"] }),
-    onError: (e: Error) => toast.error(e.message),
-  });
-
-  /*
-   * Pausa (ex.: almoço 12:00–13:00) sem tabela nova: divide a faixa
-   * do dia em duas em `horarios`, e o vão entre elas é a pausa. A
-   * página pública (computeSlots) e o servidor
-   * (assertScheduleAvailable) já exigem o atendimento inteiro dentro
-   * de uma faixa, então nada é oferecido nem aceito na pausa.
-   * Insere a segunda metade antes de encurtar a primeira: se o
-   * encurtamento falhar, apaga a metade inserida e nada muda (o
-   * contrário poderia apagar a tarde inteira num erro no meio).
-   */
-  const addPausa = useMutation({
-    mutationFn: async (v: { weekday: number; inicio: string; fim: string }) => {
-      const dayRows = (rows ?? []).filter((r) => r.weekday === v.weekday);
-      const plano = planoPausa(dayRows, v.inicio, v.fim);
-      if (!plano.ok) throw new Error(plano.erro);
-      let insertedId: string | null = null;
-      if (plano.novaFaixa) {
-        const { data, error } = await supabase
-          .from(db.horarios)
-          .insert({ professional_id: pro.id, weekday: v.weekday, ...plano.novaFaixa })
-          .select("id")
-          .single();
-        if (error) throw error;
-        insertedId = (data as { id: string }).id;
-      }
-      const { error } = await supabase
-        .from(db.horarios)
-        .update({
-          end_time: plano.novoFim,
-          ...(plano.novoInicio ? { start_time: plano.novoInicio } : {}),
-        })
-        .eq("id", plano.faixa.id)
-        .eq("professional_id", pro.id);
-      if (error) {
-        if (insertedId) {
-          await supabase
-            .from(db.horarios)
-            .delete()
-            .eq("id", insertedId)
-            .eq("professional_id", pro.id);
-        }
-        throw error;
-      }
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["availability"] });
-      setPausingWeekday(null);
-      toast.success("Pausa salva. Nenhum horário é oferecido nesse intervalo.");
-    },
     onError: (e: Error) => toast.error(e.message),
   });
 
@@ -194,27 +216,14 @@ export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean })
     );
   }
 
-  /* Agrupa dias consecutivos (seg→dom) com faixas idênticas — inclusive
-     todos fechados — só na exibição. Editar expande o grupo e cada dia
-     volta a ter toggle, faixas removíveis e "adicionar outra faixa"
-     próprios: nada de edição se perde no agrupamento. */
-  const signature = (wd: number) =>
-    (rows ?? [])
-      .filter((r) => r.weekday === wd)
-      .map((r) => `${r.start_time}-${r.end_time}`)
-      .join("|");
-  const groups: number[][] = [];
-  for (const wd of WEEK_ORDER) {
-    const last = groups[groups.length - 1];
-    if (last && signature(last[0]) === signature(wd)) last.push(wd);
-    else groups.push([wd]);
-  }
-  const groupLabel = (days: number[]) => {
-    const first = WEEKDAYS_PT[days[0]];
-    if (days.length === 1) return first;
-    const last = WEEKDAYS_PT[days[days.length - 1]].toLowerCase();
-    return days.length === 2 ? `${first} e ${last}` : `${first} a ${last}`;
-  };
+  /* Agrupa dias consecutivos (seg→dom, domingo incluído) com faixas
+     idênticas — inclusive todos fechados — só na exibição: seg–sáb
+     iguais + domingo igual é um grupo só ("Todos os dias"). Editar
+     expande o grupo e cada dia, domingo incluído, volta a ter toggle,
+     faixas editáveis/removíveis e "adicionar outra faixa" próprios:
+     nada de edição se perde no agrupamento. */
+  const groups = agruparDiasIdenticos(rows ?? []);
+  const groupLabel = (days: number[]) => rotuloGrupoDias(days, WEEKDAYS_PT);
 
   const renderDay = (wd: number) => {
     const label = WEEKDAYS_PT[wd];
@@ -222,8 +231,33 @@ export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean })
     const pausas = pausasDoDia(dayRows);
     const open = dayRows.length > 0;
     const adding = addingWeekday === wd;
-    const pausing = pausingWeekday === wd;
+    const editingDay = editing?.weekday === wd ? editing : null;
     const closing = closingWeekday === wd;
+    /* Editar uma faixa abre o mesmo formulário de criar, preenchido;
+       faixa vizinha de uma pausa edita o expediente inteiro com a
+       pausa já selecionada. */
+    const startEditing = (r: HorarioRow) => {
+      const pausa = pausas.find((p) => p.antes.id === r.id || p.depois.id === r.id);
+      setAddingWeekday(null);
+      setClosingWeekday(null);
+      setEditing(
+        pausa
+          ? {
+              weekday: wd,
+              ids: [pausa.antes.id, pausa.depois.id],
+              inicio: pausa.antes.start_time.slice(0, 5),
+              fim: pausa.depois.end_time.slice(0, 5),
+              pausaInicio: pausa.inicio,
+              pausaFim: pausa.fim,
+            }
+          : {
+              weekday: wd,
+              ids: [r.id],
+              inicio: r.start_time.slice(0, 5),
+              fim: r.end_time.slice(0, 5),
+            },
+      );
+    };
     return (
       <section key={wd} className={cn(surfaceCls, "p-4 sm:px-5")}>
         <div className="flex min-w-0 items-center gap-3">
@@ -241,6 +275,16 @@ export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean })
                     <span className="font-medium tabular-nums">
                       {r.start_time.slice(0, 5)}–{r.end_time.slice(0, 5)}
                     </span>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        onClick={() => startEditing(r)}
+                        aria-label={`Editar horário das ${r.start_time.slice(0, 5)} de ${label}`}
+                        className="-my-1 grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                     {!readOnly && (
                       <button
                         type="button"
@@ -290,11 +334,13 @@ export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean })
             onCheckedChange={(checked: boolean) => {
               if (checked && !open) {
                 setClosingWeekday(null);
+                setEditing(null);
                 setAddingWeekday(wd);
               } else if (!checked && adding) {
                 setAddingWeekday(null);
               } else if (!checked && open) {
                 setAddingWeekday(null);
+                setEditing(null);
                 setClosingWeekday(wd);
               }
             }}
@@ -303,7 +349,7 @@ export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean })
           />
         </div>
 
-        {open && !adding && !pausing && !closing && !readOnly && (
+        {open && !adding && !editingDay && !closing && !readOnly && (
           <div className="-mb-1 mt-1 flex flex-wrap items-center gap-x-4">
             <button
               type="button"
@@ -312,31 +358,24 @@ export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean })
             >
               <Plus className="h-4 w-4" /> Adicionar outra faixa
             </button>
-            <button
-              type="button"
-              onClick={() => setPausingWeekday(wd)}
-              className="inline-flex min-h-[44px] items-center gap-1 text-sm font-semibold text-primary transition-opacity duration-150 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Coffee className="h-4 w-4" /> Adicionar pausa
-            </button>
           </div>
         )}
 
-        {pausing && !readOnly && (
-          <PausaForm
-            saving={addPausa.isPending}
-            onCancel={() => setPausingWeekday(null)}
-            onSave={(inicio, fim) => addPausa.mutate({ weekday: wd, inicio, fim })}
+        {adding && !readOnly && (
+          <HorarioForm
+            saving={add.isPending}
+            onCancel={() => setAddingWeekday(null)}
+            onSave={(faixas) => add.mutate({ weekday: wd, faixas })}
           />
         )}
 
-        {adding && !readOnly && (
-          <TimeRangeForm
-            onCancel={() => setAddingWeekday(null)}
-            onSave={(s, e) => {
-              add.mutate({ weekday: wd, start_time: s, end_time: e });
-              setAddingWeekday(null);
-            }}
+        {editingDay && !readOnly && (
+          <HorarioForm
+            key={editingDay.ids.join("-")}
+            initial={editingDay}
+            saving={edit.isPending}
+            onCancel={() => setEditing(null)}
+            onSave={(faixas) => edit.mutate({ weekday: wd, ids: editingDay.ids, faixas })}
           />
         )}
 
@@ -380,7 +419,7 @@ export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean })
           const expanded =
             expandedGroups.has(key) ||
             (addingWeekday !== null && days.includes(addingWeekday)) ||
-            (pausingWeekday !== null && days.includes(pausingWeekday)) ||
+            (editing !== null && days.includes(editing.weekday)) ||
             (closingWeekday !== null && days.includes(closingWeekday));
           const dayRows = (rows ?? []).filter((r) => r.weekday === key);
           return (
@@ -613,75 +652,31 @@ export function BloqueiosTab({
 }
 
 /*
- * Formulário da pausa (ex.: almoço). Reusado em Equipe para a pausa
- * no horário próprio de cada pessoa.
+ * Formulário único de criar/editar horário, reusado em Horários e no
+ * horário próprio de Equipe. A pausa é uma opção visível e opcional
+ * logo ao colocar o horário — selecionar abre os campos da pausa ali
+ * mesmo e um único Salvar grava tudo (1 faixa, ou 2 com o vão da
+ * pausa). Nada de etapa separada escondida depois de salvar.
  */
-export function PausaForm({
+export function HorarioForm({
+  initial,
   onSave,
   onCancel,
   saving = false,
 }: {
-  onSave: (inicio: string, fim: string) => void;
+  initial?: { inicio: string; fim: string; pausaInicio?: string; pausaFim?: string };
+  onSave: (faixas: Array<{ start_time: string; end_time: string }>) => void;
   onCancel: () => void;
   saving?: boolean;
 }) {
-  const [inicio, setInicio] = useState("12:00");
-  const [fim, setFim] = useState("13:00");
+  const [start, setStart] = useState(initial?.inicio ?? "08:00");
+  const [end, setEnd] = useState(initial?.fim ?? "18:00");
+  const [comPausa, setComPausa] = useState(!!initial?.pausaInicio);
+  const [pausaInicio, setPausaInicio] = useState(initial?.pausaInicio ?? "12:00");
+  const [pausaFim, setPausaFim] = useState(initial?.pausaFim ?? "13:00");
 
-  return (
-    <div className="mt-3 grid grid-cols-2 items-center gap-2 rounded-[18px] border border-border bg-muted/50 p-3 sm:flex sm:flex-wrap">
-      <p className="col-span-2 flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground sm:col-span-1 sm:basis-full">
-        <Coffee aria-hidden className="h-4 w-4 shrink-0" />
-        Pausa dentro do expediente, ex.: almoço. Nenhum horário é oferecido nesse intervalo.
-      </p>
-      <input
-        type="time"
-        value={inicio}
-        onChange={(e) => setInicio(e.target.value)}
-        aria-label="Início da pausa"
-        className="min-h-[44px] min-w-0 w-full panel-btn border border-border bg-card px-3.5 text-sm tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:flex-none"
-      />
-      <span className="hidden text-muted-foreground sm:inline">–</span>
-      <input
-        type="time"
-        value={fim}
-        onChange={(e) => setFim(e.target.value)}
-        aria-label="Fim da pausa"
-        className="min-h-[44px] min-w-0 w-full panel-btn border border-border bg-card px-3.5 text-sm tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:flex-none"
-      />
-      <button
-        type="button"
-        disabled={saving}
-        onClick={() => {
-          if (!inicio || !fim || fim <= inicio) {
-            toast.error("O fim da pausa deve ser depois do início.");
-            return;
-          }
-          onSave(inicio, fim);
-        }}
-        className={cn(
-          solidPillCls,
-          "w-full px-5 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto",
-        )}
-      >
-        <Check className="h-4 w-4" /> {saving ? "Salvando..." : "Salvar pausa"}
-      </button>
-      <button type="button" onClick={onCancel} className={outlinePillCls}>
-        Cancelar
-      </button>
-    </div>
-  );
-}
-
-function TimeRangeForm({
-  onSave,
-  onCancel,
-}: {
-  onSave: (start: string, end: string) => void;
-  onCancel: () => void;
-}) {
-  const [start, setStart] = useState("08:00");
-  const [end, setEnd] = useState("18:00");
+  const timeInputCls =
+    "min-h-[44px] min-w-0 w-full panel-btn border border-border bg-card px-3.5 text-sm tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:flex-none";
 
   return (
     <div className="mt-3 grid grid-cols-2 items-center gap-2 rounded-[18px] border border-border bg-muted/50 p-3 sm:flex sm:flex-wrap">
@@ -689,31 +684,74 @@ function TimeRangeForm({
         type="time"
         value={start}
         onChange={(e) => setStart(e.target.value)}
-        aria-label="Início"
-        className="min-h-[44px] min-w-0 w-full panel-btn border border-border bg-card px-3.5 text-sm tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:flex-none"
+        aria-label="Início do horário"
+        className={timeInputCls}
       />
       <span className="hidden text-muted-foreground sm:inline">–</span>
       <input
         type="time"
         value={end}
         onChange={(e) => setEnd(e.target.value)}
-        aria-label="Fim"
-        className="min-h-[44px] min-w-0 w-full panel-btn border border-border bg-card px-3.5 text-sm tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:flex-none"
+        aria-label="Fim do horário"
+        className={timeInputCls}
       />
+      <label className="col-span-2 flex min-h-[44px] min-w-0 cursor-pointer items-center gap-2.5 sm:basis-full">
+        <Switch
+          checked={comPausa}
+          onCheckedChange={(checked: boolean) => setComPausa(checked)}
+          aria-label="Pausa (opcional)"
+          className="shrink-0"
+        />
+        <span className="min-w-0 text-sm text-foreground">
+          <span className="inline-flex items-center gap-1.5 font-semibold">
+            <Coffee aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground" />
+            Pausa (opcional)
+          </span>
+          <span className="block text-xs text-muted-foreground">
+            Ex.: almoço. Nenhum horário é oferecido nesse intervalo.
+          </span>
+        </span>
+      </label>
+      {comPausa && (
+        <>
+          <input
+            type="time"
+            value={pausaInicio}
+            onChange={(e) => setPausaInicio(e.target.value)}
+            aria-label="Início da pausa"
+            className={timeInputCls}
+          />
+          <span className="hidden text-muted-foreground sm:inline">–</span>
+          <input
+            type="time"
+            value={pausaFim}
+            onChange={(e) => setPausaFim(e.target.value)}
+            aria-label="Fim da pausa"
+            className={timeInputCls}
+          />
+        </>
+      )}
       <button
         type="button"
+        disabled={saving}
         onClick={() => {
-          if (!start || !end || end <= start) {
-            toast.error("O horário final deve ser depois do inicial.");
+          const plano = faixasComPausa(
+            start,
+            end,
+            comPausa ? { inicio: pausaInicio, fim: pausaFim } : null,
+          );
+          if (!plano.ok) {
+            toast.error(plano.erro);
             return;
           }
-          onSave(start + ":00", end + ":00");
-          setStart("08:00");
-          setEnd("18:00");
+          onSave(plano.faixas);
         }}
-        className={cn(solidPillCls, "w-full px-5 sm:w-auto")}
+        className={cn(
+          solidPillCls,
+          "w-full px-5 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto",
+        )}
       >
-        <Check className="h-4 w-4" /> Salvar
+        <Check className="h-4 w-4" /> {saving ? "Salvando..." : "Salvar"}
       </button>
       <button type="button" onClick={onCancel} className={outlinePillCls}>
         Cancelar

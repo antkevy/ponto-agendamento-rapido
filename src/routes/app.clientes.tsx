@@ -270,7 +270,7 @@ function Page() {
           {/* Novo cliente no topo e sticky no mobile (nunca no fim da
               lista, atrás da nav); desktop: topo à direita do título. */}
           {novoClienteButton(
-            "sticky top-2 z-20 mb-3 flex min-h-[56px] w-full items-center justify-center gap-2 panel-btn bg-medal px-5 text-base font-semibold text-medal-foreground shadow-[var(--shadow-card)] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden",
+            "sticky top-[76px] z-20 lg:top-2 mb-3 flex min-h-[56px] w-full items-center justify-center gap-2 panel-btn bg-medal px-5 text-base font-semibold text-medal-foreground shadow-[var(--shadow-card)] transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden",
           )}
           <label className="relative block w-full">
             <span className="sr-only">Buscar cliente</span>

@@ -5,8 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
 import { preparedRpc } from "@/lib/untyped-db";
 import { WEEKDAYS_PT } from "@/lib/booking";
-import { ordenarFaixas, pausasDoDia, planoPausa } from "@/lib/pausa";
-import { PausaForm } from "@/components/disponibilidade-tabs";
+import { agruparDiasIdenticos, ordenarFaixas, pausasDoDia, rotuloGrupoDias } from "@/lib/pausa";
+import { HorarioForm, type EditandoHorario } from "@/components/disponibilidade-tabs";
 import { optimizedImageUrl } from "@/lib/image";
 import { ImageUpload } from "@/components/image-upload";
 import { Modal } from "@/components/modal";
@@ -16,6 +16,7 @@ import {
   Check,
   ChevronRight,
   Coffee,
+  Pencil,
   Plus,
   Power,
   SearchX,
@@ -754,7 +755,11 @@ function EmployeeServicesTab({ employee }: { employee: Employee }) {
 
 function EmployeeHoursTab({ employee }: { employee: Employee }) {
   const qc = useQueryClient();
-  const [pausingWeekday, setPausingWeekday] = useState<number | null>(null);
+  const [addingWeekday, setAddingWeekday] = useState<number | null>(null);
+  const [editing, setEditing] = useState<EditandoHorario | null>(null);
+  /* Grupos de dias idênticos expandidos para edição dia a dia
+     (chave = primeiro dia do grupo). */
+  const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<number>>(new Set());
   const {
     data: rows,
     isLoading,
@@ -774,14 +779,69 @@ function EmployeeHoursTab({ employee }: { employee: Employee }) {
     },
   });
 
+  /*
+   * Criar/editar horário próprio com a pausa como opção do mesmo
+   * formulário de Horários (HorarioForm): o salvar grava 1 faixa, ou
+   * 2 com o vão da pausa — sem etapa separada. Sem pausa aqui, quem
+   * tem faixa própria 08–18 continuaria recebendo agendamento no
+   * almoço da loja, porque a disponibilidade própria substitui a do
+   * negócio.
+   */
   const add = useMutation({
-    mutationFn: async (v: { weekday: number; start_time: string; end_time: string }) => {
+    mutationFn: async (v: {
+      weekday: number;
+      faixas: Array<{ start_time: string; end_time: string }>;
+    }) => {
       const { error } = await supabase
         .from(db.disponibilidadeFuncionario)
-        .insert({ employee_id: employee.id, ...v });
+        .insert(v.faixas.map((f) => ({ employee_id: employee.id, weekday: v.weekday, ...f })));
       if (error) throw error;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["employee-availability", employee.id] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["employee-availability", employee.id] });
+      setAddingWeekday(null);
+      toast.success("Horário salvo.");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  /* Editar substitui a(s) faixa(s) antiga(s): insere as novas antes
+     de apagar as antigas, com rollback da inserção se o delete
+     falhar — erro no meio nunca deixa o dia sem horário próprio. */
+  const edit = useMutation({
+    mutationFn: async (v: {
+      weekday: number;
+      ids: string[];
+      faixas: Array<{ start_time: string; end_time: string }>;
+    }) => {
+      const { data: inserted, error } = await supabase
+        .from(db.disponibilidadeFuncionario)
+        .insert(v.faixas.map((f) => ({ employee_id: employee.id, weekday: v.weekday, ...f })))
+        .select("id");
+      if (error) throw error;
+      const insertedIds = ((inserted ?? []) as Array<{ id: string }>).map((r) => r.id);
+      const { data: deleted, error: deleteError } = await supabase
+        .from(db.disponibilidadeFuncionario)
+        .delete()
+        .in("id", v.ids)
+        .eq("employee_id", employee.id)
+        .select("id");
+      if (deleteError || !deleted || deleted.length !== v.ids.length) {
+        if (insertedIds.length > 0) {
+          await supabase
+            .from(db.disponibilidadeFuncionario)
+            .delete()
+            .in("id", insertedIds)
+            .eq("employee_id", employee.id);
+        }
+        if (deleteError) throw deleteError;
+        throw new Error("Não foi possível editar o horário. Tente novamente.");
+      }
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["employee-availability", employee.id] });
+      setEditing(null);
+      toast.success("Horário salvo.");
+    },
     onError: (e: Error) => toast.error(e.message),
   });
   const remove = useMutation({
@@ -798,53 +858,6 @@ function EmployeeHoursTab({ employee }: { employee: Employee }) {
     onError: (e: Error) => toast.error(e.message),
   });
 
-  /*
-   * Pausa no horário próprio: mesmo vão entre faixas de Horários
-   * (ver lib/pausa). Sem ela aqui, quem tem faixa própria 08–18
-   * continuaria recebendo agendamento no almoço da loja, porque a
-   * disponibilidade própria substitui a do negócio.
-   */
-  const addPausa = useMutation({
-    mutationFn: async (v: { weekday: number; inicio: string; fim: string }) => {
-      const dayRows = (rows ?? []).filter((r) => r.weekday === v.weekday);
-      const plano = planoPausa(dayRows, v.inicio, v.fim);
-      if (!plano.ok) throw new Error(plano.erro);
-      let insertedId: string | null = null;
-      if (plano.novaFaixa) {
-        const { data, error } = await supabase
-          .from(db.disponibilidadeFuncionario)
-          .insert({ employee_id: employee.id, weekday: v.weekday, ...plano.novaFaixa })
-          .select("id")
-          .single();
-        if (error) throw error;
-        insertedId = (data as { id: string }).id;
-      }
-      const { error } = await supabase
-        .from(db.disponibilidadeFuncionario)
-        .update({
-          end_time: plano.novoFim,
-          ...(plano.novoInicio ? { start_time: plano.novoInicio } : {}),
-        })
-        .eq("id", plano.faixa.id)
-        .eq("employee_id", employee.id);
-      if (error) {
-        if (insertedId) {
-          await supabase
-            .from(db.disponibilidadeFuncionario)
-            .delete()
-            .eq("id", insertedId)
-            .eq("employee_id", employee.id);
-        }
-        throw error;
-      }
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["employee-availability", employee.id] });
-      setPausingWeekday(null);
-      toast.success("Pausa salva. Nenhum horário é oferecido nesse intervalo.");
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
   const removePausa = useMutation({
     mutationFn: async (v: { antesId: string; depoisId: string; novoFim: string }) => {
       const { error } = await supabase
@@ -887,102 +900,209 @@ function EmployeeHoursTab({ employee }: { employee: Employee }) {
     );
   }
 
+  /* Agrupa dias consecutivos (seg→dom, domingo incluído) com faixas
+     idênticas — inclusive todos sem horário próprio: seg–sáb iguais
+     + domingo igual é um grupo só ("Todos os dias"). Editar expande
+     o grupo e cada dia, domingo incluído, volta a ter formulário e
+     faixas editáveis/removíveis próprios. */
+  const groups = agruparDiasIdenticos(rows ?? []);
+
+  const renderDay = (wd: number) => {
+    const label = WEEKDAYS_PT[wd];
+    const day = ordenarFaixas((rows ?? []).filter((r) => r.weekday === wd));
+    const pausas = pausasDoDia(day);
+    const adding = addingWeekday === wd;
+    const editingDay = editing?.weekday === wd ? editing : null;
+    /* Editar abre o mesmo formulário de criar, preenchido; faixa
+       vizinha de uma pausa edita o expediente inteiro com a pausa já
+       selecionada. */
+    const startEditing = (r: EmployeeAvailRow) => {
+      const pausa = pausas.find((p) => p.antes.id === r.id || p.depois.id === r.id);
+      setAddingWeekday(null);
+      setEditing(
+        pausa
+          ? {
+              weekday: wd,
+              ids: [pausa.antes.id, pausa.depois.id],
+              inicio: pausa.antes.start_time.slice(0, 5),
+              fim: pausa.depois.end_time.slice(0, 5),
+              pausaInicio: pausa.inicio,
+              pausaFim: pausa.fim,
+            }
+          : {
+              weekday: wd,
+              ids: [r.id],
+              inicio: r.start_time.slice(0, 5),
+              fim: r.end_time.slice(0, 5),
+            },
+      );
+    };
+    return (
+      <div key={wd} className={cn(surfaceCls, "p-3.5 sm:p-4", day.length === 0 && "bg-muted/40")}>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <h4 className="text-sm font-semibold text-foreground">{label}</h4>
+            <MetaPill tone={day.length > 0 ? "active" : "inactive"}>
+              {day.length > 0 ? "Horário próprio" : "Horário geral"}
+            </MetaPill>
+          </div>
+        </div>
+        {day.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            Usando o horário geral do negócio neste dia.
+          </p>
+        ) : (
+          <ul className="flex flex-wrap gap-2">
+            {day.map((r) => (
+              <li
+                key={r.id}
+                className="inline-flex max-w-full items-center gap-1 rounded-full bg-muted py-1 pl-3.5 pr-1 text-sm"
+              >
+                <span className="truncate font-semibold tabular-nums text-foreground">
+                  {r.start_time.slice(0, 5)}–{r.end_time.slice(0, 5)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => startEditing(r)}
+                  aria-label={`Editar horário das ${r.start_time.slice(0, 5)} de ${label}`}
+                  className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-card hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => remove.mutate(r.id)}
+                  aria-label={`Remover faixa das ${r.start_time.slice(0, 5)}`}
+                  className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </li>
+            ))}
+            {pausas.map((pausa) => (
+              <li
+                key={`${pausa.antes.id}-${pausa.depois.id}`}
+                className="inline-flex max-w-full items-center gap-1 rounded-full bg-muted py-1 pl-3.5 pr-1 text-sm"
+              >
+                <Coffee aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                <span className="truncate font-semibold tabular-nums text-muted-foreground">
+                  Pausa {pausa.inicio}–{pausa.fim}
+                </span>
+                <button
+                  type="button"
+                  disabled={removePausa.isPending}
+                  onClick={() =>
+                    removePausa.mutate({
+                      antesId: pausa.antes.id,
+                      depoisId: pausa.depois.id,
+                      novoFim: pausa.depois.end_time,
+                    })
+                  }
+                  aria-label={`Remover pausa das ${pausa.inicio} às ${pausa.fim} de ${label}`}
+                  className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {!adding && !editingDay && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => setAddingWeekday(wd)} className={outlinePillCls}>
+              <Plus className="h-4 w-4" />{" "}
+              {day.length > 0 ? "Adicionar outra faixa" : "Adicionar horário"}
+            </button>
+          </div>
+        )}
+        {adding && (
+          <HorarioForm
+            saving={add.isPending}
+            onCancel={() => setAddingWeekday(null)}
+            onSave={(faixas) => add.mutate({ weekday: wd, faixas })}
+          />
+        )}
+        {editingDay && (
+          <HorarioForm
+            key={editingDay.ids.join("-")}
+            initial={editingDay}
+            saving={edit.isPending}
+            onCancel={() => setEditing(null)}
+            onSave={(faixas) => edit.mutate({ weekday: wd, ids: editingDay.ids, faixas })}
+          />
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="max-h-[60vh] min-w-0 space-y-3 overflow-y-auto pr-0.5">
       <p className="text-sm leading-relaxed text-muted-foreground">
         Horário próprio de {employee.name}. Dia sem faixa usa o horário geral do negócio, não é
         folga. Para folga ou férias, use a aba Bloqueios.
       </p>
-      {WEEKDAYS_PT.map((label, wd) => {
-        const day = ordenarFaixas((rows ?? []).filter((r) => r.weekday === wd));
-        const pausas = pausasDoDia(day);
+      {groups.map((days) => {
+        if (days.length === 1) return renderDay(days[0]);
+        const key = days[0];
+        const expanded =
+          expandedGroups.has(key) ||
+          (addingWeekday !== null && days.includes(addingWeekday)) ||
+          (editing !== null && days.includes(editing.weekday));
+        const dayRows = ordenarFaixas((rows ?? []).filter((r) => r.weekday === key));
         return (
           <div
-            key={wd}
-            className={cn(surfaceCls, "p-3.5 sm:p-4", day.length === 0 && "bg-muted/40")}
+            key={key}
+            className={cn(surfaceCls, "p-3.5 sm:p-4", dayRows.length === 0 && "bg-muted/40")}
           >
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-2">
-                <h4 className="text-sm font-semibold text-foreground">{label}</h4>
-                <MetaPill tone={day.length > 0 ? "active" : "inactive"}>
-                  {day.length > 0 ? "Horário próprio" : "Horário geral"}
-                </MetaPill>
+            <div className="flex min-w-0 items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <h4 className="text-sm font-semibold text-foreground">
+                    {rotuloGrupoDias(days, WEEKDAYS_PT)}
+                  </h4>
+                  <MetaPill tone={dayRows.length > 0 ? "active" : "inactive"}>
+                    {dayRows.length > 0 ? "Horário próprio" : "Horário geral"}
+                  </MetaPill>
+                </div>
+                <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
+                  {dayRows.length === 0
+                    ? "Usando o horário geral do negócio nesses dias."
+                    : [
+                        ...dayRows.map(
+                          (r) => `${r.start_time.slice(0, 5)}–${r.end_time.slice(0, 5)}`,
+                        ),
+                        ...pausasDoDia(dayRows).map(
+                          (pausa) => `Pausa ${pausa.inicio}–${pausa.fim}`,
+                        ),
+                      ].join(" · ")}
+                </p>
               </div>
-            </div>
-            {day.length === 0 ? (
-              <p className="text-xs text-muted-foreground">
-                Usando o horário geral do negócio neste dia.
-              </p>
-            ) : (
-              <ul className="flex flex-wrap gap-2">
-                {day.map((r) => (
-                  <li
-                    key={r.id}
-                    className="inline-flex max-w-full items-center gap-1 rounded-full bg-muted py-1 pl-3.5 pr-1 text-sm"
-                  >
-                    <span className="truncate font-semibold tabular-nums text-foreground">
-                      {r.start_time.slice(0, 5)}–{r.end_time.slice(0, 5)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => remove.mutate(r.id)}
-                      aria-label={`Remover faixa das ${r.start_time.slice(0, 5)}`}
-                      className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </li>
-                ))}
-                {pausas.map((pausa) => (
-                  <li
-                    key={`${pausa.antes.id}-${pausa.depois.id}`}
-                    className="inline-flex max-w-full items-center gap-1 rounded-full bg-muted py-1 pl-3.5 pr-1 text-sm"
-                  >
-                    <Coffee aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                    <span className="truncate font-semibold tabular-nums text-muted-foreground">
-                      Pausa {pausa.inicio}–{pausa.fim}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={removePausa.isPending}
-                      onClick={() =>
-                        removePausa.mutate({
-                          antesId: pausa.antes.id,
-                          depoisId: pausa.depois.id,
-                          novoFim: pausa.depois.end_time,
-                        })
-                      }
-                      aria-label={`Remover pausa das ${pausa.inicio} às ${pausa.fim} de ${label}`}
-                      className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <QuickAdd
-                onAdd={(start, end) =>
-                  add.mutate({ weekday: wd, start_time: start, end_time: end })
+              <button
+                type="button"
+                aria-expanded={expanded}
+                onClick={() =>
+                  setExpandedGroups((current) => {
+                    const next = new Set(current);
+                    if (next.has(key)) next.delete(key);
+                    else next.add(key);
+                    return next;
+                  })
                 }
-              />
-              {day.length > 0 && pausingWeekday !== wd && (
-                <button
-                  type="button"
-                  onClick={() => setPausingWeekday(wd)}
-                  className={outlinePillCls}
-                >
-                  <Coffee className="h-4 w-4" /> Adicionar pausa
-                </button>
-              )}
+                className="inline-flex min-h-[44px] shrink-0 items-center gap-1 px-2 text-sm font-semibold text-primary transition-opacity duration-150 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {expanded ? "Recolher" : "Editar dias"}
+                <ChevronRight
+                  className={cn(
+                    "h-4 w-4 transition-transform duration-150",
+                    expanded && "rotate-90",
+                  )}
+                />
+              </button>
             </div>
-            {pausingWeekday === wd && (
-              <PausaForm
-                saving={addPausa.isPending}
-                onCancel={() => setPausingWeekday(null)}
-                onSave={(inicio, fim) => addPausa.mutate({ weekday: wd, inicio, fim })}
-              />
+            {expanded && (
+              <div className="mt-3 grid gap-2.5 border-t border-border pt-3">
+                {days.map((wd) => renderDay(wd))}
+              </div>
             )}
           </div>
         );
@@ -1172,61 +1292,6 @@ function EmployeeBlocksTab({ employee }: { employee: Employee }) {
           {add.isPending ? "Salvando..." : "Adicionar bloqueio"}
         </button>
       </form>
-    </div>
-  );
-}
-
-function QuickAdd({ onAdd }: { onAdd: (s: string, e: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const [start, setStart] = useState("09:00");
-  const [end, setEnd] = useState("18:00");
-  if (!open)
-    return (
-      <button type="button" onClick={() => setOpen(true)} className={outlinePillCls}>
-        <Plus className="h-4 w-4" /> Adicionar
-      </button>
-    );
-  return (
-    <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
-      <input
-        type="time"
-        value={start}
-        onChange={(e) => setStart(e.target.value)}
-        aria-label="Início"
-        className="min-h-[48px] min-w-0 flex-1 rounded-full border border-border bg-card px-3 text-base tabular-nums sm:min-h-[44px] sm:text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:flex-none"
-      />
-      <span aria-hidden className="text-muted-foreground">
-        –
-      </span>
-      <input
-        type="time"
-        value={end}
-        onChange={(e) => setEnd(e.target.value)}
-        aria-label="Fim"
-        className="min-h-[48px] min-w-0 flex-1 rounded-full border border-border bg-card px-3 text-base tabular-nums sm:min-h-[44px] sm:text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:flex-none"
-      />
-      <button
-        type="button"
-        onClick={() => {
-          if (!start || !end || end <= start) {
-            toast.error("O horário final deve ser depois do inicial.");
-            return;
-          }
-          onAdd(start + ":00", end + ":00");
-          setOpen(false);
-        }}
-        className={cn(solidPillCls, "px-4")}
-      >
-        <Check className="h-4 w-4" /> Salvar
-      </button>
-      <button
-        type="button"
-        onClick={() => setOpen(false)}
-        aria-label="Cancelar"
-        className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <X className="h-4 w-4" />
-      </button>
     </div>
   );
 }

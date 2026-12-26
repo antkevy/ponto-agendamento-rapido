@@ -674,13 +674,13 @@ function Dashboard() {
           <div className="mb-4 lg:hidden">{kpiCards}</div>
 
           <details
-            className="group"
+            className="group/month"
             open={monthOpen ?? !isMobile}
             onToggle={(event) => setMonthOpen(event.currentTarget.open)}
           >
             <summary className="panel-btn mb-4 flex min-h-[52px] cursor-pointer list-none items-center justify-between border border-border bg-card px-5 font-semibold shadow-[var(--shadow-card)] [&::-webkit-details-marker]:hidden">
               Números do mês
-              <ChevronRight className="h-5 w-5 transition-transform group-open:rotate-90" />
+              <ChevronRight className="h-5 w-5 transition-transform group-open/month:rotate-90" />
             </summary>
             {/* Seletor de mês em pílula + atualizar */}
             <div className="mb-3 flex items-center justify-between gap-2 lg:mb-5 lg:gap-3">
@@ -1042,7 +1042,7 @@ function DailyRevenueChart({
               type="button"
               onClick={() => setSelected(isSelected ? null : d.day)}
               aria-label={`Dia ${d.day} — ${formatBRL(d.receita)}${isForecast ? " (previsto)" : ""}`}
-              className="group relative flex h-full min-h-[24px] min-w-0 flex-1 items-end"
+              className="group/bar relative flex h-full min-h-[24px] min-w-0 flex-1 items-end"
             >
               <div
                 className={`mx-auto w-full max-w-3.5 rounded-full transition-colors lg:max-w-5 ${
@@ -1052,7 +1052,7 @@ function DailyRevenueChart({
                       ? ""
                       : isPeak
                         ? "bg-accent"
-                        : "bg-accent/55 group-hover:bg-accent/85 group-active:bg-accent/85"
+                        : "bg-accent/55 group-hover/bar:bg-accent/85 group-active/bar:bg-accent/85"
                 }`}
                 style={{
                   height: `${height}%`,
@@ -1063,7 +1063,6 @@ function DailyRevenueChart({
                       }
                     : {}),
                 }}
-                title={`Dia ${d.day} — ${formatBRL(d.receita)}${isForecast ? " (previsto)" : ""}`}
               />
               <div
                 className={`pointer-events-none absolute -top-1.5 z-20 -translate-y-full whitespace-nowrap rounded-md border border-border bg-background px-2.5 py-1 text-[11px] font-semibold tabular-nums shadow-lg transition-opacity ${
@@ -1075,7 +1074,7 @@ function DailyRevenueChart({
                 } ${
                   isSelected
                     ? "opacity-100"
-                    : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-active:opacity-100"
+                    : "opacity-0 group-hover/bar:opacity-100 group-focus-visible/bar:opacity-100 group-active/bar:opacity-100"
                 }`}
               >
                 {formatBRL(d.receita)}

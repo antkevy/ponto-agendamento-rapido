@@ -198,7 +198,7 @@ function Page() {
               <Button
                 asChild
                 variant="outline"
-                className="sticky top-2 z-20 min-h-12 bg-card shadow-[var(--shadow-card)] w-full rounded-full border-accent/50 font-semibold text-accent hover:bg-accent/10 hover:text-accent sm:w-auto sm:px-6"
+                className="sticky top-[76px] z-20 lg:top-2 min-h-12 bg-card shadow-[var(--shadow-card)] w-full rounded-full border-accent/50 font-semibold text-accent hover:bg-accent/10 hover:text-accent sm:w-auto sm:px-6"
               >
                 <Link to="/app/servicos" search={{ tab: "planos" } as never}>
                   <Plus className="h-4 w-4" /> Novo plano para clientes
@@ -354,7 +354,11 @@ function SubscriptionActions({
         </strong>
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button asChild variant="outline" className="min-h-11 rounded-full px-4 disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0">
+        <Button
+          asChild
+          variant="outline"
+          className="min-h-11 rounded-full px-4 disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0"
+        >
           <a
             href={`https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`}
             target="_blank"

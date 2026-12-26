@@ -990,7 +990,7 @@ function CatalogCreateCta({
       onClick={onCreate}
       className={cn(
         solidPillCls,
-        "sticky top-2 z-20 min-h-[56px] w-full text-base shadow-[var(--shadow-card)] lg:absolute lg:-top-[90px] lg:right-0 lg:z-10 lg:min-h-[44px] lg:w-auto lg:px-5 lg:text-[15px]",
+        "sticky top-[76px] z-20 min-h-[56px] w-full text-base shadow-[var(--shadow-card)] lg:relative lg:-top-[52px] lg:z-10 lg:-mb-11 lg:min-h-[44px] lg:w-auto lg:self-end lg:px-5 lg:text-[15px]",
       )}
     >
       <Plus className="h-4 w-4 shrink-0" /> {label}

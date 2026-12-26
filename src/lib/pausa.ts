@@ -2,7 +2,9 @@
  * Pausa/intervalo dentro do expediente (ex.: almoço 12:00–13:00) sem
  * tabela nem migration novas: a pausa é o vão entre duas faixas do
  * mesmo dia em `horarios` (loja) ou `disponibilidade_funcionario`
- * (pessoa). Criar a pausa divide a faixa que a contém em duas
+ * (pessoa). A pausa é uma opção (opcional) do próprio formulário de
+ * criar/editar horário — nunca uma etapa separada depois de salvar:
+ * ao salvar, o expediente com pausa já nasce dividido em duas faixas
  * (08:00–12:00 e 13:00–18:00); remover a pausa funde as duas faixas
  * vizinhas de volta numa só.
  *
@@ -27,19 +29,6 @@ export interface PausaDoDia {
   inicio: string; // "HH:MM"
   fim: string; // "HH:MM"
 }
-
-export type PlanoPausa =
-  | {
-      ok: true;
-      /** Faixa existente a encurtar (fim vira o início da pausa). */
-      faixa: FaixaHorario;
-      novoFim: string; // "HH:MM:SS"
-      /** Segunda metade, a inserir; null quando a pausa encosta no fim. */
-      novaFaixa: { start_time: string; end_time: string } | null;
-      /** Novo início quando a pausa encosta no começo da faixa. */
-      novoInicio?: string;
-    }
-  | { ok: false; erro: string };
 
 function minutos(hora: string): number {
   const [h, m] = hora.split(":").map(Number);
@@ -75,49 +64,88 @@ export function pausasDoDia(faixas: FaixaHorario[]): PausaDoDia[] {
   return pausas;
 }
 
+export type FaixasDoHorario =
+  | { ok: true; faixas: Array<{ start_time: string; end_time: string }> }
+  | { ok: false; erro: string };
+
 /**
- * Plano para criar a pausa `inicio`–`fim` ("HH:MM") nas faixas de um
- * dia. A pausa precisa caber dentro de uma única faixa aberta (não
- * pode cobrir a faixa inteira — para fechar o dia existe o toggle —
- * nem atravessar um vão que já existe).
+ * Faixas a gravar para um horário `inicio`–`fim` ("HH:MM") com pausa
+ * opcional, tudo no mesmo salvar do formulário de criar/editar
+ * horário: sem pausa, uma faixa; com pausa dentro do expediente,
+ * duas faixas com o vão da pausa entre elas. Pausa encostada numa
+ * ponta só encurta o expediente. Recusa pausa fora do expediente,
+ * invertida ou cobrindo o horário inteiro.
  */
-export function planoPausa(faixas: FaixaHorario[], inicio: string, fim: string): PlanoPausa {
+export function faixasComPausa(
+  inicio: string,
+  fim: string,
+  pausa?: { inicio: string; fim: string } | null,
+): FaixasDoHorario {
   if (!inicio || !fim || minutos(fim) <= minutos(inicio)) {
+    return { ok: false, erro: "O horário final deve ser depois do inicial." };
+  }
+  if (!pausa) {
+    return { ok: true, faixas: [{ start_time: `${inicio}:00`, end_time: `${fim}:00` }] };
+  }
+  if (!pausa.inicio || !pausa.fim || minutos(pausa.fim) <= minutos(pausa.inicio)) {
     return { ok: false, erro: "O fim da pausa deve ser depois do início." };
   }
-  const faixa = ordenarFaixas(faixas).find(
-    (f) => minutos(f.start_time) <= minutos(inicio) && minutos(fim) <= minutos(f.end_time),
-  );
-  if (!faixa) {
+  if (minutos(pausa.inicio) < minutos(inicio) || minutos(pausa.fim) > minutos(fim)) {
+    return { ok: false, erro: "A pausa precisa ficar dentro do horário de atendimento." };
+  }
+  if (minutos(pausa.inicio) === minutos(inicio) && minutos(pausa.fim) === minutos(fim)) {
     return {
       ok: false,
-      erro: "A pausa precisa ficar dentro de um horário de atendimento desse dia.",
+      erro: "Essa pausa fecharia o horário inteiro. Desligue a pausa ou ajuste os horários.",
     };
   }
-  if (minutos(inicio) === minutos(faixa.start_time) && minutos(fim) === minutos(faixa.end_time)) {
-    return {
-      ok: false,
-      erro: "Essa pausa fecharia o dia inteiro. Use o botão do dia para fechar.",
-    };
+  const faixas: Array<{ start_time: string; end_time: string }> = [];
+  if (minutos(pausa.inicio) > minutos(inicio)) {
+    faixas.push({ start_time: `${inicio}:00`, end_time: `${pausa.inicio}:00` });
   }
-  if (minutos(inicio) === minutos(faixa.start_time)) {
-    // Pausa encostada no começo: só empurra o início da faixa.
-    return {
-      ok: true,
-      faixa,
-      novoInicio: `${fim}:00`,
-      novoFim: faixa.end_time,
-      novaFaixa: null,
-    };
+  if (minutos(pausa.fim) < minutos(fim)) {
+    faixas.push({ start_time: `${pausa.fim}:00`, end_time: `${fim}:00` });
   }
-  if (minutos(fim) === minutos(faixa.end_time)) {
-    // Pausa encostada no fim: só antecipa o fim da faixa.
-    return { ok: true, faixa, novoFim: `${inicio}:00`, novaFaixa: null };
+  return { ok: true, faixas };
+}
+
+/* Segunda a domingo (o banco guarda 0 = domingo): o domingo é o
+   último dia da sequência, então entra no mesmo grupo quando as
+   faixas são idênticas às de sábado — seg–sáb iguais + domingo igual
+   é um grupo só, "Todos os dias". */
+export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+/**
+ * Agrupa dias consecutivos (seg→dom) com faixas idênticas — inclusive
+ * todos fechados/sem faixa. A assinatura normaliza formato
+ * ("08:00" = "08:00:00") e ordem das faixas, para o domingo não
+ * ficar fora do grupo por diferença de gravação. Dias iguais mas
+ * não consecutivos não juntam.
+ */
+export function agruparDiasIdenticos(
+  rows: Array<{ weekday: number; start_time: string; end_time: string }>,
+): number[][] {
+  const signature = (wd: number) =>
+    rows
+      .filter((r) => r.weekday === wd)
+      .map((r) => `${hhmm(r.start_time)}-${hhmm(r.end_time)}`)
+      .sort()
+      .join("|");
+  const groups: number[][] = [];
+  for (const wd of WEEK_ORDER) {
+    const last = groups[groups.length - 1];
+    if (last && signature(last[0]) === signature(wd)) last.push(wd);
+    else groups.push([wd]);
   }
-  return {
-    ok: true,
-    faixa,
-    novoFim: `${inicio}:00`,
-    novaFaixa: { start_time: `${fim}:00`, end_time: faixa.end_time },
-  };
+  return groups;
+}
+
+/** Rótulo do grupo: semana inteira idêntica lê "Todos os dias";
+ *  senão "Segunda a sábado", "Sábado e domingo" ou o dia sozinho. */
+export function rotuloGrupoDias(days: number[], weekdayNames: string[]): string {
+  if (days.length === 7) return "Todos os dias";
+  const first = weekdayNames[days[0]];
+  if (days.length === 1) return first;
+  const last = weekdayNames[days[days.length - 1]].toLowerCase();
+  return days.length === 2 ? `${first} e ${last}` : `${first} a ${last}`;
 }

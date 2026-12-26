@@ -846,8 +846,8 @@ function Landing() {
             </div>
           </Reveal>
 
-          <div className="mt-10 sm:mt-14 grid gap-10 lg:grid-cols-[1.15fr_1fr] lg:gap-14 lg:items-center">
-            <div className="relative space-y-4 sm:space-y-5">
+          <div className="mt-10 sm:mt-14 grid grid-cols-1 gap-10 lg:grid-cols-[1.15fr_1fr] lg:gap-14 lg:items-center">
+            <div className="relative min-w-0 space-y-4 sm:space-y-5">
               <div
                 aria-hidden="true"
                 className="absolute bottom-10 left-5 top-10 border-l-2 border-dashed border-[#E3A9BA] dark:border-[#7F0D2D] sm:left-7"
@@ -933,7 +933,7 @@ function Landing() {
             </div>
 
             {/* Página pública real */}
-            <Reveal delay={120}>
+            <Reveal delay={120} className="min-w-0">
               <div className="relative mx-auto w-full max-w-md">
                 <div
                   aria-hidden="true"
@@ -1117,7 +1117,7 @@ function Landing() {
               </p>
             </div>
           </Reveal>
-          <div className="mt-10 sm:mt-12 grid gap-3 sm:gap-4 lg:grid-cols-2 lg:items-start">
+          <div className="mt-10 sm:mt-12 grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-2 lg:items-start">
             {FAQ.map((f, i) => (
               <Reveal key={f.q} delay={(i % 2) * 70}>
                 <details className="group rounded-[1.5rem] bg-white dark:bg-[#17171A] shadow-[0_16px_36px_-24px_rgba(110,11,40,0.35)] ring-1 ring-[#8E1837]/5 dark:ring-white/10 transition-all duration-300 open:bg-[#FDF3F5] dark:open:bg-[#1A1A1E] open:ring-[#8E1837]/25 dark:open:ring-white/20 hover:shadow-[0_22px_44px_-24px_rgba(110,11,40,0.45)]">
@@ -1156,7 +1156,7 @@ function Landing() {
                 aria-hidden="true"
                 className="pointer-events-none absolute -bottom-32 -left-20 h-72 w-72 rounded-full bg-[#C2254A]/50 blur-2xl"
               />
-              <div className="relative grid items-center gap-2 p-5 sm:p-12 lg:grid-cols-[1.25fr_1fr] lg:p-14">
+              <div className="relative grid grid-cols-1 items-center gap-2 p-5 sm:p-12 lg:grid-cols-[1.25fr_1fr] lg:p-14">
                 <div>
                   <p className="inline-flex items-center gap-3.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/75">
                     Comece agora
