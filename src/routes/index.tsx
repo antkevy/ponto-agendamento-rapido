@@ -3,7 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Reveal } from "@/components/reveal";
 import { cn } from "@/lib/utils";
-import { ZodynMascoteD } from "@/components/zodym-mascots";
+import { ZodynMascoteD, ZodynMascoteDBranco } from "@/components/zodym-mascots";
 import {
   ArrowRight,
   Check,
@@ -17,6 +17,7 @@ import {
   MessageCircle,
   CircleCheck,
   Menu,
+  Play,
   X,
 } from "lucide-react";
 
@@ -194,12 +195,19 @@ const WEEK_DAYS = ["S", "T", "Q", "Q", "S", "S", "D"];
 const WEEK_DATES = ["19", "20", "21", "22", "23", "24", "25"];
 const TIME_SLOTS = ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30"];
 
-function BookingPreview() {
+function BookingPreview({ inModal = false }: { inModal?: boolean }) {
   return (
     <div aria-hidden="true" className="relative select-none">
-      <div className="absolute -inset-6 rounded-[3rem] bg-gradient-to-br from-accent/25 via-accent/10 to-transparent blur-3xl" />
+      {!inModal && (
+        <div className="absolute -inset-6 rounded-[3rem] bg-gradient-to-br from-accent/25 via-accent/10 to-transparent blur-3xl" />
+      )}
 
-      <div className="relative rounded-3xl border border-border bg-card p-6 sm:p-7 shadow-2xl ring-1 ring-black/5">
+      <div
+        className={cn(
+          "relative rounded-3xl border border-border bg-card shadow-2xl ring-1 ring-black/5",
+          inModal ? "p-5 shadow-md" : "p-6 sm:p-7",
+        )}
+      >
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -256,29 +264,152 @@ function BookingPreview() {
         </div>
       </div>
 
-      {/* floating: confirmed */}
-      <div className="ui-card-glass absolute left-2 sm:-left-8 top-10 flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 motion-safe:animate-float">
-        <span className="grid h-8 w-8 place-items-center rounded-full bg-success/15 text-success">
-          <CircleCheck className="h-4 w-4" />
-        </span>
-        <span>
-          <span className="block text-[11px] font-bold text-foreground leading-tight">
-            Agendado
-          </span>
-          <span className="block text-[10px] text-muted-foreground">Hoje · 14h00 · Corte</span>
-        </span>
+      {!inModal && (
+        <>
+          {/* floating: confirmed */}
+          <div className="ui-card-glass absolute left-2 sm:-left-8 top-10 flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 motion-safe:animate-float">
+            <span className="grid h-8 w-8 place-items-center rounded-full bg-success/15 text-success">
+              <CircleCheck className="h-4 w-4" />
+            </span>
+            <span>
+              <span className="block text-[11px] font-bold text-foreground leading-tight">
+                Agendado
+              </span>
+              <span className="block text-[10px] text-muted-foreground">Hoje · 14h00 · Corte</span>
+            </span>
+          </div>
+
+          {/* floating: new booking */}
+          <div className="ui-card-glass absolute right-2 sm:-right-8 bottom-10 flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 motion-safe:animate-float-delay">
+            <span className="grid h-8 w-8 place-items-center rounded-full bg-[#25D366]/15 text-[#25D366]">
+              <MessageCircle className="h-4 w-4" />
+            </span>
+            <span>
+              <span className="block text-[11px] font-bold text-foreground leading-tight">
+                Novo agendamento
+              </span>
+              <span className="block text-[10px] text-muted-foreground">
+                Marina · agora · 10:30
+              </span>
+            </span>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function HeroBackdrop() {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 hidden lg:block overflow-hidden"
+    >
+      {/* Painel vinho orgânico ocupando metade direita, com recorte curvo inferior esquerdo e onda rubi */}
+      <svg
+        className="absolute inset-y-0 right-0 h-full w-[62%]"
+        viewBox="0 0 900 800"
+        preserveAspectRatio="none"
+      >
+        <defs>
+          <linearGradient id="hero-wine-base" x1="0" y1="0" x2="1" y2="0.85">
+            <stop offset="0" stopColor="#7C0C2C" />
+            <stop offset="0.52" stopColor="#6B0924" />
+            <stop offset="1" stopColor="#460517" />
+          </linearGradient>
+          <radialGradient id="hero-wine-glow" cx="0.28" cy="0.34" r="0.62">
+            <stop offset="0" stopColor="#A6143D" stopOpacity="0.48" />
+            <stop offset="1" stopColor="#5C071E" stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id="hero-ruby-wave" x1="0.05" y1="0.25" x2="0.88" y2="0.85">
+            <stop offset="0" stopColor="#BF2348" />
+            <stop offset="0.48" stopColor="#941236" />
+            <stop offset="1" stopColor="#6A0924" />
+          </linearGradient>
+          <linearGradient id="hero-right-arc" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#A91C42" stopOpacity="0.52" />
+            <stop offset="0.6" stopColor="#7F0D2D" stopOpacity="0.38" />
+            <stop offset="1" stopColor="#52061B" stopOpacity="0.8" />
+          </linearGradient>
+          <radialGradient id="hero-dot-fade" cx="0.5" cy="0.5" r="0.5">
+            <stop offset="0" stopColor="#FFFFFF" stopOpacity="1" />
+            <stop offset="1" stopColor="#FFFFFF" stopOpacity="0" />
+          </radialGradient>
+          <mask id="hero-dot-mask">
+            <rect x="520" y="95" width="340" height="300" fill="url(#hero-dot-fade)" />
+          </mask>
+          <pattern id="hero-dots" width="22" height="22" patternUnits="userSpaceOnUse">
+            <circle cx="3" cy="3" r="1.8" fill="#F9B8C8" fillOpacity="0.28" />
+          </pattern>
+        </defs>
+
+        {/* Forma principal vinho: borda vertical exata em 50% da tela (x=174 em 62%→50%) */}
+        <path
+          d="M174 0 H900 V800 H110 C120 740 165 660 295 628 C210 568 174 470 174 350 V0 Z"
+          fill="url(#hero-wine-base)"
+        />
+        {/* Brilho quente no centro-esquerdo do painel */}
+        <path
+          d="M174 0 H900 V800 H110 C120 740 165 660 295 628 C210 568 174 470 174 350 V0 Z"
+          fill="url(#hero-wine-glow)"
+        />
+
+        {/* Arco suave mais claro vindo da direita atrás do check do mascote */}
+        <path d="M900 315 C760 405 680 515 620 650 L900 660 Z" fill="url(#hero-right-arc)" />
+
+        {/* Grande onda rubi/bordô subindo do canto inferior esquerdo até a direita */}
+        <path
+          d="M66 800 C92 678 212 605 385 605 C560 605 702 680 900 545 V800 H66 Z"
+          fill="url(#hero-ruby-wave)"
+        />
+
+        {/* Grade sutil de pontinhos no canto superior direito */}
+        <rect
+          x="520"
+          y="95"
+          width="340"
+          height="300"
+          fill="url(#hero-dots)"
+          mask="url(#hero-dot-mask)"
+        />
+      </svg>
+    </div>
+  );
+}
+
+function HeroMobileVisual() {
+  return (
+    <div
+      aria-hidden="true"
+      className="relative lg:hidden overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#7C0C2C] via-[#680823] to-[#460517] px-6 pt-10 pb-8 shadow-[0_24px_50px_-20px_rgba(70,5,23,0.45)]"
+    >
+      <div className="pointer-events-none absolute -bottom-24 -left-16 h-64 w-72 rounded-full bg-gradient-to-tr from-[#C2254A] via-[#961237] to-transparent opacity-80" />
+      <div className="pointer-events-none absolute -right-12 bottom-6 h-56 w-56 rounded-full bg-[#A81A40]/40" />
+      <div
+        className="pointer-events-none absolute right-5 top-5 h-28 w-28 opacity-40"
+        style={{
+          backgroundImage: "radial-gradient(#F9B8C8 1.4px, transparent 1.4px)",
+          backgroundSize: "14px 14px",
+          maskImage: "radial-gradient(circle, black 30%, transparent 75%)",
+        }}
+      />
+
+      <div className="relative flex justify-center">
+        <ZodynMascoteDBranco className="w-[15rem] sm:w-[18rem] select-none" />
       </div>
 
-      {/* floating: new booking */}
-      <div className="ui-card-glass absolute right-2 sm:-right-8 bottom-10 flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 motion-safe:animate-float-delay">
-        <span className="grid h-8 w-8 place-items-center rounded-full bg-[#25D366]/15 text-[#25D366]">
-          <MessageCircle className="h-4 w-4" />
+      <div className="relative mx-auto mt-5 flex w-full max-w-sm items-center gap-3.5 rounded-[18px] bg-white px-4 py-3.5 shadow-[0_20px_40px_-14px_rgba(32,3,12,0.5)]">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#F5E6EA] text-sm font-semibold text-[#6E0B28]">
+          M
         </span>
-        <span>
-          <span className="block text-[11px] font-bold text-foreground leading-tight">
-            Novo agendamento
+        <span className="min-w-0 flex-1 text-left">
+          <span className="block text-[15px] font-bold leading-snug text-[#1A1115]">
+            Horário confirmado
           </span>
-          <span className="block text-[10px] text-muted-foreground">Marina · agora · 10:30</span>
+          <span className="block text-[13px] leading-snug text-[#6C5F63]">Hoje, 14:30</span>
+        </span>
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#840F31] text-white">
+          <Check className="h-4 w-4" strokeWidth={2.75} />
         </span>
       </div>
     </div>
@@ -287,171 +418,228 @@ function BookingPreview() {
 
 function Landing() {
   const [mobileNav, setMobileNav] = useState(false);
+  const [demoOpen, setDemoOpen] = useState(false);
   return (
     <div className="min-h-screen bg-background overflow-x-clip">
-      {/* Header */}
-      <header className="sticky top-0 z-50 border-b border-border/60 bg-background">
-        <div className="max-w-6xl mx-auto px-5 sm:px-8 h-16 sm:h-20 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2.5">
-            <ZodynMascoteD className="w-9 sm:w-10 shrink-0" />
-            <span className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-              Zodyn
-            </span>
-          </Link>
-          <nav className="hidden md:flex items-center gap-8 text-sm text-muted-foreground">
-            <a href="#recursos" className="hover:text-foreground transition-colors">
-              Recursos
-            </a>
-            <a href="#como-funciona" className="hover:text-foreground transition-colors">
-              Como funciona
-            </a>
-            <a href="#planos" className="hover:text-foreground transition-colors">
-              Planos
-            </a>
-            <a href="#faq" className="hover:text-foreground transition-colors">
-              Perguntas
-            </a>
-          </nav>
-          <div className="flex items-center gap-2">
-            <Link
-              to="/entrar"
-              className="text-sm text-muted-foreground hover:text-foreground px-3 py-2 hidden sm:inline-flex"
-            >
-              Entrar
-            </Link>
-            <ThemeToggle />
-            <Link
-              to="/cadastrar"
-              className="btn-pill-solid hidden sm:inline-flex items-center text-sm"
-            >
-              Começar grátis
-            </Link>
-            <button
-              type="button"
-              className="md:hidden min-h-[44px] min-w-[44px] grid place-items-center -mr-2 rounded-lg text-muted-foreground hover:text-foreground"
-              onClick={() => setMobileNav((v) => !v)}
-              aria-expanded={mobileNav}
-              aria-label={mobileNav ? "Fechar menu" : "Abrir menu"}
-            >
-              {mobileNav ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </button>
-          </div>
-        </div>
-        {/* Mobile nav panel */}
-        <div
-          className={cn(
-            "md:hidden overflow-y-auto scrollbar-slim border-t border-border/60 bg-background transition-[max-height,opacity] duration-300 ease-in-out",
-            mobileNav
-              ? "max-h-[min(75vh,26rem)] opacity-100"
-              : "max-h-0 opacity-0 pointer-events-none",
-          )}
-        >
-          <nav className="flex flex-col px-5 sm:px-8 py-4 gap-1">
-            <a
-              href="#recursos"
-              className="min-h-[44px] flex items-center rounded-lg px-3 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
-              onClick={() => setMobileNav(false)}
-            >
-              Recursos
-            </a>
-            <a
-              href="#como-funciona"
-              className="min-h-[44px] flex items-center rounded-lg px-3 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
-              onClick={() => setMobileNav(false)}
-            >
-              Como funciona
-            </a>
-            <a
-              href="#planos"
-              className="min-h-[44px] flex items-center rounded-lg px-3 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
-              onClick={() => setMobileNav(false)}
-            >
-              Planos
-            </a>
-            <a
-              href="#faq"
-              className="min-h-[44px] flex items-center rounded-lg px-3 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
-              onClick={() => setMobileNav(false)}
-            >
-              Perguntas
-            </a>
-            <div className="my-1 border-t border-border/60" />
-            <Link
-              to="/entrar"
-              className="min-h-[44px] flex items-center rounded-lg px-3 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
-              onClick={() => setMobileNav(false)}
-            >
-              Entrar
-            </Link>
-            <Link
-              to="/cadastrar"
-              className="btn-pill-solid min-h-[48px] flex items-center justify-center text-sm mt-1"
-              onClick={() => setMobileNav(false)}
-            >
-              Começar grátis
-            </Link>
-          </nav>
-        </div>
-      </header>
+      {/* Header + Hero Split (idêntico à referência visual) */}
+      <section className="relative overflow-hidden bg-[#FAF8F7] lg:min-h-[min(100svh,800px)] flex flex-col">
+        <HeroBackdrop />
 
-      {/* Hero */}
-      <section className="relative bg-page-gradient">
-        <div className="max-w-6xl mx-auto px-5 sm:px-8 pt-10 pb-12 sm:pt-20 sm:pb-24 grid gap-10 sm:gap-12 lg:gap-16 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
-          <div className="text-center lg:text-left">
-            <div className="animate-fade-in-up inline-flex">
-              <span className="badge-pill">
-                <Sparkles className="h-4 w-4 text-accent" />
-                <span className="text-muted-foreground">
-                  <span className="text-foreground font-semibold">Novo</span> · Confirmações
-                  automáticas por WhatsApp
-                </span>
+        {/* Header sobreposto ao split sem linha divisória */}
+        <header className="relative z-30">
+          <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-14 xl:px-20 h-20 flex items-center justify-between">
+            <Link to="/" className="flex items-center gap-2.5 shrink-0">
+              <ZodynMascoteD className="w-8 h-8 sm:w-9 sm:h-9 shrink-0" />
+              <span className="text-[1.35rem] sm:text-[1.5rem] font-bold tracking-[-0.025em] text-[#1A1115]">
+                Zodyn
               </span>
-            </div>
+            </Link>
 
-            <h1 className="mt-8 text-[2.6rem] leading-[1.05] sm:text-6xl font-sans font-black tracking-tight text-foreground">
-              Gerencie seus agendamentos <span className="ui-accent-text">de forma simples.</span>
-            </h1>
+            <div className="flex items-center gap-5 lg:gap-8">
+              <nav className="hidden lg:flex items-center gap-8 text-[15px] font-medium text-white/90">
+                <a href="#recursos" className="hover:text-white transition-colors">
+                  Recursos
+                </a>
+                <a href="#planos" className="hover:text-white transition-colors">
+                  Preços
+                </a>
+                <a href="#como-funciona" className="hover:text-white transition-colors">
+                  Para negócios
+                </a>
+              </nav>
 
-            <p className="mt-6 sm:mt-8 text-lg sm:text-xl text-muted-foreground leading-relaxed max-w-xl mx-auto lg:mx-0">
-              Organize seus clientes, horários e serviços em um único lugar. Uma plataforma
-              minimalista, rápida e feita para profissionais como você.
-            </p>
-
-            <div className="mt-8 sm:mt-10 flex flex-col sm:flex-row items-center lg:justify-start justify-center gap-3">
-              <Link
-                to="/cadastrar"
-                className="btn-gradient inline-flex items-center gap-2 w-full sm:w-auto justify-center"
-              >
-                Agendar agora
-                <ArrowRight className="h-5 w-5" />
-              </Link>
               <Link
                 to="/entrar"
-                className="btn-pill-outline inline-flex items-center w-full sm:w-auto justify-center"
+                className="hidden sm:inline-flex items-center justify-center rounded-full border border-[#1A1115]/20 lg:border-white/55 px-6 py-2 text-sm font-medium text-[#1A1115] lg:text-white hover:bg-[#1A1115]/5 lg:hover:bg-white/10 transition-colors"
               >
-                Conhecer plataforma
+                Entrar
               </Link>
+
+              <button
+                type="button"
+                className="lg:hidden min-h-[44px] min-w-[44px] grid place-items-center -mr-2 rounded-lg text-[#1A1115]/80 hover:text-[#1A1115]"
+                onClick={() => setMobileNav((v) => !v)}
+                aria-expanded={mobileNav}
+                aria-label={mobileNav ? "Fechar menu" : "Abrir menu"}
+              >
+                {mobileNav ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              </button>
+            </div>
+          </div>
+
+          {/* Mobile nav panel */}
+          <div
+            className={cn(
+              "lg:hidden overflow-y-auto scrollbar-slim border-y border-[#1A1115]/10 bg-[#FAF8F7] transition-[max-height,opacity] duration-300 ease-in-out",
+              mobileNav
+                ? "max-h-[min(75vh,26rem)] opacity-100"
+                : "max-h-0 opacity-0 pointer-events-none",
+            )}
+          >
+            <nav className="flex flex-col px-5 sm:px-8 py-4 gap-1">
+              <a
+                href="#recursos"
+                className="min-h-[44px] flex items-center rounded-lg px-3 text-sm font-medium text-[#4E4447] hover:text-[#1A1115] hover:bg-[#1A1115]/5 transition-colors"
+                onClick={() => setMobileNav(false)}
+              >
+                Recursos
+              </a>
+              <a
+                href="#planos"
+                className="min-h-[44px] flex items-center rounded-lg px-3 text-sm font-medium text-[#4E4447] hover:text-[#1A1115] hover:bg-[#1A1115]/5 transition-colors"
+                onClick={() => setMobileNav(false)}
+              >
+                Preços
+              </a>
+              <a
+                href="#como-funciona"
+                className="min-h-[44px] flex items-center rounded-lg px-3 text-sm font-medium text-[#4E4447] hover:text-[#1A1115] hover:bg-[#1A1115]/5 transition-colors"
+                onClick={() => setMobileNav(false)}
+              >
+                Para negócios
+              </a>
+              <div className="my-1 border-t border-[#1A1115]/10" />
+              <Link
+                to="/entrar"
+                className="min-h-[44px] flex items-center rounded-lg px-3 text-sm font-medium text-[#4E4447] hover:text-[#1A1115] hover:bg-[#1A1115]/5 transition-colors"
+                onClick={() => setMobileNav(false)}
+              >
+                Entrar
+              </Link>
+              <Link
+                to="/cadastrar"
+                className="mt-1 inline-flex min-h-[48px] items-center justify-center rounded-full bg-[#7F0D2D] px-6 text-sm font-semibold text-white hover:bg-[#690A24] transition-colors"
+                onClick={() => setMobileNav(false)}
+              >
+                Começar grátis
+              </Link>
+            </nav>
+          </div>
+        </header>
+
+        {/* Conteúdo principal do Hero */}
+        <div className="relative z-10 flex-1 mx-auto w-full max-w-[1440px] px-5 sm:px-8 lg:px-14 xl:px-20 pt-8 pb-12 sm:pt-12 sm:pb-16 lg:py-12 grid gap-10 lg:gap-6 lg:grid-cols-2 lg:items-center">
+          {/* Coluna esquerda: texto e CTAs */}
+          <div className="text-left lg:pr-8">
+            <p className="animate-fade-in-up inline-flex items-center gap-3.5 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.16em] text-[#8E1837]">
+              Agendamento para o Brasil
+              <span aria-hidden="true" className="h-px w-8 bg-[#8E1837]/35" />
+            </p>
+
+            <h1 className="mt-5 sm:mt-6 text-[2.45rem] leading-[1.06] sm:text-[3.35rem] lg:text-[3.1rem] xl:text-[3.6rem] 2xl:text-[4.1rem] font-sans font-bold tracking-[-0.032em] text-[#170F12]">
+              Sua agenda,
+              <br />
+              <span className="lg:whitespace-nowrap">sem complicação.</span>
+            </h1>
+
+            <p className="mt-5 sm:mt-7 text-[1.05rem] sm:text-[1.125rem] leading-[1.58] text-[#4E4447]">
+              Agende, confirme e lembre seus
+              <br className="hidden sm:block" /> clientes automaticamente.
+              <br className="hidden sm:block" /> Mais tempo para o que importa.
+            </p>
+
+            <div className="mt-8 sm:mt-9 flex flex-col sm:flex-row sm:items-center gap-3.5">
+              <Link
+                to="/cadastrar"
+                className="inline-flex h-12 sm:h-[52px] items-center justify-center gap-2.5 rounded-full bg-[#7F0D2D] px-7 sm:px-8 text-[15px] font-semibold text-white shadow-[0_10px_22px_-10px_rgba(127,13,45,0.65)] transition-all hover:bg-[#680A24] active:scale-[0.98]"
+              >
+                Começar grátis
+                <ArrowRight className="h-4 w-4" strokeWidth={2.25} />
+              </Link>
+              <button
+                type="button"
+                onClick={() => setDemoOpen(true)}
+                className="inline-flex h-12 sm:h-[52px] items-center justify-center gap-2.5 rounded-full border border-[#7F0D2D]/45 bg-transparent px-7 sm:px-8 text-[15px] font-semibold text-[#1C1215] transition-all hover:bg-[#7F0D2D]/5 active:scale-[0.98]"
+              >
+                Ver demonstração
+                <Play className="h-3.5 w-3.5" strokeWidth={2} />
+              </button>
             </div>
 
-            <ul className="mt-8 sm:mt-10 flex flex-col sm:flex-row sm:flex-wrap items-center lg:justify-start justify-center gap-x-8 gap-y-2 sm:gap-y-3 text-sm text-muted-foreground">
-              {["Sem cartão de crédito", "Configuração em 2 min", "Cancele quando quiser"].map(
-                (item) => (
-                  <li key={item} className="inline-flex items-center gap-2">
-                    <Check
-                      className="h-4 w-4"
-                      style={{ color: "oklch(0.6 0.15 155)" }}
-                      strokeWidth={3}
-                    />
-                    {item}
-                  </li>
-                ),
-              )}
+            <ul className="mt-8 sm:mt-10 flex flex-wrap items-center gap-x-6 gap-y-2.5 text-[13px] text-[#5C5155]">
+              {["Grátis por 14 dias", "Sem cartão", "Suporte em português"].map((item) => (
+                <li key={item} className="inline-flex items-center gap-2">
+                  <Check className="h-3.5 w-3.5 text-[#8E1837]" strokeWidth={2.75} />
+                  {item}
+                </li>
+              ))}
             </ul>
           </div>
 
-          <BookingPreview />
+          {/* Coluna direita desktop: mascote branco 3D + card flutuante */}
+          <div
+            aria-hidden="true"
+            className="hidden lg:flex flex-col items-center justify-center relative lg:pl-10 xl:pl-16"
+          >
+            <div className="relative w-full max-w-[30rem] flex flex-col items-center">
+              <ZodynMascoteDBranco className="w-[21rem] xl:w-[24.5rem] select-none translate-x-2" />
+
+              {/* Card branco "Horário confirmado" */}
+              <div className="relative -mt-1 xl:mt-1 self-end mr-0 xl:-mr-4 flex w-full max-w-[23.5rem] items-center gap-4 rounded-[18px] bg-white px-5 py-4 shadow-[0_26px_54px_-16px_rgba(34,3,13,0.5)]">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#F5E6EA] text-[15px] font-semibold text-[#6E0B28]">
+                  M
+                </span>
+                <span className="min-w-0 flex-1 text-left">
+                  <span className="block text-[15px] font-bold leading-snug text-[#1A1115]">
+                    Horário confirmado
+                  </span>
+                  <span className="block text-[13.5px] leading-snug text-[#6C5F63]">
+                    Hoje, 14:30
+                  </span>
+                </span>
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#840F31] text-white">
+                  <Check className="h-4 w-4" strokeWidth={2.75} />
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Visual mobile/tablet */}
+          <HeroMobileVisual />
         </div>
       </section>
+
+      {/* Modal de demonstração */}
+      {demoOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Demonstração da agenda Zodyn"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-sm p-4"
+          onClick={() => setDemoOpen(false)}
+        >
+          <div
+            className="relative w-full max-w-md rounded-3xl bg-background p-6 sm:p-8 shadow-2xl border border-border"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setDemoOpen(false)}
+              aria-label="Fechar demonstração"
+              className="absolute right-4 top-4 grid h-9 w-9 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#8E1837]">
+              Prévia da agenda
+            </p>
+            <h2 className="mt-1.5 text-xl font-bold tracking-tight text-foreground">
+              Assim seus clientes agendam
+            </h2>
+            <div className="mt-6">
+              <BookingPreview inModal />
+            </div>
+            <Link
+              to="/cadastrar"
+              onClick={() => setDemoOpen(false)}
+              className="mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#7F0D2D] px-6 text-sm font-semibold text-white hover:bg-[#680A24] transition-colors"
+            >
+              Criar minha agenda grátis
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </div>
+      )}
 
       {/* Categories marquee */}
       <section className="border-y border-border bg-card/60">
@@ -789,13 +977,14 @@ function Landing() {
             <ZodynMascoteD className="w-8 shrink-0" />
             <span className="font-bold text-foreground text-base">Zodyn</span>
           </span>
-          <span className="flex gap-5">
+          <span className="flex items-center gap-5">
             <a href="/termos" className="ui-link">
               Termos de Uso
             </a>
             <a href="/privacidade" className="ui-link">
               Privacidade
             </a>
+            <ThemeToggle />
           </span>
           <span>© {new Date().getFullYear()} — feito com carinho no Brasil.</span>
         </div>
