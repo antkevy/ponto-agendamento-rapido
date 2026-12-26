@@ -11,14 +11,22 @@ import {
   CalendarCheck2,
   CalendarDays,
   Users,
-  Clock,
-  Shield,
-  Smartphone,
-  MessageCircle,
-  CircleCheck,
   Menu,
   Play,
   X,
+  Store,
+  Link2,
+  Bell,
+  Globe,
+  CreditCard,
+  MapPin,
+  Crown,
+  Star,
+  Plus,
+  Minus,
+  ShieldCheck,
+  RotateCcw,
+  BarChart3,
 } from "lucide-react";
 
 export const Route = createFileRoute("/")({
@@ -83,50 +91,56 @@ const FEATURES = [
   {
     icon: CalendarDays,
     title: "Agenda inteligente",
-    desc: "Horários calculados automaticamente com base na duração de cada serviço. Sem conflitos, sem confusão.",
+    desc: "Organize horários, bloqueios e disponibilidade em um só lugar.",
   },
   {
     icon: Users,
     title: "Vários funcionários",
-    desc: "Cadastre sua equipe com serviços e horários próprios. Cada um com sua agenda individual.",
+    desc: "Cada profissional com sua própria agenda e link de agendamento.",
   },
   {
-    icon: Clock,
-    title: "Horários flexíveis",
-    desc: "Configure turnos de manhã, tarde e bloqueios personalizados para férias ou imprevistos.",
+    icon: Globe,
+    title: "Página pública",
+    desc: "Seu link de agendamento pronto para compartilhar onde quiser.",
   },
   {
-    icon: Smartphone,
-    title: "Pensado para o celular",
-    desc: "Seus clientes agendam pelo celular em segundos, sem baixar app e sem criar conta.",
+    icon: CreditCard,
+    title: "Pagamento Pix",
+    desc: "Receba sinal e confirme pagamentos via Pix com praticidade.",
   },
   {
-    icon: Shield,
-    title: "Sem duplicidade",
-    desc: "Nosso motor de disponibilidade garante que dois clientes nunca marcarão o mesmo horário.",
+    icon: Bell,
+    title: "Lembrete automático",
+    desc: "Reduza faltas com lembrete automático pro cliente antes do horário.",
   },
   {
-    icon: MessageCircle,
-    title: "Menos WhatsApp",
-    desc: "Reduza mensagens repetidas. Compartilhe seu link e receba agendamentos 24h por dia.",
+    icon: BarChart3,
+    title: "Faturamento",
+    desc: "Acompanhe seus ganhos e relatórios em tempo real.",
   },
 ];
 
 const STEPS = [
   {
     n: "1",
-    title: "Crie sua conta",
-    desc: "Cadastre seu negócio, adicione seus serviços e defina seus horários em poucos minutos.",
+    icon: Store,
+    title: "Cadastre seu negócio",
+    desc: "Configure horários, serviços e duração em poucos minutos.",
+    chips: ["Serviços", "Horários", "Equipe"],
   },
   {
     n: "2",
+    icon: Link2,
     title: "Compartilhe seu link",
-    desc: "Envie o link da sua página no WhatsApp, Instagram ou onde seus clientes estiverem.",
+    desc: "Envie para seus clientes pelo WhatsApp, Instagram ou onde quiser.",
+    chips: [],
   },
   {
     n: "3",
+    icon: CalendarCheck2,
     title: "Receba agendamentos",
-    desc: "Seus clientes marcam sozinhos. Você acompanha tudo pelo painel, em qualquer lugar.",
+    desc: "Confirmações e lembretes automáticos, sem você precisar fazer nada.",
+    chips: ["Confirmação automática"],
   },
 ];
 
@@ -134,7 +148,7 @@ const PLANS = [
   {
     name: "Essencial",
     price: "R$ 29,90",
-    desc: "Para quem atende sozinho e quer a agenda online funcionando.",
+    desc: "Para quem está começando",
     features: [
       "1 profissional",
       "Agendamento online 24h",
@@ -147,9 +161,9 @@ const PLANS = [
   {
     name: "Profissional",
     price: "R$ 59,90",
-    desc: "Para equipes que querem vender mais e acompanhar o faturamento.",
+    desc: "Para quem quer crescer",
     features: [
-      "Tudo do Essencial",
+      "Tudo do plano Essencial",
       "Equipe ilimitada, cada um com sua agenda",
       "Planos e produtos para vender",
       "Faturamento e relatórios",
@@ -161,20 +175,28 @@ const PLANS = [
 
 const FAQ = [
   {
-    q: "Preciso pagar para começar?",
-    a: "Não. Você testa grátis por 14 dias, sem informar cartão. Depois, escolha o plano ideal: Essencial por R$ 29,90/mês ou Profissional por R$ 59,90/mês. Cancele quando quiser.",
+    q: "Como o Zodyn funciona?",
+    a: "Você cria sua agenda, define seus horários e serviços, e compartilha seu link de agendamento. Seus clientes escolhem o melhor horário e você recebe a confirmação automaticamente.",
+  },
+  {
+    q: "Preciso de cartão de crédito para testar?",
+    a: "Não. Você testa grátis por 14 dias, sem informar cartão. Depois, escolha o plano ideal: Essencial por R$ 29,90/mês ou Profissional por R$ 59,90/mês.",
   },
   {
     q: "Meus clientes precisam criar conta?",
     a: "Não. Eles só precisam do link da sua página. Preenchem nome e WhatsApp para confirmar.",
   },
   {
-    q: "Funciona no celular?",
-    a: "Sim. A plataforma foi feita pensando primeiro no celular, tanto para você quanto para seus clientes.",
+    q: "Meus clientes recebem lembretes automáticos?",
+    a: "Sim, no plano Profissional: confirmação ao agendar e lembrete automático antes do horário, direto no celular do cliente.",
   },
   {
-    q: "Posso ter vários funcionários?",
-    a: "Sim. Cada funcionário tem serviços, horários e bloqueios individuais, e o cliente escolhe com quem quer marcar.",
+    q: "Posso usar no celular e no computador?",
+    a: "Sim. A plataforma foi feita pensando primeiro no celular, tanto para você quanto para seus clientes, e funciona igual no computador.",
+  },
+  {
+    q: "Posso cancelar quando quiser?",
+    a: "Sim, sem multa e sem fidelidade. Você cancela em poucos cliques e mantém o acesso até o fim do período pago.",
   },
 ];
 
@@ -191,111 +213,172 @@ const CATEGORIES = [
   "Clínica",
 ];
 
-const WEEK_DAYS = ["S", "T", "Q", "Q", "S", "S", "D"];
-const WEEK_DATES = ["19", "20", "21", "22", "23", "24", "25"];
-const TIME_SLOTS = ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30"];
-
+// Mockup fiel à página pública real (/p/:slug): cabeçalho do negócio com
+// "Ver localização", escolha de serviços, profissional, data e horário.
 function BookingPreview({ inModal = false }: { inModal?: boolean }) {
+  const days = [
+    ["SEG", "12"],
+    ["TER", "13"],
+    ["QUA", "14"],
+    ["QUI", "15"],
+  ];
+  const times = ["09:00", "09:30", "10:00", "10:30"];
   return (
-    <div aria-hidden="true" className="relative select-none">
-      {!inModal && (
-        <div className="absolute -inset-6 rounded-[3rem] bg-gradient-to-br from-accent/25 via-accent/10 to-transparent blur-3xl" />
-      )}
-
+    <div aria-hidden="true" className="relative select-none text-left">
       <div
         className={cn(
-          "relative rounded-3xl border border-border bg-card shadow-2xl ring-1 ring-black/5",
-          inModal ? "p-5 shadow-md" : "p-6 sm:p-7",
+          "relative rounded-[1.75rem] border border-[#8E1837]/10 bg-white shadow-[0_30px_60px_-25px_rgba(110,11,40,0.35)]",
+          inModal ? "p-5" : "p-5 sm:p-6",
         )}
       >
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Terça-feira
-            </p>
-            <p className="mt-1 text-2xl sm:text-3xl font-black tracking-tight text-foreground">
-              18 de novembro
-            </p>
-          </div>
-          <span className="badge-pill shrink-0 text-xs">Corte + Barba · 45 min</span>
+        {/* Cabeçalho do negócio, como na página pública */}
+        <div className="flex items-center gap-3">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#7F0D2D] text-sm font-bold text-white">
+            B
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[15px] font-bold text-[#1A1115]">
+              BarberShop - Morro Dourado
+            </span>
+            <span className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-[#8E1837]">
+              <MapPin className="h-3.5 w-3.5" /> Ver localização
+            </span>
+          </span>
+          <span className="rounded-full bg-[#F7E8EC] px-2.5 py-1 text-[11px] font-semibold text-[#8E1837]">
+            Aberto
+          </span>
         </div>
 
-        <div className="mt-6">
-          <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] text-muted-foreground">
-            {WEEK_DAYS.map((d, i) => (
-              <span key={`${d}${i}`}>{d}</span>
-            ))}
+        <p className="mt-5 text-sm font-bold text-[#1A1115]">Escolha os serviços</p>
+        <div className="mt-2.5 space-y-2">
+          <div className="flex items-center gap-3 rounded-2xl border-2 border-[#7F0D2D] bg-[#FDF3F5] px-3.5 py-3">
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-[#1A1115]">Degradê</span>
+              <span className="block text-xs text-[#6C5F63]">45 min · Ver detalhes</span>
+            </span>
+            <span className="text-sm font-bold text-[#1A1115]">R$ 50,00</span>
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#7F0D2D] text-white">
+              <Check className="h-3.5 w-3.5" strokeWidth={3} />
+            </span>
           </div>
-          <div className="mt-1.5 grid grid-cols-7 gap-1.5">
-            {WEEK_DATES.map((d, i) => (
-              <span
-                key={d}
-                className={cn(
-                  "aspect-square grid place-items-center rounded-full text-xs font-semibold",
-                  i === 5
-                    ? "bg-accent text-accent-foreground shadow-lg shadow-accent/30"
-                    : "text-foreground",
-                )}
-              >
-                {d}
-              </span>
-            ))}
+          <div className="flex items-center gap-3 rounded-2xl border border-[#1A1115]/10 px-3.5 py-3">
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-[#1A1115]">Barba</span>
+              <span className="block text-xs text-[#6C5F63]">30 min · Ver detalhes</span>
+            </span>
+            <span className="text-sm font-bold text-[#1A1115]">R$ 30,00</span>
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-[#1A1115]/20 text-[#8E1837]">
+              <Plus className="h-3.5 w-3.5" strokeWidth={2.75} />
+            </span>
           </div>
         </div>
 
-        <div className="mt-6 grid grid-cols-3 gap-2">
-          {TIME_SLOTS.map((t, i) => (
+        <p className="mt-5 text-sm font-bold text-[#1A1115]">Escolha o profissional</p>
+        <div className="mt-2.5 flex items-center gap-3 rounded-2xl border-2 border-[#7F0D2D] bg-[#FDF3F5] px-3.5 py-2.5">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#F5E6EA] text-xs font-bold text-[#6E0B28]">
+            J
+          </span>
+          <span className="min-w-0 flex-1 text-sm font-semibold text-[#1A1115]">João</span>
+          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#7F0D2D] text-white">
+            <Check className="h-3.5 w-3.5" strokeWidth={3} />
+          </span>
+        </div>
+
+        <p className="mt-5 text-sm font-bold text-[#1A1115]">Escolha data e horário</p>
+        <div className="mt-2.5 grid grid-cols-4 gap-2">
+          {days.map(([d, n], i) => (
+            <span
+              key={d}
+              className={cn(
+                "rounded-2xl border py-2 text-center",
+                i === 2
+                  ? "border-[#7F0D2D] bg-[#7F0D2D] text-white shadow-md shadow-[#7F0D2D]/30"
+                  : "border-[#1A1115]/10 text-[#1A1115]",
+              )}
+            >
+              <span className="block text-[10px] font-semibold tracking-wider opacity-70">{d}</span>
+              <span className="block text-base font-bold leading-tight">{n}</span>
+            </span>
+          ))}
+        </div>
+        <div className="mt-2 grid grid-cols-4 gap-2">
+          {times.map((t, i) => (
             <span
               key={t}
               className={cn(
-                "rounded-xl border py-2.5 text-center text-sm font-medium",
-                i === 3
-                  ? "border-accent bg-accent text-accent-foreground shadow-md shadow-accent/25"
-                  : "border-border text-foreground",
+                "inline-flex items-center justify-center gap-1 rounded-full border py-2 text-[13px] font-semibold",
+                i === 1
+                  ? "border-[#7F0D2D] bg-[#7F0D2D] text-white shadow-md shadow-[#7F0D2D]/30"
+                  : "border-[#1A1115]/10 text-[#1A1115]",
               )}
             >
               {t}
+              {i === 1 && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
             </span>
           ))}
         </div>
 
-        <div className="mt-6 rounded-xl bg-accent py-3 text-center text-sm font-bold text-accent-foreground shadow-lg shadow-accent/30">
-          Confirmar 10:30
+        <div className="mt-5 rounded-full bg-[#7F0D2D] py-3 text-center text-sm font-bold text-white shadow-lg shadow-[#7F0D2D]/30">
+          Confirmar agendamento
         </div>
       </div>
 
       {!inModal && (
-        <>
-          {/* floating: confirmed */}
-          <div className="ui-card-glass absolute left-2 sm:-left-8 top-10 flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 motion-safe:animate-float">
-            <span className="grid h-8 w-8 place-items-center rounded-full bg-success/15 text-success">
-              <CircleCheck className="h-4 w-4" />
+        <div className="relative z-10 mx-3 -mt-5 flex items-center gap-3.5 rounded-[18px] bg-white px-4 py-3.5 shadow-[0_20px_40px_-14px_rgba(110,11,40,0.4)] ring-1 ring-[#8E1837]/10 sm:mx-6">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#F5E6EA] text-sm font-semibold text-[#6E0B28]">
+            M
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-bold leading-snug text-[#1A1115]">
+              Horário confirmado
             </span>
-            <span>
-              <span className="block text-[11px] font-bold text-foreground leading-tight">
-                Agendado
-              </span>
-              <span className="block text-[10px] text-muted-foreground">Hoje · 14h00 · Corte</span>
+            <span className="block text-[13px] leading-snug text-[#6C5F63]">
+              Hoje, 14:30 · Degradê
             </span>
-          </div>
-
-          {/* floating: new booking */}
-          <div className="ui-card-glass absolute right-2 sm:-right-8 bottom-10 flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 motion-safe:animate-float-delay">
-            <span className="grid h-8 w-8 place-items-center rounded-full bg-[#25D366]/15 text-[#25D366]">
-              <MessageCircle className="h-4 w-4" />
-            </span>
-            <span>
-              <span className="block text-[11px] font-bold text-foreground leading-tight">
-                Novo agendamento
-              </span>
-              <span className="block text-[10px] text-muted-foreground">
-                Marina · agora · 10:30
-              </span>
-            </span>
-          </div>
-        </>
+          </span>
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#840F31] text-white">
+            <Check className="h-4 w-4" strokeWidth={2.75} />
+          </span>
+        </div>
       )}
     </div>
+  );
+}
+
+function Confetti() {
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+      <span className="absolute right-[8%] top-10 h-2 w-2 rounded-full bg-[#8E1837]" />
+      <span className="absolute right-[14%] top-24 text-[#E58CA3]">✦</span>
+      <span className="absolute left-[4%] top-1/3 h-1.5 w-1.5 rounded-full bg-[#E58CA3]" />
+      <span className="absolute bottom-16 left-[7%] text-[#E58CA3]">✦</span>
+      <span className="absolute bottom-28 right-[5%] h-2 w-2 rounded-full border-2 border-[#E58CA3]" />
+      <div
+        className="absolute right-0 top-16 h-40 w-40 opacity-50"
+        style={{
+          backgroundImage: "radial-gradient(#E8B7C4 1.4px, transparent 1.4px)",
+          backgroundSize: "14px 14px",
+          maskImage: "radial-gradient(circle, black 25%, transparent 72%)",
+        }}
+      />
+      <div className="absolute -right-32 top-24 h-96 w-96 rounded-full bg-[#F7E3E9]/70" />
+      <div className="absolute -left-40 bottom-0 h-80 w-80 rounded-full bg-[#F9ECEF]/80" />
+    </div>
+  );
+}
+
+function Eyebrow({ children, center = false }: { children: string; center?: boolean }) {
+  return (
+    <p
+      className={cn(
+        "inline-flex items-center gap-3.5 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.18em] text-[#8E1837]",
+        center && "justify-center",
+      )}
+    >
+      {center && <span aria-hidden="true" className="h-px w-8 bg-[#8E1837]/35" />}
+      {children}
+      <span aria-hidden="true" className="h-px w-8 bg-[#8E1837]/35" />
+    </p>
   );
 }
 
@@ -642,13 +725,13 @@ function Landing() {
       )}
 
       {/* Categories marquee */}
-      <section className="border-y border-border bg-card/60">
+      <section className="relative border-y border-[#8E1837]/10 bg-[#FBF4F5]">
         <div className="relative overflow-hidden py-5 [mask-image:linear-gradient(90deg,transparent,black_15%,black_85%,transparent)]">
-          <div className="flex w-max items-center gap-8 whitespace-nowrap motion-safe:animate-marquee text-sm font-medium text-muted-foreground">
+          <div className="flex w-max items-center gap-8 whitespace-nowrap motion-safe:animate-marquee text-sm font-medium text-[#6C5F63]">
             {[...CATEGORIES, ...CATEGORIES].map((c, i) => (
               <span key={i} className="inline-flex items-center gap-8">
                 {c}
-                <Sparkles className="h-3.5 w-3.5 text-accent/40" />
+                <Sparkles className="h-3.5 w-3.5 text-[#C45577]" />
               </span>
             ))}
           </div>
@@ -656,7 +739,7 @@ function Landing() {
       </section>
 
       {/* Stats */}
-      <section className="border-b border-border bg-background">
+      <section className="bg-[#FAF6F5]">
         <div className="max-w-5xl mx-auto px-5 sm:px-8 py-8 sm:py-10 grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-6 sm:gap-6 text-center">
           {[
             ["+2 mil", "Profissionais"],
@@ -665,63 +748,47 @@ function Landing() {
             ["24h", "Sua agenda online"],
           ].map(([n, l]) => (
             <div key={l}>
-              <p className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">{n}</p>
-              <p className="text-xs sm:text-sm text-muted-foreground mt-1">{l}</p>
+              <p className="text-2xl sm:text-3xl font-black tracking-tight text-[#1A1115]">{n}</p>
+              <p className="text-xs sm:text-sm text-[#6C5F63] mt-1">{l}</p>
             </div>
           ))}
         </div>
       </section>
 
-      {/* Features */}
-      <section id="recursos" className="py-14 sm:py-28">
-        <div className="max-w-6xl mx-auto px-5 sm:px-8">
+      {/* Recursos — claro interativo */}
+      <section id="recursos" className="relative overflow-hidden bg-[#FAF6F5] py-14 sm:py-24">
+        <Confetti />
+        <div className="relative max-w-6xl mx-auto px-5 sm:px-8">
           <Reveal>
-            <div className="max-w-2xl">
-              <span className="badge-pill text-xs">
-                <Sparkles className="h-3.5 w-3.5 text-accent" />
-                <span className="font-semibold uppercase tracking-widest text-muted-foreground">
-                  Recursos
-                </span>
-              </span>
-              <h2 className="mt-5 text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-foreground">
-                Tudo que você precisa para <span className="ui-accent-text">lotar sua agenda.</span>
-              </h2>
-              <p className="mt-4 text-muted-foreground text-lg">
-                Uma plataforma pensada para quem vive de agenda cheia — sem complicar.
-              </p>
+            <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr] lg:items-end">
+              <div>
+                <Eyebrow>Recursos</Eyebrow>
+                <h2 className="mt-5 text-[2rem] leading-[1.12] sm:text-5xl lg:text-[3.4rem] font-bold tracking-[-0.03em] text-[#170F12]">
+                  Tudo que você precisa
+                  <br className="hidden sm:block" /> para lotar sua agenda
+                  <span className="text-[#8E1837]">.</span>
+                </h2>
+              </div>
+              <div className="relative">
+                <p className="max-w-md text-base sm:text-lg leading-relaxed text-[#4E4447] lg:ml-auto">
+                  Ferramentas simples e poderosas para você agendar mais, atender melhor e crescer
+                  sem esforço.
+                </p>
+                <ZodynMascoteDBranco className="pointer-events-none absolute -top-24 right-0 hidden w-32 select-none sm:block lg:-top-28 lg:w-36" />
+              </div>
             </div>
           </Reveal>
-          <div className="mt-8 sm:mt-12 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+          <div className="mt-10 sm:mt-14 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
             {FEATURES.map(({ icon: Icon, title, desc }, i) => (
               <Reveal key={title} delay={(i % 3) * 90}>
-                <div className="group relative h-full overflow-hidden card-elevated p-5 sm:p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl active:scale-[0.985]">
-                  <span
-                    className="pointer-events-none absolute -top-16 -right-16 h-40 w-40 rounded-full opacity-0 blur-3xl transition-opacity duration-500 group-hover:opacity-100"
-                    style={{ background: "oklch(0.145 0 0 / 0.08)" }}
-                  />
-                  <span className="pointer-events-none absolute inset-x-0 top-0 h-px scale-x-0 bg-gradient-to-r from-transparent via-accent to-transparent transition-transform duration-500 group-hover:scale-x-100" />
-                  <div className="relative flex items-start justify-between">
-                    <div
-                      className="w-12 h-12 rounded-2xl grid place-items-center ring-1 ring-inset ring-border/60 transition-transform duration-300 group-hover:scale-105"
-                      style={{
-                        backgroundImage:
-                          "linear-gradient(135deg, oklch(0.97 0 0), oklch(0.922 0 0))",
-                      }}
-                    >
-                      <Icon
-                        className="h-5 w-5"
-                        style={{ color: "oklch(0.145 0 0)" }}
-                        strokeWidth={2.25}
-                      />
-                    </div>
-                    <span className="text-xs font-black tabular-nums text-muted-foreground/40">
-                      {String(i + 1).padStart(2, "0")}
-                    </span>
+                <div className="group h-full rounded-[1.75rem] bg-white p-5 sm:p-7 shadow-[0_18px_40px_-24px_rgba(110,11,40,0.35)] ring-1 ring-[#8E1837]/5 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_28px_50px_-24px_rgba(110,11,40,0.45)] active:scale-[0.985]">
+                  <div className="grid h-12 w-12 sm:h-14 sm:w-14 place-items-center rounded-full bg-[#F7E8EC] transition-transform duration-300 group-hover:scale-105">
+                    <Icon className="h-5 w-5 sm:h-6 sm:w-6 text-[#8E1837]" strokeWidth={1.9} />
                   </div>
-                  <h3 className="relative mt-5 text-lg font-bold tracking-tight text-foreground">
+                  <h3 className="mt-4 sm:mt-5 text-[15px] sm:text-lg font-bold tracking-tight text-[#1A1115]">
                     {title}
                   </h3>
-                  <p className="relative mt-2 text-sm text-muted-foreground leading-relaxed">
+                  <p className="mt-1.5 sm:mt-2 text-[13px] sm:text-sm leading-relaxed text-[#6C5F63]">
                     {desc}
                   </p>
                 </div>
@@ -731,103 +798,211 @@ function Landing() {
         </div>
       </section>
 
-      {/* How it works */}
-      <section id="como-funciona" className="py-14 sm:py-28 bg-section-soft">
-        <div className="max-w-5xl mx-auto px-5 sm:px-8 text-center">
+      {/* Como funciona — claro interativo */}
+      <section id="como-funciona" className="relative overflow-hidden bg-[#FAF6F5] py-14 sm:py-24">
+        <Confetti />
+        <div className="relative max-w-6xl mx-auto px-5 sm:px-8">
           <Reveal>
-            <span className="badge-pill text-xs">
-              <CalendarCheck2 className="h-3.5 w-3.5 text-accent" />
-              <span className="font-semibold uppercase tracking-widest text-muted-foreground">
-                Como funciona
-              </span>
-            </span>
-            <h2 className="mt-5 text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-foreground">
-              Comece em <span className="ui-accent-text">3 passos.</span>
-            </h2>
-            <p className="mt-4 text-muted-foreground text-lg max-w-lg mx-auto">
-              Do cadastro ao primeiro cliente marcado em menos de cinco minutos.
-            </p>
+            <div className="text-center">
+              <Eyebrow center>Como funciona</Eyebrow>
+              <h2 className="mt-5 text-[2rem] leading-[1.12] sm:text-5xl lg:text-[3.4rem] font-bold tracking-[-0.03em] text-[#170F12]">
+                Em 3 passos, sua agenda
+                <br className="hidden sm:block" /> no automático
+                <span className="text-[#8E1837]">.</span>
+              </h2>
+              <p className="mt-4 text-base sm:text-lg text-[#4E4447] max-w-xl mx-auto">
+                Simples de configurar. Fácil para o seu cliente agendar.
+              </p>
+            </div>
           </Reveal>
-          <div className="relative mt-8 sm:mt-14 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5 md:grid-cols-3 text-left">
-            <div className="hidden md:block absolute top-16 left-[16%] right-[16%] border-t-2 border-dashed border-border" />
-            {STEPS.map(({ n, title, desc }, i) => (
-              <Reveal key={n} delay={i * 110}>
-                <div className="group relative h-full card-elevated p-5 sm:p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl active:scale-[0.985]">
-                  <div className="flex items-center gap-3">
-                    <div
-                      className="w-12 h-12 rounded-full grid place-items-center text-white font-black text-lg shadow-md ring-4 ring-background transition-transform duration-300 group-hover:scale-105"
-                      style={{
-                        backgroundImage:
-                          "linear-gradient(180deg, var(--primary), color-mix(in srgb, var(--primary) 55%, black))",
-                      }}
-                    >
+
+          <div className="mt-10 sm:mt-14 grid gap-10 lg:grid-cols-[1.15fr_1fr] lg:gap-14 lg:items-center">
+            <div className="relative space-y-4 sm:space-y-5">
+              <div
+                aria-hidden="true"
+                className="absolute bottom-10 left-6 top-10 border-l-2 border-dashed border-[#E3A9BA] sm:left-7"
+              />
+              {STEPS.map(({ n, icon: Icon, title, desc, chips }, i) => (
+                <Reveal key={n} delay={i * 110}>
+                  <div className="relative flex items-start gap-4 sm:gap-5">
+                    <span className="z-10 grid h-12 w-12 sm:h-14 sm:w-14 shrink-0 place-items-center rounded-full bg-gradient-to-b from-[#9B1439] to-[#6E0B28] text-lg sm:text-xl font-bold text-white shadow-lg shadow-[#7F0D2D]/35 ring-4 ring-[#FAF6F5]">
                       {n}
+                    </span>
+                    <div className="min-w-0 flex-1 rounded-[1.75rem] bg-white p-5 sm:p-6 shadow-[0_18px_40px_-24px_rgba(110,11,40,0.35)] ring-1 ring-[#8E1837]/5 transition-all duration-300 hover:-translate-y-0.5">
+                      <div className="flex items-start gap-4">
+                        <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#F7E8EC]">
+                          <Icon className="h-6 w-6 text-[#8E1837]" strokeWidth={1.9} />
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className="text-base sm:text-lg font-bold tracking-tight text-[#1A1115]">
+                            {title}
+                          </h3>
+                          <p className="mt-1 text-sm leading-relaxed text-[#6C5F63]">{desc}</p>
+                        </div>
+                      </div>
+                      {n === "2" && (
+                        <div className="mt-4 flex items-center gap-2 rounded-full border border-[#8E1837]/15 bg-[#FBF4F5] py-1.5 pl-4 pr-1.5">
+                          <Link2 className="h-4 w-4 shrink-0 text-[#8E1837]" />
+                          <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-[#4E4447]">
+                            zodyn.app/seunegocio
+                          </span>
+                          <span className="shrink-0 rounded-full bg-[#7F0D2D] px-3.5 py-1.5 text-xs font-semibold text-white">
+                            Copiar
+                          </span>
+                        </div>
+                      )}
+                      {chips.length > 0 && (
+                        <div className="mt-4 flex flex-wrap gap-2">
+                          {chips.map((chip) => (
+                            <span
+                              key={chip}
+                              className="inline-flex items-center gap-1.5 rounded-full bg-[#F7E8EC] px-3 py-1.5 text-xs font-medium text-[#6E0B28]"
+                            >
+                              <Check className="h-3.5 w-3.5" strokeWidth={2.75} />
+                              {chip}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                    {i < STEPS.length - 1 && (
-                      <ArrowRight className="hidden md:block h-4 w-4 text-muted-foreground/40 transition-transform duration-300 group-hover:translate-x-1" />
-                    )}
                   </div>
-                  <h3 className="mt-5 text-xl font-bold tracking-tight text-foreground">{title}</h3>
-                  <p className="mt-2 text-muted-foreground leading-relaxed">{desc}</p>
+                </Reveal>
+              ))}
+              <Reveal>
+                <div className="pt-2 text-center lg:text-left lg:pl-[4.75rem]">
+                  <Link
+                    to="/cadastrar"
+                    className="inline-flex h-[52px] items-center justify-center gap-2.5 rounded-full bg-[#7F0D2D] px-8 text-[15px] font-semibold text-white shadow-[0_14px_28px_-12px_rgba(127,13,45,0.7)] transition-all hover:bg-[#680A24] active:scale-[0.98]"
+                  >
+                    Começar agora grátis
+                    <ArrowRight className="h-4 w-4" strokeWidth={2.25} />
+                  </Link>
+                  <p className="mt-4 flex items-center justify-center gap-5 text-[13px] text-[#5C5155] lg:justify-start">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Check className="h-3.5 w-3.5 text-[#8E1837]" strokeWidth={2.75} /> Grátis por
+                      14 dias
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Check className="h-3.5 w-3.5 text-[#8E1837]" strokeWidth={2.75} /> Sem cartão
+                    </span>
+                  </p>
                 </div>
               </Reveal>
-            ))}
+            </div>
+
+            {/* Página pública real */}
+            <Reveal delay={120}>
+              <div className="relative mx-auto w-full max-w-md">
+                <div
+                  aria-hidden="true"
+                  className="absolute -inset-8 rounded-full bg-[#F3D9E0]/70 blur-2xl"
+                />
+                <ZodynMascoteDBranco className="pointer-events-none absolute -left-6 -top-14 z-10 hidden w-32 select-none sm:block lg:-left-16 lg:w-40" />
+                <div className="relative">
+                  <BookingPreview />
+                </div>
+                <p className="relative mt-6 text-center text-xs font-medium text-[#8A7A7F]">
+                  Assim é a página pública do seu negócio no Zodyn.
+                </p>
+              </div>
+            </Reveal>
           </div>
         </div>
       </section>
 
-      {/* Plans */}
-      <section id="planos" className="py-14 sm:py-28">
-        <div className="max-w-5xl mx-auto px-5 sm:px-8">
+      {/* Planos — claro interativo */}
+      <section id="planos" className="relative overflow-hidden bg-[#FAF6F5] py-14 sm:py-24">
+        <Confetti />
+        <div className="relative max-w-5xl mx-auto px-5 sm:px-8">
           <Reveal>
-            <div className="text-center">
-              <span className="badge-pill text-xs">
-                <Sparkles className="h-3.5 w-3.5 text-accent" />
-                <span className="font-semibold uppercase tracking-widest text-muted-foreground">
-                  Planos
-                </span>
-              </span>
-              <h2 className="mt-5 text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-foreground">
-                Preço simples, <span className="ui-accent-text">sem surpresa.</span>
+            <div className="relative text-center">
+              <Eyebrow center>Planos</Eyebrow>
+              <h2 className="mt-5 text-[2rem] leading-[1.12] sm:text-5xl lg:text-[3.4rem] font-bold tracking-[-0.03em] text-[#170F12]">
+                Preço simples, sem surpresa
+                <span className="text-[#8E1837]">.</span>
               </h2>
-              <p className="mt-4 text-muted-foreground text-lg max-w-lg mx-auto">
-                Teste grátis por 14 dias, sem cartão. Depois escolha o plano do tamanho do seu
-                negócio.
+              <p className="mt-4 text-base sm:text-lg text-[#4E4447] max-w-xl mx-auto">
+                Comece grátis por 14 dias e evolua quando quiser. Sem cartão, sem compromisso.
               </p>
+              <ZodynMascoteDBranco className="pointer-events-none absolute -top-6 right-0 hidden w-28 select-none lg:block xl:-right-10" />
             </div>
           </Reveal>
-          <div className="mt-8 sm:mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 items-stretch max-w-3xl mx-auto">
+          <div className="mt-10 sm:mt-14 grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-5 items-stretch max-w-3xl mx-auto">
             {PLANS.map((plan, i) => (
               <Reveal key={plan.name} delay={i * 110}>
                 <div
                   className={cn(
-                    "relative flex h-full flex-col card-elevated p-6 sm:p-8 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl",
-                    plan.highlight && "overflow-visible ring-2 ring-foreground",
+                    "relative flex h-full flex-col rounded-[1.75rem] p-6 sm:p-8 transition-all duration-300 hover:-translate-y-1",
+                    plan.highlight
+                      ? "bg-gradient-to-b from-[#8F1034] via-[#7F0D2D] to-[#5D0820] text-white shadow-[0_34px_60px_-25px_rgba(110,11,40,0.65)]"
+                      : "bg-white shadow-[0_18px_40px_-24px_rgba(110,11,40,0.35)] ring-1 ring-[#8E1837]/5",
                   )}
                 >
                   {plan.highlight && (
-                    <span className="absolute -top-3 right-6 rounded-full bg-foreground px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-background">
-                      Mais escolhido
+                    <span className="absolute -top-3.5 right-6 inline-flex items-center gap-1.5 rounded-full bg-[#F7CBD7] px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-widest text-[#6E0B28] shadow-md">
+                      <Star className="h-3.5 w-3.5 fill-[#6E0B28]" /> Mais escolhido
                     </span>
                   )}
-                  <h3 className="text-lg font-bold tracking-tight text-foreground">{plan.name}</h3>
-                  <p className="mt-1.5 text-sm text-muted-foreground leading-relaxed">
-                    {plan.desc}
-                  </p>
-                  <p className="mt-5 sm:mt-6 flex flex-wrap items-baseline gap-x-1.5">
-                    <span className="text-[2rem] leading-none whitespace-nowrap sm:text-5xl font-black tracking-tight text-foreground">
-                      {plan.price}
+                  <div className="flex items-center gap-3.5">
+                    <span
+                      className={cn(
+                        "grid h-12 w-12 shrink-0 place-items-center rounded-2xl",
+                        plan.highlight ? "bg-white/15 text-white" : "bg-[#F7E8EC] text-[#8E1837]",
+                      )}
+                    >
+                      {plan.highlight ? (
+                        <Crown className="h-6 w-6" strokeWidth={1.9} />
+                      ) : (
+                        <CalendarDays className="h-6 w-6" strokeWidth={1.9} />
+                      )}
                     </span>
-                    <span className="text-sm font-medium text-muted-foreground">/mês</span>
+                    <span>
+                      <h3 className="text-lg font-bold tracking-tight">{plan.name}</h3>
+                      <p
+                        className={cn(
+                          "text-[13px]",
+                          plan.highlight ? "text-white/75" : "text-[#6C5F63]",
+                        )}
+                      >
+                        {plan.desc}
+                      </p>
+                    </span>
+                  </div>
+                  <p className="mt-6 flex flex-wrap items-baseline gap-x-1.5">
+                    <span className="text-lg font-bold">R$</span>
+                    <span className="text-[2.6rem] leading-none whitespace-nowrap sm:text-5xl font-bold tracking-tight">
+                      {plan.price.replace("R$ ", "")}
+                    </span>
+                    <span
+                      className={cn(
+                        "text-sm font-medium",
+                        plan.highlight ? "text-white/70" : "text-[#6C5F63]",
+                      )}
+                    >
+                      /mês
+                    </span>
                   </p>
-                  <ul className="mt-6 space-y-3 text-sm text-foreground">
+                  {plan.highlight && (
+                    <p className="mt-2 text-sm text-white/80">Tudo do Essencial, e muito mais:</p>
+                  )}
+                  <ul
+                    className={cn(
+                      "mt-6 space-y-3 border-t pt-6 text-sm",
+                      plan.highlight ? "border-white/20" : "border-[#1A1115]/8",
+                    )}
+                  >
                     {plan.features.map((feature) => (
                       <li key={feature} className="flex items-start gap-2.5">
-                        <Check
-                          className="mt-0.5 h-4 w-4 shrink-0"
-                          style={{ color: "oklch(0.6 0.15 155)" }}
-                          strokeWidth={3}
-                        />
+                        <span
+                          className={cn(
+                            "mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full",
+                            plan.highlight
+                              ? "bg-white text-[#7F0D2D]"
+                              : "bg-[#F7E8EC] text-[#8E1837]",
+                          )}
+                        >
+                          <Check className="h-3 w-3" strokeWidth={3.25} />
+                        </span>
                         {feature}
                       </li>
                     ))}
@@ -835,11 +1010,13 @@ function Landing() {
                   <Link
                     to="/cadastrar"
                     className={cn(
-                      "mt-8 inline-flex min-h-[48px] w-full min-w-0 items-center justify-center gap-2 px-3 text-[13px] sm:px-4 sm:text-sm text-center",
-                      plan.highlight ? "btn-gradient" : "btn-pill-outline",
+                      "mt-8 inline-flex min-h-[52px] w-full min-w-0 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold text-center transition-all active:scale-[0.98]",
+                      plan.highlight
+                        ? "bg-white text-[#7F0D2D] shadow-lg hover:bg-[#FDF3F5]"
+                        : "border border-[#7F0D2D]/45 text-[#7F0D2D] hover:bg-[#7F0D2D]/5",
                     )}
                   >
-                    Começar 14 dias grátis
+                    Começar grátis
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 </div>
@@ -847,146 +1024,155 @@ function Landing() {
             ))}
           </div>
           <Reveal>
-            <ul className="mt-8 flex flex-col sm:flex-row sm:flex-wrap items-center justify-center gap-x-8 gap-y-2 sm:gap-y-3 text-sm text-muted-foreground">
-              {["14 dias grátis sem cartão", "Cancele quando quiser", "Suporte em português"].map(
-                (item) => (
-                  <li key={item} className="inline-flex items-center gap-2">
-                    <Check
-                      className="h-4 w-4"
-                      style={{ color: "oklch(0.6 0.15 155)" }}
-                      strokeWidth={3}
-                    />
-                    {item}
-                  </li>
-                ),
-              )}
+            <ul className="mt-9 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-sm font-medium text-[#4E4447]">
+              <li className="inline-flex items-center gap-2">
+                <Check className="h-4 w-4 text-[#8E1837]" strokeWidth={3} /> 14 dias grátis
+              </li>
+              <li className="inline-flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-[#8E1837]" /> Sem cartão
+              </li>
+              <li className="inline-flex items-center gap-2">
+                <RotateCcw className="h-4 w-4 text-[#8E1837]" /> Cancele quando quiser
+              </li>
             </ul>
-          </Reveal>
-        </div>
-      </section>
-
-      {/* FAQ */}
-      <section id="faq" className="py-14 sm:py-28 bg-section-soft-reverse">
-        <div className="max-w-3xl mx-auto px-5 sm:px-8">
-          <Reveal>
-            <div className="text-center">
-              <span className="badge-pill text-xs">
-                <MessageCircle className="h-3.5 w-3.5 text-accent" />
-                <span className="font-semibold uppercase tracking-widest text-muted-foreground">
-                  Perguntas frequentes
-                </span>
-              </span>
-              <h2 className="mt-5 text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-foreground">
-                Tudo claro <span className="ui-accent-text">antes de começar.</span>
-              </h2>
-            </div>
-          </Reveal>
-          <div className="mt-10 space-y-3">
-            {FAQ.map((f, i) => (
-              <Reveal key={f.q} delay={i * 60}>
-                <details className="card-elevated group overflow-hidden p-0 transition-all duration-300 hover:shadow-lg open:shadow-lg">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5 font-semibold text-foreground transition-colors group-hover:text-accent">
-                    <span className="flex items-center gap-3">
-                      <span className="h-6 w-1 rounded-full bg-border transition-colors group-open:bg-accent" />
-                      {f.q}
-                    </span>
-                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-border text-lg leading-none text-muted-foreground transition-all duration-300 group-open:rotate-45 group-open:border-accent group-open:bg-accent group-open:text-accent-foreground">
-                      +
-                    </span>
-                  </summary>
-                  <p className="px-5 pb-5 pl-9 text-muted-foreground leading-relaxed">{f.a}</p>
-                </details>
-              </Reveal>
-            ))}
-          </div>
-          <Reveal>
-            <p className="mt-8 text-center text-sm text-muted-foreground">
-              Ainda com dúvidas?{" "}
-              <Link
-                to="/cadastrar"
-                className="font-semibold text-foreground underline underline-offset-4"
-              >
-                Crie sua conta e teste grátis
-              </Link>
-              .
+            <p className="mx-auto mt-6 w-fit max-w-full rounded-full bg-[#F7E8EC] px-5 py-2.5 text-center text-[13px] font-medium text-[#6E0B28]">
+              ✦ Sem taxa de instalação. Comece em menos de 2 minutos.
             </p>
           </Reveal>
         </div>
       </section>
 
-      {/* Final CTA */}
-      <section className="py-14 sm:py-24">
-        <div className="max-w-4xl mx-auto px-5 sm:px-8">
+      {/* FAQ — claro interativo */}
+      <section id="faq" className="relative overflow-hidden bg-[#FAF6F5] py-14 sm:py-24">
+        <Confetti />
+        <div className="relative max-w-6xl mx-auto px-5 sm:px-8">
           <Reveal>
-            <div
-              className="relative overflow-hidden rounded-3xl p-7 sm:p-16 text-center text-white shadow-2xl"
-              style={{
-                backgroundImage:
-                  "linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 45%, black))",
-              }}
-            >
-              <span className="pointer-events-none absolute -top-24 -left-16 h-64 w-64 rounded-full bg-white/15 blur-3xl" />
-              <span className="pointer-events-none absolute -bottom-24 -right-10 h-64 w-64 rounded-full bg-white/10 blur-3xl" />
+            <div className="text-center lg:text-left">
+              <Eyebrow>Perguntas frequentes</Eyebrow>
+              <h2 className="mt-5 text-[2rem] leading-[1.12] sm:text-5xl lg:text-[3.4rem] font-bold tracking-[-0.03em] text-[#170F12]">
+                Perguntas frequentes
+                <span className="text-[#8E1837]">.</span>
+              </h2>
+              <p className="mt-4 text-base sm:text-lg text-[#4E4447] max-w-xl mx-auto lg:mx-0">
+                Tudo o que você precisa saber para começar a agendar sem complicação.
+              </p>
+            </div>
+          </Reveal>
+          <div className="mt-10 sm:mt-12 grid gap-3 sm:gap-4 lg:grid-cols-2 lg:items-start">
+            {FAQ.map((f, i) => (
+              <Reveal key={f.q} delay={(i % 2) * 70}>
+                <details
+                  open={i === 0}
+                  className="group rounded-[1.5rem] bg-white shadow-[0_16px_36px_-24px_rgba(110,11,40,0.35)] ring-1 ring-[#8E1837]/5 transition-all duration-300 open:bg-[#FDF3F5] open:ring-[#8E1837]/25 hover:shadow-[0_22px_44px_-24px_rgba(110,11,40,0.45)]"
+                >
+                  <summary className="flex min-h-[60px] cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-semibold text-[#1A1115] [&::-webkit-details-marker]:hidden">
+                    <span className="text-[15px] sm:text-base leading-snug">{f.q}</span>
+                    <span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[#8E1837]/30 text-[#8E1837] transition-all duration-300 group-open:border-[#7F0D2D] group-open:bg-[#7F0D2D] group-open:text-white">
+                      <Plus className="h-4 w-4 transition-opacity duration-200 group-open:opacity-0" />
+                      <Minus className="absolute h-4 w-4 opacity-0 transition-opacity duration-200 group-open:opacity-100" />
+                    </span>
+                  </summary>
+                  <p className="px-5 pb-5 text-sm sm:text-[15px] leading-relaxed text-[#6C5F63]">
+                    {f.a}
+                  </p>
+                </details>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
 
-              <div className="relative">
-                <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-1.5 text-xs font-semibold uppercase tracking-widest ring-1 ring-inset ring-white/25">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Comece hoje
-                </span>
-                <h2 className="mt-6 text-3xl sm:text-5xl font-black tracking-tight leading-tight">
-                  Pronto para uma agenda que trabalha por você?
-                </h2>
-                <p className="mt-4 text-white/85 text-lg max-w-xl mx-auto">
-                  Crie sua conta em menos de dois minutos e compartilhe seu link ainda hoje.
-                </p>
-                <div className="mt-8 flex flex-col sm:flex-row gap-3 items-center justify-center">
-                  <Link
-                    to="/cadastrar"
-                    className="group inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-white px-7 py-3.5 font-semibold text-primary shadow-lg transition-all hover:bg-white/95 hover:text-primary hover:shadow-xl active:scale-[0.98]"
-                  >
-                    Criar minha conta grátis
-                    <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
-                  </Link>
-                  <Link
-                    to="/meus-agendamentos"
-                    search={{ pro: undefined }}
-                    className="inline-flex items-center rounded-full px-5 py-3 text-sm text-white/90 ring-1 ring-inset ring-white/25 transition-colors hover:bg-white/10 hover:text-white"
-                  >
-                    Sou cliente, quero consultar meu agendamento
-                  </Link>
-                </div>
-                <ul className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-white/80">
-                  {["Sem cartão de crédito", "Cancele quando quiser", "Suporte em português"].map(
-                    (item) => (
+      {/* CTA final — claro interativo */}
+      <section className="relative overflow-hidden bg-[#FAF6F5] pb-14 pt-2 sm:pb-24">
+        <div className="relative max-w-6xl mx-auto px-5 sm:px-8">
+          <Reveal>
+            <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#8F1034] via-[#7F0D2D] to-[#4E0619] text-white shadow-[0_40px_70px_-30px_rgba(110,11,40,0.7)]">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute right-0 top-0 h-48 w-48 opacity-40"
+                style={{
+                  backgroundImage: "radial-gradient(#F9B8C8 1.4px, transparent 1.4px)",
+                  backgroundSize: "14px 14px",
+                  maskImage: "radial-gradient(circle, black 25%, transparent 72%)",
+                }}
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -bottom-32 -left-20 h-72 w-72 rounded-full bg-[#C2254A]/50 blur-2xl"
+              />
+              <div className="relative grid items-center gap-2 p-7 sm:p-12 lg:grid-cols-[1.25fr_1fr] lg:p-14">
+                <div>
+                  <p className="inline-flex items-center gap-3.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/75">
+                    Comece agora
+                    <span aria-hidden="true" className="h-px w-8 bg-white/40" />
+                  </p>
+                  <h2 className="mt-4 text-[2rem] leading-[1.12] sm:text-5xl font-bold tracking-[-0.03em]">
+                    Sua agenda cheia
+                    <br />
+                    começa aqui<span className="text-[#F2A7BB]">.</span>
+                  </h2>
+                  <p className="mt-4 max-w-md text-base sm:text-lg leading-relaxed text-white/85">
+                    Comece grátis hoje e veja como é simples organizar seus horários.
+                  </p>
+                  <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
+                    <Link
+                      to="/cadastrar"
+                      className="inline-flex h-[52px] items-center justify-center gap-2.5 rounded-full bg-white px-8 text-[15px] font-semibold text-[#7F0D2D] shadow-lg transition-all hover:bg-[#FDF3F5] active:scale-[0.98]"
+                    >
+                      Começar grátis
+                      <ArrowRight className="h-4 w-4" strokeWidth={2.25} />
+                    </Link>
+                    <Link
+                      to="/meus-agendamentos"
+                      search={{ pro: undefined }}
+                      className="inline-flex h-[52px] items-center justify-center rounded-full px-6 text-sm font-medium text-white/90 ring-1 ring-inset ring-white/30 transition-colors hover:bg-white/10"
+                    >
+                      Sou cliente, consultar agendamento
+                    </Link>
+                  </div>
+                  <ul className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px] text-white/80">
+                    {["Grátis por 14 dias", "Sem cartão"].map((item) => (
                       <li key={item} className="inline-flex items-center gap-2">
-                        <Check className="h-4 w-4" strokeWidth={3} />
+                        <Check className="h-3.5 w-3.5" strokeWidth={2.75} />
                         {item}
                       </li>
-                    ),
-                  )}
-                </ul>
+                    ))}
+                  </ul>
+                </div>
+                <div
+                  aria-hidden="true"
+                  className="relative mx-auto w-full max-w-[17rem] lg:max-w-[20rem]"
+                >
+                  <div className="absolute inset-6 rounded-full bg-[#F2A7BB]/25 blur-xl" />
+                  <ZodynMascoteDBranco className="relative w-full select-none" />
+                </div>
               </div>
             </div>
           </Reveal>
         </div>
       </section>
 
-      <footer className="border-t border-border">
-        <div className="max-w-6xl mx-auto px-5 sm:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-muted-foreground">
-          <span className="flex items-center gap-2">
-            <ZodynMascoteD className="w-8 shrink-0" />
-            <span className="font-bold text-foreground text-base">Zodyn</span>
+      <footer className="bg-[#FAF6F5] border-t border-[#8E1837]/10">
+        <div className="max-w-6xl mx-auto px-5 sm:px-8 py-10 flex flex-col items-center gap-4 text-center text-sm text-[#6C5F63] sm:flex-row sm:justify-between sm:text-left">
+          <span className="flex flex-col items-center gap-1.5 sm:items-start">
+            <span className="flex items-center gap-2">
+              <ZodynMascoteD className="w-8 shrink-0" />
+              <span className="font-bold text-[#1A1115] text-lg tracking-tight">Zodyn</span>
+            </span>
+            <span className="text-xs">Agendamento para o Brasil, sem complicação.</span>
           </span>
-          <span className="flex items-center gap-5">
-            <a href="/termos" className="ui-link">
-              Termos de Uso
+          <span className="flex items-center gap-5 font-medium">
+            <a href="/termos" className="hover:text-[#8E1837] transition-colors">
+              Termos de uso
             </a>
-            <a href="/privacidade" className="ui-link">
+            <a href="/privacidade" className="hover:text-[#8E1837] transition-colors">
               Privacidade
             </a>
             <ThemeToggle />
           </span>
-          <span>© {new Date().getFullYear()} — feito com carinho no Brasil.</span>
+          <span className="text-xs">
+            © {new Date().getFullYear()} Zodyn. Todos os direitos reservados.
+          </span>
         </div>
       </footer>
     </div>
