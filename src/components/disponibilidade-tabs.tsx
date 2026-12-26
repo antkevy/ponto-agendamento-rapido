@@ -5,14 +5,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
 import { preparedRpc } from "@/lib/untyped-db";
 import { WEEKDAYS_PT } from "@/lib/booking";
-import { AlertTriangle, CalendarOff, Check, Plus, Trash2, X } from "lucide-react";
+import { AlertTriangle, CalendarOff, Check, ChevronRight, Plus, Trash2, X } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import {
   assertDeleted,
   inputCls,
   ListSkeleton,
-  MetaPill,
   outlinePillCls,
   ReadOnlyNotice,
   solidPillCls,
@@ -24,9 +24,220 @@ import {
 type Block = { id: string; starts_at: string; ends_at: string; reason: string | null };
 type HorarioRow = { id: string; weekday: number; start_time: string; end_time: string };
 
-export function BloqueiosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
+/* Segunda a domingo, como no conceito (o banco guarda 0 = domingo). */
+const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+/*
+ * Horários da loja: uma linha por dia (dia + faixa + toggle), domingo
+ * fechado quando não tem faixa. Ligar o toggle de um dia fechado abre a
+ * escolha da faixa e Salvar grava; desligar pede confirmação e remove as
+ * faixas do dia. Horários próprios de cada pessoa ficam só em Equipe.
+ */
+export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
   const qc = useQueryClient();
-  const [showForm, setShowForm] = useState(false);
+  const [addingWeekday, setAddingWeekday] = useState<number | null>(null);
+  const [closingWeekday, setClosingWeekday] = useState<number | null>(null);
+
+  const {
+    data: rows,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
+    queryKey: ["availability", pro.id],
+    enabled: !!pro.id,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from(db.horarios)
+        .select("*")
+        .eq("professional_id", pro.id)
+        .order("weekday")
+        .order("start_time");
+      if (error) throw error;
+      return data as HorarioRow[];
+    },
+  });
+
+  const add = useMutation({
+    mutationFn: async (v: { weekday: number; start_time: string; end_time: string }) => {
+      const { error } = await supabase.from(db.horarios).insert({ professional_id: pro.id, ...v });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["availability"] });
+      toast.success("Horário salvo.");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const remove = useMutation({
+    mutationFn: async (id: string) => {
+      const { data: deleted, error } = await supabase
+        .from(db.horarios)
+        .delete()
+        .eq("id", id)
+        .eq("professional_id", pro.id)
+        .select("id");
+      if (error) throw error;
+      assertDeleted(deleted, "o horário");
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["availability"] }),
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  if (isLoading) return <ListSkeleton rows={5} label="Carregando horários" />;
+  if (isError) {
+    return (
+      <EmptyState
+        icon={AlertTriangle}
+        variant="error"
+        title="Algo deu errado"
+        description="Não foi possível carregar os horários de funcionamento."
+        className="!rounded-3xl py-12"
+        action={
+          <button type="button" onClick={() => refetch()} className={outlinePillCls}>
+            Tentar novamente
+          </button>
+        }
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {readOnly && <ReadOnlyNotice />}
+      <div className="grid gap-2.5 lg:grid-cols-2">
+        {WEEK_ORDER.map((wd) => {
+          const label = WEEKDAYS_PT[wd];
+          const dayRows = (rows ?? []).filter((r) => r.weekday === wd);
+          const open = dayRows.length > 0;
+          const adding = addingWeekday === wd;
+          const closing = closingWeekday === wd;
+          return (
+            <section key={wd} className={cn(surfaceCls, "p-4 sm:px-5")}>
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <h3 className="truncate text-base font-bold tracking-tight text-foreground">
+                    {label}
+                  </h3>
+                  {open ? (
+                    <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-sm text-muted-foreground">
+                      {dayRows.map((r, i) => (
+                        <span key={r.id} className="inline-flex items-center">
+                          {i > 0 && (
+                            <span aria-hidden className="mr-1">
+                              ·
+                            </span>
+                          )}
+                          <span className="font-medium tabular-nums">
+                            {r.start_time.slice(0, 5)}–{r.end_time.slice(0, 5)}
+                          </span>
+                          {!readOnly && (
+                            <button
+                              type="button"
+                              onClick={() => remove.mutate(r.id)}
+                              aria-label={`Remover faixa das ${r.start_time.slice(0, 5)} de ${label}`}
+                              className="-my-1 grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </span>
+                      ))}
+                    </p>
+                  ) : (
+                    <p className="mt-0.5 text-sm text-muted-foreground">Fechado</p>
+                  )}
+                </div>
+                <Switch
+                  checked={open || adding}
+                  disabled={readOnly || remove.isPending}
+                  onCheckedChange={(checked: boolean) => {
+                    if (checked && !open) {
+                      setClosingWeekday(null);
+                      setAddingWeekday(wd);
+                    } else if (!checked && adding) {
+                      setAddingWeekday(null);
+                    } else if (!checked && open) {
+                      setAddingWeekday(null);
+                      setClosingWeekday(wd);
+                    }
+                  }}
+                  aria-label={`${label}: ${open ? "aberto" : "fechado"}`}
+                  className="origin-right shrink-0 scale-125"
+                />
+              </div>
+
+              {open && !adding && !closing && !readOnly && (
+                <button
+                  type="button"
+                  onClick={() => setAddingWeekday(wd)}
+                  className="-mb-1 mt-1 inline-flex min-h-[36px] items-center gap-1 text-sm font-semibold text-primary transition-opacity duration-150 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Plus className="h-4 w-4" /> Adicionar outra faixa
+                </button>
+              )}
+
+              {adding && !readOnly && (
+                <TimeRangeForm
+                  onCancel={() => setAddingWeekday(null)}
+                  onSave={(s, e) => {
+                    add.mutate({ weekday: wd, start_time: s, end_time: e });
+                    setAddingWeekday(null);
+                  }}
+                />
+              )}
+
+              {closing && !readOnly && (
+                <div className="mt-3 flex flex-wrap items-center gap-2 rounded-3xl border border-border bg-muted/50 p-3">
+                  <p className="min-w-0 flex-1 text-sm text-foreground">
+                    Fechar {label.toLowerCase()}? As faixas desse dia serão removidas.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={remove.isPending}
+                    onClick={() => {
+                      dayRows.forEach((r) => remove.mutate(r.id));
+                      setClosingWeekday(null);
+                      toast.success(`${label} fechado.`);
+                    }}
+                    className={cn(solidPillCls, "px-4")}
+                  >
+                    Fechar dia
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setClosingWeekday(null)}
+                    className={outlinePillCls}
+                  >
+                    Voltar
+                  </button>
+                </div>
+              )}
+            </section>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/*
+ * Card "Bloquear um dia" logo abaixo dos horários: tocar abre o
+ * formulário; bloqueios já criados aparecem embaixo do card. Sem botão
+ * "Novo bloqueio" repetido nem estado vazio duplicando o card.
+ */
+export function BloqueiosTab({
+  pro,
+  readOnly,
+  defaultOpen = false,
+}: {
+  pro: Pro;
+  readOnly?: boolean;
+  defaultOpen?: boolean;
+}) {
+  const qc = useQueryClient();
+  const [showForm, setShowForm] = useState(defaultOpen);
 
   const {
     data: blocks,
@@ -77,67 +288,75 @@ export function BloqueiosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }
       assertDeleted(deleted, "o bloqueio");
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["blocks"] }),
+    onError: (e: Error) => toast.error(e.message),
   });
 
-  return (
+  const header = (
     <>
-      {readOnly && <ReadOnlyNotice />}
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-        <p className="min-w-0 flex-1 text-sm leading-relaxed text-muted-foreground">
-          Bloqueie períodos em que você não estará disponível (férias, feriados, imprevistos).
-        </p>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <MetaPill className="px-3 py-1.5 text-xs">
-            {(blocks ?? []).length} {(blocks ?? []).length === 1 ? "bloqueio" : "bloqueios"}
-          </MetaPill>
-          {!readOnly && (
-            <button
-              type="button"
-              onClick={() => setShowForm((v) => !v)}
-              aria-expanded={showForm}
-              className={solidPillCls}
-            >
-              <Plus className="h-4 w-4" /> Novo bloqueio
-            </button>
+      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+        <CalendarOff aria-hidden className="h-5 w-5" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-base font-bold tracking-tight text-foreground">
+          Bloquear um dia
+        </span>
+        <span className="mt-0.5 block text-sm text-muted-foreground">
+          Feriado ou folga? Bloqueie a data.
+        </span>
+      </span>
+      {!readOnly && (
+        <ChevronRight
+          aria-hidden
+          className={cn(
+            "h-5 w-5 shrink-0 text-muted-foreground transition-transform duration-150",
+            showForm && "rotate-90",
           )}
-        </div>
-      </div>
-      {showForm && (
+        />
+      )}
+    </>
+  );
+
+  return (
+    <div className="space-y-2.5">
+      {readOnly ? (
+        <div className={cn(surfaceCls, "flex items-center gap-3 p-4 sm:px-5")}>{header}</div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setShowForm((v) => !v)}
+          aria-expanded={showForm}
+          className={cn(
+            surfaceCls,
+            "flex w-full items-center gap-3 p-4 text-left transition-colors duration-150 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-5",
+          )}
+        >
+          {header}
+        </button>
+      )}
+
+      {showForm && !readOnly && (
         <BlockForm onSubmit={(v) => add.mutate(v)} saving={add.isPending} timeZone={pro.timezone} />
       )}
+
       {isLoading ? (
-        <ListSkeleton label="Carregando bloqueios" />
+        <ListSkeleton rows={1} label="Carregando bloqueios" />
       ) : isError ? (
         <EmptyState
           icon={AlertTriangle}
           variant="error"
           title="Algo deu errado"
           description="Não foi possível carregar os bloqueios."
-          className="!rounded-3xl py-12"
+          className="!rounded-3xl py-10"
           action={
             <button type="button" onClick={() => refetch()} className={outlinePillCls}>
               Tentar novamente
             </button>
           }
         />
-      ) : (blocks ?? []).length === 0 ? (
-        <EmptyState
-          icon={CalendarOff}
-          title="Nenhum bloqueio ativo"
-          description="Quando você bloquear um período, ele aparece aqui e os horários somem da página pública."
-          className="!rounded-3xl py-12"
-          action={
-            !readOnly ? (
-              <button type="button" onClick={() => setShowForm(true)} className={solidPillCls}>
-                <Plus className="h-4 w-4" /> Novo bloqueio
-              </button>
-            ) : undefined
-          }
-        />
-      ) : (
-        <ul className="grid gap-3">
+      ) : (blocks ?? []).length > 0 ? (
+        <ul className="grid gap-2.5 lg:grid-cols-2">
           {(blocks ?? []).map((b) => (
-            <li key={b.id} className={cn(surfaceCls, "flex items-center gap-3 p-3 sm:p-4")}>
+            <li key={b.id} className={cn(surfaceCls, "flex items-center gap-3 p-4 sm:px-5")}>
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
                 <CalendarOff aria-hidden className="h-5 w-5" />
               </span>
@@ -163,166 +382,7 @@ export function BloqueiosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }
             </li>
           ))}
         </ul>
-      )}
-    </>
-  );
-}
-
-export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
-  const qc = useQueryClient();
-  const [addingWeekday, setAddingWeekday] = useState<number | null>(null);
-
-  const {
-    data: rows,
-    isLoading,
-    isError,
-    refetch,
-  } = useQuery({
-    queryKey: ["availability", pro.id],
-    enabled: !!pro.id,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from(db.horarios)
-        .select("*")
-        .eq("professional_id", pro.id)
-        .order("weekday")
-        .order("start_time");
-      if (error) throw error;
-      return data as HorarioRow[];
-    },
-  });
-
-  const add = useMutation({
-    mutationFn: async (v: { weekday: number; start_time: string; end_time: string }) => {
-      const { error } = await supabase.from(db.horarios).insert({ professional_id: pro.id, ...v });
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["availability"] });
-      toast.success("Horário adicionado.");
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-
-  const remove = useMutation({
-    mutationFn: async (id: string) => {
-      const { data: deleted, error } = await supabase
-        .from(db.horarios)
-        .delete()
-        .eq("id", id)
-        .eq("professional_id", pro.id)
-        .select("id");
-      if (error) throw error;
-      assertDeleted(deleted, "o horário");
-    },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["availability"] }),
-  });
-
-  const openDays = new Set((rows ?? []).map((r) => r.weekday)).size;
-
-  if (isLoading) return <ListSkeleton rows={5} label="Carregando horários" />;
-  if (isError) {
-    return (
-      <EmptyState
-        icon={AlertTriangle}
-        variant="error"
-        title="Algo deu errado"
-        description="Não foi possível carregar os horários de funcionamento."
-        className="!rounded-3xl py-12"
-        action={
-          <button type="button" onClick={() => refetch()} className={outlinePillCls}>
-            Tentar novamente
-          </button>
-        }
-      />
-    );
-  }
-
-  return (
-    <div className="space-y-4">
-      {readOnly && <ReadOnlyNotice />}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="min-w-0 max-w-xl flex-1 text-sm leading-relaxed text-muted-foreground">
-          Defina os horários de funcionamento por dia. Você pode adicionar mais de uma faixa por dia
-          (ex: manhã e tarde).
-        </p>
-        <MetaPill tone={openDays > 0 ? "active" : "inactive"} className="px-3 py-1.5 text-xs">
-          {openDays} de 7 dias com horários
-        </MetaPill>
-      </div>
-
-      <div className={cn(surfaceCls, "divide-y divide-border overflow-hidden")}>
-        {WEEKDAYS_PT.map((label, wd) => {
-          const dayRows = (rows ?? []).filter((r) => r.weekday === wd);
-          const adding = addingWeekday === wd;
-          return (
-            <div
-              key={wd}
-              className={cn("p-4 sm:px-5", dayRows.length === 0 && !adding && "bg-muted/40")}
-            >
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                <div className="flex items-center justify-between gap-2 sm:w-40 sm:shrink-0">
-                  <h4 className="text-sm font-semibold tracking-tight text-foreground">{label}</h4>
-                  {dayRows.length === 0 && !adding ? (
-                    <MetaPill tone="inactive">Fechado</MetaPill>
-                  ) : (
-                    <MetaPill tone="active" className="sm:hidden">
-                      Aberto
-                    </MetaPill>
-                  )}
-                </div>
-
-                <div className="flex-1 min-w-0 flex flex-wrap items-center gap-2">
-                  {dayRows.map((r) => (
-                    <span
-                      key={r.id}
-                      className="inline-flex max-w-full items-center gap-1 rounded-full bg-muted py-1 pl-3.5 pr-1 text-sm"
-                    >
-                      <span className="truncate font-semibold tabular-nums tracking-tight text-foreground">
-                        {r.start_time.slice(0, 5)}–{r.end_time.slice(0, 5)}
-                      </span>
-                      {!readOnly && (
-                        <button
-                          onClick={() => remove.mutate(r.id)}
-                          aria-label={`Remover faixa das ${r.start_time.slice(0, 5)}`}
-                          className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center panel-btn text-muted-foreground transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-                    </span>
-                  ))}
-                  {dayRows.length === 0 && !adding && (
-                    <span className="text-xs text-muted-foreground">Sem horário definido</span>
-                  )}
-                </div>
-
-                <div className="sm:shrink-0">
-                  {!adding && !readOnly && (
-                    <button
-                      type="button"
-                      onClick={() => setAddingWeekday(wd)}
-                      className={cn(outlinePillCls, "w-full sm:w-auto")}
-                    >
-                      <Plus className="h-4 w-4" /> Adicionar
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {adding && !readOnly && (
-                <TimeRangeForm
-                  onCancel={() => setAddingWeekday(null)}
-                  onSave={(s, e) => {
-                    add.mutate({ weekday: wd, start_time: s, end_time: e });
-                    setAddingWeekday(null);
-                  }}
-                />
-              )}
-            </div>
-          );
-        })}
-      </div>
+      ) : null}
     </div>
   );
 }
@@ -344,7 +404,7 @@ function TimeRangeForm({
         value={start}
         onChange={(e) => setStart(e.target.value)}
         aria-label="Início"
-        className="min-h-[44px] min-w-0 flex-1 panel-btn border border-border bg-card px-3.5 text-sm tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:flex-none"
+        className="min-h-[44px] min-w-[110px] flex-1 panel-btn border border-border bg-card px-3.5 text-sm tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:flex-none"
       />
       <span className="text-muted-foreground">–</span>
       <input
@@ -352,7 +412,7 @@ function TimeRangeForm({
         value={end}
         onChange={(e) => setEnd(e.target.value)}
         aria-label="Fim"
-        className="min-h-[44px] min-w-0 flex-1 panel-btn border border-border bg-card px-3.5 text-sm tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:flex-none"
+        className="min-h-[44px] min-w-[110px] flex-1 panel-btn border border-border bg-card px-3.5 text-sm tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:flex-none"
       />
       <button
         type="button"
@@ -365,7 +425,7 @@ function TimeRangeForm({
           setStart("08:00");
           setEnd("18:00");
         }}
-        className={cn(solidPillCls, "px-4")}
+        className={cn(solidPillCls, "flex-1 px-5 sm:flex-none")}
       >
         <Check className="h-4 w-4" /> Salvar
       </button>
@@ -433,7 +493,7 @@ function BlockForm({
         />
       </label>
       <button disabled={saving} className={cn(solidPillCls, "w-full sm:col-span-2")}>
-        {saving ? "Salvando..." : "Adicionar bloqueio"}
+        {saving ? "Salvando..." : "Salvar bloqueio"}
       </button>
     </form>
   );

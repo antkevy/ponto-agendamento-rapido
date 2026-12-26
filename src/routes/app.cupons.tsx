@@ -104,7 +104,7 @@ function couponStatus(coupon: Coupon, uses: number): string {
   const now = Date.now();
   if (!coupon.isActive) return "Inativo";
   if (coupon.startsAt && now < new Date(coupon.startsAt).getTime()) return "Agendado";
-  if (coupon.endsAt && now > new Date(coupon.endsAt).getTime()) return "Vencido";
+  if (coupon.endsAt && now > new Date(coupon.endsAt).getTime()) return "Expirado";
   if (coupon.usageLimit !== null && uses >= coupon.usageLimit) return "Esgotado";
   return "Ativo";
 }
@@ -264,10 +264,7 @@ function Page() {
   const uses = query.data?.uses ?? new Map<string, number>();
 
   return (
-    <AppShell
-      title="Cupons"
-      description="Códigos de desconto para a compra de produtos na sua página pública."
-    >
+    <AppShell title="Cupons" description="Desconto para trazer cliente de volta">
       <div className="min-w-0 space-y-3 sm:space-y-4">
         {loadingProfessional || (pro && query.isPending) ? (
           <div role="status" aria-label="Carregando cupons" className="space-y-3">
@@ -294,23 +291,6 @@ function Page() {
           />
         ) : (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm text-muted-foreground">
-                {coupons.length === 0
-                  ? "Nenhum cupom ainda."
-                  : `${coupons.length} ${coupons.length === 1 ? "cupom" : "cupons"}`}
-              </p>
-              {!form && (
-                <button
-                  type="button"
-                  onClick={() => setForm({ ...EMPTY_FORM })}
-                  className="btn-brand inline-flex min-h-[48px] items-center gap-2 panel-btn px-5 text-sm font-bold"
-                >
-                  <Plus className="h-4 w-4" /> Novo cupom
-                </button>
-              )}
-            </div>
-
             {form && (
               <form
                 className="card-elevated space-y-4 p-5 sm:p-6"
@@ -365,7 +345,7 @@ function Page() {
                             className={cn(
                               "min-h-[40px] min-w-[52px] rounded-full px-3 text-sm font-semibold",
                               form.type === option.id
-                                ? "bg-foreground text-background"
+                                ? "bg-primary text-primary-foreground"
                                 : "text-muted-foreground",
                             )}
                           >
@@ -499,7 +479,7 @@ function Page() {
                 description="Crie um código como BEMVINDO10 e compartilhe com seus clientes. Ele entra no carrinho de produtos, depois do desconto por quantidade e antes do desconto Pix."
               />
             ) : (
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 {coupons.map((coupon) => {
                   const used = uses.get(coupon.id) ?? 0;
                   const status = couponStatus(coupon, used);
@@ -509,44 +489,78 @@ function Page() {
                   ]
                     .filter(Boolean)
                     .join(" ");
+                  const active = status === "Ativo";
+                  const usesLabel =
+                    used === 0
+                      ? "ainda não usado"
+                      : `usado ${used}${coupon.usageLimit !== null ? ` de ${coupon.usageLimit}` : ""} ${used === 1 ? "vez" : "vezes"}`;
+                  const extras = [
+                    coupon.perClientLimit !== null
+                      ? `Até ${coupon.perClientLimit} por cliente`
+                      : null,
+                    coupon.minSubtotalCents > 0
+                      ? `Pedido mínimo de ${formatBRL(coupon.minSubtotalCents)} em produtos`
+                      : null,
+                    validity ? `Validade: ${validity}` : null,
+                  ].filter(Boolean) as string[];
                   return (
-                    <article key={coupon.id} className="card-elevated min-w-0 space-y-3 p-4 sm:p-5">
-                      <div className="flex min-w-0 items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <h3 className="truncate font-bold tracking-wide text-foreground">
+                    <article
+                      key={coupon.id}
+                      className={cn(
+                        "min-w-0 space-y-3 rounded-3xl border border-dashed bg-card p-4 text-card-foreground shadow-[var(--shadow-card)] sm:p-5",
+                        active ? "border-primary/60" : "border-border",
+                      )}
+                    >
+                      <div className="flex min-w-0 items-start gap-3">
+                        <span
+                          className={cn(
+                            "grid h-11 w-11 shrink-0 place-items-center rounded-2xl",
+                            active
+                              ? "bg-primary/10 text-primary"
+                              : "bg-muted text-muted-foreground",
+                          )}
+                        >
+                          <Ticket aria-hidden className="h-5 w-5" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <h3
+                            className={cn(
+                              "truncate font-bold tracking-wide",
+                              active ? "text-foreground" : "text-muted-foreground",
+                            )}
+                          >
                             {coupon.code}
                           </h3>
                           <p className="text-sm text-muted-foreground">
                             {coupon.type === "percent"
                               ? couponValueLabel(coupon)
                               : `${formatBRL(coupon.value)} OFF`}{" "}
-                            · {SCOPE_LABEL[coupon.scope]}
+                            · {SCOPE_LABEL[coupon.scope]} · {usesLabel}
                           </p>
                         </div>
                         <span
                           className={cn(
-                            "inline-flex min-h-[28px] shrink-0 items-center rounded-full px-2.5 text-xs font-bold",
-                            status === "Ativo"
-                              ? "bg-foreground text-background"
-                              : "border border-border text-muted-foreground",
+                            "inline-flex min-h-[28px] shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-bold",
+                            active
+                              ? "bg-success/15 text-success"
+                              : status === "Agendado"
+                                ? "bg-warning/20 text-warning"
+                                : "bg-muted text-muted-foreground",
                           )}
                         >
+                          {active && (
+                            <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-success" />
+                          )}
                           {status}
                         </span>
                       </div>
-                      <ul className="space-y-1 text-sm text-muted-foreground">
-                        <li>
-                          Usos pagos: <strong className="text-foreground">{used}</strong>
-                          {coupon.usageLimit !== null ? ` de ${coupon.usageLimit}` : ""}
-                          {coupon.perClientLimit !== null
-                            ? ` · até ${coupon.perClientLimit} por cliente`
-                            : ""}
-                        </li>
-                        {coupon.minSubtotalCents > 0 && (
-                          <li>Pedido mínimo de {formatBRL(coupon.minSubtotalCents)} em produtos</li>
-                        )}
-                        {validity && <li>Validade: {validity}</li>}
-                      </ul>
+                      {extras.length > 0 && (
+                        <ul className="space-y-1 text-sm text-muted-foreground">
+                          {extras.map((line) => (
+                            <li key={line}>{line}</li>
+                          ))}
+                        </ul>
+                      )}
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
@@ -558,8 +572,7 @@ function Page() {
                         >
                           <Pencil className="h-4 w-4" /> Editar
                         </button>
-                        <span className="inline-flex min-h-[44px] items-center gap-2 panel-btn border border-border px-3 text-sm font-semibold">
-                          Ativo
+                        <span className="inline-flex min-h-[44px] items-center panel-btn border border-border px-3">
                           <Switch
                             checked={coupon.isActive}
                             disabled={toggleActive.isPending}
@@ -599,6 +612,16 @@ function Page() {
                   );
                 })}
               </div>
+            )}
+
+            {!form && (
+              <button
+                type="button"
+                onClick={() => setForm({ ...EMPTY_FORM })}
+                className="btn-brand flex min-h-[52px] w-full items-center justify-center gap-2 panel-btn px-5 text-base font-bold"
+              >
+                <Plus className="h-5 w-5" /> Criar cupom
+              </button>
             )}
           </>
         )}

@@ -33,7 +33,7 @@ function parsedValue(type: DepositType, text: string): number | null {
   return parsePriceBRL(text);
 }
 
-export function DepositSettings() {
+export function DepositSettings({ hidePrepayToggle = false }: { hidePrepayToggle?: boolean } = {}) {
   const { data: pro } = useMyProfessional();
   const qc = useQueryClient();
   const [config, setConfig] = useState<DepositConfig | null>(null);
@@ -278,21 +278,23 @@ export function DepositSettings() {
         </>
       )}
 
-      <div className="flex items-start justify-between gap-3 border-t border-border pt-4">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold">Pagamento antecipado do total</p>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            O cliente pode optar por pagar o valor total do serviço ao agendar (Pix ou cartão), em
-            vez de pagar no local. Precisa da conta Stripe conectada.
-          </p>
+      {!hidePrepayToggle && (
+        <div className="flex items-start justify-between gap-3 border-t border-border pt-4">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">Pagamento antecipado do total</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              O cliente pode optar por pagar o valor total do serviço ao agendar (Pix ou cartão), em
+              vez de pagar no local. Precisa da conta Stripe conectada.
+            </p>
+          </div>
+          <Switch
+            checked={config.prepayEnabled}
+            disabled={disabled}
+            onCheckedChange={(checked: boolean) => setConfig({ ...config, prepayEnabled: checked })}
+            aria-label="Aceitar pagamento antecipado do total"
+          />
         </div>
-        <Switch
-          checked={config.prepayEnabled}
-          disabled={disabled}
-          onCheckedChange={(checked: boolean) => setConfig({ ...config, prepayEnabled: checked })}
-          aria-label="Aceitar pagamento antecipado do total"
-        />
-      </div>
+      )}
 
       <button
         type="button"

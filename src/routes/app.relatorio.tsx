@@ -2,7 +2,7 @@ import { privatePageMetadata } from "@/lib/page-metadata";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, TrendingUp, ShoppingBag, Users } from "lucide-react";
+import { CalendarCheck, Receipt, Scissors, ShoppingBag, TrendingUp, Users } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { EmptyState } from "@/components/empty-state";
 import { OnboardingCard } from "@/components/onboarding-card";
@@ -10,14 +10,14 @@ import { Button } from "@/components/ui/button";
 import { useMyProfessional } from "@/hooks/use-my-professional";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
-import { formatBRL, zonedDateKey, zonedMonthBounds, zonedTodayKey } from "@/lib/booking";
+import { formatBRL, zonedDateKey, zonedDayBounds, zonedTodayKey } from "@/lib/booking";
 import { optimizedImageUrl } from "@/lib/image";
 
 export const Route = createFileRoute("/app/relatorio")({
   head: () =>
     privatePageMetadata(
       "Relatório — Zodyn",
-      "Consulte os indicadores de atendimentos, clientes e equipe do seu estabelecimento na Zodyn.",
+      "Veja como sua loja está indo: recebido, agendamentos, clientes e rankings na Zodyn.",
     ),
   component: Page,
 });
@@ -31,6 +31,22 @@ type ApptRow = {
   status: string;
   starts_at: string;
 };
+
+type PeriodKey = "7d" | "30d" | "90d";
+
+const PERIODS: { key: PeriodKey; label: string; days: number }[] = [
+  { key: "7d", label: "7 dias", days: 7 },
+  { key: "30d", label: "30 dias", days: 30 },
+  { key: "90d", label: "3 meses", days: 90 },
+];
+
+/** Soma dias a uma chave civil "AAAA-MM-DD" sem depender do fuso local. */
+function addDaysKey(key: string, days: number): string {
+  const [year, month, day] = key.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day + days));
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
+}
 
 type ClientSummary = { name: string; phone: string; visits: number; total: number };
 type ServiceSummary = { name: string; qtd: number; receita: number };
@@ -46,21 +62,22 @@ type EmployeeSummary = {
 function Page() {
   const { data: pro, isLoading } = useMyProfessional();
   const timeZone = pro?.timezone ?? null;
-  const [offset, setOffset] = useState(0);
+  const [period, setPeriod] = useState<PeriodKey>("30d");
+  const days = PERIODS.find((item) => item.key === period)?.days ?? 30;
 
   const todayKey = useMemo(() => zonedTodayKey(timeZone), [timeZone]);
-  const monthBounds = useMemo(() => {
-    const [year, month] = todayKey.split("-").map(Number);
-    const total = year * 12 + (month - 1) + offset;
-    return zonedMonthBounds(Math.floor(total / 12), (total % 12) + 1, timeZone);
-  }, [todayKey, offset, timeZone]);
-  const monthStart = monthBounds.start;
-  const monthEnd = monthBounds.end;
-  const [labelYear, labelMonth] = zonedDateKey(monthStart, timeZone).split("-").map(Number);
-  const monthLabel = new Date(labelYear, labelMonth - 1, 1).toLocaleDateString("pt-BR", {
-    month: "long",
-    year: "numeric",
-  });
+  const startKey = addDaysKey(todayKey, -(days - 1));
+  const bounds = useMemo(() => {
+    const [sy, sm, sd] = startKey.split("-").map(Number);
+    const [ty, tm, td] = todayKey.split("-").map(Number);
+    return {
+      start: zonedDayBounds(sy, sm, sd, timeZone).start,
+      // Até o fim de hoje: agendamentos de hoje ainda entram.
+      end: zonedDayBounds(ty, tm, td + 1, timeZone).start,
+    };
+  }, [startKey, todayKey, timeZone]);
+  const periodStart = bounds.start;
+  const periodEnd = bounds.end;
 
   const {
     data: raw,
@@ -68,12 +85,12 @@ function Page() {
     isPending,
     refetch,
   } = useQuery({
-    queryKey: ["relatorio", pro?.id, offset, timeZone],
+    queryKey: ["relatorio", pro?.id, period, periodStart.toISOString(), timeZone],
     enabled: !!pro?.id,
     queryFn: async () => {
       const proId = pro!.id;
 
-      // PostgREST limita a 1000 linhas por padrão: paginar para não truncar o mês.
+      // PostgREST limita a 1000 linhas por padrão: paginar para não truncar o período.
       const apptsData: ApptRow[] = [];
       const PAGE = 1000;
       for (let from = 0; ; from += PAGE) {
@@ -83,8 +100,8 @@ function Page() {
             "client_name, client_phone, employee_id, service_snapshot_name, service_snapshot_price_cents, status, starts_at",
           )
           .eq("professional_id", proId)
-          .gte("starts_at", monthStart.toISOString())
-          .lt("starts_at", monthEnd.toISOString())
+          .gte("starts_at", periodStart.toISOString())
+          .lt("starts_at", periodEnd.toISOString())
           .range(from, from + PAGE - 1);
         if (error) throw error;
         const page = (data ?? []) as ApptRow[];
@@ -219,58 +236,98 @@ function Page() {
       .sort((a, b) => b.receita - a.receita);
   }, [raw]);
 
+  // Topo do conceito: recebido + gráfico + linhas, tudo da mesma base
+  // dos rankings (agendamentos não cancelados do período). O fechamento
+  // com comissão continua só em Dinheiro, sem repetir card aqui.
+  const summary = useMemo(() => {
+    const active = (raw?.appts ?? []).filter((a) => a.status !== "cancelled");
+    const recebido = active.reduce((sum, a) => sum + a.service_snapshot_price_cents, 0);
+    const clientes = new Set(active.map((a) => `${a.client_name}|${a.client_phone}`)).size;
+    const topService = [...services].sort((a, b) => b.qtd - a.qtd || b.receita - a.receita)[0];
+    return {
+      recebido,
+      agendamentos: active.length,
+      clientes,
+      ticket: active.length ? Math.round(recebido / active.length) : 0,
+      topService: topService ?? null,
+    };
+  }, [raw, services]);
+
+  // Barras do recebido: dia a dia até 30 dias; em 3 meses, semana a semana
+  // para a barra não virar um fio no celular.
+  const buckets = useMemo(() => {
+    const active = (raw?.appts ?? []).filter((a) => a.status !== "cancelled");
+    const byKey = new Map<string, number>();
+    for (const a of active) {
+      const key = zonedDateKey(new Date(a.starts_at), timeZone);
+      byKey.set(key, (byKey.get(key) ?? 0) + a.service_snapshot_price_cents);
+    }
+    const list: { key: string; label: string; value: number }[] = [];
+    if (days <= 31) {
+      for (let i = 0; i < days; i += 1) {
+        const key = addDaysKey(startKey, i);
+        const [y, m, d] = key.split("-").map(Number);
+        const label =
+          days <= 7
+            ? new Date(Date.UTC(y, m - 1, d))
+                .toLocaleDateString("pt-BR", { timeZone: "UTC", weekday: "short" })
+                .replace(".", "")
+            : String(d).padStart(2, "0");
+        list.push({ key, label, value: byKey.get(key) ?? 0 });
+      }
+    } else {
+      for (let i = 0; i < days; i += 7) {
+        const chunkStart = addDaysKey(startKey, i);
+        let value = 0;
+        for (let j = 0; j < 7 && i + j < days; j += 1) {
+          value += byKey.get(addDaysKey(startKey, i + j)) ?? 0;
+        }
+        const [, m, d] = chunkStart.split("-").map(Number);
+        list.push({
+          key: chunkStart,
+          label: `${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}`,
+          value,
+        });
+      }
+    }
+    return list;
+  }, [raw, days, startKey, timeZone]);
+
   const maxClient = clients[0]?.total ?? 0;
   const maxService = services[0]?.receita ?? 0;
   const maxEmployee = employees[0]?.receita ?? 0;
 
   return (
-    <AppShell
-      title="Relatório"
-      description="Rankings do mês: clientes, serviços e equipe. O fechamento do dinheiro fica em Dinheiro."
-    >
+    <AppShell title="Relatório" description="Como sua loja está indo">
       {isLoading ? (
         <div role="status" aria-label="Carregando relatório" className="space-y-3 sm:space-y-4">
           <div className="skeleton h-[52px] w-full !rounded-full sm:w-96" aria-hidden />
-          <div className="grid min-w-0 gap-3 lg:grid-cols-2">
-            <div className="skeleton h-72 !rounded-3xl" aria-hidden />
-            <div className="skeleton h-72 !rounded-3xl" aria-hidden />
-          </div>
-          <div className="skeleton h-72 !rounded-3xl" aria-hidden />
+          <div className="skeleton h-64 !rounded-3xl" aria-hidden />
+          <div className="skeleton h-48 !rounded-3xl" aria-hidden />
         </div>
       ) : !pro ? (
         <OnboardingCard />
       ) : (
         <div className="min-w-0 space-y-3 sm:space-y-4">
-          {/* Seletor de mês em pílula, igual ao Painel */}
-          <div className="flex min-w-0 items-center gap-0.5 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:w-fit sm:gap-1">
-            <button
-              type="button"
-              onClick={() => setOffset((p) => p - 1)}
-              aria-label="Mês anterior"
-              className="grid min-h-[40px] min-w-[40px] shrink-0 place-items-center rounded-full transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <span className="min-w-0 flex-1 truncate text-center text-sm font-semibold capitalize sm:min-w-36 sm:flex-none sm:text-base">
-              {monthLabel}
-            </span>
-            <button
-              type="button"
-              onClick={() => setOffset((p) => p + 1)}
-              aria-label="Próximo mês"
-              className="grid min-h-[40px] min-w-[40px] shrink-0 place-items-center rounded-full transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-            {offset !== 0 && (
+          {/* Chips de período do conceito: 7 dias / 30 dias / 3 meses. */}
+          <div
+            className="flex min-w-0 items-center gap-0.5 rounded-full bg-secondary p-1 sm:w-fit sm:gap-1"
+            role="tablist"
+            aria-label="Período do relatório"
+          >
+            {PERIODS.map((item) => (
               <button
+                key={item.key}
                 type="button"
-                onClick={() => setOffset(0)}
-                className="min-h-[40px] shrink-0 rounded-full px-3 text-xs font-semibold text-accent transition-colors duration-150 hover:bg-accent/10"
+                role="tab"
+                aria-selected={period === item.key}
+                data-selected={period === item.key}
+                onClick={() => setPeriod(item.key)}
+                className="min-h-[44px] min-w-0 flex-1 truncate panel-btn px-3 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground sm:flex-none sm:px-5 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground data-[selected=true]:hover:text-medal-foreground"
               >
-                Mês atual
+                {item.label}
               </button>
-            )}
+            ))}
           </div>
 
           {isError ? (
@@ -290,26 +347,57 @@ function Page() {
               }
             />
           ) : isPending ? (
-            <div role="status" aria-label="Carregando rankings" className="space-y-3 sm:space-y-4">
+            <div role="status" aria-label="Carregando relatório" className="space-y-3 sm:space-y-4">
+              <div className="skeleton h-64 !rounded-3xl" aria-hidden />
+              <div className="skeleton h-48 !rounded-3xl" aria-hidden />
               <div className="grid min-w-0 gap-3 lg:grid-cols-2">
                 <div className="skeleton h-72 !rounded-3xl" aria-hidden />
                 <div className="skeleton h-72 !rounded-3xl" aria-hidden />
               </div>
-              <div className="skeleton h-72 !rounded-3xl" aria-hidden />
             </div>
           ) : (
             <>
+              <ReceivedChart
+                recebido={summary.recebido}
+                periodLabel={PERIODS.find((item) => item.key === period)?.label ?? ""}
+                buckets={buckets}
+              />
+
+              <section
+                aria-label="Resumo do período"
+                className="stat-card min-w-0 rounded-3xl p-4 sm:p-5"
+              >
+                <ul className="divide-y divide-border/60">
+                  <SummaryLine
+                    icon={CalendarCheck}
+                    label="Agendamentos"
+                    value={String(summary.agendamentos)}
+                  />
+                  <SummaryLine icon={Users} label="Clientes" value={String(summary.clientes)} />
+                  <SummaryLine
+                    icon={Receipt}
+                    label="Ticket médio"
+                    value={formatBRL(summary.ticket)}
+                  />
+                  <SummaryLine
+                    icon={Scissors}
+                    label="Serviço mais pedido"
+                    value={
+                      summary.topService
+                        ? `${summary.topService.name} · ${summary.topService.qtd}x`
+                        : "—"
+                    }
+                  />
+                </ul>
+              </section>
+
               <div className="grid min-w-0 gap-3 lg:grid-cols-2">
-                <Section
-                  icon={Users}
-                  title="Top clientes"
-                  subtitle="Quem mais gerou receita no mês"
-                >
+                <Section icon={Users} title="Top clientes" subtitle="Quem mais gastou no período">
                   {clients.length === 0 ? (
                     <EmptyState
                       icon={Users}
                       title="Nenhum cliente no período"
-                      description="Agendamentos não cancelados do mês entram neste ranking."
+                      description="Os agendamentos do período entram aqui."
                       className="py-6"
                     />
                   ) : (
@@ -319,7 +407,7 @@ function Page() {
                           key={`${c.name}|${c.phone}`}
                           rank={i + 1}
                           name={c.name}
-                          detail={`${Math.round(c.visits)}x visitas`}
+                          detail={`${Math.round(c.visits)} visitas`}
                           value={formatBRL(Math.round(c.total))}
                           ratio={maxClient > 0 ? c.total / maxClient : 0}
                         />
@@ -331,13 +419,13 @@ function Page() {
                 <Section
                   icon={ShoppingBag}
                   title="Serviços mais vendidos"
-                  subtitle="Ranking por receita; quantidade ao lado do nome"
+                  subtitle="Do que mais rendeu para o que menos rendeu"
                 >
                   {services.length === 0 ? (
                     <EmptyState
                       icon={ShoppingBag}
                       title="Nenhum serviço vendido no período"
-                      description="Serviços de agendamentos não cancelados do mês entram neste ranking."
+                      description="Os serviços vendidos no período entram aqui."
                       className="py-6"
                     />
                   ) : (
@@ -347,7 +435,7 @@ function Page() {
                           key={svc.name}
                           rank={i + 1}
                           name={svc.name}
-                          detail={`${svc.qtd}x vendidos`}
+                          detail={`${svc.qtd} vendidos`}
                           value={formatBRL(Math.round(svc.receita))}
                           ratio={maxService > 0 ? svc.receita / maxService : 0}
                         />
@@ -359,14 +447,14 @@ function Page() {
 
               <Section
                 icon={TrendingUp}
-                title="Desempenho da equipe"
-                subtitle="Ranking por receita de agendamentos não cancelados. Comissão a pagar fica no Faturamento."
+                title="Equipe"
+                subtitle="Quem mais atendeu em valor. A comissão fica em Dinheiro."
               >
                 {employees.length === 0 ? (
                   <EmptyState
                     icon={TrendingUp}
                     title="Nenhum funcionário ativo"
-                    description="Cadastre a equipe para comparar o desempenho de cada um."
+                    description="Cadastre a equipe para ver o resultado de cada um."
                     className="py-6"
                   />
                 ) : (
@@ -396,7 +484,7 @@ function Page() {
 /**
  * Linha de ranking: posição, inicial/foto, nome e detalhe truncados,
  * valor em pill tabular e barra pílula proporcional ao líder. O 1º
- * lugar ganha a barra em petróleo; os demais, accent suave. A barra
+ * lugar ganha a barra em vinho cheio; os demais, vinho suave. A barra
  * divide a largura da linha, sem largura mínima que estoure o mobile.
  */
 function RankRow({
@@ -444,14 +532,14 @@ function RankRow({
           </p>
           <p className="truncate text-xs tabular-nums text-muted-foreground">{detail}</p>
         </div>
-        <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs font-semibold tabular-nums">
+        <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-xs font-bold tabular-nums text-secondary-foreground">
           {value}
         </span>
       </div>
       <div aria-hidden className="ml-8 mt-2 h-2 overflow-hidden rounded-full bg-muted">
         <div
           className={`h-full rounded-full transition-[width] duration-500 ${
-            rank === 1 ? "bg-medal" : "bg-accent/50"
+            rank === 1 ? "bg-accent" : "bg-accent/40"
           }`}
           style={{ width: `${Math.max(0, Math.min(100, ratio * 100))}%` }}
         />
@@ -484,5 +572,121 @@ function Section({
       </div>
       <div className="mt-4 min-w-0">{children}</div>
     </section>
+  );
+}
+
+/**
+ * Recebido do período com gráfico de barras vinho (conceito). As barras
+ * dividem a largura do card (sem largura mínima), então 30 dias cabem
+ * em 320px sem scroll lateral; tocar numa barra mostra o valor dela.
+ */
+function ReceivedChart({
+  recebido,
+  periodLabel,
+  buckets,
+}: {
+  recebido: number;
+  periodLabel: string;
+  buckets: { key: string; label: string; value: number }[];
+}) {
+  const [selected, setSelected] = useState<string | null>(null);
+  const max = Math.max(1, ...buckets.map((b) => b.value));
+  const active = buckets.find((b) => b.key === selected);
+  const step = Math.max(1, Math.ceil(buckets.length / 7));
+  return (
+    <section aria-label="Recebido no período" className="stat-card min-w-0 rounded-3xl p-4 sm:p-5">
+      <p className="text-sm text-muted-foreground">Recebido</p>
+      <p className="mt-0.5 text-[30px] font-bold leading-tight tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-4xl">
+        {formatBRL(recebido)}
+      </p>
+      <p className="text-xs text-muted-foreground">nos últimos {periodLabel}</p>
+      {buckets.every((b) => b.value === 0) ? (
+        <p className="mt-5 text-sm text-muted-foreground">
+          Nada recebido neste período ainda. Quando houver atendimentos, o gráfico aparece aqui.
+        </p>
+      ) : (
+        <>
+          <div className="mt-5 flex h-32 w-full min-w-0 items-end gap-1 sm:h-40 sm:gap-1.5">
+            {buckets.map((bucket) => {
+              const isSelected = selected === bucket.key;
+              const height = bucket.value === 0 ? 3 : Math.max((bucket.value / max) * 100, 8);
+              return (
+                <button
+                  key={bucket.key}
+                  type="button"
+                  onClick={() => setSelected(isSelected ? null : bucket.key)}
+                  aria-label={`${bucket.label}: ${formatBRL(bucket.value)}`}
+                  aria-pressed={isSelected}
+                  className="flex h-full min-h-[24px] min-w-0 flex-1 items-end"
+                >
+                  <span
+                    aria-hidden
+                    className={`mx-auto w-full max-w-7 rounded-t-md transition-colors ${
+                      bucket.value === 0
+                        ? "bg-muted-foreground/15"
+                        : isSelected
+                          ? "bg-accent"
+                          : "bg-accent/85"
+                    }`}
+                    style={{ height: `${height}%` }}
+                  />
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-2 flex w-full min-w-0 gap-1 sm:gap-1.5" aria-hidden>
+            {buckets.map((bucket, index) => (
+              <span
+                key={bucket.key}
+                className={`min-w-0 flex-1 whitespace-nowrap text-[10px] font-semibold capitalize tabular-nums leading-none sm:text-[11px] ${
+                  index === 0
+                    ? "text-left"
+                    : index === buckets.length - 1
+                      ? "text-right"
+                      : "text-center"
+                } ${selected === bucket.key ? "text-accent" : "text-muted-foreground"}`}
+              >
+                {index % step === 0 || index === buckets.length - 1 ? bucket.label : ""}
+              </span>
+            ))}
+          </div>
+          {active && (
+            <p className="mt-3 text-xs capitalize text-muted-foreground">
+              {active.label}:{" "}
+              <span className="font-bold tabular-nums text-accent">{formatBRL(active.value)}</span>
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Linha simples do resumo: ícone rosa, nome e valor à direita. */
+function SummaryLine({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: typeof Users;
+  label: string;
+  value: string;
+}) {
+  return (
+    <li className="flex min-w-0 items-center gap-3 py-3 first:pt-0 last:pb-0">
+      <span
+        aria-hidden
+        className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-secondary text-accent"
+      >
+        <Icon className="h-[18px] w-[18px]" strokeWidth={2} />
+      </span>
+      <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{label}</span>
+      <span
+        className="shrink-0 text-right text-sm font-bold tabular-nums [overflow-wrap:anywhere]"
+        title={value}
+      >
+        {value}
+      </span>
+    </li>
   );
 }

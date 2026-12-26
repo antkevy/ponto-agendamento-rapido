@@ -16,7 +16,7 @@ function parsePercent(text: string): number | null {
 }
 
 /** Configurações > Pagamentos: cashback geral ou por serviço. */
-export function CashbackSettings() {
+export function CashbackSettings({ hideMainToggle = false }: { hideMainToggle?: boolean } = {}) {
   const { data: pro } = useMyProfessional();
   const [installed, setInstalled] = useState<boolean | null>(null);
   const [enabled, setEnabled] = useState(false);
@@ -145,12 +145,14 @@ export function CashbackSettings() {
         <p className="text-sm text-muted-foreground">Cashback indisponível no momento.</p>
       ) : (
         <>
-          <label className="flex min-h-11 items-center justify-between gap-3">
-            <span className="inline-flex items-center gap-2 font-semibold">
-              <Coins className="h-4 w-4 ui-icon-color" /> Ativar cashback
-            </span>
-            <Switch checked={enabled} onCheckedChange={setEnabled} aria-label="Ativar cashback" />
-          </label>
+          {!hideMainToggle && (
+            <label className="flex min-h-11 items-center justify-between gap-3">
+              <span className="inline-flex items-center gap-2 font-semibold">
+                <Coins className="h-4 w-4 ui-icon-color" /> Ativar cashback
+              </span>
+              <Switch checked={enabled} onCheckedChange={setEnabled} aria-label="Ativar cashback" />
+            </label>
+          )}
           <label className="block space-y-1">
             <span className="text-sm font-semibold">Percentual geral (%)</span>
             <input

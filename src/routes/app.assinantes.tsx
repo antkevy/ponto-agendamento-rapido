@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import {
@@ -7,15 +7,14 @@ import {
   ChevronRight,
   CreditCard,
   MessageCircle,
+  Plus,
   Search,
   Users,
-  CalendarClock,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
-import { StatCard } from "@/components/ui/stat-card";
 import { SubscriptionCard } from "@/components/subscription-card";
 import { supabase } from "@/integrations/supabase/client";
 import { useMyProfessional } from "@/hooks/use-my-professional";
@@ -49,7 +48,7 @@ export const Route = createFileRoute("/app/assinantes")({
 const filters = [
   { id: "all", label: "Todas" },
   { id: "active", label: "Ativas" },
-  { id: "past_due", label: "Inadimplentes" },
+  { id: "past_due", label: "Atrasadas" },
   { id: "canceled", label: "Canceladas" },
 ] as const;
 function Page() {
@@ -113,20 +112,13 @@ function Page() {
   });
 
   return (
-    <AppShell
-      title="Assinantes"
-      description="Planos vendidos pelo seu app: quem está ativo, quem está devendo e quanto já entrou."
-    >
+    <AppShell title="Assinantes" description="Clientes que pagam todo mês">
       <div className="min-w-0 space-y-3 sm:space-y-4">
         {loadingProfessional || (pro && query.isPending) ? (
           <div role="status" aria-label="Carregando assinantes" className="space-y-3 sm:space-y-4">
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <div className="skeleton col-span-2 h-[132px] !rounded-3xl" aria-hidden />
-              <div className="skeleton h-[132px] !rounded-3xl" aria-hidden />
-              <div className="skeleton h-[132px] !rounded-3xl" aria-hidden />
-            </div>
+            <div className="skeleton h-[104px] w-full !rounded-3xl" aria-hidden />
             <div className="skeleton h-11 w-full !rounded-full sm:w-96" aria-hidden />
-            <div className="grid gap-3 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
               <div className="skeleton h-56 !rounded-3xl" aria-hidden />
               <div className="skeleton h-56 !rounded-3xl" aria-hidden />
             </div>
@@ -162,46 +154,46 @@ function Page() {
         ) : (
           dashboard && (
             <>
-              {/* Bento: destaque único em petróleo (o dinheiro que entrou
-                  via Stripe, na linguagem Halden); contadores neutros. */}
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <div className="col-span-2 min-w-0 rounded-3xl bg-medal p-5 text-medal-foreground shadow-[var(--shadow-card)] sm:p-6">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-medium text-medal-foreground/80">
-                        Recebido via Stripe
-                      </p>
-                      <p className="mt-1 truncate text-2xl font-bold leading-tight tracking-tight tabular-nums sm:text-[28px]">
+              {/* Resumo rosa único (conceito): total de assinantes e quanto
+                  já entrou. Sem cards ao lado repetindo ativas/atrasadas.
+                  Não há valor mensal (R$/mês) no dashboard: não inventar. */}
+              <section
+                aria-label="Resumo dos assinantes"
+                className="min-w-0 rounded-3xl bg-secondary p-5 text-secondary-foreground shadow-[var(--shadow-card)] sm:p-6"
+              >
+                <div className="flex min-w-0 items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                      <span className="text-[28px] font-bold leading-none tracking-tight tabular-nums sm:text-[32px]">
+                        {dashboard.active}
+                      </span>
+                      <span className="text-base font-semibold">
+                        {dashboard.active === 1 ? "assinante ativo" : "assinantes ativos"}
+                      </span>
+                    </p>
+                    <p className="mt-2 text-sm leading-snug">
+                      <span className="font-bold tabular-nums text-accent [overflow-wrap:anywhere]">
                         {formatBRL(dashboard.received_cents)}
-                      </p>
-                    </div>
-                    <span className="grid h-11 w-11 shrink-0 place-items-center panel-btn bg-medal-foreground/15">
-                      <CreditCard className="h-5 w-5" strokeWidth={2} />
-                    </span>
+                      </span>{" "}
+                      já recebido pelos planos
+                      {dashboard.overdue > 0 && (
+                        <>
+                          {" · "}
+                          <span className="font-semibold tabular-nums">
+                            {dashboard.overdue} {dashboard.overdue === 1 ? "atrasado" : "atrasados"}
+                          </span>
+                        </>
+                      )}
+                    </p>
                   </div>
-                  <div className="mt-4 flex flex-wrap gap-1.5">
-                    <span className="panel-btn bg-medal-foreground/15 px-2.5 py-1 text-[11px] font-semibold tabular-nums">
-                      {dashboard.active} ativas
-                    </span>
-                    <span className="panel-btn bg-medal-foreground/15 px-2.5 py-1 text-[11px] font-semibold tabular-nums">
-                      {dashboard.overdue} inadimplentes
-                    </span>
-                  </div>
+                  <span
+                    aria-hidden
+                    className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-card/70 text-accent"
+                  >
+                    <Users className="h-6 w-6" strokeWidth={2} />
+                  </span>
                 </div>
-                <StatCard
-                  icon={Users}
-                  label="Assinaturas ativas"
-                  value={dashboard.active}
-                  hint="planos vigentes"
-                />
-                <StatCard
-                  icon={CalendarClock}
-                  label="Inadimplentes"
-                  value={dashboard.overdue}
-                  hint="pagamento pendente"
-                  tone={dashboard.overdue > 0 ? "warning" : "accent"}
-                />
-              </div>
+              </section>
 
               <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
                 <label className="relative min-w-0 flex-1 sm:max-w-sm">
@@ -214,12 +206,12 @@ function Page() {
                       setSearch(e.target.value);
                       setPage(0);
                     }}
-                    placeholder="Cliente, telefone ou plano"
+                    placeholder="Buscar por nome, telefone ou plano"
                     className="min-h-[44px] w-full min-w-0 panel-btn border border-border bg-card pl-11 pr-4 text-sm shadow-[var(--shadow-card)] outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
                   />
                 </label>
                 <div
-                  className="flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:gap-1"
+                  className="flex min-w-0 items-center gap-0.5 rounded-full bg-secondary p-1 sm:gap-1"
                   role="group"
                   aria-label="Status das assinaturas"
                 >
@@ -233,7 +225,7 @@ function Page() {
                         setFilter(item.id);
                         setPage(0);
                       }}
-                      className="min-h-[44px] shrink-0 truncate panel-btn px-3 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground sm:px-4 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground data-[selected=true]:hover:text-medal-foreground"
+                      className="min-h-[44px] min-w-0 flex-1 truncate panel-btn px-1 text-[11px] font-semibold min-[360px]:text-xs min-[420px]:px-3 min-[420px]:text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground sm:flex-none sm:px-4 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground data-[selected=true]:hover:text-medal-foreground"
                     >
                       {item.label}
                     </button>
@@ -242,7 +234,7 @@ function Page() {
               </div>
 
               <p className="text-xs tabular-nums text-muted-foreground">
-                {dashboard.total} assinaturas encontradas
+                {dashboard.total} {dashboard.total === 1 ? "assinatura" : "assinaturas"}
               </p>
               {dashboard.items.length === 0 ? (
                 <EmptyState
@@ -318,6 +310,15 @@ function Page() {
                   <ChevronRight />
                 </Button>
               </div>
+              <Button
+                asChild
+                variant="outline"
+                className="min-h-12 w-full rounded-full border-accent/50 font-semibold text-accent hover:bg-accent/10 hover:text-accent sm:w-auto sm:px-6"
+              >
+                <Link to="/app/servicos" search={{ tab: "planos" } as never}>
+                  <Plus className="h-4 w-4" /> Novo plano para clientes
+                </Link>
+              </Button>
             </>
           )
         )}

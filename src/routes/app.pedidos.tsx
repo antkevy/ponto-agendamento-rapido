@@ -89,6 +89,37 @@ const PAYMENT_LABEL: Record<string, string> = {
   refunded: "Reembolsado",
 };
 
+/*
+ * Um chip só por pedido: o estado que importa agora. Entregue/retirado e
+ * Pago em verde, Aguardando pagamento em âmbar, cancelado/falha em cinza.
+ * O método (retirar/entrega) vai em chip próprio só enquanto faz sentido.
+ */
+function orderChip(pedido: Pedido): { label: string; cls: string; check: boolean } {
+  if (pedido.status === "entregue" || pedido.status === "retirado")
+    return {
+      label: ORDER_STATUS_LABEL[pedido.status],
+      cls: "bg-success/15 text-success",
+      check: true,
+    };
+  if (pedido.status === "cancelado")
+    return { label: "Cancelado", cls: "bg-muted text-muted-foreground", check: false };
+  if (pedido.payment_status === "pending")
+    return { label: "Aguardando pagamento", cls: "bg-warning/20 text-warning", check: false };
+  if (pedido.payment_status !== "paid")
+    return {
+      label: PAYMENT_LABEL[pedido.payment_status] ?? pedido.payment_status,
+      cls: "bg-muted text-muted-foreground",
+      check: false,
+    };
+  if (pedido.status !== "novo")
+    return {
+      label: ORDER_STATUS_LABEL[pedido.status],
+      cls: "bg-primary/10 text-primary",
+      check: false,
+    };
+  return { label: "Pago no Pix", cls: "bg-success/15 text-success", check: true };
+}
+
 const FILTERS = [
   { id: "ativos", label: "Em aberto" },
   { id: "todos", label: "Todos" },
@@ -197,16 +228,13 @@ function Page() {
   ).length;
 
   return (
-    <AppShell
-      title="Pedidos"
-      description="Produtos vendidos na sua página pública: pagamento, preparo, entrega ou retirada."
-    >
+    <AppShell title="Pedidos" description="Produtos que seus clientes compraram">
       <div className="min-w-0 space-y-3 sm:space-y-4">
         {loadingProfessional || (pro && query.isPending) ? (
           <div role="status" aria-label="Carregando pedidos" className="space-y-3">
             <div className="skeleton h-11 w-full !rounded-full sm:w-96" aria-hidden />
-            <div className="skeleton h-44 !rounded-3xl" aria-hidden />
-            <div className="skeleton h-44 !rounded-3xl" aria-hidden />
+            <div className="skeleton h-36 !rounded-3xl" aria-hidden />
+            <div className="skeleton h-36 !rounded-3xl" aria-hidden />
           </div>
         ) : !pro ? (
           <EmptyState
@@ -228,26 +256,26 @@ function Page() {
           />
         ) : (
           <>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex w-fit max-w-full flex-wrap items-center gap-0.5 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:gap-1">
-                {FILTERS.map((option) => (
-                  <button
-                    key={option.id}
-                    type="button"
-                    data-selected={filter === option.id}
-                    onClick={() => setFilter(option.id)}
-                    className="min-h-[44px] shrink-0 panel-btn px-3 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground sm:px-4 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground"
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-              {newPaid > 0 && (
-                <span className="inline-flex min-h-[32px] items-center panel-btn bg-foreground px-3 text-xs font-bold text-background">
-                  {newPaid} novo{newPaid > 1 ? "s" : ""} pago
-                  {newPaid > 1 ? "s" : ""}
-                </span>
-              )}
+            <div className="flex w-full max-w-full items-center gap-0.5 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:w-fit sm:gap-1">
+              {FILTERS.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  data-selected={filter === option.id}
+                  onClick={() => setFilter(option.id)}
+                  className="inline-flex min-h-[44px] min-w-0 flex-1 items-center justify-center gap-1.5 panel-btn px-2 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground sm:flex-none sm:px-4 data-[selected=true]:bg-primary data-[selected=true]:text-primary-foreground"
+                >
+                  <span className="truncate">{option.label}</span>
+                  {option.id === "ativos" && newPaid > 0 && (
+                    <span
+                      aria-label={`${newPaid} novo${newPaid > 1 ? "s" : ""} pago${newPaid > 1 ? "s" : ""}`}
+                      className="inline-flex min-h-[20px] min-w-[20px] shrink-0 items-center justify-center rounded-full bg-success/15 px-1 text-[11px] font-bold tabular-nums text-success"
+                    >
+                      {newPaid}
+                    </span>
+                  )}
+                </button>
+              ))}
             </div>
 
             {pedidos.length === 0 ? (
@@ -257,22 +285,34 @@ function Page() {
                 description="Ative a venda de produtos em Configurações > Pagamentos para receber pedidos na página pública."
               />
             ) : (
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {pedidos.map((pedido) => {
                   const itens = (query.data?.itens ?? []).filter(
                     (item) => item.pedido_id === pedido.id,
                   );
                   const paid = pedido.payment_status === "paid";
                   const next = paid ? nextOrderStatuses(pedido.status, pedido.method) : [];
+                  const chip = orderChip(pedido);
+                  const done = ["entregue", "retirado", "cancelado"].includes(pedido.status);
+                  const summary =
+                    itens.length === 0
+                      ? pedido.client_name
+                      : itens.length === 1
+                        ? `${itens[0].quantity > 1 ? `${itens[0].quantity}× ` : ""}${itens[0].name}`
+                        : `${itens[0].name} +${itens.length - 1} ${itens.length - 1 === 1 ? "item" : "itens"}`;
+                  const hasDetail =
+                    itens.length > 1 ||
+                    (pedido.qty_discount_cents ?? 0) > 0 ||
+                    (pedido.coupon_discount_cents ?? 0) > 0 ||
+                    (pedido.pix_discount_cents ?? 0) > 0 ||
+                    pedido.delivery_fee_cents > 0;
                   return (
                     <article key={pedido.id} className="card-elevated min-w-0 space-y-3 p-4 sm:p-5">
                       <div className="flex min-w-0 items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <h3 className="truncate font-bold text-foreground">
-                            {pedido.client_name}
-                          </h3>
-                          <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                            <Clock className="h-3.5 w-3.5" />
+                          <h3 className="truncate font-bold text-foreground">{summary}</h3>
+                          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                            {pedido.client_name} ·{" "}
                             {new Date(pedido.created_at).toLocaleString("pt-BR", {
                               day: "2-digit",
                               month: "2-digit",
@@ -290,21 +330,26 @@ function Page() {
                         <span
                           className={cn(
                             "inline-flex min-h-[28px] items-center gap-1 rounded-full px-2.5",
-                            paid
-                              ? "bg-foreground text-background"
-                              : "border border-border text-muted-foreground",
+                            chip.cls,
                           )}
                         >
-                          {paid ? (
+                          {chip.check ? (
                             <CheckCircle2 className="h-3.5 w-3.5" />
                           ) : (
                             <Clock className="h-3.5 w-3.5" />
                           )}
-                          {PAYMENT_LABEL[pedido.payment_status] ?? pedido.payment_status}
+                          {chip.label}
                         </span>
-                        <span className="inline-flex min-h-[28px] items-center rounded-full border border-border px-2.5 text-foreground">
-                          {ORDER_STATUS_LABEL[pedido.status]}
-                        </span>
+                        {!done && (
+                          <span className="inline-flex min-h-[28px] items-center gap-1 rounded-full border border-border px-2.5 text-foreground">
+                            {pedido.method === "entrega" ? (
+                              <Bike className="h-3.5 w-3.5" />
+                            ) : (
+                              <Store className="h-3.5 w-3.5" />
+                            )}
+                            {pedido.method === "entrega" ? "Entrega" : "Retirar na loja"}
+                          </span>
+                        )}
                         {pedido.coupon_attention && (
                           <span className="inline-flex min-h-[28px] items-center gap-1 rounded-full bg-destructive px-2.5 text-destructive-foreground">
                             <AlertTriangle className="h-3.5 w-3.5" />
@@ -317,62 +362,56 @@ function Page() {
                             Pago sem estoque — repor ou reembolsar
                           </span>
                         )}
-                        <span className="inline-flex min-h-[28px] items-center gap-1 rounded-full border border-border px-2.5 text-foreground">
-                          {pedido.method === "entrega" ? (
-                            <Bike className="h-3.5 w-3.5" />
-                          ) : (
-                            <Store className="h-3.5 w-3.5" />
-                          )}
-                          {pedido.method === "entrega" ? "Entrega" : "Retirada"}
-                        </span>
                       </div>
 
-                      <ul className="space-y-1 text-sm">
-                        {itens.map((item) => (
-                          <li key={item.id} className="flex items-baseline justify-between gap-3">
-                            <span className="min-w-0 truncate text-foreground">
-                              {item.quantity}× {item.name}
-                            </span>
-                            <span className="shrink-0 tabular-nums text-muted-foreground">
-                              {formatBRL(item.price_cents * item.quantity)}
-                            </span>
-                          </li>
-                        ))}
-                        {(pedido.qty_discount_cents ?? 0) > 0 && (
-                          <li className="flex items-baseline justify-between gap-3">
-                            <span className="text-muted-foreground">Desconto por quantidade</span>
-                            <span className="tabular-nums text-muted-foreground">
-                              −{formatBRL(pedido.qty_discount_cents ?? 0)}
-                            </span>
-                          </li>
-                        )}
-                        {(pedido.coupon_discount_cents ?? 0) > 0 && (
-                          <li className="flex items-baseline justify-between gap-3">
-                            <span className="text-muted-foreground">
-                              Cupom {pedido.coupon_code ?? ""}
-                            </span>
-                            <span className="tabular-nums text-muted-foreground">
-                              −{formatBRL(pedido.coupon_discount_cents ?? 0)}
-                            </span>
-                          </li>
-                        )}
-                        {(pedido.pix_discount_cents ?? 0) > 0 && (
-                          <li className="flex items-baseline justify-between gap-3">
-                            <span className="text-muted-foreground">Desconto Pix</span>
-                            <span className="tabular-nums text-muted-foreground">
-                              −{formatBRL(pedido.pix_discount_cents ?? 0)}
-                            </span>
-                          </li>
-                        )}
-                        {pedido.delivery_fee_cents > 0 && (
-                          <li className="flex items-baseline justify-between gap-3">
-                            <span className="text-muted-foreground">Entrega</span>
-                            <span className="tabular-nums text-muted-foreground">
-                              {formatBRL(pedido.delivery_fee_cents)}
-                            </span>
-                          </li>
-                        )}
-                      </ul>
+                      {hasDetail && (
+                        <ul className="space-y-1 text-sm">
+                          {itens.map((item) => (
+                            <li key={item.id} className="flex items-baseline justify-between gap-3">
+                              <span className="min-w-0 truncate text-foreground">
+                                {item.quantity}× {item.name}
+                              </span>
+                              <span className="shrink-0 tabular-nums text-muted-foreground">
+                                {formatBRL(item.price_cents * item.quantity)}
+                              </span>
+                            </li>
+                          ))}
+                          {(pedido.qty_discount_cents ?? 0) > 0 && (
+                            <li className="flex items-baseline justify-between gap-3">
+                              <span className="text-muted-foreground">Desconto por quantidade</span>
+                              <span className="tabular-nums text-muted-foreground">
+                                −{formatBRL(pedido.qty_discount_cents ?? 0)}
+                              </span>
+                            </li>
+                          )}
+                          {(pedido.coupon_discount_cents ?? 0) > 0 && (
+                            <li className="flex items-baseline justify-between gap-3">
+                              <span className="text-muted-foreground">
+                                Cupom {pedido.coupon_code ?? ""}
+                              </span>
+                              <span className="tabular-nums text-muted-foreground">
+                                −{formatBRL(pedido.coupon_discount_cents ?? 0)}
+                              </span>
+                            </li>
+                          )}
+                          {(pedido.pix_discount_cents ?? 0) > 0 && (
+                            <li className="flex items-baseline justify-between gap-3">
+                              <span className="text-muted-foreground">Desconto Pix</span>
+                              <span className="tabular-nums text-muted-foreground">
+                                −{formatBRL(pedido.pix_discount_cents ?? 0)}
+                              </span>
+                            </li>
+                          )}
+                          {pedido.delivery_fee_cents > 0 && (
+                            <li className="flex items-baseline justify-between gap-3">
+                              <span className="text-muted-foreground">Entrega</span>
+                              <span className="tabular-nums text-muted-foreground">
+                                {formatBRL(pedido.delivery_fee_cents)}
+                              </span>
+                            </li>
+                          )}
+                        </ul>
+                      )}
 
                       {pedido.method === "entrega" && addressLine(pedido) && (
                         <p className="inline-flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
@@ -403,7 +442,7 @@ function Page() {
                               "inline-flex min-h-[44px] items-center panel-btn px-4 text-sm font-semibold disabled:opacity-60",
                               status === "cancelado"
                                 ? "border border-border text-muted-foreground"
-                                : "bg-foreground text-background",
+                                : "bg-primary text-primary-foreground",
                             )}
                           >
                             {status === "cancelado"

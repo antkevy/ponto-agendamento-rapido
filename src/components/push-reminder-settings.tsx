@@ -14,7 +14,7 @@ import { HelpLabel } from "@/components/help-tip";
  * Recurso do Profissional (período grátis libera como demonstração);
  * Essencial vê upsell curto. Schema ausente não quebra a tela.
  */
-export function PushReminderSettings() {
+export function PushReminderSettings({ hideToggle = false }: { hideToggle?: boolean } = {}) {
   const { data: pro } = useMyProfessional();
   const { data: saas } = useSaasStatus();
   const qc = useQueryClient();
@@ -122,15 +122,17 @@ export function PushReminderSettings() {
             {installed === false ? " Recurso sendo ativado — em instantes já funciona." : ""}
           </p>
         </div>
-        <span className="inline-flex shrink-0 items-center gap-2">
-          {saving && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
-          <Switch
-            checked={enabled}
-            disabled={saving || installed === false}
-            onCheckedChange={toggle}
-            aria-label="Lembretes por notificação"
-          />
-        </span>
+        {!hideToggle && (
+          <span className="inline-flex shrink-0 items-center gap-2">
+            {saving && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+            <Switch
+              checked={enabled}
+              disabled={saving || installed === false}
+              onCheckedChange={toggle}
+              aria-label="Lembretes por notificação"
+            />
+          </span>
+        )}
       </div>
     </div>
   );

@@ -34,7 +34,9 @@ function centsToText(cents: number | null): string {
   return cents === null ? "" : (cents / 100).toFixed(2).replace(".", ",");
 }
 
-export function ProductOrderSettings() {
+export function ProductOrderSettings({
+  hideMainToggle = false,
+}: { hideMainToggle?: boolean } = {}) {
   const { data: pro } = useMyProfessional();
   const qc = useQueryClient();
   const [config, setConfig] = useState<ProductSaleConfig | null>(null);
@@ -212,12 +214,14 @@ export function ProductOrderSettings() {
             na sua conta Connect. Você acompanha em Pedidos.
           </p>
         </div>
-        <Switch
-          checked={config.enabled}
-          disabled={disabled}
-          onCheckedChange={(checked: boolean) => setConfig({ ...config, enabled: checked })}
-          aria-label="Ativar venda de produtos na página pública"
-        />
+        {!hideMainToggle && (
+          <Switch
+            checked={config.enabled}
+            disabled={disabled}
+            onCheckedChange={(checked: boolean) => setConfig({ ...config, enabled: checked })}
+            aria-label="Ativar venda de produtos na página pública"
+          />
+        )}
       </div>
 
       {installed === false && (

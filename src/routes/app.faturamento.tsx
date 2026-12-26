@@ -4,19 +4,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,
-  CalendarCheck,
   CalendarRange,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  CircleDollarSign,
-  Coins,
-  Inbox,
+  Clock,
   Info,
   Pencil,
   Receipt,
-  TrendingUp,
   Users,
   Wallet,
   X,
@@ -30,6 +26,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
 import {
   formatBRL,
+  formatTime,
   weekdayInTimeZone,
   zonedDateKey,
   zonedDayBounds,
@@ -37,16 +34,8 @@ import {
   zonedTodayKey,
 } from "@/lib/booking";
 import { EmptyState } from "@/components/empty-state";
-import { StatCard } from "@/components/ui/stat-card";
-import {
-  civilDate,
-  dateKey,
-  monthStartKey,
-  pad,
-  parseDateKey,
-  shiftKey,
-} from "@/lib/faturamento-dates";
-import { OverviewBlock, RevenueMedals } from "@/components/faturamento/overview";
+import { civilDate, dateKey, pad, parseDateKey, shiftKey } from "@/lib/faturamento-dates";
+import { RevenueMedals } from "@/components/faturamento/overview";
 import { useFaturamentoOverview } from "@/hooks/use-faturamento-overview";
 import { preparedRpc } from "@/lib/untyped-db";
 
@@ -59,7 +48,7 @@ export const Route = createFileRoute("/app/faturamento")({
   head: () =>
     privatePageMetadata(
       "Faturamento — Zodyn",
-      "Acompanhe receitas avulsas, receitas recorrentes e comissões do seu estabelecimento na Zodyn.",
+      "Veja quanto entrou, quanto falta receber e a comissão da equipe na Zodyn.",
     ),
   component: Page,
 });
@@ -96,13 +85,11 @@ type EmployeeTotal = {
   commission: number;
 };
 
-type Bucket = { key: string; label: string; receita: number };
-
-const PERIODS: { key: PeriodKey; label: string }[] = [
-  { key: "week", label: "Semanal" },
-  { key: "month", label: "Mensal" },
-  { key: "year", label: "Anual" },
-  { key: "custom", label: "Período" },
+const PERIODS: { key: PeriodKey; label: string; recebido: string }[] = [
+  { key: "week", label: "Semana", recebido: "Recebido na semana" },
+  { key: "month", label: "Mês", recebido: "Recebido no mês" },
+  { key: "year", label: "Ano", recebido: "Recebido no ano" },
+  { key: "custom", label: "Período", recebido: "Recebido no período" },
 ];
 
 function anchorKey(todayKey: string, period: PeriodKey, offset: number): string {
@@ -188,71 +175,6 @@ function formatRange(start: Date, end: Date, timeZone: string | null): string {
   })}`;
 }
 
-function buildBuckets(
-  appts: ApptRow[],
-  start: Date,
-  end: Date,
-  timeZone: string | null,
-): { buckets: Bucket[]; byMonth: boolean } {
-  const startKey = zonedDateKey(start, timeZone);
-  const lastKey = zonedDateKey(new Date(end.getTime() - 1), timeZone);
-  const span = Math.round((end.getTime() - start.getTime()) / 86_400_000);
-  const byMonth = span > 62;
-  const buckets = new Map<string, Bucket>();
-
-  if (byMonth) {
-    let cursor = civilDate(Number(startKey.slice(0, 4)), Number(startKey.slice(5, 7)), 1);
-    const last = civilDate(Number(lastKey.slice(0, 4)), Number(lastKey.slice(5, 7)), 1);
-    while (cursor <= last) {
-      const key = `${cursor.getUTCFullYear()}-${pad(cursor.getUTCMonth() + 1)}`;
-      buckets.set(key, {
-        key,
-        label: cursor
-          .toLocaleDateString("pt-BR", { timeZone: "UTC", month: "short" })
-          .replace(".", ""),
-        receita: 0,
-      });
-      cursor = civilDate(cursor.getUTCFullYear(), cursor.getUTCMonth() + 2, 1);
-    }
-  } else {
-    let cursor = civilDate(
-      Number(startKey.slice(0, 4)),
-      Number(startKey.slice(5, 7)),
-      Number(startKey.slice(8, 10)),
-    );
-    const last = civilDate(
-      Number(lastKey.slice(0, 4)),
-      Number(lastKey.slice(5, 7)),
-      Number(lastKey.slice(8, 10)),
-    );
-    while (cursor <= last) {
-      const key = dateKey(cursor);
-      buckets.set(key, {
-        key,
-        // Só o dia: "dd/mm" em 31 buckets vira "0…" no celular.
-        label: String(cursor.getUTCDate()).padStart(2, "0"),
-        receita: 0,
-      });
-      cursor = civilDate(
-        cursor.getUTCFullYear(),
-        cursor.getUTCMonth() + 1,
-        cursor.getUTCDate() + 1,
-      );
-    }
-  }
-
-  for (const appt of appts) {
-    if (appt.status === "cancelled") continue;
-    const key = byMonth
-      ? zonedDateKey(new Date(appt.starts_at), timeZone).slice(0, 7)
-      : zonedDateKey(new Date(appt.starts_at), timeZone);
-    const bucket = buckets.get(key);
-    if (bucket) bucket.receita += appt.service_snapshot_price_cents;
-  }
-
-  return { buckets: [...buckets.values()], byMonth };
-}
-
 function LedgerRow({
   label,
   value,
@@ -272,7 +194,7 @@ function LedgerRow({
         {label}
       </dt>
       <dd
-        className={`shrink-0 text-right text-sm tabular-nums ${strong ? "text-lg font-bold text-foreground" : "font-semibold text-foreground"} ${danger ? "text-destructive" : ""}`}
+        className={`shrink-0 text-right text-sm tabular-nums [overflow-wrap:anywhere] ${strong ? "text-lg font-bold text-foreground" : "font-semibold text-foreground"} ${danger ? "text-destructive" : ""}`}
       >
         {value}
       </dd>
@@ -280,141 +202,24 @@ function LedgerRow({
   );
 }
 
-function RevenueChart({
-  buckets,
-  byMonth,
-  todayKey,
-}: {
-  buckets: Bucket[];
-  byMonth: boolean;
-  todayKey: string;
-}) {
-  const [selected, setSelected] = useState<string | null>(null);
-  const max = Math.max(1, ...buckets.map((b) => b.receita));
-  const total = buckets.reduce((sum, b) => sum + b.receita, 0);
-  const active = buckets.find((b) => b.key === selected);
-  const step = Math.max(1, Math.ceil(buckets.length / (byMonth ? 6 : 6)));
-  const withRevenue = buckets.filter((b) => b.receita > 0);
-  const best = withRevenue.reduce<Bucket | null>(
-    (top, b) => (!top || b.receita > top.receita ? b : top),
-    null,
-  );
-  const worst = withRevenue.reduce<Bucket | null>(
-    (low, b) => (!low || b.receita < low.receita ? b : low),
-    null,
-  );
-  const average = buckets.length ? Math.round(total / buckets.length) : 0;
-  const unit = byMonth ? "mês" : "dia";
-  // Previsto = bucket depois de hoje (dia ou mês corrente): a receita de
-  // agendamentos futuros aparece hachurada, como no Painel.
-  const isForecast = (bucket: Bucket) =>
-    byMonth ? bucket.key > todayKey.slice(0, 7) : bucket.key > todayKey;
-
-  return (
-    <>
-      {/* Sem largura mínima por barra: os buckets dividem a largura do
-          card, então nada estica a página no mobile (antes eram 26px por
-          dia dentro de min-w-max, com scroll horizontal). */}
-      <div className="w-full min-w-0 max-w-full overflow-hidden">
-        <div className="flex h-36 w-full min-w-0 items-end gap-px pt-8 sm:h-44">
-          {buckets.map((bucket, index) => {
-            const isSelected = selected === bucket.key;
-            const forecast = isForecast(bucket);
-            const isZero = bucket.receita === 0;
-            const height = isZero ? 3 : Math.max((bucket.receita / max) * 100, 8);
-            const isPeak = !isZero && bucket.receita === max;
-            return (
-              <button
-                key={bucket.key}
-                type="button"
-                onClick={() => setSelected(isSelected ? null : bucket.key)}
-                aria-label={`${bucket.label} — ${formatBRL(Math.round(bucket.receita))}${forecast ? " (previsto)" : ""}`}
-                className="group relative flex h-full min-h-[24px] min-w-0 flex-1 items-end"
-              >
-                <div
-                  className={`mx-auto w-full max-w-4 rounded-full transition-colors ${
-                    isZero
-                      ? "bg-muted-foreground/15"
-                      : forecast
-                        ? ""
-                        : isPeak || isSelected
-                          ? "bg-accent"
-                          : "bg-accent/55 group-hover:bg-accent/85 group-active:bg-accent/85"
-                  }`}
-                  style={{
-                    height: `${height}%`,
-                    ...(forecast && !isZero
-                      ? {
-                          backgroundImage:
-                            "repeating-linear-gradient(45deg, color-mix(in oklab, var(--accent) 55%, transparent) 0 3px, color-mix(in oklab, var(--accent) 15%, transparent) 3px 6px)",
-                        }
-                      : {}),
-                  }}
-                />
-                <div
-                  className={`pointer-events-none absolute -top-1 z-10 hidden -translate-y-full whitespace-nowrap sm:block rounded-md border border-border bg-background px-2 py-1 text-[11px] font-semibold shadow-lg transition-opacity ${
-                    index === 0
-                      ? "left-0"
-                      : index === buckets.length - 1
-                        ? "right-0"
-                        : "left-1/2 -translate-x-1/2"
-                  } ${isSelected ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"}`}
-                >
-                  {formatBRL(Math.round(bucket.receita))}
-                  {forecast ? " · previsto" : ""}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-        <div className="mt-2 flex w-full min-w-0 gap-px" aria-hidden>
-          {buckets.map((bucket, index) => (
-            <span
-              key={bucket.key}
-              className={`min-w-0 flex-1 overflow-visible whitespace-nowrap text-[10px] font-semibold tabular-nums leading-none sm:text-[11px] ${
-                index === 0
-                  ? "text-left"
-                  : index === buckets.length - 1
-                    ? "text-right"
-                    : "text-center"
-              } ${selected === bucket.key ? "text-accent" : "text-muted-foreground"}`}
-            >
-              {index % step === 0 || index === buckets.length - 1 ? bucket.label : ""}
-            </span>
-          ))}
-        </div>
-      </div>
-      <div className="mt-5 grid grid-cols-1 gap-2.5 border-t border-border/60 pt-4 min-[420px]:grid-cols-3 min-[420px]:gap-3 sm:gap-4">
-        <div className="min-w-0">
-          <p className="truncate text-[11px] font-medium text-muted-foreground">Média por {unit}</p>
-          <p className="mt-1 truncate text-sm font-bold tabular-nums text-foreground">
-            {formatBRL(average)}
-          </p>
-        </div>
-        <div className="min-w-0">
-          <p className="truncate text-[11px] font-medium text-muted-foreground">Melhor {unit}</p>
-          <p className="mt-1 truncate text-sm font-bold tabular-nums text-foreground">
-            {best ? `${best.label} · ${formatBRL(Math.round(best.receita))}` : "—"}
-          </p>
-        </div>
-        <div className="min-w-0">
-          <p className="truncate text-[11px] font-medium text-muted-foreground">
-            Menor {unit} com receita
-          </p>
-          <p className="mt-1 truncate text-sm font-bold tabular-nums text-foreground">
-            {worst ? `${worst.label} · ${formatBRL(Math.round(worst.receita))}` : "—"}
-          </p>
-        </div>
-      </div>
-      {active && (
-        <p className="mt-3 text-xs text-muted-foreground">
-          {active.label} selecionado:{" "}
-          <span className="font-bold text-accent">{formatBRL(Math.round(active.receita))}</span>
-          {isForecast(active) ? " (previsto)" : ""}
-        </p>
-      )}
-    </>
-  );
+/** "Hoje · 09:30", "Ontem · 14:00" ou "12 de dez. · 09:30". */
+function entryWhen(startsAt: string, todayKey: string, timeZone: string | null): string {
+  const date = new Date(startsAt);
+  const key = zonedDateKey(date, timeZone);
+  const time = formatTime(date, timeZone);
+  if (key === todayKey) return `Hoje · ${time}`;
+  const toUtc = (k: string) => {
+    const [y, m, d] = k.split("-").map(Number);
+    return Date.UTC(y, m - 1, d);
+  };
+  if (toUtc(todayKey) - toUtc(key) === 86_400_000) return `Ontem · ${time}`;
+  const [y, m, d] = key.split("-").map(Number);
+  const label = civilDate(y, m, d).toLocaleDateString("pt-BR", {
+    timeZone: "UTC",
+    day: "numeric",
+    month: "short",
+  });
+  return `${label} · ${time}`;
 }
 
 function CommissionEditor({
@@ -455,12 +260,12 @@ function CommissionEditor({
             if (event.key === "Enter") onCommit();
             if (event.key === "Escape") onCancel();
           }}
-          aria-label={`Comissão da equipe de ${employee.name} (%)`}
+          aria-label={`Comissão de ${employee.name} (%)`}
           className="h-11 w-20 rounded-lg border border-border bg-background px-2 text-right text-base font-semibold tabular-nums sm:text-sm"
         />
         <button
           type="button"
-          aria-label="Salvar comissão da equipe"
+          aria-label="Salvar comissão"
           onClick={onCommit}
           disabled={pending}
           className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-accent/15 text-accent transition-colors hover:bg-accent/25 disabled:opacity-50"
@@ -503,6 +308,7 @@ function Page() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
+  const [showAllEntries, setShowAllEntries] = useState(false);
   const [draft, setDraft] = useState("");
 
   const todayKey = useMemo(() => zonedTodayKey(timeZone), [timeZone]);
@@ -651,11 +457,11 @@ function Page() {
     },
     onSuccess: () => {
       setEditing(null);
-      toast.success("Comissão da equipe atualizada.");
+      toast.success("Comissão atualizada.");
       void queryClient.invalidateQueries({ queryKey: ["faturamento"] });
     },
     onError: (error) => {
-      toast.error(`Não foi possível salvar a comissão da equipe. ${error.message}`);
+      toast.error(`Não foi possível salvar a comissão. ${error.message}`);
     },
   });
 
@@ -700,7 +506,28 @@ function Page() {
       (sum, e) => sum + Math.round((e.receita * e.commission) / 100),
       0,
     );
+    // Conceito Dinheiro: o que já entrou x o que falta receber, dividindo
+    // as entradas do período pelo horário do atendimento. Somando os dois
+    // dá o total do período (gross), sem mudar nenhum cálculo existente.
+    const now = Date.now();
+    const past = singleOnly.filter((a) => Date.parse(a.starts_at) <= now);
+    const future = singleOnly.filter((a) => Date.parse(a.starts_at) > now);
+    const recebido = past.reduce((sum, a) => sum + a.service_snapshot_price_cents, 0);
+    const aReceber = future.reduce((sum, a) => sum + a.service_snapshot_price_cents, 0);
+    const entradas = [...past]
+      .sort((a, b) => Date.parse(b.starts_at) - Date.parse(a.starts_at))
+      .map((a) => ({
+        id: a.id,
+        name: a.service_snapshot_name,
+        startsAt: a.starts_at,
+        value: a.service_snapshot_price_cents,
+      }));
     return {
+      recebido,
+      recebidoCount: past.length,
+      aReceber,
+      aReceberCount: future.length,
+      entradas,
       gross,
       commissions,
       net: gross - commissions,
@@ -716,11 +543,6 @@ function Page() {
       unassignedRevenue,
     };
   }, [raw]);
-
-  const buckets = useMemo(
-    () => (raw ? buildBuckets(raw.appts, bounds.start, bounds.end, timeZone) : null),
-    [raw, bounds.start, bounds.end, timeZone],
-  );
 
   function commitCommission(employee: EmployeeTotal) {
     const percent = Number(draft.replace(",", "."));
@@ -743,16 +565,13 @@ function Page() {
   const periodLabel = formatRange(bounds.start, bounds.end, timeZone);
 
   return (
-    <AppShell
-      title="Dinheiro"
-      description="Quanto entrou, comissões da equipe e evolução do negócio."
-    >
+    <AppShell title="Dinheiro" description="Quanto entrou e quanto falta receber">
       {isError && (
         <EmptyState
           variant="error"
           icon={AlertTriangle}
-          title="Não foi possível carregar o faturamento"
-          description="Os dados não vieram do servidor. Isso não significa faturamento zerado."
+          title="Não foi possível carregar o dinheiro"
+          description="Os dados não vieram do servidor. Isso não quer dizer que entrou zero."
           className="mb-3 rounded-3xl lg:mb-4"
           action={
             <button
@@ -769,9 +588,9 @@ function Page() {
       {/* Seletor de período em pílula + navegação do período */}
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center lg:mb-4 lg:gap-3">
         <div
-          className="flex w-full min-w-0 items-center gap-0.5 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:w-auto sm:flex-none sm:gap-1"
+          className="flex w-full min-w-0 items-center gap-0.5 rounded-full bg-secondary p-1 sm:w-auto sm:flex-none sm:gap-1"
           role="tablist"
-          aria-label="Período do faturamento"
+          aria-label="Período"
         >
           {PERIODS.map((item) => (
             <button
@@ -789,7 +608,7 @@ function Page() {
                 setOffset(0);
                 setEditing(null);
               }}
-              className="min-h-[44px] min-w-0 flex-1 truncate panel-btn px-2 text-[13px] font-semibold min-[380px]:px-3 min-[380px]:text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground sm:flex-none sm:px-4 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground data-[selected=true]:hover:text-medal-foreground"
+              className="min-h-[44px] min-w-0 flex-1 truncate panel-btn px-1 text-xs font-semibold min-[380px]:px-3 min-[380px]:text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground sm:flex-none sm:px-4 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground data-[selected=true]:hover:text-medal-foreground"
             >
               {item.label}
             </button>
@@ -860,149 +679,177 @@ function Page() {
         </section>
       )}
 
-      {/* Bento do fechamento: o único card sólido da tela é o Resultado
-          líquido, com Entradas/Comissão em R$ nas pílulas. Os KPIs ao lado
-          não repetem esses valores: atendimentos, ticket, comissão em % e
-          valor coberto por planos. */}
-      <div className="mb-4 grid grid-cols-2 items-stretch gap-3 lg:grid-cols-4 lg:gap-4">
+      {/* Conceito Dinheiro: card grande do recebido + Hoje / A receber.
+          Sem KPIs densos: atendimentos e ticket moram no Relatório, o
+          gráfico também; aqui ficam as entradas e o fechamento. */}
+      <div className="mb-4 grid grid-cols-2 items-stretch gap-3 lg:grid-cols-3 lg:gap-4">
         {isLoading || proLoading || !summary ? (
           <>
             <div
-              className="stat-card col-span-2 min-w-0 rounded-3xl p-5"
+              className="stat-card col-span-2 min-w-0 rounded-3xl p-5 lg:col-span-1"
               role="status"
-              aria-label="Carregando resultado do período"
+              aria-label="Carregando recebido do período"
             >
               <div className="skeleton h-4 w-36" />
-              <div className="skeleton mt-3 h-10 w-44" />
-              <div className="skeleton mt-4 h-6 w-56 rounded-full" />
+              <div className="skeleton mt-3 h-10 w-44 max-w-full" />
+              <div className="skeleton mt-3 h-4 w-32" />
             </div>
-            {Array.from({ length: 4 }).map((_, index) => (
+            {Array.from({ length: 2 }).map((_, index) => (
               <div
                 key={index}
                 className="stat-card min-w-0 rounded-3xl p-4 sm:p-5"
                 role="status"
-                aria-label="Carregando indicadores"
+                aria-label="Carregando valores"
               >
-                <div className="skeleton h-4 w-20" />
-                <div className="skeleton mt-2 h-7 w-24 sm:h-8" />
-                <div className="skeleton mt-2 h-3 w-24" />
+                <div className="skeleton h-4 w-16" />
+                <div className="skeleton mt-2 h-8 w-24 max-w-full" />
+                <div className="skeleton mt-2 h-3 w-20 max-w-full" />
               </div>
             ))}
           </>
         ) : (
           <>
             <section
-              aria-label="Resultado líquido do período"
-              className="col-span-2 min-w-0 rounded-3xl bg-medal p-5 text-medal-foreground shadow-[var(--shadow-card)] sm:p-6"
+              aria-label="Recebido no período"
+              className="stat-card col-span-2 min-w-0 rounded-3xl p-5 sm:p-6 lg:col-span-1"
             >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[11px] font-semibold uppercase leading-snug tracking-[0.08em] opacity-75">
-                    Resultado líquido · {periodLabel}
-                  </p>
-                  <p className="mt-1 truncate text-[26px] font-bold leading-tight tracking-tight tabular-nums min-[420px]:text-3xl sm:text-4xl">
-                    {formatBRL(summary.net)}
-                  </p>
-                  <p className="mt-1 text-xs leading-snug opacity-80">
-                    Entradas menos comissão da equipe
-                  </p>
-                </div>
+              <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-2">
+                <p className="min-w-0 text-sm text-muted-foreground">
+                  {PERIODS.find((item) => item.key === period)?.recebido}
+                </p>
+                <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-semibold capitalize text-secondary-foreground">
+                  {periodLabel}
+                </span>
+              </div>
+              <p className="mt-1 text-[28px] font-bold leading-tight tracking-tight tabular-nums [overflow-wrap:anywhere] min-[420px]:text-[32px] sm:text-4xl">
+                {formatBRL(summary.recebido)}
+              </p>
+              <p className="mt-1 text-xs leading-snug text-muted-foreground">
+                {summary.recebidoCount}{" "}
+                {summary.recebidoCount === 1 ? "atendimento" : "atendimentos"} já realizados
+              </p>
+            </section>
+            <section
+              aria-label="Recebido hoje"
+              className="stat-card min-w-0 rounded-3xl p-4 sm:p-5"
+            >
+              <div className="flex min-w-0 items-start justify-between gap-2">
+                <p className="min-w-0 text-sm text-muted-foreground">Hoje</p>
                 <span
                   aria-hidden
-                  className="grid h-11 w-11 shrink-0 place-items-center panel-btn bg-medal-foreground/15"
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-secondary text-accent"
                 >
-                  <CircleDollarSign className="h-5 w-5" />
+                  <Wallet className="h-4 w-4" strokeWidth={2} />
                 </span>
               </div>
-              <div className="mt-4 flex flex-wrap gap-2">
-                <span className="panel-btn bg-medal-foreground/15 px-2.5 py-1 text-[11px] font-semibold tabular-nums">
-                  Entradas {formatBRL(summary.gross)}
-                </span>
-                <span className="max-w-full panel-btn bg-medal-foreground/15 px-2.5 py-1 text-[11px] font-semibold tabular-nums">
-                  <span className="hidden min-[420px]:inline">Comissão da equipe </span>
-                  <span className="min-[420px]:hidden">Comissão </span>−
-                  {formatBRL(summary.commissions)}
-                </span>
-              </div>
+              {overviewError ? (
+                <>
+                  <p className="mt-1 text-2xl font-bold leading-tight">—</p>
+                  <p className="mt-1 text-xs leading-snug text-muted-foreground">
+                    indisponível agora
+                  </p>
+                </>
+              ) : !overview ? (
+                <div
+                  className="skeleton mt-2 h-8 w-24 max-w-full"
+                  role="status"
+                  aria-label="Carregando hoje"
+                />
+              ) : (
+                <>
+                  <p className="mt-1 whitespace-nowrap text-[clamp(16px,5.4vw,24px)] font-bold leading-tight tracking-tight tabular-nums sm:text-[28px]">
+                    {formatBRL(overview.day)}
+                  </p>
+                  <p className="mt-1 text-xs leading-snug text-muted-foreground">
+                    {overview.todayCount}{" "}
+                    {overview.todayCount === 1 ? "agendamento" : "agendamentos"} hoje
+                  </p>
+                </>
+              )}
             </section>
-            <StatCard
-              icon={CalendarCheck}
-              label="Atendimentos"
-              value={summary.atendimentos}
-              hint="confirmados e concluídos"
-              tone="accent"
-              className="min-w-0 rounded-3xl"
-            />
-            <StatCard
-              icon={Receipt}
-              label="Ticket médio"
-              value={formatBRL(summary.ticket)}
-              hint="por atendimento"
-              tone="accent"
-              className="min-w-0 rounded-3xl"
-            />
-            <StatCard
-              icon={Coins}
-              label="Comissão da equipe"
-              value={`${commissionRate.toFixed(1).replace(".", ",")}%`}
-              hint="sobre as entradas do período"
-              tone="accent"
-              className="min-w-0 rounded-3xl"
-            />
-            <StatCard
-              icon={Wallet}
-              label="Coberto por planos"
-              value={formatBRL(summary.coveredByPlans)}
-              hint={
-                summary.subscriptionVisits
-                  ? `${summary.subscriptionVisits} atendimento(s) por plano`
-                  : "nenhum atendimento por plano"
-              }
-              tone="accent"
-              className="min-w-0 rounded-3xl"
-            />
+            <section aria-label="A receber" className="stat-card min-w-0 rounded-3xl p-4 sm:p-5">
+              <div className="flex min-w-0 items-start justify-between gap-2">
+                <p className="min-w-0 text-sm text-muted-foreground">A receber</p>
+                <span
+                  aria-hidden
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-secondary text-accent"
+                >
+                  <Clock className="h-4 w-4" strokeWidth={2} />
+                </span>
+              </div>
+              <p className="mt-1 whitespace-nowrap text-[clamp(16px,5.4vw,24px)] font-bold leading-tight tracking-tight tabular-nums sm:text-[28px]">
+                {formatBRL(summary.aReceber)}
+              </p>
+              <p className="mt-1 text-xs leading-snug text-muted-foreground">
+                {summary.aReceberCount === 0
+                  ? "nada agendado no período"
+                  : `${summary.aReceberCount} ${summary.aReceberCount === 1 ? "agendamento futuro" : "agendamentos futuros"}`}
+              </p>
+            </section>
           </>
         )}
       </div>
 
-      {buckets && buckets.buckets.length > 0 && (
+      {/* Últimas entradas: lista simples, valor sempre visível. */}
+      {summary && (
         <section
-          className="stat-card mb-4 min-w-0 rounded-3xl p-4 sm:p-5 lg:mb-4"
-          aria-label="Evolução do faturamento"
+          aria-label="Últimas entradas"
+          className="stat-card mb-4 min-w-0 rounded-3xl p-4 sm:p-5"
         >
-          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-            <div className="min-w-0">
-              <h2 className="text-base font-semibold tracking-tight text-foreground">
-                Evolução do faturamento
-              </h2>
-              <p className="text-xs leading-snug text-muted-foreground">
-                Barras sólidas: realizado · hachuradas: previsto · toque numa barra para destacar
-              </p>
-            </div>
-            <p className="shrink-0 text-sm font-bold tabular-nums text-foreground">
-              {formatBRL(Math.round(buckets.buckets.reduce((sum, b) => sum + b.receita, 0)))}
+          <h2 className="text-base font-bold tracking-tight text-foreground">Últimas entradas</h2>
+          {summary.entradas.length === 0 ? (
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+              Nada entrou neste período ainda. Quando houver atendimentos, eles aparecem aqui.
             </p>
-          </div>
-          {buckets.buckets.every((b) => b.receita === 0) ? (
-            <EmptyState
-              icon={Inbox}
-              title="Nenhuma receita no período"
-              description="Quando houver atendimentos neste período, a evolução do faturamento aparece aqui."
-              className="border-0 py-5 sm:py-8"
-            />
           ) : (
-            <RevenueChart buckets={buckets.buckets} byMonth={buckets.byMonth} todayKey={todayKey} />
+            <>
+              <ul className="mt-2 divide-y divide-border/60">
+                {(showAllEntries ? summary.entradas : summary.entradas.slice(0, 5)).map((entry) => (
+                  <li key={entry.id} className="flex min-w-0 items-center gap-3 py-3">
+                    <span
+                      aria-hidden
+                      className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-secondary text-accent"
+                    >
+                      <Receipt className="h-[18px] w-[18px]" strokeWidth={2} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p
+                        className="truncate text-sm font-semibold text-foreground"
+                        title={entry.name}
+                      >
+                        {entry.name}
+                      </p>
+                      <p className="truncate text-xs tabular-nums text-muted-foreground">
+                        {entryWhen(entry.startsAt, todayKey, timeZone)}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-right text-sm font-bold tabular-nums [overflow-wrap:anywhere]">
+                      + {formatBRL(entry.value)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {summary.entradas.length > 5 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllEntries((v) => !v)}
+                  aria-expanded={showAllEntries}
+                  className="mt-3 min-h-[48px] w-full rounded-full border border-accent/50 px-5 text-sm font-semibold text-accent transition-colors duration-150 hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {showAllEntries ? "Mostrar menos" : "Ver tudo que entrou"}
+                </button>
+              )}
+            </>
           )}
         </section>
       )}
 
-      {/* Equipe e fechamento num card só: lista com a pagar e editor de % à
-          esquerda; o ledger (bruto − comissão − taxa = líquido) é o rodapé do
-          mesmo card no mobile e a coluna lateral no desktop, sem repetir
-          atendimentos/ticket dos KPIs. */}
+      {/* Equipe e fechamento num card só: quem recebe comissão à esquerda;
+          a conta do período (entrou − comissão = sobrou) é o rodapé no
+          mobile e a coluna lateral no desktop. */}
       <section
         className="stat-card mb-4 min-w-0 rounded-3xl p-4 sm:p-5 lg:mb-4"
-        aria-label="Demonstrativo da equipe e fechamento do período"
+        aria-label="Equipe, comissões e fechamento do período"
       >
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
@@ -1014,10 +861,10 @@ function Page() {
             </span>
             <div className="min-w-0">
               <h2 className="text-base font-semibold tracking-tight text-foreground">
-                Demonstrativo da equipe
+                Equipe e comissões
               </h2>
               <p className="text-xs leading-snug text-muted-foreground">
-                Toque no percentual para definir a comissão da equipe de cada profissional
+                Toque no percentual para mudar a comissão de cada um
               </p>
             </div>
           </div>
@@ -1035,11 +882,7 @@ function Page() {
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(290px,0.85fr)] lg:gap-0">
           <div className="min-w-0">
             {!summary ? (
-              <div
-                className="space-y-2"
-                role="status"
-                aria-label="Carregando demonstrativo da equipe"
-              >
+              <div className="space-y-2" role="status" aria-label="Carregando equipe">
                 {Array.from({ length: 3 }).map((_, index) => (
                   <div key={index} className="flex items-center gap-3 rounded-2xl px-2 py-2.5">
                     <div className="skeleton h-10 w-10 shrink-0 rounded-full" />
@@ -1054,8 +897,8 @@ function Page() {
             ) : summary.employees.length === 0 ? (
               <EmptyState
                 icon={Users}
-                title="Nenhum atendimento com funcionário no período"
-                description="Quando houver atendimentos atribuídos à equipe neste período, o demonstrativo e as comissões aparecem aqui."
+                title="Ninguém da equipe atendeu no período"
+                description="Quando houver atendimentos da equipe neste período, as comissões aparecem aqui."
                 className="border-0 py-5 sm:py-8"
               />
             ) : (
@@ -1087,7 +930,9 @@ function Page() {
                               {employee.name}
                             </p>
                             <p className="text-xs leading-snug text-muted-foreground">
-                              {employee.atendimentos} atendimento(s) · receita{" "}
+                              {employee.atendimentos}{" "}
+                              {employee.atendimentos === 1 ? "atendimento" : "atendimentos"} ·
+                              entrou{" "}
                               <span className="font-semibold tabular-nums text-foreground">
                                 {formatBRL(employee.receita)}
                               </span>
@@ -1104,7 +949,7 @@ function Page() {
                           <span
                             className={`text-[11px] font-medium text-muted-foreground ${editing === employee.id ? "hidden min-[420px]:inline" : ""}`}
                           >
-                            Comissão da equipe (%)
+                            Comissão (%)
                           </span>
                           <CommissionEditor
                             employee={employee}
@@ -1131,11 +976,12 @@ function Page() {
 
             {summary && summary.unassignedCount > 0 && (
               <p className="mt-4 text-xs text-muted-foreground">
-                {summary.unassignedCount} atendimento(s) sem responsável:{" "}
+                {summary.unassignedCount}{" "}
+                {summary.unassignedCount === 1 ? "atendimento" : "atendimentos"} sem responsável:{" "}
                 <span className="font-semibold tabular-nums text-foreground">
                   {formatBRL(summary.unassignedRevenue)}
                 </span>
-                . Contam no bruto, mas não geram comissão da equipe.
+                . Entra na conta, mas não gera comissão.
               </p>
             )}
           </div>
@@ -1152,10 +998,10 @@ function Page() {
               </span>
               <div className="min-w-0">
                 <h3 className="text-base font-semibold tracking-tight text-foreground">
-                  Fechamento
+                  Fechamento do período
                 </h3>
                 <p className="text-xs leading-snug text-muted-foreground">
-                  Resumo contábil do período
+                  A conta do período, sem letra miúda
                 </p>
               </div>
             </div>
@@ -1172,21 +1018,26 @@ function Page() {
             ) : (
               <>
                 <dl className="mt-5 space-y-3.5">
-                  <LedgerRow label="Receita bruta" value={formatBRL(summary.gross)} />
+                  <LedgerRow label="Entrou no período" value={formatBRL(summary.gross)} />
                   <LedgerRow
                     label="Comissão da equipe"
                     value={`− ${formatBRL(summary.commissions)}`}
                     danger
                   />
-                  <LedgerRow label="Taxa da Zodyn" value={`− ${formatBRL(0)}`} />
+                  {summary.coveredByPlans > 0 && (
+                    <LedgerRow
+                      label={`Coberto por planos (${summary.subscriptionVisits} ${summary.subscriptionVisits === 1 ? "atendimento" : "atendimentos"})`}
+                      value={formatBRL(summary.coveredByPlans)}
+                    />
+                  )}
                   <div className="border-t border-border/60 pt-3.5">
-                    <LedgerRow label="Resultado líquido" value={formatBRL(summary.net)} strong />
+                    <LedgerRow label="Sobrou pra você" value={formatBRL(summary.net)} strong />
                   </div>
                 </dl>
                 <div className="mt-5">
                   <div className="mb-2 flex justify-between gap-3 text-xs font-medium">
                     <span className="min-w-0 truncate text-muted-foreground">
-                      Comissão da equipe sobre o bruto
+                      Comissão sobre o que entrou
                     </span>
                     <span className="shrink-0 font-semibold tabular-nums text-foreground">
                       {commissionRate.toFixed(1).replace(".", ",")}%
@@ -1200,8 +1051,9 @@ function Page() {
                   </div>
                 </div>
                 <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
-                  As taxas da Stripe, quando há cobrança por assinatura ou sinal, são descontadas
-                  direto pela Stripe do estabelecimento e não entram neste fechamento avulso.
+                  A Zodyn não cobra taxa sobre o que entra. Se você cobra plano ou sinal pelo
+                  cartão/Pix, a taxa dessa cobrança é descontada direto pela Stripe e não entra
+                  nesta conta.
                 </p>
               </>
             )}
@@ -1209,14 +1061,16 @@ function Page() {
         </div>
       </section>
 
-      {/* Histórico fixo (hoje/semana/mês/total + medalhas) fora do fluxo do
-          período: recolhível no fim, sem competir com o seletor. */}
+      {/* Histórico recolhível: semana e total desde o início em linhas
+          (Hoje e o mês já estão no topo, sem repetir) + medalhas em lista. */}
       <details className="group stat-card mb-4 min-w-0 rounded-3xl lg:mb-4">
         <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-3 p-4 sm:p-5 [&::-webkit-details-marker]:hidden">
           <div className="min-w-0">
-            <h2 className="text-base font-semibold tracking-tight text-foreground">Histórico</h2>
+            <h2 className="text-base font-semibold tracking-tight text-foreground">
+              Histórico e medalhas
+            </h2>
             <p className="text-xs leading-snug text-muted-foreground">
-              Hoje, semana, mês, total e medalhas, independente do período selecionado
+              Esta semana, o total desde o início e suas medalhas
             </p>
           </div>
           <span className="flex shrink-0 items-center gap-2">
@@ -1232,53 +1086,56 @@ function Page() {
           </span>
         </summary>
         <div className="px-4 pb-4 sm:px-5 sm:pb-5">
-          <section aria-label="Visão geral do faturamento">
-            {!overviewError && (
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-                <OverviewBlock
-                  icon={CalendarCheck}
-                  label="Hoje"
-                  badge="Hoje"
-                  value={formatBRL(overview?.day ?? 0)}
-                  hint={`${overview?.todayCount ?? 0} agendamento(s) hoje`}
-                  loading={!overview}
-                />
-                <OverviewBlock
-                  icon={TrendingUp}
-                  label="Esta semana"
-                  badge="7 dias"
-                  value={formatBRL(overview?.week ?? 0)}
-                  hint="Últimos 7 dias"
-                  loading={!overview}
-                />
-                <OverviewBlock
-                  icon={Wallet}
-                  label="Total do mês"
-                  badge="Mês"
-                  value={formatBRL(overview?.month ?? 0)}
-                  hint="Atendimentos concluídos no mês"
-                  loading={!overview}
-                />
-                <OverviewBlock
-                  icon={Coins}
-                  label="Todo o período"
-                  badge="Histórico"
-                  value={formatBRL(overview?.total ?? 0)}
-                  hint="Todos os atendimentos concluídos"
+          {overviewError ? (
+            <p className="text-sm text-muted-foreground">
+              Não foi possível carregar o histórico agora.
+            </p>
+          ) : (
+            <>
+              <ul className="divide-y divide-border/60" aria-label="Histórico de entradas">
+                <li className="flex min-w-0 items-baseline justify-between gap-4 py-3 first:pt-0">
+                  <span className="min-w-0 text-sm text-muted-foreground">
+                    Esta semana
+                    <span className="block text-xs">últimos 7 dias</span>
+                  </span>
+                  {overview ? (
+                    <span className="min-w-0 shrink text-right text-base font-bold tabular-nums [overflow-wrap:anywhere]">
+                      {formatBRL(overview.week)}
+                    </span>
+                  ) : (
+                    <span
+                      className="skeleton h-6 w-24 shrink-0"
+                      role="status"
+                      aria-label="Carregando esta semana"
+                    />
+                  )}
+                </li>
+                <li className="flex min-w-0 items-baseline justify-between gap-4 py-3">
+                  <span className="min-w-0 text-sm text-muted-foreground">
+                    Desde o início
+                    <span className="block text-xs">todos os atendimentos concluídos</span>
+                  </span>
+                  {overview ? (
+                    <span className="min-w-0 shrink text-right text-base font-bold tabular-nums [overflow-wrap:anywhere]">
+                      {formatBRL(overview.total)}
+                    </span>
+                  ) : (
+                    <span
+                      className="skeleton h-6 w-24 shrink-0"
+                      role="status"
+                      aria-label="Carregando total"
+                    />
+                  )}
+                </li>
+              </ul>
+              <div className="mt-3">
+                <RevenueMedals
+                  totalCents={overview?.total}
+                  achievedOn={overview?.achievedOn}
                   loading={!overview}
                 />
               </div>
-            )}
-          </section>
-
-          {!overviewError && (
-            <div className="mt-3">
-              <RevenueMedals
-                totalCents={overview?.total}
-                achievedOn={overview?.achievedOn}
-                loading={!overview}
-              />
-            </div>
+            </>
           )}
         </div>
       </details>
@@ -1304,18 +1161,18 @@ function Page() {
         <div className="px-4 pb-4 sm:px-5 sm:pb-5">
           <div className="grid gap-4 text-sm leading-relaxed text-muted-foreground sm:grid-cols-2">
             <p>
-              <span className="font-semibold text-foreground">Entradas:</span> soma dos agendamentos
-              confirmados e concluídos no período, no fuso do negócio. Atendimentos cobertos por
-              plano não somam receita avulsa.
+              <span className="font-semibold text-foreground">O que entrou:</span> soma dos
+              agendamentos confirmados e concluídos no período, no horário da sua loja. Atendimento
+              coberto por plano não entra nessa soma.
             </p>
             <p>
-              <span className="font-semibold text-foreground">Comissão da equipe:</span> percentual
-              definido para cada profissional, aplicado à receita dos atendimentos atribuídos a ele.
+              <span className="font-semibold text-foreground">Comissão:</span> o percentual de cada
+              pessoa da equipe, aplicado ao valor dos atendimentos dela.
             </p>
             <p>
               <span className="font-semibold text-foreground">Cancelamentos</span> não entram em
-              nenhum cálculo. Alterar o percentual da equipe exige papel de admin ou editor; a
-              gravação é protegida por RLS.
+              nenhuma conta, e a Zodyn não cobra taxa sobre o que entra. Só quem é admin ou editor
+              pode mudar o percentual de comissão.
             </p>
           </div>
         </div>

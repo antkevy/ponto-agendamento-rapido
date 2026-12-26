@@ -17,15 +17,12 @@ import {
   BellRing,
   Check,
   ChevronRight,
-  Clock,
   CopyCheck,
   CreditCard,
   ExternalLink,
   Globe,
-  Scissors,
   ShieldCheck,
   Store,
-  Users,
   Wallet,
 } from "lucide-react";
 import { AppearanceSettings } from "@/components/appearance-settings";
@@ -356,11 +353,8 @@ function Page() {
               {(
                 [
                   { tab: "loja" as const, label: "Minha loja", icon: Store },
-                  { href: "/app/disponibilidade", label: "Horários", icon: Clock },
-                  { href: "/app/servicos", label: "Serviços", icon: Scissors },
-                  { href: "/app/equipe", label: "Equipe", icon: Users },
                   { tab: "pagamentos" as const, label: "Pagamentos", icon: Wallet },
-                  { tab: "aparencia" as const, label: "Página pública", icon: Globe },
+                  { tab: "aparencia" as const, label: "Minha página", icon: Globe },
                 ] as const
               ).map((item) =>
                 "href" in item ? (
@@ -684,9 +678,9 @@ function Page() {
                       </summary>
                       <div className="mt-4 space-y-4 sm:space-y-6">
                         <StripeConnectSettings />
-                        <DepositSettings />
-                        <ProductOrderSettings />
-                        <CashbackSettings />
+                        <DepositSettings hidePrepayToggle />
+                        <ProductOrderSettings hideMainToggle />
+                        <CashbackSettings hideMainToggle />
                         <DepositHelp />
                       </div>
                     </details>
@@ -771,7 +765,7 @@ function Page() {
                     />
                   </F>
                 </div>
-                <PushReminderSettings />
+                <PushReminderSettings hideToggle />
               </TabsContent>
 
               <TabsContent value="seguranca" className={`${tabContentCls} max-w-3xl`}>

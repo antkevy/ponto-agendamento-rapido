@@ -27,8 +27,6 @@ import {
   CheckCheck,
   Search,
   CalendarClock,
-  CircleCheck,
-  Phone,
   Mail,
   MessageSquare,
   Plus,
@@ -67,7 +65,6 @@ import { PhoneInput } from "@/components/phone-input";
 import { Modal } from "@/components/modal";
 import { SheetSelect } from "@/components/sheet-select";
 import { EmptyState } from "@/components/empty-state";
-import { StatCard } from "@/components/ui/stat-card";
 import {
   UIButton,
   UIIconBubble,
@@ -129,8 +126,9 @@ function Page() {
       return data as { id: string; name: string; photo_url: string | null }[];
     },
   });
-  const activeFilters =
-    (employeeFilter !== "all" ? 1 : 0) + (status !== "all" ? 1 : 0) + (range !== "week" ? 1 : 0);
+  // Período é o chip visível no topo; só profissional/status contam
+  // como filtro escondido no botão Filtros.
+  const activeFilters = (employeeFilter !== "all" ? 1 : 0) + (status !== "all" ? 1 : 0);
   const { novo } = Route.useSearch();
   const [creating, setCreating] = useState(novo === true);
   const [detail, setDetail] = useState<Appt | null>(null);
@@ -215,27 +213,6 @@ function Page() {
     return c;
   }, [filtered]);
 
-  const periodLabel = RANGES.find((r) => r.key === range)?.label ?? "Período";
-
-  const summary = useMemo(() => {
-    const list = appts ?? [];
-    // Limites do dia uma vez + comparação numérica, em vez de zonedDateKey
-    // (Intl) por agendamento a cada mudança da lista.
-    const [y, m, d] = zonedTodayKey(timeZone).split("-").map(Number);
-    const { start, end } = zonedDayBounds(y, m, d, timeZone);
-    const from = start.getTime();
-    const until = end.getTime();
-    const s = { today: 0, confirmed: 0, completed: 0, cancelled: 0 };
-    for (const a of list) {
-      const ts = new Date(a.starts_at).getTime();
-      if (ts >= from && ts < until) s.today += 1;
-      if (a.status === "confirmed") s.confirmed += 1;
-      else if (a.status === "completed") s.completed += 1;
-      else if (a.status === "cancelled") s.cancelled += 1;
-    }
-    return s;
-  }, [appts, timeZone]);
-
   const update = useMutation({
     mutationFn: async ({
       id,
@@ -316,14 +293,16 @@ function Page() {
   };
 
   return (
-    <AppShell title="Agenda" description="Seus horários, clientes e status de cada atendimento.">
+    <AppShell title="Agenda" description="Seus horários do dia e dos próximos dias.">
       {isLoading ? (
         <AgendamentosSkeleton />
       ) : !pro ? (
         <OnboardingCard />
       ) : (
-        <>
-          <div className="mb-3 flex items-center justify-end gap-2 lg:mb-4">
+        <div className="flex min-w-0 flex-col pb-4 lg:pb-0">
+          {/* CTA único: embaixo e largura total no mobile (conceito),
+              no topo à direita no desktop — sem botão repetido. */}
+          <div className="order-last mt-4 flex items-center gap-2 lg:order-first lg:mb-4 lg:mt-0 lg:justify-end">
             <button
               type="button"
               onClick={refresh}
@@ -332,7 +311,7 @@ function Page() {
               aria-label="Atualizar agendamentos"
               title="Atualizar"
               className={cn(
-                "grid min-h-[44px] min-w-[44px] place-items-center panel-btn border bg-card transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "grid min-h-[52px] min-w-[52px] shrink-0 place-items-center panel-btn border bg-card transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-[44px] lg:min-w-[44px]",
                 isFetching
                   ? "border-border text-foreground disabled:opacity-100"
                   : "border-border text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-60",
@@ -343,58 +322,38 @@ function Page() {
             <button
               type="button"
               onClick={() => setCreating(true)}
-              className="btn-brand inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 !panel-btn sm:flex-none"
+              className="btn-brand inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 !panel-btn lg:min-h-[44px] lg:flex-none"
             >
-              <Plus className="h-4 w-4" /> Novo agendamento
+              <Plus className="h-4 w-4 shrink-0" /> Novo agendamento
             </button>
           </div>
 
-          {/* KPIs: "Hoje" é o único destaque (petróleo); os demais são
-              neutros, sem uma cor por status. */}
-          <div className="mb-3 grid grid-cols-2 gap-3 lg:mb-4 lg:grid-cols-4">
-            <div className="min-w-0 rounded-3xl bg-medal p-4 text-medal-foreground shadow-[var(--shadow-card)] sm:p-5">
-              <div className="flex items-start justify-between gap-2">
-                <span className="truncate text-xs font-medium text-medal-foreground/80 sm:text-[13px]">
-                  Hoje
-                </span>
-                <span className="grid h-8 w-8 shrink-0 place-items-center panel-btn bg-medal-foreground/15 sm:h-9 sm:w-9">
-                  <CalendarClock className="h-[18px] w-[18px]" strokeWidth={2} />
-                </span>
-              </div>
-              <p className="mt-1 truncate text-lg font-bold leading-tight tracking-tight tabular-nums min-[420px]:text-xl sm:mt-1.5 sm:text-2xl lg:text-[28px]">
-                {summary.today}
-              </p>
-              <p className="mt-0.5 truncate text-[11px] text-medal-foreground/80 sm:mt-1 sm:text-xs">
-                agendamentos hoje
-              </p>
-            </div>
-            <StatCard
-              icon={CheckCheck}
-              label="Agendados"
-              value={String(summary.confirmed)}
-              hint={`no período (${periodLabel})`}
-              tone="accent"
-              className="rounded-3xl"
-            />
-            <StatCard
-              icon={CircleCheck}
-              label="Concluídos"
-              value={String(summary.completed)}
-              hint="atendimentos finalizados"
-              tone="accent"
-              className="rounded-3xl"
-            />
-            <StatCard
-              icon={X}
-              label="Cancelados"
-              value={String(summary.cancelled)}
-              hint={`no período (${periodLabel})`}
-              tone="accent"
-              className="rounded-3xl"
-            />
+          {/* Período em chips — fonte única do filtro de período
+              (antes só existia dentro do modal de Filtros). */}
+          <div
+            role="group"
+            aria-label="Período"
+            className="mb-3 grid min-w-0 grid-cols-4 gap-2 lg:mb-4 lg:flex"
+          >
+            {RANGES.map((r) => (
+              <button
+                key={r.key}
+                type="button"
+                onClick={() => setRange(r.key)}
+                aria-pressed={range === r.key}
+                className={cn(
+                  "min-h-[44px] min-w-0 truncate panel-btn border px-2 text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:px-5",
+                  range === r.key
+                    ? "border-medal bg-medal text-medal-foreground"
+                    : "border-border bg-card text-foreground hover:bg-muted",
+                )}
+              >
+                {r.label}
+              </button>
+            ))}
           </div>
 
-          <div className="stat-card mb-3 min-w-0 rounded-3xl p-3 sm:p-4 lg:mb-4">
+          <div className="mb-3 min-w-0 lg:mb-4">
             <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
               <div className="relative min-w-0 flex-1">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -402,7 +361,7 @@ function Page() {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   aria-label="Buscar agendamentos"
-                  placeholder="Buscar por cliente, serviço, telefone ou email..."
+                  placeholder="Buscar cliente ou serviço"
                   className="h-[44px] w-full min-w-0 rounded-full border border-border bg-background pl-10 pr-11 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                 />
                 {search && (
@@ -418,23 +377,6 @@ function Page() {
               </div>
 
               <div className="flex min-w-0 items-center gap-2">
-                <div className="relative hidden min-w-0 flex-1 sm:flex-none lg:block">
-                  <span
-                    aria-hidden="true"
-                    className={`pointer-events-none absolute left-3.5 top-1/2 h-2 w-2 -translate-y-1/2 rounded-full ${STATUSES.find((st) => st.key === status)?.dotCls}`}
-                  />
-                  <SheetSelect
-                    title="Status"
-                    ariaLabel="Filtrar por status"
-                    value={status}
-                    onChange={(v) => setStatus(v as StatusFilter)}
-                    options={STATUSES.map((st) => ({
-                      value: st.key,
-                      label: `${st.label} (${counts[st.key]})`,
-                    }))}
-                    buttonClassName="pl-8 pr-3 sm:w-auto"
-                  />
-                </div>
                 <button
                   type="button"
                   onClick={() => setFiltersOpen(true)}
@@ -443,7 +385,7 @@ function Page() {
                 >
                   <SlidersHorizontal className="h-4 w-4" /> Filtros
                   {activeFilters > 0 && (
-                    <span className="grid h-5 min-w-5 place-items-center panel-btn bg-primary px-1 text-[11px] font-bold text-primary-foreground">
+                    <span className="grid h-5 min-w-5 place-items-center rounded-full bg-medal px-1 text-[11px] font-bold text-medal-foreground">
                       {activeFilters}
                     </span>
                   )}
@@ -526,18 +468,10 @@ function Page() {
                     ariaLabel="Filtrar por status"
                     value={status}
                     onChange={(v) => setStatus(v as StatusFilter)}
-                    options={STATUSES.map((st) => ({ value: st.key, label: st.label }))}
-                    className="mt-1.5"
-                  />
-                </div>
-                <div className="min-w-0 text-sm font-semibold text-foreground">
-                  Período
-                  <SheetSelect
-                    title="Período"
-                    ariaLabel="Filtrar por período"
-                    value={range}
-                    onChange={(v) => setRange(v as Filter)}
-                    options={RANGES.map((r) => ({ value: r.key, label: r.label }))}
+                    options={STATUSES.map((st) => ({
+                      value: st.key,
+                      label: `${st.label} (${counts[st.key]})`,
+                    }))}
                     className="mt-1.5"
                   />
                 </div>
@@ -549,7 +483,6 @@ function Page() {
                     onClick={() => {
                       setEmployeeFilter("all");
                       setStatus("all");
-                      setRange("week");
                     }}
                     className="min-h-[48px] flex-1 panel-btn border border-border px-4 text-sm font-semibold text-foreground"
                   >
@@ -559,7 +492,7 @@ function Page() {
                 <button
                   type="button"
                   onClick={() => setFiltersOpen(false)}
-                  className="min-h-[48px] flex-1 panel-btn bg-primary px-4 text-sm font-bold text-primary-foreground"
+                  className="min-h-[48px] flex-1 panel-btn bg-medal px-4 text-sm font-bold text-medal-foreground"
                 >
                   Ver resultados
                 </button>
@@ -578,7 +511,7 @@ function Page() {
                 <button
                   type="button"
                   onClick={refresh}
-                  className="min-h-[44px] panel-btn bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity duration-150 hover:opacity-90"
+                  className="min-h-[44px] panel-btn bg-medal px-4 text-sm font-semibold text-medal-foreground transition-opacity duration-150 hover:opacity-90"
                 >
                   Tentar novamente
                 </button>
@@ -586,24 +519,13 @@ function Page() {
             />
           )}
 
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <p className="min-w-0 truncate text-sm text-muted-foreground">
-              {isError
-                ? "—"
-                : apptsLoading && !appts
-                  ? "Carregando..."
-                  : `${filtered.length} resultado${filtered.length === 1 ? "" : "s"} · ${periodLabel}`}
-            </p>
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch("")}
-                className="min-h-[44px] shrink-0 px-2 text-sm font-medium text-foreground hover:underline"
-              >
-                Limpar busca
-              </button>
-            )}
-          </div>
+          <p className="mb-3 min-w-0 truncate text-sm text-muted-foreground">
+            {isError
+              ? "—"
+              : apptsLoading && !appts
+                ? "Carregando..."
+                : `${filtered.length} horário${filtered.length === 1 ? "" : "s"}`}
+          </p>
 
           {effectiveView === "calendar" ? (
             // Sem Reveal/animação de entrada: grade alta abaixo da dobra
@@ -625,43 +547,26 @@ function Page() {
               description={
                 isError
                   ? "Não foi possível consultar seus agendamentos. Tente novamente."
-                  : search || status !== "all"
+                  : search || activeFilters > 0
                     ? "Nenhum resultado para a busca e os filtros atuais. Ajuste os filtros para ver mais."
-                    : "Você ainda não tem agendamentos neste período. Crie o primeiro em poucos segundos."
+                    : "Você ainda não tem agendamentos neste período."
               }
               variant={isError ? "error" : "default"}
               className="rounded-3xl"
               action={
-                search || status !== "all" ? (
+                search || activeFilters > 0 ? (
                   <button
                     type="button"
                     onClick={() => {
                       setSearch("");
                       setStatus("all");
+                      setEmployeeFilter("all");
                     }}
-                    className="btn-outline-brand inline-flex items-center gap-1 !rounded-full text-sm"
+                    className="btn-outline-brand inline-flex min-h-[44px] items-center gap-1 !panel-btn text-sm"
                   >
                     <X className="h-4 w-4" /> Limpar filtros
                   </button>
-                ) : (
-                  <div className="flex flex-col items-center justify-center gap-2 sm:flex-row">
-                    <button
-                      type="button"
-                      onClick={() => setCreating(true)}
-                      className="btn-brand inline-flex items-center gap-2 !rounded-full"
-                    >
-                      <Plus className="h-4 w-4" /> Criar agendamento
-                    </button>
-                    <button
-                      type="button"
-                      onClick={refresh}
-                      disabled={isFetching}
-                      className="btn-outline-brand inline-flex items-center gap-1 !rounded-full text-sm"
-                    >
-                      <RefreshCw className="h-4 w-4" /> Atualizar
-                    </button>
-                  </div>
-                )
+                ) : undefined
               }
             />
           ) : effectiveView === "list" ? (
@@ -721,32 +626,41 @@ function Page() {
               }}
             />
           )}
-        </>
+        </div>
       )}
     </AppShell>
   );
 }
 
+/** Iniciais do primeiro e do último nome (ex.: "Rafael Santos" -> "RS"). */
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  const first = parts[0].charAt(0);
+  const last = parts.length > 1 ? parts[parts.length - 1].charAt(0) : "";
+  return `${first}${last}`.toUpperCase();
+}
+
+/** Duração real do agendamento (fim - início), ex.: "30 min", "1h30". */
+function durationLabel(a: Appt): string | null {
+  const minutes = Math.round(
+    (new Date(a.ends_at).getTime() - new Date(a.starts_at).getTime()) / 60000,
+  );
+  if (!Number.isFinite(minutes) || minutes <= 0) return null;
+  if (minutes < 60) return `${minutes} min`;
+  const rest = minutes % 60;
+  return rest === 0 ? `${minutes / 60}h` : `${Math.floor(minutes / 60)}h${rest}`;
+}
+
 function AgendamentosSkeleton() {
   return (
     <div role="status" aria-label="Carregando agendamentos" className="min-w-0">
-      <div className="mb-3 flex justify-end gap-2 lg:mb-4">
-        <div className="skeleton h-11 w-11 rounded-full" />
-        <div className="skeleton h-11 w-44 rounded-full" />
-      </div>
-      <div className="mb-3 grid grid-cols-2 gap-3 lg:mb-4 lg:grid-cols-4">
+      <div className="mb-3 grid grid-cols-4 gap-2 lg:mb-4">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="stat-card min-w-0 rounded-3xl p-4 sm:p-5">
-            <div className="skeleton h-4 w-20" />
-            <div className="skeleton mt-2 h-7 w-16 sm:h-8" />
-            <div className="skeleton mt-2 h-3 w-24" />
-          </div>
+          <div key={i} className="skeleton h-11 !rounded-xl" />
         ))}
       </div>
-      <div className="stat-card mb-3 min-w-0 rounded-3xl p-3 sm:p-4 lg:mb-4">
-        <div className="skeleton h-11 w-full rounded-full sm:max-w-md" />
-        <div className="skeleton mt-3 h-11 w-full rounded-full" />
-      </div>
+      <div className="skeleton mb-3 h-11 w-full !rounded-full lg:mb-4" />
       <ApptsListSkeleton />
     </div>
   );
@@ -754,15 +668,19 @@ function AgendamentosSkeleton() {
 
 function ApptsListSkeleton() {
   return (
-    <div className="stat-card min-w-0 rounded-3xl p-3 sm:p-4" aria-hidden="true">
+    <div className="space-y-3" aria-hidden="true">
       {Array.from({ length: 4 }).map((_, i) => (
-        <div key={i} className="flex items-center gap-3 py-3">
-          <div className="skeleton h-10 w-10 shrink-0 rounded-full" />
+        <div
+          key={i}
+          className="flex items-center gap-3 rounded-[18px] border border-border bg-card p-4"
+        >
+          <div className="skeleton h-10 w-12 shrink-0" />
+          <div className="skeleton h-11 w-11 shrink-0 !rounded-full" />
           <div className="min-w-0 flex-1">
             <div className="skeleton h-4 w-36 max-w-full" />
             <div className="skeleton mt-2 h-3 w-48 max-w-full" />
           </div>
-          <div className="skeleton h-6 w-16 shrink-0 rounded-full" />
+          <div className="skeleton h-6 w-16 shrink-0 !rounded-full" />
         </div>
       ))}
     </div>
@@ -816,20 +734,16 @@ function ApptsList({
   return (
     <div className="min-w-0 space-y-3 lg:space-y-4">
       {groups.map((group) => (
-        <section
-          key={group.key}
-          aria-label={`Agendamentos de ${group.label}`}
-          className="stat-card min-w-0 overflow-hidden rounded-3xl"
-        >
-          <header className="flex items-center justify-between gap-3 px-3 pb-1 pt-3 sm:px-4 sm:pt-4">
+        <section key={group.key} aria-label={`Agendamentos de ${group.label}`} className="min-w-0">
+          <header className="flex items-center justify-between gap-3 pb-2">
             <h2 className="min-w-0 truncate text-sm font-semibold capitalize text-foreground">
               {group.label}
             </h2>
-            <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold tabular-nums text-muted-foreground">
+            <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-semibold tabular-nums text-medal">
               {group.items.length} {group.items.length === 1 ? "horário" : "horários"}
             </span>
           </header>
-          <ul className="divide-y divide-border">
+          <ul className="space-y-2.5">
             {group.items.map((a) => (
               <ApptRow
                 key={a.id}
@@ -846,6 +760,123 @@ function ApptsList({
         </section>
       ))}
     </div>
+  );
+}
+
+/** Ações rápidas em ícone: mensagem, concluir ou cancelar. */
+function ApptQuickActions({
+  a,
+  businessName,
+  msgConfirmed,
+  msgCancelled,
+  onUpdate,
+}: {
+  a: Appt;
+  businessName: string;
+  msgConfirmed: string | null;
+  msgCancelled: string | null;
+  onUpdate: (s: Appt["status"]) => void;
+}) {
+  const starts = new Date(a.starts_at).getTime();
+  const confirmed = a.status === "confirmed";
+  const btn =
+    "grid min-h-[44px] min-w-[44px] shrink-0 place-items-center panel-btn text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  return (
+    <div className="flex shrink-0 items-center">
+      <button
+        type="button"
+        onClick={() => {
+          const msg = whatsAppMsg(a, businessName, a.status, msgConfirmed, msgCancelled);
+          window.open(
+            `${whatsAppUrl(a.client_phone)}${msg ? `?text=${encodeURIComponent(msg)}` : ""}`,
+            "_blank",
+          );
+        }}
+        aria-label={`Enviar mensagem para ${a.client_name}`}
+        title="Mensagem"
+        className={btn}
+      >
+        <MessageSquare className="h-4 w-4" />
+      </button>
+      {confirmed && starts <= Date.now() && (
+        <button
+          type="button"
+          onClick={() => onUpdate("completed")}
+          aria-label={`Concluir agendamento de ${a.client_name}`}
+          title="Concluir"
+          className={btn}
+        >
+          <CheckCheck className="h-4 w-4" />
+        </button>
+      )}
+      {confirmed && starts > Date.now() && (
+        <button
+          type="button"
+          onClick={() => {
+            if (confirm("Cancelar este agendamento?")) onUpdate("cancelled");
+          }}
+          aria-label={`Cancelar agendamento de ${a.client_name}`}
+          title="Cancelar"
+          className={cn(btn, "hover:bg-destructive/10 hover:text-destructive")}
+        >
+          <X className="h-4 w-4" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Hora em vinho + duração, avatar rosa com iniciais, cliente e serviço. */
+function ApptMain({
+  a,
+  timeZone,
+  onDetail,
+}: {
+  a: Appt;
+  timeZone?: string | null;
+  onDetail: () => void;
+}) {
+  const duration = durationLabel(a);
+  return (
+    <button
+      type="button"
+      onClick={onDetail}
+      title="Ver detalhes"
+      className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <span className="w-[52px] shrink-0">
+        <span className="block text-[15px] font-bold leading-tight tabular-nums text-medal">
+          {formatTime(new Date(a.starts_at), timeZone)}
+        </span>
+        {duration && (
+          <span className="block truncate text-xs tabular-nums text-muted-foreground">
+            {duration}
+          </span>
+        )}
+      </span>
+      <span
+        aria-hidden="true"
+        className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-secondary text-sm font-bold text-medal"
+      >
+        {initials(a.client_name || "")}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate text-sm font-semibold text-foreground sm:text-[15px]">
+            {a.client_name}
+          </span>
+          {a.notes && (
+            <StickyNote
+              className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
+              aria-label="Tem observação"
+            />
+          )}
+        </span>
+        <span className="mt-0.5 block truncate text-xs text-muted-foreground sm:text-sm">
+          {a.service_snapshot_name}
+        </span>
+      </span>
+    </button>
   );
 }
 
@@ -866,101 +897,25 @@ function ApptRow({
   onUpdate: (s: Appt["status"]) => void;
   onDetail: () => void;
 }) {
-  const starts = new Date(a.starts_at).getTime();
-  const confirmed = a.status === "confirmed";
   return (
     <li
       className={cn(
-        "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 sm:flex-nowrap sm:px-4",
+        "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-[18px] border border-border bg-card px-3 py-2.5 shadow-[var(--shadow-card)] sm:flex-nowrap sm:px-4",
         a.status === "cancelled" && "opacity-70",
       )}
     >
-      <button
-        type="button"
-        onClick={onDetail}
-        title="Ver detalhes"
-        className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 rounded-2xl text-left transition-colors duration-150 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <span
-          aria-hidden="true"
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-muted text-sm font-bold text-foreground"
-        >
-          {a.client_name ? a.client_name.charAt(0).toUpperCase() : "?"}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate text-sm font-semibold text-foreground">{a.client_name}</span>
-            {a.notes && (
-              <StickyNote
-                className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
-                aria-label="Tem observação"
-              />
-            )}
-          </span>
-          <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-            {a.service_snapshot_name}
-            {a.client_phone ? ` · ${displayPhoneBR(a.client_phone)}` : ""}
-          </span>
-          <span className="mt-1.5 block sm:hidden">
-            <StatusBadge status={a.status} />
-          </span>
-        </span>
-      </button>
-
-      <div className="flex shrink-0 flex-col items-end gap-1">
-        <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold tabular-nums text-foreground">
-          {formatTime(new Date(a.starts_at), timeZone)}
-        </span>
-        <span className="text-sm font-semibold tabular-nums text-foreground">
-          {formatBRL(a.service_snapshot_price_cents)}
-        </span>
-      </div>
-
-      <span className="hidden shrink-0 sm:block">
-        <StatusBadge status={a.status} />
+      <ApptMain a={a} timeZone={timeZone} onDetail={onDetail} />
+      <span className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
+        {formatBRL(a.service_snapshot_price_cents)}
       </span>
-
-      <div className="flex w-full shrink-0 items-center justify-end gap-1 sm:w-auto">
-        <button
-          type="button"
-          onClick={() => {
-            const msg = whatsAppMsg(a, businessName, a.status, msgConfirmed, msgCancelled);
-            window.open(
-              `${whatsAppUrl(a.client_phone)}${msg ? `?text=${encodeURIComponent(msg)}` : ""}`,
-              "_blank",
-            );
-          }}
-          aria-label={`Enviar mensagem para ${a.client_name}`}
-          title="Mensagem"
-          className="grid min-h-[44px] min-w-[44px] place-items-center panel-btn text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <MessageSquare className="h-4 w-4" />
-        </button>
-        {confirmed && starts <= Date.now() && (
-          <button
-            type="button"
-            onClick={() => onUpdate("completed")}
-            aria-label={`Concluir agendamento de ${a.client_name}`}
-            title="Concluir"
-            className="grid min-h-[44px] min-w-[44px] place-items-center panel-btn text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <CheckCheck className="h-4 w-4" />
-          </button>
-        )}
-        {confirmed && starts > Date.now() && (
-          <button
-            type="button"
-            onClick={() => {
-              if (confirm("Cancelar este agendamento?")) onUpdate("cancelled");
-            }}
-            aria-label={`Cancelar agendamento de ${a.client_name}`}
-            title="Cancelar"
-            className="grid min-h-[44px] min-w-[44px] place-items-center panel-btn text-muted-foreground transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        )}
-      </div>
+      <StatusBadge status={a.status} />
+      <ApptQuickActions
+        a={a}
+        businessName={businessName}
+        msgConfirmed={msgConfirmed}
+        msgCancelled={msgCancelled}
+        onUpdate={onUpdate}
+      />
     </li>
   );
 }
@@ -985,107 +940,34 @@ function ApptCard({
   return (
     <div
       className={cn(
-        "stat-card flex min-w-0 flex-col gap-2 rounded-3xl p-4",
+        "flex min-w-0 flex-col gap-1 rounded-[18px] border border-border bg-card p-3 shadow-[var(--shadow-card)] sm:p-4",
         a.status === "cancelled" && "opacity-70",
       )}
     >
-      <div className="flex min-w-0 items-start gap-3">
-        <span
-          aria-hidden="true"
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-muted text-sm font-bold text-foreground"
-        >
-          {a.client_name ? a.client_name.charAt(0).toUpperCase() : "?"}
-        </span>
-        <button
-          type="button"
-          onClick={onDetail}
-          title="Ver detalhes"
-          className="min-w-0 flex-1 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <span className="block truncate text-sm font-semibold text-foreground sm:text-base">
-            {a.client_name}
-          </span>
-          <span className="mt-0.5 block truncate text-xs text-muted-foreground sm:text-sm">
-            {a.service_snapshot_name}
-          </span>
-        </button>
-        <StatusBadge status={a.status} />
-      </div>
-
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold tabular-nums text-foreground">
+      <ApptMain a={a} timeZone={timeZone} onDetail={onDetail} />
+      <div className="flex min-w-0 items-center gap-2 pl-[64px]">
+        <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
           {new Date(a.starts_at).toLocaleDateString("pt-BR", {
             weekday: "short",
             day: "2-digit",
             month: "short",
-          })}{" "}
-          · {formatTime(new Date(a.starts_at), timeZone)}
-        </span>
-        <span className="text-sm font-semibold tabular-nums text-foreground">
+          })}
+          {a.client_phone ? ` · ${displayPhoneBR(a.client_phone)}` : ""}
+        </p>
+        <span className="shrink-0 text-sm font-bold tabular-nums text-medal">
           {formatBRL(a.service_snapshot_price_cents)}
         </span>
       </div>
-
-      <p className="inline-flex min-w-0 items-center gap-1 truncate text-xs text-muted-foreground">
-        <Phone className="h-3 w-3 shrink-0" /> {displayPhoneBR(a.client_phone)}
-      </p>
-      {a.client_email && (
-        <p className="inline-flex min-w-0 items-center gap-1 truncate text-xs text-muted-foreground">
-          <Mail className="h-3 w-3 shrink-0" /> {a.client_email}
-        </p>
-      )}
-      {a.notes && (
-        <p
-          className="inline-flex min-w-0 items-center gap-1 truncate text-xs text-muted-foreground"
-          title={a.notes}
-        >
-          <StickyNote className="h-3 w-3 shrink-0" /> {a.notes}
-        </p>
-      )}
-
-      <div className="mt-auto flex flex-wrap gap-2 pt-2">
-        <button
-          type="button"
-          onClick={() => {
-            const msg = whatsAppMsg(a, businessName, a.status, msgConfirmed, msgCancelled);
-            window.open(
-              `${whatsAppUrl(a.client_phone)}${msg ? `?text=${encodeURIComponent(msg)}` : ""}`,
-              "_blank",
-            );
-          }}
-          className="btn-outline-brand inline-flex flex-1 items-center justify-center gap-1 !rounded-full text-sm"
-          title="Mensagem"
-        >
-          <MessageSquare className="h-4 w-4 shrink-0" />
-          <span className="max-sm:sr-only">Mensagem</span>
-        </button>
-        {a.status === "confirmed" && <Actions onUpdate={onUpdate} />}
+      <div className="flex min-w-0 items-center justify-between gap-2 pl-[64px]">
+        <StatusBadge status={a.status} />
+        <ApptQuickActions
+          a={a}
+          businessName={businessName}
+          msgConfirmed={msgConfirmed}
+          msgCancelled={msgCancelled}
+          onUpdate={onUpdate}
+        />
       </div>
-    </div>
-  );
-}
-
-function Actions({ onUpdate }: { onUpdate: (s: Appt["status"]) => void }) {
-  return (
-    <div className="flex shrink-0 gap-2">
-      <button
-        type="button"
-        onClick={() => onUpdate("completed")}
-        className="btn-outline-brand inline-flex items-center gap-1 !rounded-full text-sm"
-      >
-        <CheckCheck className="h-4 w-4" />
-        <span className="max-sm:sr-only">Concluir</span>
-      </button>
-      <button
-        type="button"
-        onClick={() => {
-          if (confirm("Cancelar este agendamento?")) onUpdate("cancelled");
-        }}
-        className="btn-outline-brand inline-flex items-center gap-1 !rounded-full text-sm text-destructive"
-      >
-        <X className="h-4 w-4" />
-        <span className="max-sm:sr-only">Cancelar</span>
-      </button>
     </div>
   );
 }

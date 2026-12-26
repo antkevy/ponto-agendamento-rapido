@@ -13,9 +13,10 @@ import { displayPhoneBR } from "@/lib/phone";
 
 /*
  * Clientes: quem já agendou com o negócio (tabela clientes, a mesma
- * que a Agenda usa). Antes esta rota só redirecionava para a Agenda;
- * agora é a tela simples do painel — busca por nome/telefone/e-mail
- * e atalho para a agenda. Nenhuma rota antiga quebra.
+ * que a Agenda usa). Busca por nome/telefone/e-mail, visitas reais
+ * (agendamentos concluídos, casados pelo telefone) e atalho único
+ * para a agenda — não há cadastro manual de cliente, então nenhum
+ * botão "novo cliente" é inventado aqui.
  */
 export const Route = createFileRoute("/app/clientes")({
   head: () =>
@@ -24,6 +25,28 @@ export const Route = createFileRoute("/app/clientes")({
 });
 
 type Cliente = { id: string; name: string; phone: string | null; email: string | null };
+
+/** Telefone só com dígitos, sem o DDI 55, para casar cliente x agendamento. */
+function phoneKey(phone: string | null): string {
+  const digits = (phone ?? "").replace(/\D/g, "");
+  return digits.length > 11 && digits.startsWith("55") ? digits.slice(2) : digits;
+}
+
+/** Iniciais do primeiro e do último nome (ex.: "Rafael Santos" -> "RS"). */
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  const first = parts[0].charAt(0);
+  const last = parts.length > 1 ? parts[parts.length - 1].charAt(0) : "";
+  return `${first}${last}`.toUpperCase();
+}
+
+function lastVisitLabel(lastAt: number): string {
+  const days = Math.floor((Date.now() - lastAt) / 86400000);
+  if (days <= 0) return "última vez hoje";
+  if (days === 1) return "última vez ontem";
+  return `última vez há ${days} dias`;
+}
 
 function Page() {
   const { data: pro, isLoading } = useMyProfessional();
@@ -44,6 +67,40 @@ function Page() {
     },
   });
 
+  // Visitas = agendamentos concluídos por telefone. Se a consulta
+  // falhar ou bater no teto, a lista segue sem o número (nunca um
+  // total parcial disfarçado de exato).
+  const { data: visits } = useQuery({
+    queryKey: ["clientes-visitas", pro?.id],
+    enabled: !!pro?.id,
+    staleTime: 60_000,
+    queryFn: async (): Promise<Map<string, { count: number; lastAt: number }> | null> => {
+      const LIMIT = 5000;
+      const { data, error } = await supabase
+        .from(db.agendamentos)
+        .select("client_phone, starts_at")
+        .eq("professional_id", pro!.id)
+        .eq("status", "completed")
+        .order("starts_at", { ascending: false })
+        .limit(LIMIT);
+      if (error || !data || data.length >= LIMIT) return null;
+      const byPhone = new Map<string, { count: number; lastAt: number }>();
+      for (const row of data as { client_phone: string | null; starts_at: string }[]) {
+        const key = phoneKey(row.client_phone);
+        if (!key) continue;
+        const at = new Date(row.starts_at).getTime();
+        const current = byPhone.get(key);
+        if (current) {
+          current.count += 1;
+          if (at > current.lastAt) current.lastAt = at;
+        } else {
+          byPhone.set(key, { count: 1, lastAt: at });
+        }
+      }
+      return byPhone;
+    },
+  });
+
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
     const rows = data ?? [];
@@ -57,15 +114,15 @@ function Page() {
     <AppShell title="Clientes" description="Quem já agendou com você.">
       {isLoading ? (
         <div className="space-y-3" role="status" aria-label="Carregando clientes">
-          <div className="skeleton h-[52px] w-full !rounded-full sm:max-w-md" />
-          <div className="skeleton h-20 !rounded-3xl" />
-          <div className="skeleton h-20 !rounded-3xl" />
+          <div className="skeleton h-[52px] w-full !rounded-full sm:max-w-xl" />
+          <div className="skeleton h-20 !rounded-[18px]" />
+          <div className="skeleton h-20 !rounded-[18px]" />
         </div>
       ) : !pro ? (
         <OnboardingCard />
       ) : (
-        <>
-          <label className="relative block w-full sm:max-w-md">
+        <div className="min-w-0 pb-4">
+          <label className="relative block w-full sm:max-w-xl">
             <span className="sr-only">Buscar cliente</span>
             <Search
               aria-hidden
@@ -74,8 +131,8 @@ function Page() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar por nome, telefone ou e-mail"
-              className="min-h-[52px] w-full panel-btn border border-border bg-card pl-11 pr-4 text-sm shadow-[var(--shadow-card)] outline-none transition-colors placeholder:text-muted-foreground focus:border-medal focus:ring-2 focus:ring-ring/40"
+              placeholder="Buscar cliente"
+              className="min-h-[52px] w-full rounded-full border border-border bg-card pl-11 pr-4 text-base shadow-[var(--shadow-card)] outline-none transition-colors placeholder:text-muted-foreground focus:border-medal focus:ring-2 focus:ring-ring/40 sm:text-sm"
             />
           </label>
 
@@ -85,12 +142,12 @@ function Page() {
               icon={AlertTriangle}
               title="Não foi possível carregar os clientes"
               description="Os dados não vieram do servidor. Isso não significa que você não tem clientes."
-              className="mt-4 rounded-3xl"
+              className="mt-4 rounded-[18px]"
               action={
                 <button
                   type="button"
                   onClick={() => void refetch()}
-                  className="min-h-[44px] panel-btn bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+                  className="min-h-[44px] panel-btn bg-medal px-4 text-sm font-semibold text-medal-foreground transition-opacity hover:opacity-90"
                 >
                   Tentar novamente
                 </button>
@@ -98,8 +155,8 @@ function Page() {
             />
           ) : isPending ? (
             <div className="mt-4 space-y-3" role="status" aria-label="Carregando clientes">
-              <div className="skeleton h-20 !rounded-3xl" />
-              <div className="skeleton h-20 !rounded-3xl" />
+              <div className="skeleton h-20 !rounded-[18px]" />
+              <div className="skeleton h-20 !rounded-[18px]" />
             </div>
           ) : filtered.length === 0 ? (
             <EmptyState
@@ -110,44 +167,65 @@ function Page() {
                   ? "Tente outro nome, telefone ou e-mail."
                   : "Quando alguém agendar pela sua página, o cliente aparece aqui."
               }
-              className="mt-4 rounded-3xl"
+              className="mt-4 rounded-[18px]"
             />
           ) : (
             <>
-              <p className="mt-4 text-sm text-muted-foreground">{filtered.length} cliente(s)</p>
-              <ul className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {filtered.map((c) => (
-                  <li
-                    key={c.id}
-                    className="flex min-w-0 items-center gap-3 rounded-3xl border border-border bg-card p-4 shadow-[var(--shadow-card)]"
-                  >
-                    <span
-                      aria-hidden
-                      className="grid h-11 w-11 shrink-0 place-items-center panel-btn bg-medal/10 text-sm font-bold text-medal"
+              <p className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-sm font-semibold text-medal">
+                <Users aria-hidden className="h-4 w-4 shrink-0" />
+                {filtered.length} {filtered.length === 1 ? "cliente" : "clientes"}
+              </p>
+              <ul className="mt-3 grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
+                {filtered.map((c) => {
+                  const visit = visits?.get(phoneKey(c.phone));
+                  return (
+                    <li
+                      key={c.id}
+                      className="flex min-w-0 items-center gap-3 rounded-[18px] border border-border bg-card p-4 shadow-[var(--shadow-card)]"
                     >
-                      {c.name.trim().slice(0, 2).toUpperCase() || "?"}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold leading-tight">{c.name}</p>
-                      <p className="truncate text-sm text-muted-foreground">
-                        {c.phone ? displayPhoneBR(c.phone) : c.email || "Sem contato"}
-                      </p>
-                      {c.phone && c.email && (
-                        <p className="truncate text-xs text-muted-foreground">{c.email}</p>
-                      )}
-                    </div>
-                  </li>
-                ))}
+                      <span
+                        aria-hidden
+                        className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-secondary text-base font-bold text-medal"
+                      >
+                        {initials(c.name)}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-semibold leading-tight" title={c.name}>
+                          {c.name}
+                        </p>
+                        <p className="mt-0.5 truncate text-sm text-muted-foreground">
+                          {c.phone ? displayPhoneBR(c.phone) : c.email || "Sem contato"}
+                        </p>
+                        {visit ? (
+                          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                            veio {visit.count} {visit.count === 1 ? "vez" : "vezes"} ·{" "}
+                            {lastVisitLabel(visit.lastAt)}
+                          </p>
+                        ) : (
+                          c.phone &&
+                          c.email && (
+                            <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                              {c.email}
+                            </p>
+                          )
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
-              <Link
-                to="/app/agendamentos"
-                className="mt-5 inline-flex min-h-[48px] items-center gap-2 panel-btn bg-medal px-5 font-semibold text-medal-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <Calendar className="h-4 w-4" /> Ver agenda
-              </Link>
             </>
           )}
-        </>
+
+          {/* CTA único: sem cadastro manual de cliente, o caminho é a agenda.
+              Largura total no mobile; o pb do AppShell livra a barra inferior. */}
+          <Link
+            to="/app/agendamentos"
+            className="mt-5 flex min-h-[52px] w-full items-center justify-center gap-2 panel-btn bg-medal px-5 font-semibold text-medal-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex sm:w-auto"
+          >
+            <Calendar className="h-4 w-4 shrink-0" /> Ver agenda
+          </Link>
+        </div>
       )}
     </AppShell>
   );

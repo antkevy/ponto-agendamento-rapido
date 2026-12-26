@@ -19,7 +19,6 @@ import {
   CalendarClock,
   ChevronDown,
   ChevronRight,
-  CircleHelp,
   Home,
   LayoutGrid,
   LogOut,
@@ -346,12 +345,18 @@ export function AppShell({
               </div>
             ) : (
               <>
-                <div className="space-y-1">{primaryLinks.map(renderLink)}</div>
+                <div className="space-y-1">
+                  {primaryLinks.map((l, i) => (
+                    <div key={l.to} className={i < 3 ? "hidden lg:block" : ""}>
+                      {renderLink(l)}
+                    </div>
+                  ))}
+                </div>
                 <button
                   type="button"
                   onClick={() => setMoreOpen(!moreOpen)}
                   aria-expanded={moreOpen}
-                  className="mt-1 flex min-h-[52px] w-full items-center gap-3.5 rounded-xl px-4 py-2.5 text-[15px] font-medium text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent/70 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                  className="mt-1 hidden min-h-[52px] w-full items-center gap-3.5 rounded-xl px-4 py-2.5 text-[15px] font-medium text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent/70 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring lg:flex"
                 >
                   <MoreHorizontal className="h-5 w-5 shrink-0" strokeWidth={2} />
                   Mais
@@ -364,7 +369,13 @@ export function AppShell({
                     className={`h-4 w-4 shrink-0 transition-transform duration-150 ${moreOpen ? "rotate-180" : ""} ${(newOrders ?? 0) > 0 && !moreOpen ? "" : "ml-auto"}`}
                   />
                 </button>
-                {moreOpen && <div className="space-y-1 pl-3">{moreLinks.map(renderLink)}</div>}
+                <div className="space-y-1 lg:pl-3">
+                  {moreLinks.map((l) => (
+                    <div key={l.to} className={moreOpen ? "" : "lg:hidden"}>
+                      {renderLink(l)}
+                    </div>
+                  ))}
+                </div>
               </>
             )}
           </nav>
@@ -388,23 +399,6 @@ export function AppShell({
                 </span>
                 <ChevronRight className="h-4 w-4 shrink-0 text-sidebar-foreground/50" />
               </a>
-            )}
-            {!adminOnly && (
-              <Link
-                to="/app/configuracoes"
-                search={{ tab: "loja" } as never}
-                onClick={() => setOpen(false)}
-                className="flex items-center gap-3 rounded-xl px-2 py-1.5 text-sm transition-colors hover:bg-sidebar-accent/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-              >
-                <CircleHelp className="h-5 w-5 shrink-0 text-sidebar-foreground/60" />
-                <span className="min-w-0 flex-1">
-                  <span className="block font-medium leading-tight">Precisa de ajuda?</span>
-                  <span className="block text-xs text-sidebar-foreground/55">
-                    Veja o que falta configurar
-                  </span>
-                </span>
-                <ChevronRight className="h-4 w-4 shrink-0 text-sidebar-foreground/50" />
-              </Link>
             )}
             <div className="relative border-t border-sidebar-border pt-3">
               {accountOpen && (
@@ -472,22 +466,6 @@ export function AppShell({
               <span className="font-semibold text-foreground">{crumb}</span>
             </p>
             {!adminOnly && bell}
-            <span aria-hidden className="h-8 w-px bg-border" />
-            <button
-              type="button"
-              onClick={() => setAccountOpen(!accountOpen)}
-              aria-label="Conta e opções"
-              className="flex items-center gap-2.5 rounded-full py-1 pl-1 pr-2 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <span
-                aria-hidden
-                className="grid h-10 w-10 place-items-center rounded-full bg-medal text-[13px] font-bold text-medal-foreground"
-              >
-                {initials}
-              </span>
-              <span className="max-w-40 truncate text-[15px] font-semibold">{businessName}</span>
-              <ChevronDown className="h-4 w-4 text-muted-foreground" />
-            </button>
           </div>
           <div className="mx-auto w-full min-w-0 max-w-[1440px] px-5 pb-32 pt-5 sm:px-6 lg:px-10 lg:py-9 lg:pb-12">
             {(title || actions) && (
