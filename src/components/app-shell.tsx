@@ -268,6 +268,9 @@ export function AppShell({
     allLinks.find((l) => (l.exact ? pathname === l.to : pathname.startsWith(l.to)))?.label ??
     (pathname.startsWith("/admin") ? "Admin da plataforma" : "Início");
   const onConfig = pathname.startsWith("/app/configuracoes");
+  const maisActive = !mobileLinks.some((l) =>
+    l.exact ? pathname === l.to : pathname.startsWith(l.to),
+  );
   const bell = (
     <Link
       to={(newOrders ?? 0) > 0 ? "/app/pedidos" : "/app/configuracoes"}
@@ -551,7 +554,9 @@ export function AppShell({
               setOpen(true);
             }}
             aria-label="Mais opções do painel"
-            className="relative flex min-h-[68px] min-w-0 flex-col items-center justify-center gap-1 px-1 text-[13px] font-medium text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            aria-current={maisActive ? "page" : undefined}
+            data-active={maisActive || undefined}
+            className="relative flex min-h-[68px] min-w-0 flex-col items-center justify-center gap-1 px-1 text-[13px] font-medium text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[active=true]:font-semibold data-[active=true]:text-medal after:absolute after:bottom-1.5 after:h-[3px] after:w-9 after:rounded-full after:bg-medal after:opacity-0 data-[active=true]:after:opacity-100"
           >
             <MoreHorizontal className="h-6 w-6 shrink-0" strokeWidth={2} />
             <span className="max-w-full truncate">Mais</span>

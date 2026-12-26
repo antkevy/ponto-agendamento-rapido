@@ -6,15 +6,13 @@ import { db } from "@/lib/db-tables";
 import { preparedRpc } from "@/lib/untyped-db";
 import { WEEKDAYS_PT } from "@/lib/booking";
 import { optimizedImageUrl } from "@/lib/image";
-import { ViewToggle } from "@/components/view-toggle";
-import { CATALOG_VIEWS, type ViewMode } from "@/lib/view-modes";
 import { ImageUpload } from "@/components/image-upload";
 import { Modal } from "@/components/modal";
 import {
   AlertTriangle,
   CalendarOff,
   Check,
-  Pencil,
+  ChevronRight,
   Plus,
   Power,
   SearchX,
@@ -50,8 +48,8 @@ type EmployeeBlockRow = { id: string; starts_at: string; ends_at: string; reason
 export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
   const qc = useQueryClient();
   const [editing, setEditing] = useState<Employee | null>(null);
+  const [editorTab, setEditorTab] = useState<"data" | "services" | "hours" | "blocks">("data");
   const [creating, setCreating] = useState(false);
-  const [view, setView] = useState<ViewMode>("list");
   const [search, setSearch] = useState("");
 
   const {
@@ -73,6 +71,37 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
     },
   });
 
+  // Resumo real de serviços por pessoa para o subtítulo do card
+  // (conceito: "Barbeiro · Degradê, Barba" — sem papel inventado,
+  // mostramos só os serviços vinculados de verdade).
+  const { data: linkedServices } = useQuery({
+    queryKey: ["employee-services-summary", pro.id],
+    enabled: !!pro.id && (employees ?? []).length > 0,
+    queryFn: async () => {
+      const ids = (employees ?? []).map((e) => e.id);
+      const [linksRes, servicesRes] = await Promise.all([
+        supabase
+          .from(db.servicosFuncionario)
+          .select("employee_id, service_id")
+          .in("employee_id", ids),
+        supabase
+          .from(db.servicos)
+          .select("id, name")
+          .eq("professional_id", pro.id)
+          .eq("is_active", true),
+      ]);
+      const byEmployee = new Map<string, string[]>();
+      if (linksRes.error || servicesRes.error) return byEmployee;
+      const names = new Map((servicesRes.data ?? []).map((svc) => [svc.id, svc.name]));
+      for (const link of linksRes.data ?? []) {
+        const name = names.get(link.service_id);
+        if (!name) continue;
+        byEmployee.set(link.employee_id, [...(byEmployee.get(link.employee_id) ?? []), name]);
+      }
+      return byEmployee;
+    },
+  });
+
   const create = useMutation({
     mutationFn: async (v: { name: string; photo_url: string | null }) => {
       const { error } = await supabase
@@ -83,7 +112,7 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["employees"] });
       setCreating(false);
-      toast.success("Funcionário adicionado.");
+      toast.success("Pessoa adicionada.");
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -133,43 +162,19 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
   const visible = (employees ?? []).filter((e) =>
     e.name.toLowerCase().includes(search.trim().toLowerCase()),
   );
-  const activeCount = (employees ?? []).filter((e) => e.is_active).length;
 
   return (
     <>
       {readOnly && <ReadOnlyNotice />}
-      <div className="flex flex-col gap-3">
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          Cadastre as pessoas que atendem no seu negócio. Cada funcionário tem seus próprios
-          serviços, horários e bloqueios de agenda.
-        </p>
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-          <SearchPill
-            value={search}
-            onChange={setSearch}
-            placeholder="Buscar funcionário..."
-            label="Buscar funcionário"
-            className="w-full sm:w-auto"
-          />
-          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:ml-auto">
-            <MetaPill className="px-3 py-1.5 text-xs">
-              {(employees ?? []).length}{" "}
-              {(employees ?? []).length === 1 ? "funcionário" : "funcionários"} · {activeCount}{" "}
-              {activeCount === 1 ? "ativo" : "ativos"}
-            </MetaPill>
-            <ViewToggle value={view} onChange={setView} availableViews={CATALOG_VIEWS} />
-            {!readOnly && (
-              <button
-                type="button"
-                onClick={tryCreate}
-                className={cn(solidPillCls, "w-full shrink-0 sm:w-auto")}
-              >
-                <Plus className="h-4 w-4" /> Novo funcionário
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
+      {(employees ?? []).length > 6 && (
+        <SearchPill
+          value={search}
+          onChange={setSearch}
+          placeholder="Buscar pessoa..."
+          label="Buscar pessoa"
+          className="w-full sm:max-w-sm"
+        />
+      )}
 
       {isLoading ? (
         <ListSkeleton label="Carregando funcionários" />
@@ -189,13 +194,13 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
       ) : (employees ?? []).length === 0 ? (
         <EmptyState
           icon={Users}
-          title="Nenhum funcionário ainda"
-          description="Cadastre a primeira pessoa da equipe para vincular serviços, horários e bloqueios."
+          title="Nenhuma pessoa ainda"
+          description="Adicione a primeira pessoa da equipe para vincular serviços, horários próprios e bloqueios."
           className="!rounded-3xl py-12"
           action={
             !readOnly ? (
               <button type="button" onClick={tryCreate} className={solidPillCls}>
-                <Plus className="h-4 w-4" /> Novo funcionário
+                <Plus className="h-4 w-4" /> Adicionar pessoa
               </button>
             ) : undefined
           }
@@ -204,7 +209,7 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
         <EmptyState
           icon={SearchX}
           title="Nada encontrado"
-          description={`Nenhum funcionário corresponde a "${search.trim()}".`}
+          description={`Nenhuma pessoa corresponde a "${search.trim()}".`}
           className="!rounded-3xl py-12"
           action={
             <button type="button" onClick={() => setSearch("")} className={outlinePillCls}>
@@ -212,152 +217,115 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
             </button>
           }
         />
-      ) : view === "list" ? (
-        <div className="grid gap-3">
-          {visible.map((e, i) => (
-            <div
-              key={e.id}
-              className={cn(
-                surfaceCls,
-                "flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:p-4",
-                !e.is_active && "opacity-70",
-              )}
-            >
-              <div className="flex min-w-0 flex-1 items-center gap-3">
-                {e.photo_url ? (
-                  <img
-                    src={optimizedImageUrl(e.photo_url, 128) ?? e.photo_url}
-                    alt=""
-                    loading={i < 8 ? "eager" : "lazy"}
-                    decoding="async"
-                    className="h-12 w-12 shrink-0 rounded-full border border-border bg-muted object-cover"
-                  />
-                ) : (
-                  <InitialBadge name={e.name} className="h-12 w-12 rounded-full" />
-                )}
-                <div className="min-w-0">
-                  <p className="truncate font-semibold text-foreground">{e.name}</p>
-                  <div className="mt-1">
-                    <MetaPill tone={e.is_active ? "active" : "inactive"}>
-                      {e.is_active ? "Ativo" : "Inativo"}
-                    </MetaPill>
-                  </div>
-                </div>
-              </div>
-              {!readOnly && (
-                <div className="flex shrink-0 flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setEditing(e)}
-                    className={cn(outlinePillCls, "flex-1 sm:flex-none")}
-                  >
-                    <Pencil className="h-4 w-4" /> Editar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => toggle.mutate(e)}
-                    aria-label={e.is_active ? `Desativar ${e.name}` : `Ativar ${e.name}`}
-                    title={e.is_active ? "Desativar" : "Ativar"}
-                    disabled={toggle.isPending}
-                    className={cn(
-                      outlinePillCls,
-                      "flex-1 px-3 sm:min-w-[44px] sm:flex-none sm:px-0",
-                    )}
-                  >
-                    <Power className="h-4 w-4" />
-                    <span className="sm:sr-only">{e.is_active ? "Desativar" : "Ativar"}</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={remove.isPending}
-                    onClick={() => {
-                      if (
-                        confirm(
-                          `Excluir ${e.name}? Os agendamentos passados dele serão preservados.`,
-                        )
-                      )
-                        remove.mutate(e.id);
-                    }}
-                    aria-label={`Excluir ${e.name}`}
-                    className={cn(
-                      outlinePillCls,
-                      "flex-1 px-3 text-destructive hover:bg-destructive/10 sm:min-w-[44px] sm:flex-none sm:px-0",
-                    )}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                    <span className="sm:sr-only">Excluir</span>
-                  </button>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
-          {visible.map((e, i) => (
-            <div
-              key={e.id}
-              className={cn(
-                surfaceCls,
-                "flex min-w-0 flex-col items-center gap-2 p-3 text-center sm:p-4",
-                !e.is_active && "opacity-70",
-              )}
-            >
-              {e.photo_url ? (
-                <img
-                  src={optimizedImageUrl(e.photo_url, 160) ?? e.photo_url}
-                  alt=""
-                  loading={i < 8 ? "eager" : "lazy"}
-                  decoding="async"
-                  className="h-16 w-16 rounded-full border border-border bg-muted object-cover sm:h-20 sm:w-20"
-                />
-              ) : (
-                <InitialBadge
-                  name={e.name}
-                  className="h-16 w-16 rounded-full sm:h-20 sm:w-20"
-                  textClassName="text-2xl"
-                />
-              )}
-              <p className="w-full truncate font-semibold text-foreground">{e.name}</p>
-              <MetaPill tone={e.is_active ? "active" : "inactive"}>
-                {e.is_active ? "Ativo" : "Inativo"}
-              </MetaPill>
-              {!readOnly && (
-                <div className="mt-1 flex flex-wrap justify-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setEditing(e)}
-                    aria-label={`Editar ${e.name}`}
-                    className={cn(outlinePillCls, "min-w-[44px] px-0")}
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => toggle.mutate(e)}
-                    aria-label={e.is_active ? `Desativar ${e.name}` : `Ativar ${e.name}`}
-                    className={cn(outlinePillCls, "min-w-[44px] px-0")}
-                  >
-                    <Power className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (confirm(`Excluir ${e.name}?`)) remove.mutate(e.id);
-                    }}
-                    aria-label={`Excluir ${e.name}`}
-                    className={cn(
-                      outlinePillCls,
-                      "min-w-[44px] px-0 text-destructive hover:bg-destructive/10",
+        <>
+          <div className="grid gap-3 lg:grid-cols-2">
+            {visible.map((e, i) => {
+              const services = linkedServices?.get(e.id) ?? [];
+              const subtitle = !e.is_active
+                ? services.length > 0
+                  ? `Inativo · ${services.join(", ")}`
+                  : "Inativo"
+                : services.length > 0
+                  ? services.join(", ")
+                  : "Sem serviços vinculados";
+              return (
+                <div
+                  key={e.id}
+                  className={cn(
+                    surfaceCls,
+                    "flex min-w-0 flex-col gap-2 !rounded-[18px] p-4",
+                    !e.is_active && "opacity-70",
+                  )}
+                >
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    {e.photo_url ? (
+                      <img
+                        src={optimizedImageUrl(e.photo_url, 128) ?? e.photo_url}
+                        alt=""
+                        loading={i < 8 ? "eager" : "lazy"}
+                        decoding="async"
+                        className="h-12 w-12 shrink-0 rounded-full border border-border bg-muted object-cover"
+                      />
+                    ) : (
+                      <InitialBadge
+                        name={e.name}
+                        className="h-12 w-12 rounded-full border-0 bg-medal/15 text-medal"
+                      />
                     )}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[16px] font-semibold text-foreground">{e.name}</p>
+                      <p className="mt-0.5 truncate text-sm text-muted-foreground">{subtitle}</p>
+                    </div>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditorTab("data");
+                          setEditing(e);
+                        }}
+                        aria-label={`Editar ${e.name}`}
+                        className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <ChevronRight className="h-5 w-5" />
+                      </button>
+                    )}
+                  </div>
+                  {!readOnly && (
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => toggle.mutate(e)}
+                        aria-label={e.is_active ? `Desativar ${e.name}` : `Ativar ${e.name}`}
+                        title={e.is_active ? "Desativar" : "Ativar"}
+                        disabled={toggle.isPending}
+                        className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                      >
+                        <Power className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={remove.isPending}
+                        onClick={() => {
+                          if (
+                            confirm(
+                              `Excluir ${e.name}? Os agendamentos passados dele serão preservados.`,
+                            )
+                          )
+                            remove.mutate(e.id);
+                        }}
+                        aria-label={`Excluir ${e.name}`}
+                        title="Excluir"
+                        className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditorTab("hours");
+                          setEditing(e);
+                        }}
+                        className="ml-auto inline-flex min-h-[44px] shrink-0 items-center px-2 text-sm font-semibold text-medal underline underline-offset-4 transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        Horários próprios
+                      </button>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-          ))}
-        </div>
+              );
+            })}
+          </div>
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={tryCreate}
+              className="panel-btn flex min-h-[56px] w-full items-center justify-center gap-2 border border-border bg-card px-5 text-[15px] font-semibold text-foreground shadow-[var(--shadow-card)] transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Plus className="h-4 w-4" /> Adicionar pessoa
+            </button>
+          )}
+        </>
       )}
 
       {creating && (
@@ -367,7 +335,11 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
       )}
       {editing && (
         <Modal onClose={() => setEditing(null)}>
-          <EmployeeEditor employee={editing} onClose={() => setEditing(null)} />
+          <EmployeeEditor
+            employee={editing}
+            initialTab={editorTab}
+            onClose={() => setEditing(null)}
+          />
         </Modal>
       )}
     </>
@@ -392,7 +364,7 @@ function NewEmployeeForm({
       className="space-y-4"
     >
       <div>
-        <h2 className="text-xl font-bold tracking-tight text-foreground">Novo funcionário</h2>
+        <h2 className="text-xl font-bold tracking-tight text-foreground">Adicionar pessoa</h2>
         <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
           Depois de adicionar, vincule os serviços, horários e bloqueios dele na edição.
         </p>
@@ -403,7 +375,7 @@ function NewEmployeeForm({
           required
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Nome do funcionário"
+          placeholder="Nome da pessoa"
           className={inputCls}
         />
       </label>
@@ -415,14 +387,22 @@ function NewEmployeeForm({
         folder="employees"
       />
       <button disabled={saving} className={cn(solidPillCls, "w-full")}>
-        {saving ? "Salvando..." : "Adicionar funcionário"}
+        {saving ? "Salvando..." : "Adicionar pessoa"}
       </button>
     </form>
   );
 }
 
-function EmployeeEditor({ employee, onClose }: { employee: Employee; onClose: () => void }) {
-  const [tab, setTab] = useState<"data" | "services" | "hours" | "blocks">("data");
+function EmployeeEditor({
+  employee,
+  initialTab = "data",
+  onClose,
+}: {
+  employee: Employee;
+  initialTab?: "data" | "services" | "hours" | "blocks";
+  onClose: () => void;
+}) {
+  const [tab, setTab] = useState(initialTab);
   return (
     <div className="min-w-0 space-y-4">
       <div className="flex min-w-0 items-center gap-3">
@@ -457,7 +437,7 @@ function EmployeeEditor({ employee, onClose }: { employee: Employee; onClose: ()
           [
             ["data", "Dados"],
             ["services", "Serviços"],
-            ["hours", "Horários"],
+            ["hours", "Horários próprios"],
             ["blocks", "Bloqueios"],
           ] as const
         ).map(([k, l]) => (
@@ -515,7 +495,7 @@ function DataTab({ employee, onSaved }: { employee: Employee; onSaved: () => voi
           required
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Nome do funcionário"
+          placeholder="Nome da pessoa"
           className={inputCls}
         />
       </label>
@@ -596,7 +576,10 @@ function EmployeeServicesTab({ employee }: { employee: Employee }) {
         assertDeleted(deleted, "o vínculo do serviço");
       }
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["employee-services", employee.id] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["employee-services", employee.id] });
+      qc.invalidateQueries({ queryKey: ["employee-services-summary"] });
+    },
     onError: (e: Error) => toast.error(e.message),
   });
 
