@@ -1,5 +1,6 @@
 import { Link, useLocation, useRouter } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchIsPlatformAdmin } from "@/lib/platform-admin-api";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,6 +17,15 @@ import {
   unseenDepositReceiptCount,
   type DepositReceiptRow,
 } from "@/lib/deposit-receipts";
+import {
+  buildPanelNotifications,
+  freshNotifications,
+  notificationsSeenKey,
+  unseenNotificationCount,
+  type AppointmentNotificationRow,
+  type OrderNotificationRow,
+  type PanelNotification,
+} from "@/lib/notifications";
 import {
   Banknote,
   BarChart3,
@@ -224,6 +234,148 @@ export function AppShell({
     void queryClient.invalidateQueries({ queryKey: ["sinais-novos", pro.id] });
   }, [pathname, pro?.id, newDeposits, queryClient]);
 
+  // Notificações dentro do site: novo agendamento, cancelamento,
+  // sinal/total pago e pedido pago aparecem ao vivo no sino (badge +
+  // lista) e em toast, sem recarregar. Fonte: linhas reais do próprio
+  // estabelecimento (RLS por professional_id, sem tabela nova).
+  // Realtime acelera quando a publicação está ativa; o poll de 15s é a
+  // garantia. Chave estável por evento = nunca duplica toast/badge.
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifSeenAt, setNotifSeenAt] = useState<string | null>(null);
+  const notifBaselineRef = useRef<number>(Date.now());
+  const toastedRef = useRef<Set<string>>(new Set());
+  const { data: notifications } = useQuery({
+    queryKey: ["notificacoes", pro?.id],
+    enabled: !!pro?.id && !adminOnly,
+    staleTime: 10_000,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
+    retry: false,
+    queryFn: async (): Promise<PanelNotification[]> => {
+      const [appointments, deposits, orders] = await Promise.all([
+        untypedFrom<AppointmentNotificationRow[]>("agendamentos")
+          .select("id,client_name,service_snapshot_name,starts_at,status,created_at,updated_at")
+          .eq("professional_id", pro!.id)
+          .order("updated_at", { ascending: false })
+          .limit(30),
+        untypedFrom<DepositReceiptRow[]>("payment_transactions")
+          .select("id,amount_cents,created_at,metadata")
+          .eq("professional_id", pro!.id)
+          .eq("status", "confirmed")
+          .eq("kind", "single")
+          .order("created_at", { ascending: false })
+          .limit(30),
+        untypedFrom<OrderNotificationRow[]>("pedidos")
+          .select("id,client_name,total_cents,payment_status,status,created_at")
+          .eq("professional_id", pro!.id)
+          .eq("payment_status", "paid")
+          .order("created_at", { ascending: false })
+          .limit(20),
+      ]);
+      return buildPanelNotifications({
+        appointments: appointments.error ? [] : (appointments.data ?? []),
+        deposits: deposits.error ? [] : (deposits.data ?? []),
+        orders: orders.error ? [] : (orders.data ?? []),
+      });
+    },
+  });
+  useEffect(() => {
+    if (!pro?.id) return;
+    try {
+      setNotifSeenAt(window.localStorage.getItem(notificationsSeenKey(pro.id)));
+    } catch {
+      setNotifSeenAt(null);
+    }
+  }, [pro?.id]);
+  const unseenNotifications = unseenNotificationCount(notifications ?? [], notifSeenAt);
+  useEffect(() => {
+    if (!notifications?.length) return;
+    for (const notification of freshNotifications(
+      notifications,
+      notifBaselineRef.current,
+      toastedRef.current,
+    )) {
+      toastedRef.current.add(notification.key);
+      toast(notification.title, {
+        description: notification.body,
+        action: {
+          label: "Ver",
+          onClick: () => router.navigate({ to: notification.to as never }),
+        },
+      });
+    }
+  }, [notifications, router]);
+  useEffect(() => {
+    if (!pro?.id || adminOnly) return;
+    const invalidate = () =>
+      void queryClient.invalidateQueries({ queryKey: ["notificacoes", pro.id] });
+    const channel = supabase
+      .channel(`notificacoes-${pro.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "agendamentos",
+          filter: `professional_id=eq.${pro.id}`,
+        },
+        invalidate,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "pedidos",
+          filter: `professional_id=eq.${pro.id}`,
+        },
+        invalidate,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "payment_transactions",
+          filter: `professional_id=eq.${pro.id}`,
+        },
+        invalidate,
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [pro?.id, adminOnly, queryClient]);
+  useEffect(() => {
+    if (!notifOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setNotifOpen(false);
+    };
+    const onPointer = (e: PointerEvent) => {
+      if (!(e.target as HTMLElement).closest("[data-notifications]")) setNotifOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointer);
+    };
+  }, [notifOpen]);
+  const openNotifications = () => {
+    setNotifOpen((value) => !value);
+    if (!notifOpen && pro?.id) {
+      const now = new Date().toISOString();
+      try {
+        window.localStorage.setItem(notificationsSeenKey(pro.id), now);
+      } catch {
+        // Sem storage o badge só não zera neste aparelho.
+      }
+      // Mantém os pontos de "novo" visíveis nesta abertura; o badge
+      // zera na próxima leitura da marca.
+      window.setTimeout(() => setNotifSeenAt(now), 400);
+    }
+  };
+
   useEffect(() => {
     if (!loading && !user) router.navigate({ to: "/entrar" });
   }, [loading, user, router]);
@@ -361,32 +513,90 @@ export function AppShell({
   // Qual aba do "Mais" está aberta (Clientes/Dinheiro/Configurações/…):
   // a barra inferior mostra esse nome em vez de só acender o "Mais".
   const maisCurrent = maisActive ? allLinks.find((l) => isCurrentLink(l)) : undefined;
-  const bell = (
-    <Link
-      to={
-        (newOrders ?? 0) > 0
-          ? "/app/pedidos"
-          : (newDeposits ?? 0) > 0
-            ? "/app/faturamento"
-            : "/app/configuracoes"
-      }
-      search={
-        (newOrders ?? 0) > 0 || (newDeposits ?? 0) > 0 ? undefined : ({ tab: "loja" } as never)
-      }
-      aria-label={
-        (newOrders ?? 0) > 0
-          ? `${newOrders} pedidos novos`
-          : (newDeposits ?? 0) > 0
-            ? `${newDeposits} sinais pagos novos`
-            : "Pendências da sua loja"
-      }
-      className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <Bell className="h-5 w-5" strokeWidth={2} />
-      {((newOrders ?? 0) > 0 || (newDeposits ?? 0) > 0) && (
-        <span aria-hidden className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-medal" />
+  const notificationIcon = (kind: PanelNotification["kind"]): LucideIcon =>
+    kind === "agendamento_novo"
+      ? CalendarCheck2
+      : kind === "agendamento_cancelado"
+        ? X
+        : kind === "pagamento"
+          ? Banknote
+          : ShoppingBag;
+  const renderBell = (variant: "mobile" | "desktop") => (
+    <div data-notifications className="relative shrink-0">
+      <button
+        type="button"
+        onClick={openNotifications}
+        aria-expanded={notifOpen}
+        aria-label={
+          unseenNotifications > 0 ? `Notificações, ${unseenNotifications} novas` : "Notificações"
+        }
+        className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <Bell className="h-5 w-5" strokeWidth={2} />
+        {unseenNotifications > 0 && (
+          <span className="absolute -right-0.5 -top-0.5 inline-flex min-h-[20px] min-w-[20px] items-center justify-center rounded-full bg-medal px-1 text-[11px] font-bold tabular-nums text-medal-foreground">
+            {unseenNotifications > 9 ? "9+" : unseenNotifications}
+          </span>
+        )}
+      </button>
+      {notifOpen && (
+        <div
+          role="menu"
+          aria-label="Notificações recentes"
+          className={
+            variant === "desktop"
+              ? "fixed left-[308px] top-6 z-50 max-h-[min(70dvh,520px)] w-[360px] overflow-y-auto rounded-2xl border border-border bg-popover p-2 shadow-[var(--shadow-overlay)]"
+              : "absolute right-0 top-full z-50 mt-2 max-h-[min(70dvh,520px)] w-[min(92vw,360px)] overflow-y-auto rounded-2xl border border-border bg-popover p-2 shadow-[var(--shadow-overlay)]"
+          }
+        >
+          <p className="px-3 pb-1 pt-2 text-sm font-bold text-foreground">Notificações</p>
+          {(notifications ?? []).length === 0 ? (
+            <p className="px-3 py-4 text-sm text-muted-foreground">
+              Nada por aqui ainda. Novo agendamento, cancelamento e pagamento aparecem aqui na hora.
+            </p>
+          ) : (
+            (notifications ?? []).map((notification) => {
+              const Icon = notificationIcon(notification.kind);
+              const isNew = unseenNotificationCount([notification], notifSeenAt) > 0;
+              return (
+                <Link
+                  key={notification.key}
+                  to={notification.to as never}
+                  onClick={() => setNotifOpen(false)}
+                  className="flex min-h-[52px] items-start gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-sidebar-accent text-medal">
+                    <Icon className="h-4 w-4" strokeWidth={2} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2 text-sm font-semibold leading-snug text-foreground">
+                      <span className="min-w-0 flex-1">{notification.title}</span>
+                      {isNew && (
+                        <span
+                          aria-label="Nova"
+                          className="h-2 w-2 shrink-0 rounded-full bg-medal"
+                        />
+                      )}
+                    </span>
+                    <span className="mt-0.5 block break-words text-[13px] leading-snug text-muted-foreground">
+                      {notification.body}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground/80">
+                      {new Date(notification.at).toLocaleString("pt-BR", {
+                        day: "2-digit",
+                        month: "2-digit",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </span>
+                  </span>
+                </Link>
+              );
+            })
+          )}
+        </div>
       )}
-    </Link>
+    </div>
   );
 
   return (
@@ -397,17 +607,20 @@ export function AppShell({
         <BrandLogo to={adminOnly ? "/admin" : "/app"} size="md" className="shrink-0" />
         {adminOnly ? (
           themeButton
-        ) : onConfig ? (
-          <Link
-            to="/app/configuracoes"
-            search={{ tab: "loja" } as never}
-            aria-label="Configurar minha loja"
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Settings className="h-5 w-5" strokeWidth={2} />
-          </Link>
         ) : (
-          bell
+          <div className="flex shrink-0 items-center gap-2">
+            {renderBell("mobile")}
+            {onConfig && (
+              <Link
+                to="/app/configuracoes"
+                search={{ tab: "loja" } as never}
+                aria-label="Configurar minha loja"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Settings className="h-5 w-5" strokeWidth={2} />
+              </Link>
+            )}
+          </div>
         )}
       </header>
 
@@ -429,6 +642,7 @@ export function AppShell({
             <div className="hidden lg:block">
               <BrandLogo to={adminOnly ? "/admin" : "/app"} size="lg" />
             </div>
+            {!adminOnly && <div className="ml-auto hidden lg:block">{renderBell("desktop")}</div>}
             <button
               type="button"
               onClick={() => setOpen(false)}
@@ -658,7 +872,7 @@ export function AppShell({
             <MoreHorizontal className="h-6 w-6 shrink-0" strokeWidth={2} />
             <span className="max-w-full truncate">{maisCurrent ? maisCurrent.label : "Mais"}</span>
             {maisCurrent && <span className="sr-only">(aba atual, dentro de Mais)</span>}
-            {((newOrders ?? 0) > 0 || (newDeposits ?? 0) > 0) && (
+            {((newOrders ?? 0) > 0 || (newDeposits ?? 0) > 0 || unseenNotifications > 0) && (
               <span
                 className="absolute right-[calc(50%-18px)] top-2 h-2 w-2 rounded-full bg-medal"
                 aria-hidden
