@@ -16,6 +16,7 @@ import {
   Smartphone,
   MessageCircle,
   Menu,
+  Play,
   X,
 } from "lucide-react";
 
@@ -193,20 +194,21 @@ function BookingPreview() {
   return (
     <div
       aria-hidden="true"
-      className="relative select-none overflow-hidden rounded-[2rem] lg:rounded-none bg-gradient-to-br from-[#B3123F] via-[#881337] to-[#5C0A24] px-6 pt-10 pb-8 sm:px-10 sm:pt-14 sm:pb-10 lg:py-16 shadow-2xl lg:shadow-none lg:flex lg:flex-col lg:justify-center"
+      className="relative select-none overflow-hidden rounded-[2rem] lg:rounded-none lg:rounded-bl-[7rem] bg-gradient-to-br from-[#A8113B] via-[#881337] to-[#5C0A24] px-6 pt-10 pb-8 sm:px-10 sm:pt-12 sm:pb-10 lg:px-12 lg:py-14 shadow-2xl lg:shadow-none lg:flex lg:flex-col lg:justify-center"
     >
-      <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-white/10" />
-      <div className="absolute -left-28 -bottom-32 h-80 w-80 rounded-full bg-black/20" />
+      <div className="absolute -right-32 top-24 h-96 w-96 rounded-full border border-white/10" />
+      <div className="absolute -right-20 top-36 h-72 w-72 rounded-full bg-white/[0.04]" />
+      <div className="absolute -left-24 -bottom-40 h-80 w-80 rounded-full bg-[#B3123F]/50" />
       <div className="absolute right-6 top-6 grid grid-cols-5 gap-2 opacity-40">
         {Array.from({ length: 25 }).map((_, i) => (
           <span key={i} className="h-1 w-1 rounded-full bg-white" />
         ))}
       </div>
       <div className="relative flex justify-center">
-        <ZodymMascoteDBranco className="w-56 sm:w-72 lg:hidden object-contain drop-shadow-2xl motion-safe:animate-float" />
-        <ZodymMascoteDBranco className="hidden lg:block w-[24rem] xl:w-[27rem] object-contain drop-shadow-2xl motion-safe:animate-float" />
+        <ZodymMascoteDBranco className="w-60 sm:w-72 lg:hidden object-contain drop-shadow-2xl" />
+        <ZodymMascoteDBranco className="hidden lg:block w-[20rem] xl:w-[22.5rem] object-contain drop-shadow-2xl" />
       </div>
-      <div className="relative mx-auto mt-6 lg:-mt-4 flex w-full max-w-sm items-center gap-3 rounded-2xl bg-white px-4 py-3.5 shadow-xl">
+      <div className="relative mx-auto mt-5 lg:mt-7 flex w-full max-w-sm lg:max-w-md items-center gap-3 rounded-2xl bg-white px-4 py-3.5 shadow-xl">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#881337]/10 text-sm font-bold text-[#881337]">
           M
         </span>
@@ -229,41 +231,38 @@ function Landing() {
   return (
     <div className="min-h-screen bg-background overflow-x-clip">
       {/* Header */}
-      <header className="sticky top-0 z-50 border-b border-border/60 bg-background lg:border-b-0 lg:bg-[linear-gradient(90deg,#FAF7F5_55%,#A8113B_55%)]">
+      <header className="sticky top-0 z-50 border-b border-neutral-200/70 bg-[#FAF7F5] lg:border-b-0 lg:bg-[linear-gradient(90deg,#FAF7F5_55%,#A8113B_55%)]">
         <div className="max-w-6xl lg:max-w-none mx-auto px-5 sm:px-8 lg:px-12 xl:px-16 h-16 sm:h-20 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2.5">
             <ZodymMascoteD className="w-9 h-9 sm:w-10 sm:h-10 object-contain" />
-            <span className="text-xl sm:text-2xl font-bold tracking-tight text-foreground lg:text-neutral-900">
+            <span className="text-xl sm:text-2xl font-bold tracking-tight text-neutral-900">
               Zodym
             </span>
           </Link>
-          <nav className="hidden md:flex items-center gap-8 text-sm text-muted-foreground lg:text-white/85 lg:ml-auto lg:mr-8">
+          <nav className="hidden md:flex items-center gap-8 text-sm text-neutral-600 lg:text-white/90 lg:ml-auto lg:mr-8">
             <a
               href="#recursos"
-              className="hover:text-foreground lg:hover:text-white transition-colors"
+              className="hover:text-neutral-900 lg:hover:text-white transition-colors"
             >
               Recursos
             </a>
             <a
               href="#como-funciona"
-              className="hover:text-foreground lg:hover:text-white transition-colors"
+              className="hover:text-neutral-900 lg:hover:text-white transition-colors"
             >
-              Como funciona
+              Para negócios
             </a>
             <a
               href="#planos"
-              className="hover:text-foreground lg:hover:text-white transition-colors"
+              className="hover:text-neutral-900 lg:hover:text-white transition-colors"
             >
-              Planos
-            </a>
-            <a href="#faq" className="hover:text-foreground lg:hover:text-white transition-colors">
-              Perguntas
+              Preços
             </a>
           </nav>
           <div className="flex items-center gap-2">
             <Link
               to="/entrar"
-              className="text-sm text-muted-foreground hover:text-foreground px-3 py-2 hidden sm:inline-flex lg:order-2 lg:rounded-full lg:border lg:border-white/60 lg:px-6 lg:py-2.5 lg:text-white lg:hover:bg-white/10"
+              className="text-sm text-neutral-700 hover:text-neutral-900 px-3 py-2 hidden sm:inline-flex lg:order-2 lg:rounded-full lg:border lg:border-white/60 lg:px-6 lg:py-2.5 lg:text-white lg:hover:bg-white/10"
             >
               Entrar
             </Link>
@@ -278,7 +277,7 @@ function Landing() {
             </Link>
             <button
               type="button"
-              className="md:hidden min-h-[44px] min-w-[44px] grid place-items-center -mr-2 rounded-lg text-muted-foreground hover:text-foreground"
+              className="md:hidden min-h-[44px] min-w-[44px] grid place-items-center -mr-2 rounded-lg text-neutral-700 hover:text-neutral-900"
               onClick={() => setMobileNav((v) => !v)}
               aria-expanded={mobileNav}
               aria-label={mobileNav ? "Fechar menu" : "Abrir menu"}
@@ -345,48 +344,46 @@ function Landing() {
       </header>
 
       {/* Hero */}
-      <section className="relative bg-page-gradient lg:bg-none">
-        <div className="max-w-6xl lg:max-w-none mx-auto px-5 sm:px-8 lg:px-0 pt-10 pb-12 sm:pt-20 sm:pb-24 lg:py-0 grid gap-10 sm:gap-12 lg:gap-0 lg:grid-cols-[55%_45%] lg:items-stretch">
-          <div className="text-left lg:bg-[#FAF7F5] lg:flex lg:flex-col lg:justify-center lg:px-12 xl:px-16 lg:py-24">
-            <p className="animate-fade-in-up text-xs font-bold uppercase tracking-[0.22em] text-accent lg:text-[#881337]">
+      <section className="relative bg-[#FAF7F5]">
+        <div className="max-w-6xl lg:max-w-none mx-auto px-5 sm:px-8 lg:px-0 pt-10 pb-12 sm:pt-16 sm:pb-20 lg:py-0 grid gap-10 sm:gap-12 lg:gap-0 lg:grid-cols-[55%_45%] lg:items-stretch">
+          <div className="text-left bg-[#FAF7F5] lg:flex lg:flex-col lg:justify-center lg:px-12 xl:px-16 lg:py-20">
+            <p className="animate-fade-in-up flex items-center gap-3 text-xs font-bold uppercase tracking-[0.22em] text-[#881337]">
               Agendamento para o Brasil
+              <span aria-hidden="true" className="h-px w-8 bg-[#881337]/50" />
             </p>
 
-            <h1 className="mt-8 lg:mt-6 text-[2.6rem] leading-[1.05] sm:text-6xl xl:text-7xl font-sans font-black tracking-tight text-foreground lg:text-neutral-900">
+            <h1 className="mt-6 text-[2.6rem] leading-[1.05] sm:text-6xl xl:text-7xl font-sans font-black tracking-tight text-neutral-900">
               Sua agenda,
               <br />
               sem complicação.
             </h1>
 
-            <p className="mt-6 sm:mt-8 text-lg sm:text-xl text-muted-foreground lg:text-neutral-600 leading-relaxed max-w-xl">
+            <p className="mt-6 text-lg sm:text-xl text-neutral-600 leading-relaxed max-w-xl">
               Agende, confirme e lembre seus clientes automaticamente. Mais tempo para o que
               importa.
             </p>
 
-            <div className="mt-8 sm:mt-10 flex flex-col sm:flex-row items-center justify-start gap-3">
+            <div className="mt-8 flex flex-row items-center justify-start gap-3">
               <Link
                 to="/cadastrar"
-                className="btn-gradient inline-flex items-center gap-2 w-full sm:w-auto justify-center"
+                className="btn-gradient inline-flex flex-1 sm:flex-none items-center gap-2 justify-center whitespace-nowrap px-4 text-sm sm:px-7 sm:text-base"
               >
                 Começar grátis
                 <ArrowRight className="h-5 w-5" />
               </Link>
               <a
                 href="#como-funciona"
-                className="btn-pill-outline inline-flex items-center w-full sm:w-auto justify-center lg:border-neutral-300 lg:text-neutral-800 lg:bg-transparent"
+                className="btn-pill-outline inline-flex flex-1 sm:flex-none items-center gap-2 justify-center whitespace-nowrap border-neutral-300 bg-transparent px-4 text-sm text-neutral-800 sm:px-7 sm:text-base"
               >
                 Ver demonstração
+                <Play className="h-4 w-4" />
               </a>
             </div>
 
-            <ul className="mt-8 sm:mt-10 flex flex-col sm:flex-row sm:flex-wrap items-start justify-start gap-x-6 gap-y-2 sm:gap-y-3 text-sm text-muted-foreground lg:text-neutral-600">
+            <ul className="mt-8 flex flex-row flex-wrap items-start justify-start gap-x-5 gap-y-2 text-[13px] sm:text-sm text-neutral-600">
               {["Grátis por 14 dias", "Sem cartão", "Suporte em português"].map((item) => (
                 <li key={item} className="inline-flex items-center gap-2">
-                  <Check
-                    className="h-4 w-4"
-                    style={{ color: "oklch(0.6 0.15 155)" }}
-                    strokeWidth={3}
-                  />
+                  <Check className="h-4 w-4" style={{ color: "#881337" }} strokeWidth={3} />
                   {item}
                 </li>
               ))}
@@ -581,7 +578,7 @@ function Landing() {
                       <li key={feature} className="flex items-start gap-2.5">
                         <Check
                           className="mt-0.5 h-4 w-4 shrink-0"
-                          style={{ color: "oklch(0.6 0.15 155)" }}
+                          style={{ color: "#881337" }}
                           strokeWidth={3}
                         />
                         {feature}
@@ -607,11 +604,7 @@ function Landing() {
               {["14 dias grátis sem cartão", "Cancele quando quiser", "Suporte em português"].map(
                 (item) => (
                   <li key={item} className="inline-flex items-center gap-2">
-                    <Check
-                      className="h-4 w-4"
-                      style={{ color: "oklch(0.6 0.15 155)" }}
-                      strokeWidth={3}
-                    />
+                    <Check className="h-4 w-4" style={{ color: "#881337" }} strokeWidth={3} />
                     {item}
                   </li>
                 ),
