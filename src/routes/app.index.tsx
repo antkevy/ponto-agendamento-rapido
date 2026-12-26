@@ -35,8 +35,8 @@ import { StatCard } from "@/components/ui/stat-card";
 export const Route = createFileRoute("/app/")({
   head: () =>
     privatePageMetadata(
-      "Painel — Agendaí",
-      "Acompanhe a agenda, os atendimentos e os indicadores do seu estabelecimento no Agendaí.",
+      "Painel — Zodym",
+      "Acompanhe a agenda, os atendimentos e os indicadores do seu estabelecimento na Zodym.",
     ),
   component: Dashboard,
 });

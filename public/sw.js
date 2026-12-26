@@ -1,4 +1,4 @@
-/* Agendaí — service worker só para Web Push (confirmação + lembrete).
+/* Zodym — service worker só para Web Push (confirmação + lembrete).
    Registrado apenas quando o cliente opta por notificações na página
    pública. Sem handler de fetch: nada de cache offline interferindo. */
 
@@ -17,11 +17,11 @@ self.addEventListener("push", (event) => {
   } catch {
     data = { body: event.data ? event.data.text() : "" };
   }
-  const title = data.title || "Agendaí";
+  const title = data.title || "Zodym";
   const options = {
     body: data.body || "Você tem um agendamento chegando.",
-    icon: "/favicon.svg?v=vinho",
-    badge: "/favicon.svg?v=vinho",
+    icon: "/favicon.svg?v=zodym",
+    badge: "/favicon.svg?v=zodym",
     tag: data.tag || "agendai",
     data: { url: data.url || "/" },
   };

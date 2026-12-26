@@ -112,7 +112,7 @@ export function stripePermissionMessage(error?: unknown): string {
   // a chave restrita não oferece Escrita em "Accounts v2", mas oferece
   // Accounts/Account Links (v1) em Escrita.
   return (
-    "A chave Stripe do Agendaí está sem permissão para contas Connect. No painel da Stripe (Desenvolvedores > Chaves de API), edite a chave restrita e libere Accounts e Account Links em Escrita. Depois toque em Tentar de novo." +
+    "A chave Stripe da Zodym está sem permissão para contas Connect. No painel da Stripe (Desenvolvedores > Chaves de API), edite a chave restrita e libere Accounts e Account Links em Escrita. Depois toque em Tentar de novo." +
     stripeErrorDetail(error)
   );
 }
@@ -128,7 +128,7 @@ export function stripeConnectErrorMessage(error: unknown): string {
   const code = typeof err.code === "string" ? err.code : err.raw?.code;
   if (status === 401 || code === "api_key_expired" || err.type === "authentication_error") {
     return (
-      "A chave Stripe do Agendaí é inválida ou expirou. Gere uma nova chave restrita no painel da Stripe, atualize o secret STRIPE_SECRET_KEY e tente de novo." +
+      "A chave Stripe da Zodym é inválida ou expirou. Gere uma nova chave restrita no painel da Stripe, atualize o secret STRIPE_SECRET_KEY e tente de novo." +
       stripeErrorDetail(error)
     );
   }

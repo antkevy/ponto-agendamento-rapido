@@ -1,5 +1,5 @@
 /**
- * Regras de acesso do plano do Agendaí (SaaS), puras e testáveis.
+ * Regras de acesso do plano da Zodym (SaaS), puras e testáveis.
  *
  * Decisão do Antony (2026-12-21): Essencial R$ 29,90 (1 profissional),
  * Profissional R$ 59,90 (equipe ilimitada), 14 dias grátis sem cartão,
@@ -93,7 +93,7 @@ export function saasAccess(sub: SaasSubscriptionLike, now: Date = new Date()): S
       publicPageActive: false,
       state: "sem_assinatura",
       daysLeft: null,
-      message: "Escolha um plano do Agendaí para continuar usando o painel.",
+      message: "Escolha um plano da Zodym para continuar usando o painel.",
     };
   }
   switch (sub.status) {
@@ -197,7 +197,7 @@ export function saasAccess(sub: SaasSubscriptionLike, now: Date = new Date()): S
         publicPageActive: false,
         state: "cancelado",
         daysLeft: 0,
-        message: "Assinatura encerrada. Assine novamente para reativar o Agendaí.",
+        message: "Assinatura encerrada. Assine novamente para reativar a Zodym.",
       };
     }
     default:

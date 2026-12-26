@@ -93,8 +93,8 @@ export const Route = createFileRoute("/app/configuracoes")({
   }),
   head: () =>
     privatePageMetadata(
-      "Configurações — Agendaí",
-      "Gerencie a identidade visual, segurança e conexão Stripe do seu estabelecimento no Agendaí.",
+      "Configurações — Zodym",
+      "Gerencie a identidade visual, segurança e conexão Stripe do seu estabelecimento na Zodym.",
     ),
   component: Page,
 });
@@ -379,7 +379,7 @@ function Page() {
                   Pagamentos
                 </TabsTrigger>
                 <TabsTrigger value="plano" className={pillTriggerCls}>
-                  Plano do Agendaí
+                  Plano da Zodym
                 </TabsTrigger>
                 <TabsTrigger value="mensagens" className={pillTriggerCls}>
                   Mensagens

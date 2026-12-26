@@ -29,7 +29,7 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/app/pedidos")({
   head: () => ({
     meta: [
-      { title: "Pedidos de produtos — Agendaí" },
+      { title: "Pedidos de produtos — Zodym" },
       {
         name: "description",
         content:

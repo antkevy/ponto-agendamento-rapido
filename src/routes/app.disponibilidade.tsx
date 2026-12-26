@@ -23,8 +23,8 @@ export const Route = createFileRoute("/app/disponibilidade")({
   }),
   head: () =>
     privatePageMetadata(
-      "Disponibilidade — Agendaí",
-      "Horários de funcionamento e bloqueios do seu estabelecimento no Agendaí.",
+      "Disponibilidade — Zodym",
+      "Horários de funcionamento e bloqueios do seu estabelecimento na Zodym.",
     ),
   component: Page,
 });

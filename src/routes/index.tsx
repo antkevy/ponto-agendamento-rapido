@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Reveal } from "@/components/reveal";
 import { cn } from "@/lib/utils";
+import { ZodymMascoteD } from "@/components/zodym-mascots";
 import {
   ArrowRight,
   Check,
@@ -22,13 +23,13 @@ import {
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Agendaí — Agendamento online para o seu negócio" },
+      { title: "Zodym — Agendamento online para o seu negócio" },
       {
         name: "description",
         content:
           "Organize seus clientes, horários e serviços em um único lugar. Uma plataforma minimalista, rápida e feita para profissionais como você.",
       },
-      { property: "og:title", content: "Agendaí — Agendamento online simples" },
+      { property: "og:title", content: "Zodym — Agendamento online simples" },
       {
         property: "og:description",
         content: "Menos mensagens no WhatsApp, mais horários preenchidos.",
@@ -46,14 +47,14 @@ export const Route = createFileRoute("/")({
           "@graph": [
             {
               "@type": "Organization",
-              name: "Agendaí",
+              name: "Zodym",
               url: "https://agendai-br.lovable.app/",
               description:
                 "Plataforma brasileira de agendamento online para profissionais e pequenos negócios.",
             },
             {
               "@type": "WebSite",
-              name: "Agendaí",
+              name: "Zodym",
               url: "https://agendai-br.lovable.app/",
               inLanguage: "pt-BR",
             },
@@ -255,6 +256,9 @@ function BookingPreview() {
         </div>
       </div>
 
+      {/* mascote D */}
+      <ZodymMascoteD className="absolute -top-12 right-1 sm:-right-6 w-20 sm:w-28 rounded-3xl bg-white object-contain shadow-2xl ring-1 ring-black/5 rotate-3 motion-safe:animate-float" />
+
       {/* floating: confirmed */}
       <div className="ui-card-glass absolute left-2 sm:-left-8 top-10 flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 motion-safe:animate-float">
         <span className="grid h-8 w-8 place-items-center rounded-full bg-success/15 text-success">
@@ -292,17 +296,9 @@ function Landing() {
       <header className="sticky top-0 z-50 border-b border-border/60 bg-background">
         <div className="max-w-6xl mx-auto px-5 sm:px-8 h-16 sm:h-20 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2.5">
-            <span
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full grid place-items-center text-white shadow-md"
-              style={{
-                backgroundImage:
-                  "linear-gradient(180deg, var(--primary), color-mix(in srgb, var(--primary) 55%, black))",
-              }}
-            >
-              <CalendarCheck2 className="h-4 w-4 sm:h-5 sm:w-5" strokeWidth={2.5} />
-            </span>
+            <ZodymMascoteD className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white object-contain shadow-md ring-1 ring-black/5" />
             <span className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-              Agendaí
+              Zodym
             </span>
           </Link>
           <nav className="hidden md:flex items-center gap-8 text-sm text-muted-foreground">
@@ -792,7 +788,10 @@ function Landing() {
 
       <footer className="border-t border-border">
         <div className="max-w-6xl mx-auto px-5 sm:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-muted-foreground">
-          <span className="font-bold text-foreground text-base">Agendaí</span>
+          <span className="inline-flex items-center gap-2">
+            <ZodymMascoteD className="w-8 h-8 rounded-lg bg-white object-contain ring-1 ring-black/5" />
+            <span className="font-bold text-foreground text-base">Zodym</span>
+          </span>
           <span className="flex gap-5">
             <a href="/termos" className="ui-link">
               Termos de Uso

@@ -16,8 +16,8 @@ import { optimizedImageUrl } from "@/lib/image";
 export const Route = createFileRoute("/app/relatorio")({
   head: () =>
     privatePageMetadata(
-      "Relatório — Agendaí",
-      "Consulte os indicadores de atendimentos, clientes e equipe do seu estabelecimento no Agendaí.",
+      "Relatório — Zodym",
+      "Consulte os indicadores de atendimentos, clientes e equipe do seu estabelecimento na Zodym.",
     ),
   component: Page,
 });

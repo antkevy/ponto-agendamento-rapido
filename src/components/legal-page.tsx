@@ -68,13 +68,13 @@ export function LegalPage({
           </section>
         ))}
         <p className="mt-12 rounded-2xl border border-border p-5 text-sm leading-relaxed text-muted-foreground">
-          Dúvidas sobre este documento podem ser enviadas pelos canais oficiais de suporte do
-          Agendaí informados no site e no painel da sua conta.
+          Dúvidas sobre este documento podem ser enviadas pelos canais oficiais de suporte da Zodym
+          informados no site e no painel da sua conta.
         </p>
       </main>
       <footer className="border-t border-border">
         <div className="mx-auto flex max-w-3xl flex-col items-center justify-between gap-3 px-5 py-8 text-sm text-muted-foreground sm:flex-row sm:px-8">
-          <span className="font-bold text-foreground">Agendaí</span>
+          <span className="font-bold text-foreground">Zodym</span>
           <span className="flex gap-5">
             <Link to="/termos" className="ui-link">
               Termos de Uso

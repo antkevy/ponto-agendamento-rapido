@@ -14,13 +14,13 @@ import { LEGAL_VERSION } from "@/components/legal-page";
 export const Route = createFileRoute("/cadastrar")({
   head: () => ({
     meta: [
-      { title: "Criar conta — Agendaí" },
+      { title: "Criar conta — Zodym" },
       {
         name: "description",
         content:
-          "Crie sua conta no Agendaí e comece a receber agendamentos online dos seus clientes em poucos minutos, sem cartão de crédito.",
+          "Crie sua conta na Zodym e comece a receber agendamentos online dos seus clientes em poucos minutos, sem cartão de crédito.",
       },
-      { property: "og:title", content: "Criar conta no Agendaí" },
+      { property: "og:title", content: "Criar conta na Zodym" },
       {
         property: "og:description",
         content:
@@ -117,7 +117,7 @@ function SignUp() {
 
       toast.success(
         profileReady
-          ? "Conta criada! Bem-vindo ao Agendaí."
+          ? "Conta criada! Bem-vindo à Zodym."
           : "Conta criada! Configure seu negócio no primeiro acesso.",
       );
       void supabase

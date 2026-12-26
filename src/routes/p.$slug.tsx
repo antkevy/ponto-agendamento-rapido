@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
 import { isMissingSchemaError, untypedFrom } from "@/lib/untyped-db";
 import { cn } from "@/lib/utils";
+import { ZodymMascoteB } from "@/components/zodym-mascots";
 import { useBookingTheme } from "@/hooks/use-booking-theme";
 import {
   appearanceCssVars,
@@ -213,10 +214,7 @@ export const Route = createFileRoute("/p/$slug")({
   head: ({ loaderData }) => {
     if (!loaderData)
       return {
-        meta: [
-          { title: "Página não encontrada — Agendaí" },
-          { name: "robots", content: "noindex" },
-        ],
+        meta: [{ title: "Página não encontrada — Zodym" }, { name: "robots", content: "noindex" }],
       };
     const p = loaderData.pro;
     const logo = optimizedImageUrl(p.logo_url, 192);
@@ -226,7 +224,7 @@ export const Route = createFileRoute("/p/$slug")({
       : `Agende seu horário com ${p.business_name} online, 24h por dia.`;
     return {
       meta: [
-        { title: `Agendar com ${p.business_name} — Agendaí` },
+        { title: `Agendar com ${p.business_name} — Zodym` },
         { name: "description", content: description },
         { property: "og:title", content: `Agendar com ${p.business_name}` },
         {
@@ -432,7 +430,7 @@ function subscriptionBenefitKey(item: SubscriptionBenefit): string {
 
 function BookingPage() {
   const { pro } = Route.useLoaderData();
-  // Página pausada quando o plano do Agendaí do estabelecimento bloqueia
+  // Página pausada quando o plano da Zodym do estabelecimento bloqueia
   // (trial vencido/atraso além da carência). Mensagem neutra ao cliente.
   const { data: pagePaused } = useQuery({
     queryKey: ["saas-public-paused", pro.slug],
@@ -445,7 +443,7 @@ function BookingPage() {
 
   // Aparência aplicada já no HTML do servidor (SSR) para não piscar o tema
   // padrão antes do JS. O hook refine no cliente (dark mode / ajuste local).
-  // O padrão do Agendaí é o tema escuro, então o SSR usa DARK_PRESET.
+  // O padrão da Zodym é o tema escuro, então o SSR usa DARK_PRESET.
   const ssrAppearance = useMemo<Appearance>(() => {
     const base: Appearance = { ...DARK_PRESET };
     if (pro.theme_colors?.dark) Object.assign(base, pro.theme_colors.dark);
@@ -2158,7 +2156,7 @@ function BookingPage() {
       <footer className="text-center pt-8 pb-[calc(6.5rem+env(safe-area-inset-bottom))] text-xs text-muted-foreground">
         Agendamento por{" "}
         <a href="/" className="ui-link font-bold text-sm">
-          Agendaí
+          Zodym
         </a>
         <span className="mt-2 flex justify-center gap-5">
           <a href="/termos" className="ui-link">
@@ -2721,8 +2719,11 @@ function WhenStep({
             {employee ? ` · com ${employee.name}` : ""}
           </p>
         </div>
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-xs font-bold tabular-nums text-primary-foreground">
-          <Clock className="h-3.5 w-3.5" /> {combinedDuration} min no total
+        <span className="flex shrink-0 items-center gap-2.5">
+          <ZodymMascoteB className="h-14 w-12 sm:h-20 sm:w-[4.25rem] rounded-2xl bg-black object-contain shadow-lg ring-1 ring-black/10" />
+          <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-xs font-bold tabular-nums text-primary-foreground">
+            <Clock className="h-3.5 w-3.5" /> {combinedDuration} min no total
+          </span>
         </span>
       </div>
 

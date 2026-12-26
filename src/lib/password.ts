@@ -1,5 +1,5 @@
 /**
- * Política de senha do Agendaí: apenas força mínima.
+ * Política de senha da Zodym: apenas força mínima.
  * Não há expiração por prazo (conforme NIST SP 800-63B-4): a senha só precisa
  * ser trocada quando o usuário quiser ou houver suspeita de comprometimento.
  * `user_security.password_changed_at` fica apenas como registro informativo.

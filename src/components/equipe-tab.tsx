@@ -119,7 +119,7 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
     onError: (e: Error) => toast.error(e.message),
   });
 
-  // Limite do plano do Agendaí: Essencial = 1 profissional. Quem já tem
+  // Limite do plano da Zodym: Essencial = 1 profissional. Quem já tem
   // equipe maior não perde ninguém; só bloqueia adicionar além do limite.
   const { data: saas } = useSaasStatus();
   const employeeLimit = canAddEmployee(saas?.subscription.planSlug, (employees ?? []).length);
