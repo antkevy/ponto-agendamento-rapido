@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ZodynLogoSymbol } from "@/components/zodym-mascots";
+import { ZodynLogoSymbol, ZodynWordmark } from "@/components/zodym-mascots";
 
 export function BrandLogo({
   to = "/",
@@ -16,7 +16,7 @@ export function BrandLogo({
   return (
     <Link to={to} className={`flex items-center gap-2.5 ${className}`}>
       <ZodynLogoSymbol className={`${dim} object-contain`} />
-      <span className={`${text} font-extrabold tracking-[-0.03em] text-foreground`}>Zodyn</span>
+      <ZodynWordmark className={`${text} text-foreground`} />
     </Link>
   );
 }

@@ -112,8 +112,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     ],
     links: [
       { rel: "stylesheet", href: appCss },
-      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg?v=zodyn-preta" },
-      { rel: "apple-touch-icon", href: "/favicon.svg?v=zodyn-preta" },
+      { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&display=swap",
+      },
+      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg?v=zodyn-logo-final" },
+      { rel: "apple-touch-icon", href: "/favicon.svg?v=zodyn-logo-final" },
     ],
   }),
   shellComponent: RootShell,

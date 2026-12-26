@@ -6,6 +6,11 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Fonte da logo Zodyn (wordmark) */
+.font-logo {
+  font-family: "Baloo 2", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
 /*
  * AgendaÃ­ design system.
  * Palette: Preto & Branco puro. Solid, minimalist, only black, white and grays;

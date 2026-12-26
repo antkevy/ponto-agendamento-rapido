@@ -253,9 +253,8 @@ export function ZodynMascoteDBranco({ className = "" }: { className?: string }) 
   return <MascoteD className={className} branco />;
 }
 
-// Símbolo Zodyn (logo fundo vinho aprovada): calendário branco/vinho com
-// relógio e selo de check — versão pura, sem 3D. Geometria simétrica:
-// corpo centrado, argolas alinhadas e dobra reta no canto superior direito.
+// Símbolo Zodyn (logo aprovada 2026-12-26): calendário branco com faixa
+// vermelha, argolas, relógio, órbita vermelha e selo de check quadrado.
 export function ZodynLogoSymbol({
   className = "",
   branco = false,
@@ -263,50 +262,122 @@ export function ZodynLogoSymbol({
   className?: string;
   branco?: boolean;
 }) {
-  const body = branco ? "#FFFFFF" : "#7F0D2D";
-  const detail = branco ? "#6E0B28" : "#FFFFFF";
+  const uid = useId().replace(/:/g, "");
+  const red = `${uid}-red`;
+  const clip = `${uid}-body`;
+  void branco;
   return (
     <svg viewBox="0 0 120 120" className={className} role="img" aria-label="Zodyn">
-      <rect x="16" y="26" width="80" height="76" rx="15" fill={body} />
-      <path d="M72 26 L96 50 L72 50 Z" fill={detail} opacity={branco ? 1 : 0.35} />
-      <rect
-        x="33"
-        y="14"
-        width="11"
-        height="24"
-        rx="5.5"
-        fill={body}
-        stroke={detail}
-        strokeWidth="3"
-      />
-      <rect
-        x="68"
-        y="14"
-        width="11"
-        height="24"
-        rx="5.5"
-        fill={body}
-        stroke={detail}
-        strokeWidth="3"
-      />
-      <circle cx="52" cy="70" r="20" fill="none" stroke={detail} strokeWidth="4.5" />
-      <path
-        d="M52 70 V57 M52 70 L61 76"
+      <defs>
+        <linearGradient id={red} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#E8123F" />
+          <stop offset="1" stopColor="#9E0B30" />
+        </linearGradient>
+        <clipPath id={clip}>
+          <rect x="18" y="28" width="76" height="72" rx="14" />
+        </clipPath>
+      </defs>
+      <ellipse
+        cx="58"
+        cy="68"
+        rx="54"
+        ry="19"
+        transform="rotate(-18 58 68)"
         fill="none"
-        stroke={detail}
-        strokeWidth="4.5"
+        stroke={`url(#${red})`}
+        strokeWidth="5"
+        strokeLinecap="round"
+      />
+      <rect
+        x="18"
+        y="28"
+        width="76"
+        height="72"
+        rx="14"
+        fill="#FFFFFF"
+        stroke="#EFD3DA"
+        strokeWidth="1.5"
+      />
+      <g clipPath={`url(#${clip})`}>
+        <rect x="18" y="28" width="76" height="25" fill={`url(#${red})`} />
+      </g>
+      <rect
+        x="35"
+        y="15"
+        width="10"
+        height="23"
+        rx="5"
+        fill="#FFFFFF"
+        stroke="#8E0A2C"
+        strokeWidth="2"
+      />
+      <rect
+        x="67"
+        y="15"
+        width="10"
+        height="23"
+        rx="5"
+        fill="#FFFFFF"
+        stroke="#8E0A2C"
+        strokeWidth="2"
+      />
+      <circle cx="52" cy="74" r="18" fill="#FFFFFF" stroke="#4A0416" strokeWidth="6" />
+      <path
+        d="M52 74 V62 M52 74 H62"
+        fill="none"
+        stroke="#4A0416"
+        strokeWidth="5.5"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <circle cx="93" cy="95" r="16" fill="#4E0619" stroke="#FFFFFF" strokeWidth="3" />
+      <ellipse
+        cx="58"
+        cy="68"
+        rx="54"
+        ry="19"
+        transform="rotate(-18 58 68)"
+        fill="none"
+        stroke={`url(#${red})`}
+        strokeWidth="5"
+        strokeLinecap="round"
+        strokeDasharray="82 400"
+        strokeDashoffset="-80"
+      />
+      <rect
+        x="77"
+        y="77"
+        width="36"
+        height="36"
+        rx="11"
+        fill={`url(#${red})`}
+        stroke="#FFFFFF"
+        strokeWidth="3"
+      />
       <path
-        d="M86 95 L91.5 100.5 L101 88"
+        d="M87 95 L93.5 101.5 L105 88"
         fill="none"
         stroke="#FFFFFF"
-        strokeWidth="5"
+        strokeWidth="5.5"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
     </svg>
+  );
+}
+
+// Wordmark Zodyn (fonte aprovada): Baloo 2 extra-bold, acento vermelho
+// na barra inferior do Z, como na logo enviada.
+export function ZodynWordmark({ className = "" }: { className?: string }) {
+  return (
+    <span className={`font-logo font-extrabold leading-none tracking-[-0.01em] ${className}`}>
+      <span className="relative inline-block">
+        Z
+        <span
+          aria-hidden
+          className="absolute bottom-[0.03em] left-[44%] right-[3%] h-[0.13em] rounded-full bg-gradient-to-r from-[#E8123F] to-[#9E0B30]"
+        />
+      </span>
+      odyn
+    </span>
   );
 }

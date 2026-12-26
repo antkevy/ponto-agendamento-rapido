@@ -3,7 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Reveal } from "@/components/reveal";
 import { cn } from "@/lib/utils";
-import { ZodynLogoSymbol } from "@/components/zodym-mascots";
+import { ZodynLogoSymbol, ZodynWordmark } from "@/components/zodym-mascots";
 import {
   ArrowRight,
   Check,
@@ -496,9 +496,7 @@ function Landing() {
               <ZodynLogoSymbol branco className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 lg:hidden" />
               <ZodynLogoSymbol className="hidden w-10 h-10 shrink-0 lg:block lg:dark:hidden" />
               <ZodynLogoSymbol branco className="hidden w-10 h-10 shrink-0 lg:dark:block" />
-              <span className="text-[1.3rem] sm:text-[1.5rem] font-extrabold tracking-[-0.03em] text-white lg:text-[#1A1115] lg:dark:text-white">
-                Zodyn
-              </span>
+              <ZodynWordmark className="text-[1.35rem] sm:text-[1.55rem] text-white lg:text-[#1A1115] lg:dark:text-white" />
             </Link>
 
             <div className="flex items-center gap-2 sm:gap-3 lg:gap-8">
@@ -1199,9 +1197,7 @@ function Landing() {
             <span className="flex items-center gap-2">
               <ZodynLogoSymbol className="w-9 h-9 shrink-0 dark:hidden" />
               <ZodynLogoSymbol branco className="hidden w-9 h-9 shrink-0 dark:block" />
-              <span className="font-extrabold text-[#1A1115] dark:text-white text-lg tracking-[-0.03em]">
-                Zodyn
-              </span>
+              <ZodynWordmark className="text-[#1A1115] dark:text-white text-xl" />
             </span>
             <span className="text-xs">Agendamento para o Brasil, sem complicação.</span>
           </span>
