@@ -326,7 +326,7 @@ export function AppearanceSettings({
         ))}
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
+      <div className="grid gap-8 xl:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
         <div className="lg:sticky lg:top-6">
           <AppearancePreview colors={colors} mode={mode} />
         </div>

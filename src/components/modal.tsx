@@ -92,9 +92,9 @@ export function Modal({
         className={cn(
           // Mobile: tela cheia com scroll interno. Desktop: limita à viewport
           // (menos as margens) para o grid centralizado nunca cortar o topo.
-          "relative h-[100dvh] w-full min-w-0 overflow-y-auto overscroll-contain bg-card p-5 text-card-foreground focus:outline-none sm:my-8 sm:h-auto sm:max-h-[calc(100dvh-4rem)] sm:rounded-3xl sm:border sm:border-border sm:p-6 sm:shadow-[var(--shadow-card)]",
+          "relative h-[100dvh] w-full min-w-0 overflow-y-auto overscroll-contain bg-card p-5 text-card-foreground focus:outline-none sm:my-8 sm:h-auto sm:max-h-[calc(100dvh-4rem)] sm:rounded-[18px] sm:border sm:border-border sm:p-6 sm:shadow-[var(--shadow-card)]",
           variant === "sheet" &&
-            "h-auto max-h-[92dvh] rounded-t-[1.75rem] pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-[var(--shadow-overlay)] sm:rounded-3xl sm:pb-6",
+            "h-auto max-h-[92dvh] rounded-t-[18px] pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-[var(--shadow-overlay)] sm:rounded-[18px] sm:pb-6",
           size === "md" && "sm:max-w-md",
           size === "lg" && "sm:max-w-xl",
           size === "xl" && "sm:max-w-3xl lg:max-w-4xl lg:h-[min(88vh,760px)] lg:overflow-hidden",
@@ -105,7 +105,7 @@ export function Modal({
         {variant === "sheet" && (
           <div
             aria-hidden
-            className="absolute left-1/2 top-2 z-10 h-1.5 w-12 -translate-x-1/2 panel-btn bg-foreground/25 sm:hidden"
+            className="absolute left-1/2 top-2 z-10 h-1.5 w-12 -translate-x-1/2 rounded-full bg-foreground/25 sm:hidden"
           />
         )}
         {children}

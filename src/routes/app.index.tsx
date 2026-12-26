@@ -297,8 +297,19 @@ function Dashboard() {
             <p className="text-[34px] font-bold leading-none tracking-tight tabular-nums">
               {k.value}
             </p>
-            <p className="inline-flex items-center gap-1 rounded-lg bg-success/10 px-2 py-1 text-[13px] font-semibold text-success">
-              <TrendingUp className="h-3.5 w-3.5" /> {k.delta}
+            <p
+              className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[13px] font-semibold ${
+                k.delta.startsWith("-") || k.delta.startsWith("↓")
+                  ? "bg-destructive/10 text-destructive"
+                  : k.delta.startsWith("+") || k.delta.startsWith("↑")
+                    ? "bg-success/10 text-success"
+                    : "bg-muted text-muted-foreground"
+              }`}
+            >
+              {(k.delta.startsWith("+") || k.delta.startsWith("↑")) && (
+                <TrendingUp className="h-3.5 w-3.5" />
+              )}{" "}
+              {k.delta}
             </p>
           </div>
         </section>
@@ -455,10 +466,10 @@ function Dashboard() {
                         : null;
                       const avatarTones = [
                         "bg-medal text-medal-foreground",
-                        "bg-orange-200 text-orange-900",
-                        "bg-slate-300 text-slate-800",
-                        "bg-emerald-200 text-emerald-900",
-                        "bg-violet-200 text-violet-900",
+                        "bg-secondary text-medal",
+                        "bg-muted text-foreground",
+                        "bg-success/15 text-success",
+                        "bg-secondary text-medal",
                       ];
                       const status =
                         a.status === "confirmed"

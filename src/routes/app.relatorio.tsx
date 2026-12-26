@@ -302,8 +302,8 @@ function Page() {
       {isLoading ? (
         <div role="status" aria-label="Carregando relatório" className="space-y-3 sm:space-y-4">
           <div className="skeleton h-[52px] w-full !rounded-full sm:w-96" aria-hidden />
-          <div className="skeleton h-64 !rounded-3xl" aria-hidden />
-          <div className="skeleton h-48 !rounded-3xl" aria-hidden />
+          <div className="skeleton h-64 !rounded-[18px]" aria-hidden />
+          <div className="skeleton h-48 !rounded-[18px]" aria-hidden />
         </div>
       ) : !pro ? (
         <OnboardingCard />
@@ -348,11 +348,11 @@ function Page() {
             />
           ) : isPending ? (
             <div role="status" aria-label="Carregando relatório" className="space-y-3 sm:space-y-4">
-              <div className="skeleton h-64 !rounded-3xl" aria-hidden />
-              <div className="skeleton h-48 !rounded-3xl" aria-hidden />
+              <div className="skeleton h-64 !rounded-[18px]" aria-hidden />
+              <div className="skeleton h-48 !rounded-[18px]" aria-hidden />
               <div className="grid min-w-0 gap-3 lg:grid-cols-2">
-                <div className="skeleton h-72 !rounded-3xl" aria-hidden />
-                <div className="skeleton h-72 !rounded-3xl" aria-hidden />
+                <div className="skeleton h-72 !rounded-[18px]" aria-hidden />
+                <div className="skeleton h-72 !rounded-[18px]" aria-hidden />
               </div>
             </div>
           ) : (

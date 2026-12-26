@@ -209,7 +209,7 @@ export function AppShell({
   // na primeira carga ou enquanto redireciona para /entrar sem sessão.
   if (loading || !user || (adminOnly && isBusinessRoute)) {
     return (
-      <div className="grid min-h-screen place-items-center bg-background">
+      <div className="zodyn-panel grid min-h-screen place-items-center bg-background">
         <div className="skeleton h-6 w-40" role="status" aria-label="Carregando" />
       </div>
     );

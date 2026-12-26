@@ -21,7 +21,7 @@ export const inputCls =
 
 /** Botão primário sólido em pílula (novo item, salvar). */
 export const solidPillCls =
-  "btn-brand inline-flex min-h-[44px] items-center justify-center gap-2 !panel-btn disabled:opacity-60";
+  "btn-brand inline-flex min-h-[44px] items-center justify-center gap-2 panel-btn disabled:opacity-60";
 
 /** Botão secundário em pílula (editar, publicar, adicionar faixa). */
 export const outlinePillCls =

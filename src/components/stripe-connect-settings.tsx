@@ -41,7 +41,7 @@ export function StripeConnectSettings() {
 
       {isLoading ? (
         <div
-          className="skeleton h-20 !rounded-3xl"
+          className="skeleton h-20 !rounded-[18px]"
           role="status"
           aria-label="Consultando o Stripe"
         />

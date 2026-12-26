@@ -335,7 +335,7 @@ function Page() {
             <div className="skeleton h-[52px] w-full !rounded-full" aria-hidden />
           )}
           <div className="skeleton h-[52px] w-full !rounded-full" aria-hidden />
-          <div className="skeleton h-72 !rounded-3xl" aria-hidden />
+          <div className="skeleton h-72 !rounded-[18px]" aria-hidden />
         </div>
       ) : !pro ? (
         <OnboardingCard />
@@ -345,9 +345,9 @@ function Page() {
             e.preventDefault();
             save.mutate(form);
           }}
-          className="grid w-full min-w-0 items-start gap-8 lg:grid-cols-[248px_minmax(0,1fr)]"
+          className="grid w-full min-w-0 items-start gap-8 xl:grid-cols-[248px_minmax(0,1fr)]"
         >
-          <aside aria-label="Seções de configurações" className="sticky top-24 hidden lg:block">
+          <aside aria-label="Seções de configurações" className="sticky top-24 hidden xl:block">
             <nav className="space-y-1">
               {(
                 [
@@ -444,7 +444,7 @@ function Page() {
             )}
 
             <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full min-w-0">
-              <div ref={tabsWrapRef} className="min-w-0 max-w-3xl lg:hidden">
+              <div ref={tabsWrapRef} className="min-w-0 max-w-3xl xl:hidden">
                 <TabsList className={pillListCls}>
                   <TabsTrigger value="loja" className={pillTriggerCls}>
                     Minha loja
@@ -667,7 +667,7 @@ function Page() {
                 {/* Simples primeiro (interruptores que salvam sozinhos),
                   prévia da página pública ao lado no desktop e os
                   detalhes de sempre logo abaixo, sem perder nada. */}
-                <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+                <div className="grid min-w-0 items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_340px]">
                   <div className="min-w-0 space-y-4 sm:space-y-6">
                     <PagamentosSimples />
                     <details className="group">
@@ -775,7 +775,7 @@ function Page() {
               formulário. Fixa acima da navegação inferior no mobile,
               rodapé do conteúdo no desktop. */}
             {showSaveBar && (
-              <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 flex min-w-0 animate-in items-center gap-3 rounded-2xl bg-medal py-1.5 pl-4 pr-1.5 text-medal-foreground shadow-[var(--shadow-card)] duration-200 fade-in-0 slide-in-from-bottom-2 sm:static">
+              <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 flex min-w-0 animate-in items-center gap-3 rounded-2xl bg-medal py-1.5 pl-4 pr-1.5 text-medal-foreground shadow-[var(--shadow-card)] duration-200 fade-in-0 slide-in-from-bottom-2 lg:static">
                 <span aria-hidden className="h-2 w-2 shrink-0 panel-btn bg-medal-foreground" />
                 <span aria-live="polite" className="min-w-0 flex-1 truncate text-sm font-medium">
                   Alterações não salvas

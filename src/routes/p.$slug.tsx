@@ -861,7 +861,7 @@ function BookingPage() {
 
   // Load active employees + their service links (used to decide if the employee
   // step is shown and which employees can perform each service).
-  const { data: employeesData } = useQuery({
+  const { data: employeesData, isLoading: loadingEmployees } = useQuery({
     queryKey: ["public-employees", pro.id],
     enabled: catalogEnabled,
     staleTime: 5 * 60 * 1000,
@@ -940,6 +940,7 @@ function BookingPage() {
   }
 
   function proceedFromServices() {
+    if (loadingEmployees) return;
     setEmployee(null);
     setWhen(null);
     if (hasAnyEmployees) setStep("employee");
@@ -1014,7 +1015,10 @@ function BookingPage() {
             placeholderText={pro.business_name.charAt(0).toUpperCase()}
           />
           <div className="min-w-0 flex-1">
-            <h1 className="text-base sm:text-xl font-bold tracking-tight text-foreground truncate leading-tight">
+            <h1
+              title={pro.business_name}
+              className="text-base sm:text-xl font-bold tracking-tight text-foreground line-clamp-2 sm:truncate leading-tight"
+            >
               {pro.business_name}
             </h1>
             {pro.description && (
@@ -1044,7 +1048,7 @@ function BookingPage() {
           {pro.phone && (
             <a
               href={`tel:${pro.phone.replace(/[^+\d]/g, "")}`}
-              className="box-border flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card p-0 text-foreground transition-colors hover:bg-muted"
+              className="box-border flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card p-0 text-foreground transition-colors hover:bg-muted"
               aria-label={`Ligar para ${pro.business_name}`}
               title="Ligar"
             >
@@ -1052,14 +1056,17 @@ function BookingPage() {
             </a>
           )}
           <ThemeToggle className="shrink-0" />
-          <button
-            type="button"
-            onClick={() => setStep("landing")}
-            className="box-border flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card p-0 text-foreground transition-colors hover:bg-muted"
-            title="Voltar ao início"
-          >
-            <Home className="block h-5 w-5 shrink-0" />
-          </button>
+          {step !== "landing" && (
+            <button
+              type="button"
+              onClick={() => setStep("landing")}
+              className="box-border flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card p-0 text-foreground transition-colors hover:bg-muted"
+              title="Voltar ao início"
+              aria-label="Voltar ao início"
+            >
+              <Home className="block h-5 w-5 shrink-0" />
+            </button>
+          )}
         </div>
       </header>
 
@@ -2555,7 +2562,12 @@ function WhenStep({
   }, [dayView, selectedDay]);
 
   // Professional-wide availability (fallback when employee has none).
-  const { data: proAvail } = useQuery({
+  const {
+    data: proAvail,
+    isLoading: loadingProAvail,
+    isError: errorProAvail,
+    refetch: refetchProAvail,
+  } = useQuery({
     queryKey: ["public-avail", pro.id],
     staleTime: 5 * 60 * 1000,
     queryFn: async () => {
@@ -2568,7 +2580,12 @@ function WhenStep({
     },
   });
 
-  const { data: empAvail } = useQuery({
+  const {
+    data: empAvail,
+    isLoading: loadingEmpAvail,
+    isError: errorEmpAvail,
+    refetch: refetchEmpAvail,
+  } = useQuery({
     queryKey: ["public-emp-avail", employee?.id],
     enabled: !!employee,
     queryFn: async () => {
@@ -2594,7 +2611,12 @@ function WhenStep({
     [monthStart, pro.timezone],
   );
 
-  const { data: proBlocks } = useQuery({
+  const {
+    data: proBlocks,
+    isLoading: loadingProBlocks,
+    isError: errorProBlocks,
+    refetch: refetchProBlocks,
+  } = useQuery({
     queryKey: ["public-blocks", pro.id, monthStart.toISOString()],
     staleTime: 0,
     refetchOnMount: "always",
@@ -2610,7 +2632,12 @@ function WhenStep({
     },
   });
 
-  const { data: empBlocks } = useQuery({
+  const {
+    data: empBlocks,
+    isLoading: loadingEmpBlocks,
+    isError: errorEmpBlocks,
+    refetch: refetchEmpBlocks,
+  } = useQuery({
     queryKey: ["public-emp-blocks", employee?.id, monthStart.toISOString()],
     staleTime: 0,
     refetchOnMount: "always",
@@ -2627,7 +2654,12 @@ function WhenStep({
     },
   });
 
-  const { data: busy, isLoading: loadingBusy } = useQuery({
+  const {
+    data: busy,
+    isLoading: loadingBusy,
+    isError: errorBusy,
+    refetch: refetchBusy,
+  } = useQuery({
     queryKey: ["public-busy", pro.id, employee?.id ?? "none", selectedDay?.toISOString()],
     enabled: !!selectedDay,
     staleTime: 0,
@@ -2726,6 +2758,24 @@ function WhenStep({
     pro.timezone,
   ]);
 
+  const loadingAvail =
+    loadingProAvail || loadingProBlocks || (!!employee && (loadingEmpAvail || loadingEmpBlocks));
+  const errorAvail =
+    errorProAvail || errorProBlocks || (!!employee && (errorEmpAvail || errorEmpBlocks));
+  const slotsLoading = loadingBusy || loadingAvail;
+
+  // Primeiro dia disponível já selecionado: cliente cai direto nos horários,
+  // como na referência, em vez de um card vazio pedindo a data.
+  useEffect(() => {
+    if (selectedDay || loadingAvail || errorAvail || !avail) return;
+    const first = listDays.find((d) => dayHasAvailability(d) && !dayFullyBlocked(d));
+    if (first) {
+      setSelectedDay(first);
+      setMonthStart(new Date(first.getFullYear(), first.getMonth(), 1));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedDay, loadingAvail, errorAvail, avail, proBlocks, empBlocks, employee]);
+
   return (
     <section className="animate-fade-in-up">
       <div className="flex items-start justify-between gap-3 mb-4 flex-wrap">
@@ -2798,14 +2848,14 @@ function WhenStep({
                     <button
                       key={key}
                       type="button"
-                      disabled={!canSelect}
+                      disabled={!canSelect || loadingAvail}
                       aria-pressed={!!selected}
                       aria-label={`${formatLongDate(d, pro.timezone)}${blocked ? " — indisponível" : !canSelect ? " — sem horários" : ""}`}
                       onClick={() => {
                         setSelectedDay(d);
                         setMonthStart(new Date(d.getFullYear(), d.getMonth(), 1));
                       }}
-                      className={`flex h-[92px] shrink-0 basis-[calc((100%-1.5rem)/4)] snap-start flex-col items-center justify-center gap-1 rounded-[1.75rem] border transition-colors disabled:cursor-not-allowed disabled:opacity-35 sm:basis-[calc((100%-3rem)/7)] ${
+                      className={`flex h-[92px] shrink-0 basis-[calc((100%-1.5rem)/4.35)] sm:basis-[calc((100%-3rem)/7)] snap-start flex-col items-center justify-center gap-1 rounded-[1.75rem] border transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
                         selected
                           ? "border-primary bg-primary text-primary-foreground shadow-lg shadow-primary/25"
                           : "border-border bg-background hover:bg-muted"
@@ -2819,6 +2869,13 @@ function WhenStep({
                       <span className="text-[28px] font-extrabold leading-none tabular-nums">
                         {d.getDate()}
                       </span>
+                      {key === todayKey && (
+                        <span
+                          className={`text-[10px] font-bold uppercase ${selected ? "text-primary-foreground/85" : "text-primary"}`}
+                        >
+                          Hoje
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -2938,8 +2995,39 @@ function WhenStep({
                     </span>
                   )}
                 </h3>
-                {loadingBusy ? (
-                  <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-6">
+                {errorAvail || errorBusy ? (
+                  <EmptyState
+                    icon={CalendarX}
+                    title="Não foi possível carregar os horários"
+                    description="Verifique sua conexão e tente de novo."
+                    variant="error"
+                    action={
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void refetchProAvail();
+                          void refetchProBlocks();
+                          void refetchBusy();
+                          if (employee) {
+                            void refetchEmpAvail();
+                            void refetchEmpBlocks();
+                          }
+                        }}
+                        className="min-h-[44px] rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground"
+                      >
+                        Tentar novamente
+                      </button>
+                    }
+                    className="rounded-[1.75rem] py-8"
+                  />
+                ) : slotsLoading ? (
+                  <div
+                    className={
+                      dayView === "lista"
+                        ? "grid grid-cols-4 gap-2.5 sm:grid-cols-6"
+                        : "grid grid-cols-3 gap-2.5 min-[480px]:grid-cols-4"
+                    }
+                  >
                     {Array.from({ length: 8 }).map((_, i) => (
                       <div key={i} className="skeleton h-[52px] rounded-full" />
                     ))}
@@ -2996,7 +3084,13 @@ function WhenStep({
                             </h4>
                             <span className="h-px flex-1 bg-border" />
                           </div>
-                          <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-6">
+                          <div
+                            className={
+                              dayView === "lista"
+                                ? "grid grid-cols-4 gap-2.5 sm:grid-cols-6"
+                                : "grid grid-cols-3 gap-2.5 min-[480px]:grid-cols-4"
+                            }
+                          >
                             {periodSlots.map((s) => {
                               const chosen =
                                 initialWhen !== null &&
@@ -3031,7 +3125,7 @@ function WhenStep({
               <div
                 className={
                   dayView === "lista"
-                    ? "ui-card grid h-full place-items-center rounded-[1.75rem] rounded-t-none border-t-0 shadow-none p-4 text-center"
+                    ? "ui-card grid h-full min-h-[180px] place-items-center rounded-[1.75rem] rounded-t-none border-t-0 shadow-none p-4 text-center"
                     : "ui-card grid h-full place-items-center rounded-[1.75rem] p-4 text-center"
                 }
               >
@@ -3394,7 +3488,7 @@ function FormStep({
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
         {/* Resumo do pedido */}
-        <div className="lg:sticky lg:top-6">
+        <div className="lg:sticky lg:top-24">
           <OrderSummary
             services={selectedServices}
             products={selectedProducts}
@@ -3905,7 +3999,7 @@ function OrderSummary({
     });
   }
   return (
-    <div className="ui-card overflow-hidden rounded-[1.75rem] lg:sticky lg:top-6">
+    <div className="ui-card overflow-hidden rounded-[1.75rem] lg:sticky lg:top-24">
       <div className="p-5 sm:p-6">
         <UICardHeader icon={ShoppingBag} title="Resumo do pedido" />
         <ul className="space-y-3">
@@ -4022,7 +4116,7 @@ function BookingStepper({ step, hasEmployees }: { step: Step; hasEmployees: bool
   return (
     <nav
       aria-label="Progresso do agendamento"
-      className="ui-card mb-5 rounded-full px-4 py-3 sm:px-5"
+      className="ui-card mb-5 w-full rounded-full px-4 py-3 sm:px-5"
     >
       <div className="flex items-center gap-3">
         <span className="shrink-0 rounded-full bg-primary px-3 py-1 text-xs font-bold tabular-nums text-primary-foreground">
@@ -4031,12 +4125,12 @@ function BookingStepper({ step, hasEmployees }: { step: Step; hasEmployees: bool
         <span className="min-w-0 flex-1 truncate text-sm font-bold text-foreground">
           {allDone ? "Concluído" : labels[current - 1]}
         </span>
-        <span className="hidden shrink-0 items-center gap-1.5 sm:flex" aria-hidden>
+        <span className="flex shrink-0 items-center gap-1.5" aria-hidden>
           {labels.map((label, i) => (
             <span
               key={label}
               className={`h-2.5 w-2.5 rounded-full ${
-                allDone || i <= activeIndex ? "bg-primary" : "bg-muted"
+                allDone || i <= activeIndex ? "bg-primary" : "bg-muted-foreground/40"
               }`}
             />
           ))}
@@ -4056,7 +4150,7 @@ function BookingStepper({ step, hasEmployees }: { step: Step; hasEmployees: bool
             key={label}
             aria-hidden
             className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${
-              allDone || i <= activeIndex ? "bg-primary" : "bg-muted"
+              allDone || i <= activeIndex ? "bg-primary" : "bg-muted-foreground/40"
             }`}
           />
         ))}

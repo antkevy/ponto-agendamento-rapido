@@ -151,7 +151,7 @@ export function DepositSettings({ hidePrepayToggle = false }: { hidePrepayToggle
         <p className="inline-flex items-center gap-2 font-bold">
           <Wallet className="h-4 w-4 ui-icon-color" /> Sinal via Pix
         </p>
-        <div className="skeleton h-16 !rounded-3xl" />
+        <div className="skeleton h-16 !rounded-[18px]" />
       </div>
     );
   const disabled = installed === false;

@@ -37,7 +37,7 @@ export function SubscriptionCard({
   );
   const title = customer ? sub.plan_name : sub.client_name;
   return (
-    <article className="min-w-0 space-y-4 rounded-3xl border-2 border-accent/30 border-l-8 border-l-accent bg-card p-4 text-card-foreground shadow-[var(--shadow-card)] sm:p-5">
+    <article className="min-w-0 space-y-4 rounded-[18px] border border-border bg-card p-4 text-card-foreground shadow-[var(--shadow-card)] sm:p-5">
       <div className="flex min-w-0 items-start gap-3">
         <span
           aria-hidden

@@ -244,7 +244,10 @@
    * e sÃ³ no tema claro (a classe .dark fica no <html>, entÃ£o o seletor
    * escopa por ele). Texto e demais Ã­cones nÃ£o mudam.
    */
-  html:not(.dark) .booking-page svg[class*="text-muted-foreground"],
+  html:not(.dark) .booking-page svg[class*="text-muted-foreground"] {
+    filter: drop-shadow(0 0 0.4px oklch(0 0 0 / 0.35));
+  }
+
   /* Superfície de card (antes: glassmorphism do aether-card/uiverse,
      com cores claras fixas que quebravam no tema escuro). Agora é o
      card padrão do sistema: fundo, borda hairline e sombra mínima,
@@ -1350,6 +1353,27 @@
   --sidebar-accent: #f9e7ec;
   --sidebar-accent-foreground: #881337;
   --sidebar-border: #e8dcd9;
+  --primary: #881337;
+  --primary-foreground: #ffffff;
+  --brand: #881337;
+  --brand-foreground: #ffffff;
+  --medal: #881337;
+  --medal-foreground: #ffffff;
+  --accent: #881337;
+  --accent-foreground: #ffffff;
+  --accent-strong: #881337;
+  --ring: #881337;
+  --btn-color: #881337;
+  --btn-foreground: #ffffff;
+  --icon-color: #881337;
+  --link-color: #881337;
+  --badge-color: #881337;
+  --surface: #ffffff;
+  --input-bg: #ffffff;
+  --hover-color: #f6edef;
+  --sidebar-primary: #881337;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-ring: #881337;
   --shadow-card: 0 1px 2px rgb(76 5 25 / 0.05), 0 8px 24px rgb(76 5 25 / 0.04);
   background: var(--background);
   color: var(--foreground);
@@ -1372,11 +1396,33 @@
   --sidebar-accent: #2a141c;
   --sidebar-accent-foreground: #fda4af;
   --sidebar-border: #262124;
+  --primary: #b3123f;
+  --primary-foreground: #ffffff;
+  --brand: #b3123f;
+  --brand-foreground: #ffffff;
+  --medal: #fb7185;
+  --medal-foreground: #4c0519;
+  --accent: #fb7185;
+  --accent-foreground: #4c0519;
+  --accent-strong: #fb7185;
+  --ring: #fb7185;
+  --btn-color: #b3123f;
+  --btn-foreground: #ffffff;
+  --icon-color: #fb7185;
+  --link-color: #fb7185;
+  --badge-color: #b3123f;
+  --surface: #121013;
+  --input-bg: #171417;
+  --hover-color: #221d20;
+  --sidebar-primary: #b3123f;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-ring: #fb7185;
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.5);
 }
 .zodyn-panel .stat-card,
 .zodyn-panel .glassmorphism,
-.zodyn-panel .card-elevated {
+.zodyn-panel .card-elevated,
+.zodyn-panel .ui-card {
   border-radius: 18px;
 }
 .zodyn-panel .rounded-3xl {

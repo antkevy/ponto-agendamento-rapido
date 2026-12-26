@@ -93,7 +93,7 @@ export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean })
         variant="error"
         title="Algo deu errado"
         description="Não foi possível carregar os horários de funcionamento."
-        className="!rounded-3xl py-12"
+        className="!rounded-[18px] py-12"
         action={
           <button type="button" onClick={() => refetch()} className={outlinePillCls}>
             Tentar novamente
@@ -189,7 +189,7 @@ export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean })
               )}
 
               {closing && !readOnly && (
-                <div className="mt-3 flex flex-wrap items-center gap-2 rounded-3xl border border-border bg-muted/50 p-3">
+                <div className="mt-3 grid grid-cols-2 items-center gap-2 rounded-[18px] border border-border bg-muted/50 p-3 sm:flex sm:flex-wrap">
                   <p className="min-w-0 flex-1 text-sm text-foreground">
                     Fechar {label.toLowerCase()}? As faixas desse dia serão removidas.
                   </p>
@@ -346,7 +346,7 @@ export function BloqueiosTab({
           variant="error"
           title="Algo deu errado"
           description="Não foi possível carregar os bloqueios."
-          className="!rounded-3xl py-10"
+          className="!rounded-[18px] py-10"
           action={
             <button type="button" onClick={() => refetch()} className={outlinePillCls}>
               Tentar novamente
@@ -398,21 +398,21 @@ function TimeRangeForm({
   const [end, setEnd] = useState("18:00");
 
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-2 rounded-3xl border border-border bg-muted/50 p-3">
+    <div className="mt-3 grid grid-cols-2 items-center gap-2 rounded-[18px] border border-border bg-muted/50 p-3 sm:flex sm:flex-wrap">
       <input
         type="time"
         value={start}
         onChange={(e) => setStart(e.target.value)}
         aria-label="Início"
-        className="min-h-[44px] min-w-[110px] flex-1 panel-btn border border-border bg-card px-3.5 text-sm tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:flex-none"
+        className="min-h-[44px] min-w-0 w-full panel-btn border border-border bg-card px-3.5 text-sm tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:flex-none"
       />
-      <span className="text-muted-foreground">–</span>
+      <span className="hidden text-muted-foreground sm:inline">–</span>
       <input
         type="time"
         value={end}
         onChange={(e) => setEnd(e.target.value)}
         aria-label="Fim"
-        className="min-h-[44px] min-w-[110px] flex-1 panel-btn border border-border bg-card px-3.5 text-sm tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:flex-none"
+        className="min-h-[44px] min-w-0 w-full panel-btn border border-border bg-card px-3.5 text-sm tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:flex-none"
       />
       <button
         type="button"
@@ -425,7 +425,7 @@ function TimeRangeForm({
           setStart("08:00");
           setEnd("18:00");
         }}
-        className={cn(solidPillCls, "flex-1 px-5 sm:flex-none")}
+        className={cn(solidPillCls, "w-full px-5 sm:w-auto")}
       >
         <Check className="h-4 w-4" /> Salvar
       </button>

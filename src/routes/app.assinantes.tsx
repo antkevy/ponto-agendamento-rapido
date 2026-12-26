@@ -116,11 +116,11 @@ function Page() {
       <div className="min-w-0 space-y-3 sm:space-y-4">
         {loadingProfessional || (pro && query.isPending) ? (
           <div role="status" aria-label="Carregando assinantes" className="space-y-3 sm:space-y-4">
-            <div className="skeleton h-[104px] w-full !rounded-3xl" aria-hidden />
+            <div className="skeleton h-[104px] w-full !rounded-[18px]" aria-hidden />
             <div className="skeleton h-11 w-full !rounded-full sm:w-96" aria-hidden />
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-              <div className="skeleton h-56 !rounded-3xl" aria-hidden />
-              <div className="skeleton h-56 !rounded-3xl" aria-hidden />
+              <div className="skeleton h-56 !rounded-[18px]" aria-hidden />
+              <div className="skeleton h-56 !rounded-[18px]" aria-hidden />
             </div>
           </div>
         ) : !pro ? (

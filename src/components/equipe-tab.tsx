@@ -184,7 +184,7 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
           variant="error"
           title="Algo deu errado"
           description="Não foi possível carregar a equipe."
-          className="!rounded-3xl py-12"
+          className="!rounded-[18px] py-12"
           action={
             <button type="button" onClick={() => refetch()} className={outlinePillCls}>
               Tentar novamente
@@ -196,7 +196,7 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
           icon={Users}
           title="Nenhuma pessoa ainda"
           description="Adicione a primeira pessoa da equipe para vincular serviços, horários próprios e bloqueios."
-          className="!rounded-3xl py-12"
+          className="!rounded-[18px] py-12"
           action={
             !readOnly ? (
               <button type="button" onClick={tryCreate} className={solidPillCls}>
@@ -210,7 +210,7 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
           icon={SearchX}
           title="Nada encontrado"
           description={`Nenhuma pessoa corresponde a "${search.trim()}".`}
-          className="!rounded-3xl py-12"
+          className="!rounded-[18px] py-12"
           action={
             <button type="button" onClick={() => setSearch("")} className={outlinePillCls}>
               Limpar busca
@@ -609,7 +609,7 @@ function EmployeeServicesTab({ employee }: { employee: Employee }) {
           variant="error"
           title="Algo deu errado"
           description="Não foi possível carregar os serviços vinculados."
-          className="!rounded-3xl py-10"
+          className="!rounded-[18px] py-10"
           action={
             <button
               type="button"
@@ -628,7 +628,7 @@ function EmployeeServicesTab({ employee }: { employee: Employee }) {
           icon={Users}
           title="Nenhum serviço cadastrado"
           description="Cadastre serviços primeiro no Catálogo para poder vincular à equipe."
-          className="!rounded-3xl py-10"
+          className="!rounded-[18px] py-10"
         />
       ) : (
         <>
@@ -646,7 +646,7 @@ function EmployeeServicesTab({ employee }: { employee: Employee }) {
               icon={SearchX}
               title="Nada encontrado"
               description={`Nenhum serviço corresponde a "${search.trim()}".`}
-              className="!rounded-3xl py-10"
+              className="!rounded-[18px] py-10"
               action={
                 <button type="button" onClick={() => setSearch("")} className={outlinePillCls}>
                   Limpar busca
@@ -747,7 +747,7 @@ function EmployeeHoursTab({ employee }: { employee: Employee }) {
         variant="error"
         title="Algo deu errado"
         description="Não foi possível carregar os horários do funcionário."
-        className="!rounded-3xl py-10"
+        className="!rounded-[18px] py-10"
         action={
           <button type="button" onClick={() => refetch()} className={outlinePillCls}>
             Tentar novamente
@@ -937,7 +937,7 @@ function EmployeeBlocksTab({ employee }: { employee: Employee }) {
           variant="error"
           title="Algo deu errado"
           description="Não foi possível carregar os bloqueios do funcionário."
-          className="!rounded-3xl py-10"
+          className="!rounded-[18px] py-10"
           action={
             <button type="button" onClick={() => refetch()} className={outlinePillCls}>
               Tentar novamente
@@ -949,7 +949,7 @@ function EmployeeBlocksTab({ employee }: { employee: Employee }) {
           icon={CalendarOff}
           title="Nenhum bloqueio"
           description="Bloqueios próprios deste funcionário aparecem aqui."
-          className="!rounded-3xl py-10"
+          className="!rounded-[18px] py-10"
         />
       ) : (
         <ul className="grid gap-2">

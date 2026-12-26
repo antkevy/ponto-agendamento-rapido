@@ -322,7 +322,7 @@ function Page() {
             <button
               type="button"
               onClick={() => setCreating(true)}
-              className="btn-brand inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 !panel-btn lg:min-h-[44px] lg:flex-none"
+              className="btn-brand inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 panel-btn lg:min-h-[44px] lg:flex-none"
             >
               <Plus className="h-4 w-4 shrink-0" /> Novo agendamento
             </button>
@@ -562,7 +562,7 @@ function Page() {
                       setStatus("all");
                       setEmployeeFilter("all");
                     }}
-                    className="btn-outline-brand inline-flex min-h-[44px] items-center gap-1 !panel-btn text-sm"
+                    className="btn-outline-brand inline-flex min-h-[44px] items-center gap-1 panel-btn text-sm"
                   >
                     <X className="h-4 w-4" /> Limpar filtros
                   </button>

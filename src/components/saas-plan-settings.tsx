@@ -106,8 +106,8 @@ export function SaasPlanSettings() {
   if (isLoading) {
     return (
       <div role="status" aria-label="Carregando plano" className="space-y-3">
-        <div className="skeleton h-28 w-full !rounded-3xl" aria-hidden />
-        <div className="skeleton h-48 w-full !rounded-3xl" aria-hidden />
+        <div className="skeleton h-28 w-full !rounded-[18px]" aria-hidden />
+        <div className="skeleton h-48 w-full !rounded-[18px]" aria-hidden />
       </div>
     );
   }

@@ -724,7 +724,7 @@ function PaymentsTab() {
   return (
     <section className="space-y-3">
       {totals && rows.length > 0 && (
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-3">
           <Kpi compact label="Recebido" value={formatBRL(totals.receivedCents)} />
           <Kpi compact label="Pendente" value={formatBRL(totals.pendingCents)} />
           <Kpi compact label="Vencido" value={formatBRL(totals.overdueCents)} />

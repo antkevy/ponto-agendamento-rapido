@@ -757,7 +757,7 @@ function Page() {
                 />
               ) : (
                 <>
-                  <p className="mt-1 whitespace-nowrap text-[clamp(16px,5.4vw,24px)] font-bold leading-tight tracking-tight tabular-nums sm:text-[28px]">
+                  <p className="mt-1 break-words [overflow-wrap:anywhere] text-[clamp(15px,4.8vw,24px)] font-bold leading-tight tracking-tight tabular-nums sm:text-[28px]">
                     {formatBRL(overview.day)}
                   </p>
                   <p className="mt-1 text-xs leading-snug text-muted-foreground">
@@ -777,7 +777,7 @@ function Page() {
                   <Clock className="h-4 w-4" strokeWidth={2} />
                 </span>
               </div>
-              <p className="mt-1 whitespace-nowrap text-[clamp(16px,5.4vw,24px)] font-bold leading-tight tracking-tight tabular-nums sm:text-[28px]">
+              <p className="mt-1 break-words [overflow-wrap:anywhere] text-[clamp(15px,4.8vw,24px)] font-bold leading-tight tracking-tight tabular-nums sm:text-[28px]">
                 {formatBRL(summary.aReceber)}
               </p>
               <p className="mt-1 text-xs leading-snug text-muted-foreground">

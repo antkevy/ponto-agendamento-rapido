@@ -46,7 +46,7 @@ export function PushReminderSettings({ hideToggle = false }: { hideToggle?: bool
         <p className="inline-flex items-center gap-2 font-bold">
           <BellRing className="h-4 w-4 ui-icon-color" /> Lembretes por notificação
         </p>
-        <div className="skeleton h-16 !rounded-3xl" />
+        <div className="skeleton h-16 !rounded-[18px]" />
       </div>
     );
   }

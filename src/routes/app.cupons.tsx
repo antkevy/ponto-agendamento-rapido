@@ -269,7 +269,7 @@ function Page() {
         {loadingProfessional || (pro && query.isPending) ? (
           <div role="status" aria-label="Carregando cupons" className="space-y-3">
             <div className="skeleton h-11 w-full !rounded-full sm:w-96" aria-hidden />
-            <div className="skeleton h-44 !rounded-3xl" aria-hidden />
+            <div className="skeleton h-44 !rounded-[18px]" aria-hidden />
           </div>
         ) : !pro ? (
           <EmptyState
@@ -345,7 +345,7 @@ function Page() {
                             className={cn(
                               "min-h-[40px] min-w-[52px] rounded-full px-3 text-sm font-semibold",
                               form.type === option.id
-                                ? "bg-primary text-primary-foreground"
+                                ? "bg-medal text-medal-foreground"
                                 : "text-muted-foreground",
                             )}
                           >
@@ -508,16 +508,14 @@ function Page() {
                       key={coupon.id}
                       className={cn(
                         "min-w-0 space-y-3 rounded-3xl border border-dashed bg-card p-4 text-card-foreground shadow-[var(--shadow-card)] sm:p-5",
-                        active ? "border-primary/60" : "border-border",
+                        active ? "border-medal/60" : "border-border",
                       )}
                     >
                       <div className="flex min-w-0 items-start gap-3">
                         <span
                           className={cn(
                             "grid h-11 w-11 shrink-0 place-items-center rounded-2xl",
-                            active
-                              ? "bg-primary/10 text-primary"
-                              : "bg-muted text-muted-foreground",
+                            active ? "bg-medal/10 text-primary" : "bg-muted text-muted-foreground",
                           )}
                         >
                           <Ticket aria-hidden className="h-5 w-5" />

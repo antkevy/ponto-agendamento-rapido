@@ -32,7 +32,7 @@ export function EmptyState({
     <div
       role={variant === "error" ? "alert" : undefined}
       className={cn(
-        "flex flex-col items-center justify-center rounded-[1.75rem] border border-dashed border-border bg-card px-6 py-10 text-center",
+        "flex flex-col items-center justify-center rounded-[18px] border border-dashed border-border bg-card px-6 py-10 text-center",
         className,
       )}
     >

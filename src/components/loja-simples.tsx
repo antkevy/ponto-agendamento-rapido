@@ -426,7 +426,10 @@ export function ParaResolver() {
   const shown = tasks.slice(0, 4);
 
   return (
-    <section aria-label="Para resolver" className="min-w-0 lg:panel-card lg:p-6">
+    <section
+      aria-label="Para resolver"
+      className="min-w-0 lg:rounded-[18px] lg:border lg:border-border lg:bg-card lg:shadow-[var(--shadow-card)] lg:p-6"
+    >
       <div className="hidden items-center gap-2.5 lg:flex">
         <h2 className="text-xl font-bold tracking-tight text-foreground">Para resolver</h2>
         {tasks.length > 0 && (

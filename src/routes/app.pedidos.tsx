@@ -114,7 +114,7 @@ function orderChip(pedido: Pedido): { label: string; cls: string; check: boolean
   if (pedido.status !== "novo")
     return {
       label: ORDER_STATUS_LABEL[pedido.status],
-      cls: "bg-primary/10 text-primary",
+      cls: "bg-medal/10 text-primary",
       check: false,
     };
   return { label: "Pago no Pix", cls: "bg-success/15 text-success", check: true };
@@ -233,8 +233,8 @@ function Page() {
         {loadingProfessional || (pro && query.isPending) ? (
           <div role="status" aria-label="Carregando pedidos" className="space-y-3">
             <div className="skeleton h-11 w-full !rounded-full sm:w-96" aria-hidden />
-            <div className="skeleton h-36 !rounded-3xl" aria-hidden />
-            <div className="skeleton h-36 !rounded-3xl" aria-hidden />
+            <div className="skeleton h-36 !rounded-[18px]" aria-hidden />
+            <div className="skeleton h-36 !rounded-[18px]" aria-hidden />
           </div>
         ) : !pro ? (
           <EmptyState
@@ -263,7 +263,7 @@ function Page() {
                   type="button"
                   data-selected={filter === option.id}
                   onClick={() => setFilter(option.id)}
-                  className="inline-flex min-h-[44px] min-w-0 flex-1 items-center justify-center gap-1.5 panel-btn px-2 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground sm:flex-none sm:px-4 data-[selected=true]:bg-primary data-[selected=true]:text-primary-foreground"
+                  className="inline-flex min-h-[44px] min-w-0 flex-1 items-center justify-center gap-1.5 panel-btn px-2 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground sm:flex-none sm:px-4 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground"
                 >
                   <span className="truncate">{option.label}</span>
                   {option.id === "ativos" && newPaid > 0 && (
@@ -442,7 +442,7 @@ function Page() {
                               "inline-flex min-h-[44px] items-center panel-btn px-4 text-sm font-semibold disabled:opacity-60",
                               status === "cancelado"
                                 ? "border border-border text-muted-foreground"
-                                : "bg-primary text-primary-foreground",
+                                : "bg-medal text-medal-foreground",
                             )}
                           >
                             {status === "cancelado"

@@ -18,7 +18,7 @@ function OptionAvatar({ option, size = "md" }: { option: SheetSelectOption; size
     return (
       <span
         aria-hidden
-        className={`${cls} relative grid shrink-0 place-items-center overflow-hidden panel-btn bg-primary font-bold text-primary-foreground`}
+        className={`${cls} relative grid shrink-0 place-items-center overflow-hidden panel-btn bg-medal font-bold text-medal-foreground`}
       >
         {option.label.trim().charAt(0).toUpperCase() || "?"}
         <img
@@ -36,7 +36,7 @@ function OptionAvatar({ option, size = "md" }: { option: SheetSelectOption; size
   return (
     <span
       aria-hidden
-      className={`${cls} grid shrink-0 place-items-center panel-btn bg-primary font-bold text-primary-foreground`}
+      className={`${cls} grid shrink-0 place-items-center panel-btn bg-medal font-bold text-medal-foreground`}
     >
       {option.label.trim().charAt(0).toUpperCase() || "?"}
     </span>
@@ -160,7 +160,7 @@ export function SheetSelect({
                   }}
                   className={cn(
                     "flex min-h-[52px] w-full min-w-0 items-center gap-3 rounded-2xl px-3 py-2 text-left transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    isSelected && "bg-primary/10",
+                    isSelected && "bg-medal/10",
                   )}
                 >
                   {option.showAvatar && <OptionAvatar option={option} />}
@@ -184,7 +184,7 @@ export function SheetSelect({
                     className={cn(
                       "grid h-6 w-6 shrink-0 place-items-center rounded-full border transition-colors",
                       isSelected
-                        ? "border-primary bg-primary text-primary-foreground"
+                        ? "border-primary bg-medal text-medal-foreground"
                         : "border-border text-transparent",
                     )}
                   >

@@ -1074,7 +1074,8 @@ function ItemActions({
   return (
     <div className="flex gap-2 border-t border-border/70 pt-2.5">
       <button type="button" onClick={onEdit} className={cn(outlinePillCls, "min-w-0 flex-1 px-2")}>
-        <Pencil className="h-4 w-4 shrink-0" /> Editar
+        <Pencil className="h-4 w-4 shrink-0" />{" "}
+        <span className="hidden min-[380px]:inline">Editar</span>
       </button>
       <button
         type="button"
