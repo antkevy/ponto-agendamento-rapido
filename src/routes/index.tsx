@@ -887,11 +887,11 @@ function Landing() {
                         </div>
                       )}
                       {chips.length > 0 && (
-                        <div className="mt-4 flex flex-wrap gap-2">
+                        <div className="mt-4 flex flex-nowrap gap-1.5 sm:gap-2">
                           {chips.map((chip) => (
                             <span
                               key={chip}
-                              className="inline-flex items-center gap-1.5 rounded-full bg-[#F7E8EC] dark:bg-[#1F1F23] px-3 py-1.5 text-xs font-medium text-[#6E0B28] dark:text-white"
+                              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#F7E8EC] dark:bg-[#1F1F23] px-2 py-1.5 text-[11px] font-medium text-[#6E0B28] dark:text-white sm:gap-1.5 sm:px-3 sm:text-xs"
                             >
                               <Check className="h-3.5 w-3.5" strokeWidth={2.75} />
                               {chip}
