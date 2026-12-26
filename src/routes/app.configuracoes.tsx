@@ -18,9 +18,7 @@ import {
   BellRing,
   Check,
   ChevronRight,
-  CopyCheck,
   CreditCard,
-  ExternalLink,
   Globe,
   LogOut,
   ShieldCheck,
@@ -136,7 +134,6 @@ function Page() {
      aviso de troca de aba decidem se há alteração pendente. */
   const [baseline, setBaseline] = useState<FormValues | null>(null);
   const [pendingTab, setPendingTab] = useState<ConfigTab | null>(null);
-  const [copied, setCopied] = useState(false);
   const formRef = useRef(form);
   const baselineRef = useRef(baseline);
   const tabsWrapRef = useRef<HTMLDivElement>(null);
@@ -334,16 +331,8 @@ function Page() {
 
   return (
     <AppShell
-      title={
-        ["loja", "pagamentos", "aparencia", "plano"].includes(activeTab)
-          ? undefined
-          : "Configurações"
-      }
-      description={
-        ["loja", "pagamentos", "aparencia", "plano"].includes(activeTab)
-          ? undefined
-          : "Sua loja, perfil, aparência, pagamentos, mensagens e segurança."
-      }
+      title="Configurações"
+      description="Sua loja, perfil, aparência, pagamentos, mensagens e segurança."
     >
       {isLoading ? (
         <div
@@ -428,47 +417,6 @@ function Page() {
             </nav>
           </aside>
           <div className="min-w-0 space-y-4 sm:space-y-6">
-            {/* Faixa compacta da página pública: uma linha só, e some em
-              Segurança, que é conta do usuário, não do estabelecimento. */}
-            {activeTab !== "seguranca" &&
-              activeTab !== "loja" &&
-              activeTab !== "pagamentos" &&
-              activeTab !== "aparencia" &&
-              activeTab !== "plano" && (
-                <div className="flex min-w-0 max-w-3xl items-center gap-2 rounded-2xl bg-medal py-1.5 pl-4 pr-1.5 text-medal-foreground shadow-[var(--shadow-card)]">
-                  <span className="sr-only">Sua página pública:</span>
-                  <span className="min-w-0 flex-1 truncate font-mono text-sm font-semibold">
-                    /p/{publicSlug}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label="Copiar link da página pública"
-                    onClick={() => {
-                      void navigator.clipboard.writeText(
-                        `${window.location.origin}/p/${publicSlug}`,
-                      );
-                      toast.success("Link copiado!");
-                      setCopied(true);
-                      window.setTimeout(() => setCopied(false), 2000);
-                    }}
-                    className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 panel-btn bg-medal-foreground/15 px-3.5 text-sm font-semibold text-medal-foreground transition-colors duration-150 hover:bg-medal-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-medal-foreground sm:px-4"
-                  >
-                    {copied ? <Check className="h-4 w-4" /> : <CopyCheck className="h-4 w-4" />}
-                    Copiar
-                  </button>
-                  <a
-                    href={`/p/${publicSlug}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="Abrir página pública em nova aba"
-                    className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 panel-btn bg-medal-foreground px-3.5 text-sm font-semibold text-medal transition-opacity duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-medal sm:px-4"
-                  >
-                    <ExternalLink className="h-4 w-4" />
-                    Abrir
-                  </a>
-                </div>
-              )}
-
             <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full min-w-0">
               <div ref={tabsWrapRef} className="min-w-0 max-w-3xl xl:hidden">
                 <TabsList className={pillListCls}>
