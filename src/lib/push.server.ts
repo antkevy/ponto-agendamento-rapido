@@ -192,7 +192,7 @@ async function vapidAuthorization(endpoint: string): Promise<string> {
       JSON.stringify({
         aud: new URL(endpoint).origin,
         exp: Math.floor(Date.now() / 1000) + 12 * 60 * 60,
-        sub: env("VAPID_SUBJECT") || env("APP_SITE_URL") || "https://agendai-br.lovable.app",
+        sub: env("VAPID_SUBJECT") || env("APP_SITE_URL") || "https://zodyn.lovable.app",
       }),
     ),
   );

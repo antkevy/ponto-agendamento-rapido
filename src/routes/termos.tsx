@@ -10,7 +10,7 @@ export const Route = createFileRoute("/termos")({
         content: "Termos de Uso da Zodyn: planos, pagamentos, cancelamento e reembolso.",
       },
     ],
-    links: [{ rel: "canonical", href: "https://agendai-br.lovable.app/termos" }],
+    links: [{ rel: "canonical", href: "https://zodyn.lovable.app/termos" }],
   }),
   component: Termos,
 });

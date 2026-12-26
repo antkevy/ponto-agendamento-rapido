@@ -1,4 +1,4 @@
-# Turnstile no Agendai (sem domínio próprio)
+# Turnstile na Zodyn (sem domínio próprio)
 
 O agendamento público exige Turnstile em produção (**fail-closed**). Dá para configurar usando apenas a URL que o Lovable já fornece — **não é preciso comprar domínio nem apontar DNS na Cloudflare**.
 
@@ -7,13 +7,13 @@ O agendamento público exige Turnstile em produção (**fail-closed**). Dá para
 Abra o app no navegador e copie a URL, por exemplo:
 
 ```text
-https://abc123.lovable.app/p/minha-barbearia
+https://zodyn.lovable.app/p/minha-barbearia
 ```
 
 O hostname é apenas:
 
 ```text
-abc123.lovable.app
+zodyn.lovable.app
 ```
 
 Regras da Cloudflare:
@@ -28,9 +28,9 @@ Regras da Cloudflare:
 
 1. Entre com uma conta Cloudflare (grátis) em <https://dash.cloudflare.com>.
 2. **Turnstile → Add widget**.
-3. Nome: `agendai-booking`.
+3. Nome: `zodyn-booking`.
 4. Widget behavior: **Managed**.
-5. Hostname: `abc123.lovable.app`.
+5. Hostname: `zodyn.lovable.app`.
 6. Copie **Site Key** e **Secret Key**.
 
 ## 3. Configurar no Lovable
@@ -48,7 +48,7 @@ SUPABASE_URL=https://SEU-PROJECT.supabase.co
 SUPABASE_PUBLISHABLE_KEY=SUA_ANON_KEY
 TURNSTILE_SITE_KEY=0x_SITE_KEY
 TURNSTILE_SECRET_KEY=0x_SECRET_KEY
-APP_SITE_URL=https://abc123.lovable.app
+APP_SITE_URL=https://zodyn.lovable.app
 ```
 
 No Lovable Cloud, `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` normalmente já são injetados automaticamente; só adicione manualmente se `/api/diagnostics` mostrar `false`. A chave publicável do Supabase é pública por design (proteção via RLS). Nunca use `SUPABASE_SERVICE_ROLE_KEY` aqui.
@@ -93,6 +93,24 @@ Secret:   1x0000000000000000000000000000000AA
 ```
 
 Depois troque pelas chaves reais do widget.
+
+## Troca de domínio (ex.: agendai-br.lovable.app → zodyn.lovable.app)
+
+Trocar o subdomínio no Lovable **não** atualiza os serviços externos.
+Sem estes passos o login/agendamento quebra com erro 110200
+(hostname não autorizado) ou token recusado:
+
+1. Cloudflare → Turnstile → widget da site key em uso → Settings →
+   Hostname Management → Add Hostnames: `zodyn.lovable.app`
+   (sem `https://`, sem path). Manter o hostname antigo na lista
+   enquanto ele ainda servir tráfego.
+2. Lovable → Settings → Secrets: `APP_SITE_URL=https://zodyn.lovable.app`
+   e novo deploy.
+3. Supabase → Auth → URL Configuration: Site URL e Redirect URLs
+   com `https://zodyn.lovable.app` (e `/entrar`).
+4. Stripe → Developers → Webhooks: endpoints apontando para
+   `https://zodyn.lovable.app/api/public/stripe/webhook` e
+   `https://zodyn.lovable.app/api/public/stripe/platform-webhook`.
 
 ## 5. O que ainda não se aplica sem domínio próprio
 

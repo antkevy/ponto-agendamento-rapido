@@ -1,9 +1,9 @@
 # Stripe — Billing + Payments (Connect SaaS, direct charges)
 
 Modelo escolhido: **SaaS Platform com Direct Charges**. O estabelecimento é
-_merchant of record_ (conta Connect `configuration.merchant`); a Agendaí cobra
+_merchant of record_ (conta Connect `configuration.merchant`); a Zodyn cobra
 **nenhuma comissão sobre as vendas** dos estabelecimentos: a monetização é
-pelos planos do Agendaí. O campo
+pelos planos da Zodyn. O campo
 `stripe_accounts.saas_application_fee_amount` (centavos) permanece no banco
 com padrão zero e **não é editável pelo estabelecimento** (sem UI nem
 endpoint); a tela de Pagamentos só exibe o valor vigente como somente
@@ -43,7 +43,7 @@ npx wrangler secret put STRIPE_PLATFORM_WEBHOOK_SECRET # whsec_... do endpoint D
 Cada endpoint de webhook tem **um** signing secret. Usar o secret errado faz a
 verificação falhar (400) — isso é intencional e impede misturar escopos.
 
-Opcional: `APP_SITE_URL=https://agendai-br.lovable.app` para URLs canônicas de
+Opcional: `APP_SITE_URL=https://zodyn.lovable.app` para URLs canônicas de
 retorno. `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` já são necessários.
 `/api/diagnostics` mostra apenas `true/false` para cada secret.
 
@@ -56,7 +56,7 @@ sua conta" no mesmo endpoint. Criar **dois** endpoints em Stripe → Developers
 ### 3.1 Contas conectadas (pagamentos)
 
 ```
-https://agendai-br.lovable.app/api/public/stripe/webhook
+https://zodyn.lovable.app/api/public/stripe/webhook
 ```
 
 Escopo: **Contas conectadas**. Eventos:
@@ -72,7 +72,7 @@ eventos que não trazem `event.account` são ignorados.
 ### 3.2 Conta da plataforma (Accounts v2 / portal)
 
 ```
-https://agendai-br.lovable.app/api/public/stripe/platform-webhook
+https://zodyn.lovable.app/api/public/stripe/platform-webhook
 ```
 
 Escopo: **Sua conta**. Eventos:
@@ -125,7 +125,7 @@ Não usar `transfer_data[destination]`, `on_behalf_of` ou
 
 1. **Estabelecimento**: `/app/configuracoes` → aba **Pagamentos** → _Conectar com
    Stripe_. O onboarding é hospedado pelo Stripe.
-2. Após a conta ficar ativa, a mesma aba mostra a taxa do Agendaí por fatura
+2. Após a conta ficar ativa, a mesma aba mostra a taxa da Zodyn por fatura
    (R$ 0,00) somente como informação; não há o que configurar.
 3. **Planos**: `/app/servicos` → aba **Planos** → _Publicar planos_. Isso cria
    Product/Price na conta conectada e a configuração do Customer Portal.

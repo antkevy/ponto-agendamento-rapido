@@ -1,15 +1,15 @@
-# Agendaí
+# Zodyn
 
-Crie um SaaS de agendamento online chamado "Agendaí" (estilo Calendly/Simplybook) com as seguintes características:
+Crie um SaaS de agendamento online chamado "Zodyn" (estilo Calendly/Simplybook) com as seguintes características:
 
 ## Visão geral
 
-"Agendaí" é uma plataforma onde profissionais e empresas de qualquer segmento (salões, barbearias, clínicas, consultorias, personal trainers, pet shops, oficinas etc) podem gerenciar sua agenda e permitir que clientes marquem horários online, sem necessidade de contato manual. Não trave o design em um nicho específico — mantenha visual neutro, profissional e elegante, mas permita customização (nome do negócio, logo, cor de destaque) para cada profissional se sentir "dono" da própria página.
+"Zodyn" é uma plataforma onde profissionais e empresas de qualquer segmento (salões, barbearias, clínicas, consultorias, personal trainers, pet shops, oficinas etc) podem gerenciar sua agenda e permitir que clientes marquem horários online, sem necessidade de contato manual. Não trave o design em um nicho específico — mantenha visual neutro, profissional e elegante, mas permita customização (nome do negócio, logo, cor de destaque) para cada profissional se sentir "dono" da própria página.
 
 ## Autenticação
 
 - Cadastro/login de "profissionais" (donos de conta) com email e senha (usar Supabase Auth)
-- Cada profissional tem seu próprio painel e uma página pública de agendamento no formato /p/slug (ex: agendai.com.br/p/joao-barbearia)
+- Cada profissional tem seu próprio painel e uma página pública de agendamento no formato /p/slug (ex: zodyn.lovable.app/p/joao-barbearia)
 - Clientes finais NÃO precisam criar conta — apenas preenchem nome, telefone/email para agendar
 
 ## Painel do profissional (área logada)
@@ -40,7 +40,7 @@ Crie um SaaS de agendamento online chamado "Agendaí" (estilo Calendly/Simplyboo
 
 Estruture tabelas para: profissionais, serviços, horários de atendimento, agendamentos, bloqueios de agenda
 
-## Identidade visual do "Agendaí"
+## Identidade visual do "Zodyn"
 
 - Nome tem tom brasileiro, leve e direto — o design deve refletir isso: acolhedor, confiável, mas moderno (não infantil)
 - Evite o visual genérico de "app feito por IA".

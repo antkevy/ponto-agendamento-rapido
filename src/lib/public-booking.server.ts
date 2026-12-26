@@ -128,13 +128,24 @@ export async function assertCaptcha(request: Request, token: unknown): Promise<v
   }
   const url = new URL(request.url);
   const configured = env("APP_SITE_URL");
-  const expectedHost = configured ? new URL(configured).hostname : url.hostname;
+  // APP_SITE_URL velho (domínio anterior) não pode derrubar a
+  // verificação: o token precisa ter sido emitido para o host que
+  // está servindo a página agora. Configurado igual ao request
+  // continua valendo como está.
+  const configuredHost = configured ? new URL(configured).hostname : null;
+  const expectedHost = configuredHost === url.hostname ? configuredHost : url.hostname;
   const result = await verifyTurnstile(value, env("TURNSTILE_SECRET_KEY"), expectedHost);
   if (!result.ok) {
     if (result.reason === "unconfigured") {
       throw new PublicBookingError(
         503,
         "Verificação de segurança indisponível. Contate o estabelecimento.",
+      );
+    }
+    if (result.reason === "bad_hostname") {
+      throw new PublicBookingError(
+        400,
+        "Verificação de segurança recusada neste domínio. Recarregue a página e tente novamente.",
       );
     }
     throw new PublicBookingError(400, "Verificação de segurança expirada. Tente novamente.");

@@ -218,7 +218,7 @@ export const Route = createFileRoute("/p/$slug")({
       };
     const p = loaderData.pro;
     const logo = optimizedImageUrl(p.logo_url, 192);
-    const url = `https://agendai-br.lovable.app/p/${p.slug}`;
+    const url = `https://zodyn.lovable.app/p/${p.slug}`;
     const description = p.description
       ? displaySlogan(p.description)
       : `Agende seu horário com ${p.business_name} online, 24h por dia.`;

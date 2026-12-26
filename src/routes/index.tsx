@@ -45,10 +45,10 @@ export const Route = createFileRoute("/")({
         content: "Menos mensagens no WhatsApp, mais horários preenchidos.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://agendai-br.lovable.app/" },
+      { property: "og:url", content: "https://zodyn.lovable.app/" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
-    links: [{ rel: "canonical", href: "https://agendai-br.lovable.app/" }],
+    links: [{ rel: "canonical", href: "https://zodyn.lovable.app/" }],
     scripts: [
       {
         type: "application/ld+json",
@@ -58,14 +58,14 @@ export const Route = createFileRoute("/")({
             {
               "@type": "Organization",
               name: "Zodyn",
-              url: "https://agendai-br.lovable.app/",
+              url: "https://zodyn.lovable.app/",
               description:
                 "Plataforma brasileira de agendamento online para profissionais e pequenos negócios.",
             },
             {
               "@type": "WebSite",
               name: "Zodyn",
-              url: "https://agendai-br.lovable.app/",
+              url: "https://zodyn.lovable.app/",
               inLanguage: "pt-BR",
             },
           ],

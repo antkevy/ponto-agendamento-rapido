@@ -491,7 +491,7 @@ function Page() {
                       purpose: "é o link que você divulga para os clientes agendarem online.",
                       how: "use letras minúsculas, números e hífen, sem espaços nem acentos, ex.: barbearia-do-joao. Se mudar, o link antigo para de funcionar.",
                     }}
-                    hint={`agendai.com.br/p/${form.slug || "seu-negocio"}`}
+                    hint={`zodyn.lovable.app/p/${form.slug || "seu-negocio"}`}
                   >
                     <input
                       required

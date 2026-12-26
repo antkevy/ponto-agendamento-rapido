@@ -3,11 +3,18 @@ import type {} from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
 
-/** Usa a URL configurada em produção; em dev, a origem do próprio request. */
+/**
+ * Usa a URL configurada em produção; em dev, a origem do próprio
+ * request. Se APP_SITE_URL ficou no domínio anterior (host diferente
+ * do request), usa a origem atual em vez de anunciar URLs mortas.
+ */
 function baseUrl(request: Request): string {
   const configured = typeof process !== "undefined" ? process.env.APP_SITE_URL : undefined;
-  if (configured) return configured.replace(/\/+$/, "");
-  return new URL(request.url).origin;
+  const origin = new URL(request.url).origin;
+  if (configured && new URL(configured).origin === origin) {
+    return configured.replace(/\/+$/, "");
+  }
+  return origin;
 }
 
 function escapeXml(s: string): string {

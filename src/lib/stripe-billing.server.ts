@@ -421,13 +421,20 @@ async function getAccountForPro(professionalId: string): Promise<StripeAccountRo
 
 function siteUrl(request: Request): string {
   const configured = env("APP_SITE_URL");
-  return (configured ?? new URL(request.url).origin).replace(/\/$/, "");
+  const origin = new URL(request.url).origin;
+  // Retorno do checkout volta para onde o usuário está; APP_SITE_URL
+  // de domínio anterior mandaria para uma URL morta.
+  if (configured && new URL(configured).origin === origin) return configured.replace(/\/$/, "");
+  return origin;
 }
 
 function assertSameOrigin(request: Request): void {
   const origin = request.headers.get("origin");
   if (!origin) return;
-  if (origin !== new URL(siteUrl(request)).origin) {
+  const configured = env("APP_SITE_URL");
+  const allowed = new Set([new URL(request.url).origin, new URL(siteUrl(request)).origin]);
+  if (configured) allowed.add(new URL(configured).origin);
+  if (!allowed.has(origin)) {
     throw new StripeBillingError(403, "Origem da requisição não autorizada.");
   }
 }

@@ -371,12 +371,21 @@ function assertSameOrigin(request: Request): void {
   const origin = request.headers.get("origin");
   if (!origin) return;
   const configured = env("APP_SITE_URL");
-  const expected = configured ? new URL(configured).origin : new URL(request.url).origin;
-  if (origin !== expected) throw new SaasBillingError(403, "Origem da requisição não autorizada.");
+  // Aceita a origem configurada OU a do próprio request: APP_SITE_URL
+  // velho (domínio anterior) não pode bloquear o checkout no domínio
+  // atual. Origem diferente das duas continua recusada (CSRF).
+  const allowed = new Set([new URL(request.url).origin]);
+  if (configured) allowed.add(new URL(configured).origin);
+  if (!allowed.has(origin)) throw new SaasBillingError(403, "Origem da requisição não autorizada.");
 }
 
 function siteUrl(request: Request): string {
-  return (env("APP_SITE_URL") ?? new URL(request.url).origin).replace(/\/$/, "");
+  const configured = env("APP_SITE_URL");
+  const origin = new URL(request.url).origin;
+  // Retorno do checkout volta para onde o usuário está; APP_SITE_URL
+  // de domínio anterior mandaria para uma URL morta.
+  if (configured && new URL(configured).origin === origin) return configured.replace(/\/$/, "");
+  return origin;
 }
 
 async function statusPayload(pro: ProRow, isPlatformAdmin: boolean) {

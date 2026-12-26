@@ -27,10 +27,10 @@ export const Route = createFileRoute("/cadastrar")({
           "Crie sua página de agendamento online e receba marcações automáticas 24 horas por dia.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://agendai-br.lovable.app/cadastrar" },
+      { property: "og:url", content: "https://zodyn.lovable.app/cadastrar" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
-    links: [{ rel: "canonical", href: "https://agendai-br.lovable.app/cadastrar" }],
+    links: [{ rel: "canonical", href: "https://zodyn.lovable.app/cadastrar" }],
   }),
   component: SignUp,
 });

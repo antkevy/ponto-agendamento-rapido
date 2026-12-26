@@ -10,7 +10,7 @@ export const Route = createFileRoute("/privacidade")({
         content: "Como a Zodyn coleta, usa, compartilha e protege dados pessoais, conforme a LGPD.",
       },
     ],
-    links: [{ rel: "canonical", href: "https://agendai-br.lovable.app/privacidade" }],
+    links: [{ rel: "canonical", href: "https://zodyn.lovable.app/privacidade" }],
   }),
   component: Privacidade,
 });

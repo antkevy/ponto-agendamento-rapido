@@ -53,10 +53,10 @@ export const Route = createFileRoute("/meus-agendamentos")({
         content: "Consulte, cancele ou reagende seus agendamentos online em poucos segundos.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://agendai-br.lovable.app/meus-agendamentos" },
+      { property: "og:url", content: "https://zodyn.lovable.app/meus-agendamentos" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
-    links: [{ rel: "canonical", href: "https://agendai-br.lovable.app/meus-agendamentos" }],
+    links: [{ rel: "canonical", href: "https://zodyn.lovable.app/meus-agendamentos" }],
   }),
   component: Page,
 });

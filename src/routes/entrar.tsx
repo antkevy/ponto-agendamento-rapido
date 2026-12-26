@@ -38,10 +38,10 @@ export const Route = createFileRoute("/entrar")({
           "Acesse seu painel Zodyn e gerencie agendamentos, serviços e horários em um só lugar.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://agendai-br.lovable.app/entrar" },
+      { property: "og:url", content: "https://zodyn.lovable.app/entrar" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
-    links: [{ rel: "canonical", href: "https://agendai-br.lovable.app/entrar" }],
+    links: [{ rel: "canonical", href: "https://zodyn.lovable.app/entrar" }],
   }),
   component: SignIn,
 });
@@ -583,7 +583,7 @@ export function AuthLayout({
       </aside>
 
       {/* Coluna do formulário */}
-      <div className="relative min-h-screen lg:min-h-0 flex flex-col overflow-hidden">
+      <div className="relative min-h-screen lg:min-h-0 flex flex-col overflow-x-clip">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-32 top-16 h-80 w-80 rounded-full bg-[#F7E3E9]/80 dark:bg-[#7F0D2D]/20"
@@ -608,9 +608,9 @@ export function AuthLayout({
           </div>
         </header>
 
-        <main className="relative flex-1 grid place-items-center px-4 sm:px-8 pt-2 pb-10">
+        <main className="relative z-10 flex-1 grid place-items-center px-4 sm:px-8 pt-2 pb-10">
           <div className="w-full max-w-md">
-            <UICard className="animate-ui-scale-in rounded-[1.75rem] bg-white p-6 shadow-[0_24px_50px_-24px_rgba(110,11,40,0.4)] ring-1 ring-[#8E1837]/10 dark:bg-[#17171A] dark:ring-white/10 sm:p-8">
+            <UICard className="relative z-10 animate-ui-scale-in rounded-[1.75rem] bg-white p-6 shadow-[0_24px_50px_-24px_rgba(110,11,40,0.4)] ring-1 ring-[#8E1837]/10 dark:bg-[#17171A] dark:ring-white/10 sm:p-8">
               <UITitle size="lg" accent={accent}>
                 {title}
               </UITitle>
@@ -618,7 +618,7 @@ export function AuthLayout({
               <div className="mt-4">{children}</div>
             </UICard>
 
-            <ul className="mt-5 grid grid-cols-3 gap-2 text-center lg:hidden">
+            <ul className="relative z-0 mt-5 grid grid-cols-3 gap-2 text-center lg:hidden">
               {BENEFITS.map((b, i) => (
                 <li
                   key={b.label}

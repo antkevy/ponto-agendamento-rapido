@@ -198,7 +198,7 @@ async function handlePasswordCheck(request: Request): Promise<Response> {
   try {
     const response = await fetch(`https://api.pwnedpasswords.com/range/${prefix}`, {
       headers: {
-        "User-Agent": "Agendai-Password-Check",
+        "User-Agent": "Zodyn-Password-Check",
         "Add-Padding": "true",
       },
       // Cache no edge: a faixa é pública e muda pouco.
