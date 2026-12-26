@@ -394,9 +394,8 @@ function SafeImage({
       }}
       onLoad={() => setLoadedSrc(src)}
       onError={() => setFailedSrc(src)}
-      className={`${imgClassName} bg-muted transition-opacity duration-300 ${
-        loadedSrc === src ? "opacity-100" : "opacity-0"
-      }`}
+      data-loaded={loadedSrc === src || undefined}
+      className={`${imgClassName} bg-muted`}
     />
   );
 }
@@ -2160,7 +2159,7 @@ function BookingPage() {
         )}
       </main>
 
-      <footer className="text-center pt-8 pb-[calc(6.5rem+env(safe-area-inset-bottom))] text-xs text-muted-foreground">
+      <footer className="text-center pt-8 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:pb-[calc(6.5rem+env(safe-area-inset-bottom))] text-xs text-muted-foreground">
         Agendamento por{" "}
         <a href="/" className="ui-link font-bold text-sm">
           Zodyn
@@ -2260,8 +2259,8 @@ function SelectableItemCard({
               src={image}
               alt={displayName(name)}
               optimizedWidth={128}
-              imgClassName="h-16 w-16 rounded-2xl object-cover aspect-square border border-border"
-              placeholderClassName="ui-icon-bubble h-16 w-16 grid place-items-center rounded-2xl"
+              imgClassName="h-14 w-14 rounded-2xl object-cover aspect-square border border-border"
+              placeholderClassName="ui-icon-bubble h-14 w-14 grid place-items-center rounded-2xl"
               icon={Icon}
             />
             {selected && (
@@ -2323,7 +2322,7 @@ function SelectableItemCard({
       </div>
       <div className="p-3.5 flex flex-col gap-1.5 flex-1">
         <p className="font-bold truncate text-sm text-foreground">{displayName(name)}</p>
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <p className="text-lg font-bold tabular-nums tracking-tight text-foreground">
             {formatBRL(priceCents)}
           </p>

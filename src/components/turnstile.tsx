@@ -75,7 +75,7 @@ export function Turnstile({
           },
           "expired-callback": () => onTokenRef.current(null),
           "error-callback": fail,
-          theme: "auto",
+          theme: document.documentElement.classList.contains("dark") ? "dark" : "light",
           size: width > 0 && width < 300 ? "compact" : "flexible",
           language: "pt-BR",
         });

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Reveal } from "@/components/reveal";
@@ -310,7 +310,7 @@ function BookingPreview({ inModal = false }: { inModal?: boolean }) {
               )}
             >
               {t}
-              {i === 1 && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+              {i === 1 && <Check className="hidden h-3.5 w-3.5 min-[400px]:block" strokeWidth={3} />}
             </span>
           ))}
         </div>
@@ -485,6 +485,19 @@ function HeroMobileVisual() {
 function Landing() {
   const [mobileNav, setMobileNav] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
+  useEffect(() => {
+    if (!demoOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDemoOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [demoOpen]);
   return (
     <div className="min-h-screen bg-background overflow-x-clip">
       {/* Header + Hero Split (idêntico à referência visual) */}
@@ -515,7 +528,7 @@ function Landing() {
                 </a>
               </nav>
 
-              <span className="[&>button]:h-10 [&>button]:w-10 [&>button]:border-white/35 [&>button]:bg-white/10 [&>button]:text-white lg:[&>button]:h-11 lg:[&>button]:w-11 lg:[&>button]:border-border lg:[&>button]:bg-card lg:[&>button]:text-foreground">
+              <span className="[&>button]:h-11 [&>button]:w-11 [&>button]:border-white/35 [&>button]:bg-white/10 [&>button]:text-white lg:[&>button]:h-11 lg:[&>button]:w-11 lg:[&>button]:border-border lg:[&>button]:bg-card lg:[&>button]:text-foreground">
                 <ThemeToggle />
               </span>
 
@@ -528,7 +541,7 @@ function Landing() {
 
               <button
                 type="button"
-                className="lg:hidden min-h-[40px] min-w-[40px] grid place-items-center -mr-1.5 rounded-lg text-white hover:bg-white/10"
+                className="lg:hidden min-h-[44px] min-w-[44px] grid place-items-center -mr-1.5 rounded-lg text-white hover:bg-white/10"
                 onClick={() => setMobileNav((v) => !v)}
                 aria-expanded={mobileNav}
                 aria-label={mobileNav ? "Fechar menu" : "Abrir menu"}
@@ -700,7 +713,7 @@ function Landing() {
               type="button"
               onClick={() => setDemoOpen(false)}
               aria-label="Fechar demonstração"
-              className="absolute right-4 top-4 grid h-9 w-9 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+              className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
             >
               <X className="h-4 w-4" />
             </button>
@@ -730,7 +743,11 @@ function Landing() {
         <div className="relative overflow-hidden py-5 [mask-image:linear-gradient(90deg,transparent,black_15%,black_85%,transparent)]">
           <div className="flex w-max items-center gap-8 whitespace-nowrap motion-safe:animate-marquee text-sm font-medium text-[#6C5F63] dark:text-white/60">
             {[...CATEGORIES, ...CATEGORIES].map((c, i) => (
-              <span key={i} className="inline-flex items-center gap-8">
+              <span
+                key={i}
+                aria-hidden={i >= CATEGORIES.length || undefined}
+                className="inline-flex items-center gap-8"
+              >
                 {c}
                 <Sparkles className="h-3.5 w-3.5 text-[#C45577]" />
               </span>
@@ -860,7 +877,7 @@ function Landing() {
                         <div className="mt-4 flex items-center gap-2 rounded-full border border-[#8E1837]/15 dark:border-white/15 bg-[#FBF4F5] dark:bg-[#151114] py-1.5 pl-4 pr-1.5">
                           <Link2 className="h-4 w-4 shrink-0 text-[#8E1837] dark:text-[#F2A7BB]" />
                           <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-[#4E4447] dark:text-white/75">
-                            zodyn.app/seunegocio
+                            zodyn.lovable.app/p/seunegocio
                           </span>
                           <span className="shrink-0 rounded-full bg-[#7F0D2D] px-3.5 py-1.5 text-xs font-semibold text-white">
                             Copiar
@@ -1019,7 +1036,7 @@ function Landing() {
                   )}
                   <ul
                     className={cn(
-                      "mt-6 space-y-3 border-t pt-6 text-sm",
+                      "mb-8 mt-6 space-y-3 border-t pt-6 text-sm",
                       plan.highlight
                         ? "border-white/20"
                         : "border-[#1A1115]/8 dark:border-white/10",
@@ -1044,7 +1061,7 @@ function Landing() {
                   <Link
                     to="/cadastrar"
                     className={cn(
-                      "mt-8 inline-flex min-h-[52px] w-full min-w-0 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold text-center transition-all active:scale-[0.98]",
+                      "mt-auto inline-flex min-h-[52px] w-full min-w-0 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold text-center transition-all active:scale-[0.98]",
                       plan.highlight
                         ? "bg-white text-[#7F0D2D] shadow-lg hover:bg-[#FDF3F5]"
                         : "border border-[#7F0D2D]/45 dark:border-[#F2A7BB]/50 text-[#7F0D2D] dark:text-[#F2A7BB] hover:bg-[#7F0D2D]/5 dark:hover:bg-white/5",
@@ -1205,18 +1222,18 @@ function Landing() {
             <span className="text-xs">Agendamento para o Brasil, sem complicação.</span>
           </span>
           <span className="flex items-center gap-5 font-medium">
-            <a
-              href="/termos"
-              className="hover:text-[#8E1837] dark:hover:text-[#F2A7BB] transition-colors"
+            <Link
+              to="/termos"
+              className="inline-flex min-h-[44px] items-center hover:text-[#8E1837] dark:hover:text-[#F2A7BB] transition-colors"
             >
               Termos de uso
-            </a>
-            <a
-              href="/privacidade"
-              className="hover:text-[#8E1837] dark:hover:text-[#F2A7BB] transition-colors"
+            </Link>
+            <Link
+              to="/privacidade"
+              className="inline-flex min-h-[44px] items-center hover:text-[#8E1837] dark:hover:text-[#F2A7BB] transition-colors"
             >
               Privacidade
-            </a>
+            </Link>
           </span>
           <span className="text-xs">
             © {new Date().getFullYear()} Zodyn. Todos os direitos reservados.

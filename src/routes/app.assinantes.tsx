@@ -207,7 +207,7 @@ function Page() {
                       setPage(0);
                     }}
                     placeholder="Buscar por nome, telefone ou plano"
-                    className="min-h-[44px] w-full min-w-0 panel-btn border border-border bg-card pl-11 pr-4 text-sm shadow-[var(--shadow-card)] outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    className="h-[48px] w-full min-w-0 rounded-full border border-border bg-card pl-11 pr-4 text-base shadow-[var(--shadow-card)] outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring sm:h-[44px] sm:text-sm"
                   />
                 </label>
                 <div

@@ -39,10 +39,10 @@ export function ViewToggle({
           title={b.label}
           aria-pressed={active === b.mode}
           data-selected={active === b.mode || undefined}
-          className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-full px-2.5 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[selected]:bg-medal data-[selected]:text-medal-foreground data-[selected]:hover:text-medal-foreground sm:px-3"
+          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-full px-2.5 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[selected]:bg-medal data-[selected]:text-medal-foreground data-[selected]:hover:text-medal-foreground sm:px-3"
         >
           {b.icon}
-          <span className="hidden min-[420px]:inline">{b.label}</span>
+          <span className="hidden sm:inline">{b.label}</span>
         </button>
       ))}
     </div>

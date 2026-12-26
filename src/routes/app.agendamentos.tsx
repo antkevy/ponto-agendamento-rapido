@@ -362,7 +362,7 @@ function Page() {
                   onChange={(e) => setSearch(e.target.value)}
                   aria-label="Buscar agendamentos"
                   placeholder="Buscar cliente ou serviço"
-                  className="h-[44px] w-full min-w-0 rounded-full border border-border bg-background pl-10 pr-11 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="h-[48px] w-full min-w-0 rounded-full border border-border bg-card pl-10 pr-11 text-base text-foreground shadow-[var(--shadow-card)] placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:h-[44px] sm:text-sm"
                 />
                 {search && (
                   <button

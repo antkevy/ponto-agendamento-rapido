@@ -132,7 +132,7 @@ function Page() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar cliente"
-              className="min-h-[52px] w-full rounded-full border border-border bg-card pl-11 pr-4 text-base shadow-[var(--shadow-card)] outline-none transition-colors placeholder:text-muted-foreground focus:border-medal focus:ring-2 focus:ring-ring/40 sm:text-sm"
+              className="h-[48px] w-full rounded-full border border-border bg-card pl-11 pr-4 text-base shadow-[var(--shadow-card)] outline-none transition-colors placeholder:text-muted-foreground focus:border-medal focus:ring-2 focus:ring-ring/40 sm:h-[44px] sm:text-sm"
             />
           </label>
 

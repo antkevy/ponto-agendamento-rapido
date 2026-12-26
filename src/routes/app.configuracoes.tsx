@@ -384,7 +384,7 @@ function Page() {
               {(
                 [
                   { tab: "perfil" as const, label: "Perfil do negócio", icon: Store },
-                  { tab: "plano" as const, label: "Plano da Zodyn", icon: CreditCard },
+                  { tab: "plano" as const, label: "Plano do Zodyn", icon: CreditCard },
                   { tab: "mensagens" as const, label: "Mensagens", icon: BellRing },
                   { tab: "seguranca" as const, label: "Segurança", icon: ShieldCheck },
                 ] as const
@@ -458,7 +458,7 @@ function Page() {
                     Pagamentos
                   </TabsTrigger>
                   <TabsTrigger value="plano" className={pillTriggerCls}>
-                    Plano da Zodyn
+                    Plano do Zodyn
                   </TabsTrigger>
                   <TabsTrigger value="mensagens" className={pillTriggerCls}>
                     Mensagens

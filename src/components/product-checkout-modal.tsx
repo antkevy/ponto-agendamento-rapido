@@ -322,8 +322,16 @@ export function ProductCheckoutModal({
       variant="sheet"
       ariaLabel="Comprar produtos"
     >
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Fechar"
+        className="absolute right-3 top-3 grid min-h-[44px] min-w-[44px] place-items-center rounded-full bg-secondary text-foreground"
+      >
+        <X className="h-5 w-5" />
+      </button>
       <div className="space-y-5">
-        <div>
+        <div className="pr-12">
           <h2 className="text-2xl font-bold tracking-tight text-foreground">
             Comprar produtos
           </h2>
@@ -400,7 +408,7 @@ export function ProductCheckoutModal({
               className={cn(
                 "min-h-[52px] rounded-2xl border px-3 py-2 text-left text-sm font-semibold transition-colors",
                 method === "retirada"
-                  ? "border-foreground bg-foreground text-background"
+                  ? "border-primary bg-primary text-primary-foreground"
                   : "border-border text-foreground",
               )}
             >
@@ -415,7 +423,7 @@ export function ProductCheckoutModal({
               className={cn(
                 "min-h-[52px] rounded-2xl border px-3 py-2 text-left text-sm font-semibold transition-colors disabled:opacity-40",
                 method === "entrega"
-                  ? "border-foreground bg-foreground text-background"
+                  ? "border-primary bg-primary text-primary-foreground"
                   : "border-border text-foreground",
               )}
             >
@@ -631,7 +639,7 @@ export function ProductCheckoutModal({
                 className={cn(
                   "min-h-[64px] rounded-2xl border px-3 py-2 text-left text-sm font-semibold transition-colors",
                   paymentChoice === "pix"
-                    ? "border-foreground bg-foreground text-background"
+                    ? "border-primary bg-primary text-primary-foreground"
                     : "border-border text-foreground",
                 )}
               >
@@ -648,7 +656,7 @@ export function ProductCheckoutModal({
                 className={cn(
                   "min-h-[64px] rounded-2xl border px-3 py-2 text-left text-sm font-semibold transition-colors",
                   paymentChoice === "outros"
-                    ? "border-foreground bg-foreground text-background"
+                    ? "border-primary bg-primary text-primary-foreground"
                     : "border-border text-foreground",
                 )}
               >

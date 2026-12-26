@@ -104,6 +104,21 @@ export function AppShell({
   const [open, setOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  useEffect(() => {
+    if (!accountOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAccountOpen(false);
+    };
+    const onPointer = (e: PointerEvent) => {
+      if (!(e.target as HTMLElement).closest("[data-account-menu]")) setAccountOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointer);
+    };
+  }, [accountOpen]);
   // Link do admin da plataforma só aparece para quem é platform admin;
   // a barreira real é o servidor (/api/platform-admin/* confere de novo).
   const { data: isPlatformAdmin } = useQuery({
@@ -127,7 +142,7 @@ export function AppShell({
   // Quem tem negócio (inclusive admin com negócio) vê tudo como antes.
   // Enquanto carrega ou se a checagem falhar, comportamento atual.
   const adminOnly = isPlatformAdmin === true && !proLoading && !pro;
-  // Plano da Zodyn: trial/atraso mostram aviso; acesso pausado deixa o
+  // Plano do Zodyn: trial/atraso mostram aviso; acesso pausado deixa o
   // painel em leitura (regularização em Configurações > Plano sempre aberta).
   // Admin da plataforma nunca é bloqueado. Erro na checagem = liberado.
   const { data: saas } = useSaasStatus();
@@ -263,7 +278,7 @@ export function AppShell({
       ? "Teste grátis"
       : saas?.subscription.planName
         ? `Plano ${saas.subscription.planName}`
-        : "Plano da Zodyn";
+        : "Plano do Zodyn";
   const crumb =
     allLinks.find((l) => (l.exact ? pathname === l.to : pathname.startsWith(l.to)))?.label ??
     (pathname.startsWith("/admin") ? "Admin da plataforma" : "Início");
@@ -394,7 +409,7 @@ export function AppShell({
                 <CalendarCheck2 className="h-5 w-5 shrink-0 text-medal" strokeWidth={2} />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold leading-tight text-sidebar-foreground">
-                    Sua página está ativa
+                    {saasBlocked ? "Sua página está pausada" : "Sua página está ativa"}
                   </span>
                   <span className="mt-0.5 block truncate text-xs text-sidebar-foreground/60">
                     zodyn.lovable.app/p/{pro.slug}
@@ -403,7 +418,7 @@ export function AppShell({
                 <ChevronRight className="h-4 w-4 shrink-0 text-sidebar-foreground/50" />
               </a>
             )}
-            <div className="relative border-t border-sidebar-border pt-3">
+            <div data-account-menu className="relative border-t border-sidebar-border pt-3">
               {accountOpen && (
                 <div className="absolute inset-x-0 bottom-full z-10 mb-2 space-y-1 rounded-2xl border border-border bg-popover p-2 shadow-[var(--shadow-overlay)]">
                   {user.email && (
@@ -502,7 +517,7 @@ export function AppShell({
                 }`}
               >
                 <p className="min-w-0 flex-1 leading-relaxed">
-                  <strong>{saasBlocked ? "Painel em leitura. " : "Plano da Zodyn: "}</strong>
+                  <strong>{saasBlocked ? "Painel em leitura. " : "Plano do Zodyn: "}</strong>
                   {saas?.access.message}
                 </p>
                 <Link

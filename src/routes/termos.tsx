@@ -42,7 +42,7 @@ const sections: LegalSection[] = [
     id: "cancelamento",
     title: "Cancelamento e reembolso",
     paragraphs: [
-      "Assinatura da Zodyn: o negócio pode cancelar a qualquer momento no painel (Configurações > Plano da Zodyn). O cancelamento interrompe as próximas cobranças e o acesso pago continua até o fim do ciclo já pago, sem reembolso proporcional do período restante, salvo quando a lei determinar o contrário (incluindo o direito de arrependimento do art. 49 do Código de Defesa do Consumidor, quando aplicável à contratação).",
+      "Assinatura da Zodyn: o negócio pode cancelar a qualquer momento no painel (Configurações > Plano do Zodyn). O cancelamento interrompe as próximas cobranças e o acesso pago continua até o fim do ciclo já pago, sem reembolso proporcional do período restante, salvo quando a lei determinar o contrário (incluindo o direito de arrependimento do art. 49 do Código de Defesa do Consumidor, quando aplicável à contratação).",
       "Agendamentos, planos e produtos do negócio: cancelamento, remarcação, falta (no-show), sinal, pagamento antecipado e reembolso seguem a política definida pelo próprio negócio e exibida ao cliente final. Cabe ao negócio processar reembolsos devidos aos seus clientes; a Zodyn disponibiliza as ferramentas, mas não retém os valores das vendas do negócio.",
       "Quando um pagamento online não puder ser concluído ou um horário pago não puder ser confirmado por conflito de agenda, o valor será estornado ao pagador pelo mesmo meio de pagamento, nos prazos da instituição de pagamento.",
       "Estornos e contestações (chargebacks) de vendas do negócio são de responsabilidade do negócio perante a instituição de pagamento, incluindo eventuais taxas previstas no contrato dela.",
