@@ -4,7 +4,6 @@ import { useState } from "react";
 import { toast } from "sonner";
 import {
   AlertTriangle,
-  BellRing,
   Check,
   ChevronRight,
   Clock,
@@ -28,17 +27,15 @@ import { formatBRL } from "@/lib/booking";
 import { parseDepositConfig } from "@/lib/deposit";
 import { parseProductSaleConfig } from "@/lib/product-orders";
 import { parseCashbackConfig } from "@/lib/cashback";
-import { pushGate } from "@/lib/push";
 import { getStripeConnectStatus, startStripeOnboarding } from "@/lib/stripe-api";
 import { useMyProfessional } from "@/hooks/use-my-professional";
-import { useSaasStatus } from "@/hooks/use-saas-status";
 import { Switch } from "@/components/ui/switch";
 
 /*
  * Painel simples (conceito aprovado): "Configurar minha loja",
  * "Para resolver" e Pagamentos em linguagem simples. Nada aqui é
  * decorativo: cada item lê o estado real (horários, serviços, equipe,
- * Connect, produtos/estoque, lembrete push) e cada interruptor grava
+ * Connect, produtos/estoque) e cada interruptor grava
  * na mesma coluna que as telas detalhadas usam. Onde não existe
  * liga/desliga real (receber Pix/cartão depende da conta Stripe),
  * o botão leva à configuração real em vez de fingir salvamento.
@@ -74,7 +71,6 @@ async function countRows(table: string, proId: string, activeOnly = false) {
 
 export function useLojaChecklist() {
   const { data: pro } = useMyProfessional();
-  const { data: saas } = useSaasStatus();
   const proId = pro?.id;
 
   const counts = useQuery({
@@ -138,20 +134,6 @@ export function useLojaChecklist() {
   });
 
   const row = (pro ?? {}) as unknown as ProRow;
-  const pushEnabled = row.push_reminders_enabled !== false;
-  const gate = saas
-    ? pushGate({
-        planSlug: saas.subscription.planSlug,
-        subscription: {
-          status: saas.subscription.status,
-          trial_ends_at: saas.subscription.trialEndsAt,
-          current_period_end: saas.subscription.currentPeriodEnd,
-          cancel_at: saas.subscription.cancelAt,
-        },
-        ownerEnabled: pushEnabled,
-      })
-    : null;
-  const lembretePronto = !!gate?.allowed && pushEnabled;
   const productSalesEnabled = parseProductSaleConfig(row).enabled;
   const c = counts.data;
 
@@ -209,19 +191,6 @@ export function useLojaChecklist() {
       search: { tab: "produtos" },
       action: (c?.produtosAtivos ?? 0) > 0 ? "Revisar" : "Adicionar",
     },
-    {
-      key: "lembrete",
-      title: "Lembrete automático pro cliente",
-      desc:
-        gate && !gate.allowed && gate.reason === "essencial"
-          ? "Notificação no celular, recurso do plano Profissional."
-          : "Envie aviso no celular do cliente antes do horário.",
-      done: lembretePronto,
-      icon: BellRing,
-      to: "/app/configuracoes",
-      search: { tab: gate && !gate.allowed && gate.reason === "essencial" ? "plano" : "mensagens" },
-      action: gate && !gate.allowed && gate.reason === "essencial" ? "Ver plano" : "Ativar",
-    },
   ];
 
   return {
@@ -233,8 +202,6 @@ export function useLojaChecklist() {
     sabadoIncompleto: c?.sabadoIncompleto ?? false,
     amanha: c?.amanha ?? 0,
     productSalesEnabled,
-    pushEnabled,
-    pushGate: gate,
   };
 }
 
@@ -260,17 +227,8 @@ function ItemIcon({
 
 /** Checklist "Configurar minha loja" (mobile e desktop). */
 export function LojaChecklist() {
-  const {
-    pro,
-    items,
-    doneCount,
-    loading,
-    pushEnabled,
-    productSalesEnabled,
-    pushGate: gate,
-  } = useLojaChecklist();
+  const { pro, items, doneCount, loading, productSalesEnabled } = useLojaChecklist();
   const qc = useQueryClient();
-  const [savingPush, setSavingPush] = useState(false);
   const [savingProducts, setSavingProducts] = useState(false);
   const firstPending = items.find((i) => !i.done)?.key;
   const total = items.length;
@@ -292,23 +250,6 @@ export function LojaChecklist() {
       toast.error("Não foi possível salvar. Tente de novo em instantes.");
     } finally {
       setSavingProducts(false);
-    }
-  }
-
-  async function togglePush(next: boolean) {
-    if (!pro?.id) return;
-    setSavingPush(true);
-    try {
-      const { error } = await untypedFrom("profissionais")
-        .update({ push_reminders_enabled: next })
-        .eq("id", pro.id);
-      if (error) throw error;
-      await qc.invalidateQueries({ queryKey: ["my-professional"] });
-      toast.success(next ? "Lembretes ativados." : "Lembretes desativados.");
-    } catch {
-      toast.error("Não foi possível salvar. Tente de novo em instantes.");
-    } finally {
-      setSavingPush(false);
     }
   }
 
@@ -349,11 +290,6 @@ export function LojaChecklist() {
 
       <ul className="mt-6 space-y-3.5">
         {items.map((item) => {
-          const isLembreteSwitch =
-            item.key === "lembrete" &&
-            gate &&
-            gate.reason !== "essencial" &&
-            gate.reason !== "inativo";
           return (
             <li
               key={item.key}
@@ -380,17 +316,6 @@ export function LojaChecklist() {
                     disabled={savingProducts || loading}
                     onCheckedChange={(v: boolean) => void toggleProducts(v)}
                     aria-label="Produtos para vender"
-                    className="h-9 w-16 data-[state=checked]:bg-medal [&>span]:h-8 [&>span]:w-8 [&>span]:data-[state=checked]:translate-x-7"
-                  />
-                </span>
-              ) : isLembreteSwitch ? (
-                <span className="inline-flex shrink-0 items-center gap-2">
-                  {savingPush && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
-                  <Switch
-                    checked={pushEnabled}
-                    disabled={savingPush || loading}
-                    onCheckedChange={(v: boolean) => void togglePush(v)}
-                    aria-label="Lembrete automático pro cliente"
                     className="h-9 w-16 data-[state=checked]:bg-medal [&>span]:h-8 [&>span]:w-8 [&>span]:data-[state=checked]:translate-x-7"
                   />
                 </span>

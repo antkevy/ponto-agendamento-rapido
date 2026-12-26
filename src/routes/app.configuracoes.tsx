@@ -33,7 +33,6 @@ import { DepositSettings } from "@/components/deposit-settings";
 import { ProductOrderSettings } from "@/components/product-order-settings";
 import { CashbackSettings } from "@/components/cashback-settings";
 import { SaasPlanSettings } from "@/components/saas-plan-settings";
-import { PushReminderSettings } from "@/components/push-reminder-settings";
 import { TemplateTextarea } from "@/components/template-textarea";
 import { DepositHelp } from "@/components/deposit-help";
 import { LojaChecklist, PagamentosSimples, PublicPagePreview } from "@/components/loja-simples";
@@ -387,7 +386,7 @@ function Page() {
                 [
                   { tab: "perfil" as const, label: "Perfil do negócio", icon: Store },
                   { tab: "plano" as const, label: "Plano da Zodyn", icon: CreditCard },
-                  { tab: "mensagens" as const, label: "Mensagens e lembrete", icon: BellRing },
+                  { tab: "mensagens" as const, label: "Mensagens", icon: BellRing },
                   { tab: "seguranca" as const, label: "Segurança", icon: ShieldCheck },
                 ] as const
               ).map((item) => (
@@ -765,7 +764,6 @@ function Page() {
                     />
                   </F>
                 </div>
-                <PushReminderSettings hideToggle />
               </TabsContent>
 
               <TabsContent value="seguranca" className={`${tabContentCls} max-w-3xl`}>
