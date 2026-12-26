@@ -187,7 +187,7 @@ export function SaasPlanSettings() {
                 <span className="text-sm font-medium text-muted-foreground">/mês</span>
               </p>
               <p className="text-xs text-muted-foreground">
-                {plan.trialDays} dias grátis para começar, sem cartão.
+                {plan.trialDays} dias grátis para começar.
               </p>
               <ul className="mt-3 flex-1 space-y-1.5">
                 {plan.features.map((feature) => (

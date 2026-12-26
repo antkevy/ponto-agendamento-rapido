@@ -18,7 +18,7 @@ export const Route = createFileRoute("/cadastrar")({
       {
         name: "description",
         content:
-          "Crie sua conta na Zodyn e comece a receber agendamentos online dos seus clientes em poucos minutos, sem cartão de crédito.",
+          "Crie sua conta na Zodyn e comece a receber agendamentos online dos seus clientes em poucos minutos.",
       },
       { property: "og:title", content: "Criar conta na Zodyn" },
       {

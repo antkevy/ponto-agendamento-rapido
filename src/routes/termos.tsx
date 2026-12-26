@@ -33,7 +33,7 @@ const sections: LegalSection[] = [
   {
     title: "Planos da Zodyn, teste grátis e cobrança",
     paragraphs: [
-      "Os planos pagos da Zodyn (como Essencial e Profissional) têm os preços e limites exibidos na página de planos e no painel no momento da contratação. Novos negócios podem ter período de teste grátis sem cartão, conforme exibido na contratação.",
+      "Os planos pagos da Zodyn (como Essencial e Profissional) têm os preços e limites exibidos na página de planos e no painel no momento da contratação. Novos negócios podem ter período de teste grátis, conforme exibido na contratação.",
       "A assinatura é cobrada de forma recorrente pelo meio de pagamento cadastrado, processada pela Stripe. Em caso de falha de pagamento, pode haver período de carência exibido no painel; após ele, o painel pode ficar em modo de leitura e a página pública pode ser pausada até a regularização.",
       "Preços e recursos dos planos podem mudar. Mudanças que afetem uma assinatura ativa serão comunicadas com antecedência razoável e só valem para ciclos futuros.",
     ],

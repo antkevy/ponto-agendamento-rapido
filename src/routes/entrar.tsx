@@ -426,7 +426,7 @@ function SignIn() {
 }
 
 const BENEFITS = [
-  { icon: ShieldCheck, label: "Sem cartão" },
+  { icon: ShieldCheck, label: "14 dias grátis" },
   { icon: CalendarCheck2, label: "Cancele quando quiser" },
   { icon: Headphones, label: "Suporte em português" },
 ];

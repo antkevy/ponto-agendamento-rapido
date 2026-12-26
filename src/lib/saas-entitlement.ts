@@ -2,7 +2,7 @@
  * Regras de acesso do plano da Zodyn (SaaS), puras e testáveis.
  *
  * Decisão do Antony (2026-12-21): Essencial R$ 29,90 (1 profissional),
- * Profissional R$ 59,90 (equipe ilimitada), 14 dias grátis sem cartão,
+ * Profissional R$ 59,90 (equipe ilimitada), 14 dias grátis,
  * atraso com 7 dias de carência e depois painel em leitura + página
  * pública pausada até regularizar.
  */
