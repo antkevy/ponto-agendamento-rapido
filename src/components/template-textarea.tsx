@@ -5,9 +5,9 @@ import { useRef } from "react";
    fica transparente sobre uma camada idêntica com os destaques, rolagem
    sincronizada. Variável sem fechar fica no texto normal. */
 export function highlightTemplate(text: string) {
-  const parts = text.split(/(\{[^{}\n]+\}|\[[^\[\]\n]+\])/g);
+  const parts = text.split(/(\{[^{}\n]+\}|\[[^[\]\n]+\])/g);
   return parts.map((part, i) =>
-    /^(?:\{[^{}\n]+\}|\[[^\[\]\n]+\])$/.test(part) ? (
+    /^(?:\{[^{}\n]+\}|\[[^[\]\n]+\])$/.test(part) ? (
       <mark
         key={i}
         className="rounded bg-emerald-500/20 px-0.5 font-semibold text-emerald-700 dark:text-emerald-300"

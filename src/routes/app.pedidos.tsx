@@ -319,7 +319,12 @@ function Page() {
                     <article key={pedido.id} className="card-elevated min-w-0 space-y-3 p-4 sm:p-5">
                       <div className="flex min-w-0 items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <h3 className="line-clamp-2 break-words font-bold text-foreground" title={summary}>{summary}</h3>
+                          <h3
+                            className="line-clamp-2 break-words font-bold text-foreground"
+                            title={summary}
+                          >
+                            {summary}
+                          </h3>
                           <p className="mt-0.5 break-words text-xs leading-snug text-muted-foreground">
                             {pedido.client_name} ·{" "}
                             {new Date(pedido.created_at).toLocaleString("pt-BR", {

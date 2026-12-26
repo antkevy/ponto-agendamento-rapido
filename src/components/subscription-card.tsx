@@ -66,7 +66,10 @@ export function SubscriptionCard({
           {initials}
         </span>
         <div className="min-w-[9rem] flex-1">
-          <h2 className="line-clamp-2 break-words text-base font-bold leading-tight tracking-tight" title={title}>
+          <h2
+            className="line-clamp-2 break-words text-base font-bold leading-tight tracking-tight"
+            title={title}
+          >
             {title}
           </h2>
           <p className="mt-0.5 break-words text-[13px] font-medium leading-snug tabular-nums text-foreground/75">

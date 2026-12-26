@@ -37,12 +37,7 @@ import {
   type PaymentChoice,
   type ProductSaleConfig,
 } from "@/lib/product-orders";
-import {
-  computeDiscounts,
-  normalizeCouponCode,
-  trimPercent,
-  type Coupon,
-} from "@/lib/discounts";
+import { computeDiscounts, normalizeCouponCode, trimPercent, type Coupon } from "@/lib/discounts";
 import { cn } from "@/lib/utils";
 
 export type CheckoutProduct = {
@@ -78,20 +73,16 @@ export function ProductCheckoutModal({
   const [quantities, setQuantities] = useState<Record<string, number>>(() => {
     const initial = products.find((product) => product.id === initialProductId);
     return {
-      [initialProductId]: initial
-        ? clampQuantity(1, initial.stock_quantity)
-        : 1,
+      [initialProductId]: initial ? clampQuantity(1, initial.stock_quantity) : 1,
     };
   });
   const [method, setMethod] = useState<FulfillmentMethod>("retirada");
-  const pixDiscountActive =
-    config.discounts.pixEnabled && config.discounts.pixPercent > 0;
+  const pixDiscountActive = config.discounts.pixEnabled && config.discounts.pixPercent > 0;
   const [paymentChoice, setPaymentChoice] = useState<PaymentChoice>(
     pixDiscountActive ? "pix" : "outros",
   );
   const [couponText, setCouponText] = useState("");
-  const [appliedCoupon, setAppliedCoupon] =
-    useState<CouponPreviewResult | null>(null);
+  const [appliedCoupon, setAppliedCoupon] = useState<CouponPreviewResult | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
   const [applyingCoupon, setApplyingCoupon] = useState(false);
   const [name, setName] = useState("");
@@ -141,11 +132,7 @@ export function ProductCheckoutModal({
     fetch("/api/site-config")
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { turnstileSiteKey?: string | null } | null) => {
-        if (
-          active &&
-          typeof data?.turnstileSiteKey === "string" &&
-          data.turnstileSiteKey
-        ) {
+        if (active && typeof data?.turnstileSiteKey === "string" && data.turnstileSiteKey) {
           setRemoteSiteKey(data.turnstileSiteKey);
         }
       })
@@ -235,9 +222,7 @@ export function ProductCheckoutModal({
       toast.success(`Cupom ${result.code} aplicado.`);
     } catch (error) {
       setAppliedCoupon(null);
-      setCouponError(
-        error instanceof Error ? error.message : "Cupom inválido.",
-      );
+      setCouponError(error instanceof Error ? error.message : "Cupom inválido.");
     } finally {
       setApplyingCoupon(false);
     }
@@ -254,8 +239,7 @@ export function ProductCheckoutModal({
 
   const checkout = useMutation({
     mutationFn: async () => {
-      if (cartItems.length === 0)
-        throw new Error("Selecione pelo menos um produto.");
+      if (cartItems.length === 0) throw new Error("Selecione pelo menos um produto.");
       const shortage = stockShortageMessage(
         cartItems.map((item) => ({
           name: item.product.name,
@@ -265,8 +249,7 @@ export function ProductCheckoutModal({
       );
       if (shortage) throw new Error(shortage);
       if (name.trim().length < 2) throw new Error("Informe seu nome.");
-      if (!isValidPhoneBR(phone))
-        throw new Error("Informe um WhatsApp válido.");
+      if (!isValidPhoneBR(phone)) throw new Error("Informe um WhatsApp válido.");
       if (email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) {
         throw new Error("E-mail inválido.");
       }
@@ -284,9 +267,7 @@ export function ProductCheckoutModal({
         }
       }
       if (import.meta.env.PROD && captchaSiteKey && !captchaToken) {
-        throw new Error(
-          "Conclua a verificação de segurança antes de continuar.",
-        );
+        throw new Error("Conclua a verificação de segurança antes de continuar.");
       }
       const result = await startProductOrderCheckout({
         slug,
@@ -316,12 +297,7 @@ export function ProductCheckoutModal({
   });
 
   return (
-    <Modal
-      onClose={onClose}
-      hideFooter
-      variant="sheet"
-      ariaLabel="Comprar produtos"
-    >
+    <Modal onClose={onClose} hideFooter variant="sheet" ariaLabel="Comprar produtos">
       <button
         type="button"
         onClick={onClose}
@@ -332,12 +308,9 @@ export function ProductCheckoutModal({
       </button>
       <div className="space-y-5">
         <div className="pr-12">
-          <h2 className="text-2xl font-bold tracking-tight text-foreground">
-            Comprar produtos
-          </h2>
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">Comprar produtos</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {businessName} · pague pelo Stripe. Seus dados de pagamento não
-            passam por este site.
+            {businessName} · pague pelo Stripe. Seus dados de pagamento não passam por este site.
           </p>
         </div>
 
@@ -356,15 +329,11 @@ export function ProductCheckoutModal({
                 )}
               >
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-foreground">
-                    {product.name}
-                  </p>
+                  <p className="truncate text-sm font-semibold text-foreground">{product.name}</p>
                   <p className="text-sm tabular-nums text-muted-foreground">
                     {formatBRL(product.price_cents)}
                     {label && stockState(product.stock_quantity) !== "ok" ? (
-                      <span className="ml-2 text-xs font-semibold">
-                        {label}
-                      </span>
+                      <span className="ml-2 text-xs font-semibold">{label}</span>
                     ) : null}
                   </p>
                 </div>
@@ -378,9 +347,7 @@ export function ProductCheckoutModal({
                   >
                     <Minus className="h-4 w-4" />
                   </button>
-                  <span className="w-8 text-center text-sm font-bold tabular-nums">
-                    {quantity}
-                  </span>
+                  <span className="w-8 text-center text-sm font-bold tabular-nums">{quantity}</span>
                   <button
                     type="button"
                     aria-label={`Adicionar ${product.name}`}
@@ -397,9 +364,7 @@ export function ProductCheckoutModal({
         </div>
 
         <div>
-          <p className="mb-2 text-sm font-semibold text-foreground">
-            Como você recebe?
-          </p>
+          <p className="mb-2 text-sm font-semibold text-foreground">Como você recebe?</p>
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
@@ -430,9 +395,7 @@ export function ProductCheckoutModal({
               <Bike className="mb-1 h-4 w-4" />
               Entrega
               {!config.deliveryEnabled && (
-                <span className="block text-xs font-normal">
-                  Não disponível
-                </span>
+                <span className="block text-xs font-normal">Não disponível</span>
               )}
             </button>
           </div>
@@ -447,14 +410,11 @@ export function ProductCheckoutModal({
               Ver localização
             </a>
           )}
-          {method === "entrega" &&
-            (config.deliveryEtaText || config.deliveryAreaText) && (
-              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                {[config.deliveryEtaText, config.deliveryAreaText]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-            )}
+          {method === "entrega" && (config.deliveryEtaText || config.deliveryAreaText) && (
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+              {[config.deliveryEtaText, config.deliveryAreaText].filter(Boolean).join(" · ")}
+            </p>
+          )}
         </div>
 
         {method === "entrega" && (
@@ -464,9 +424,7 @@ export function ProductCheckoutModal({
                 label="Rua"
                 required
                 value={address.street}
-                onChange={(e) =>
-                  setAddress({ ...address, street: e.target.value })
-                }
+                onChange={(e) => setAddress({ ...address, street: e.target.value })}
                 autoComplete="street-address"
                 placeholder="Nome da rua"
               />
@@ -474,9 +432,7 @@ export function ProductCheckoutModal({
                 label="Número"
                 required
                 value={address.number}
-                onChange={(e) =>
-                  setAddress({ ...address, number: e.target.value })
-                }
+                onChange={(e) => setAddress({ ...address, number: e.target.value })}
                 placeholder="123"
               />
             </div>
@@ -484,26 +440,20 @@ export function ProductCheckoutModal({
               label="Bairro"
               required
               value={address.neighborhood}
-              onChange={(e) =>
-                setAddress({ ...address, neighborhood: e.target.value })
-              }
+              onChange={(e) => setAddress({ ...address, neighborhood: e.target.value })}
               placeholder="Seu bairro"
             />
             <div className="grid grid-cols-2 gap-3">
               <UIInput
                 label="Complemento"
                 value={address.complement}
-                onChange={(e) =>
-                  setAddress({ ...address, complement: e.target.value })
-                }
+                onChange={(e) => setAddress({ ...address, complement: e.target.value })}
                 placeholder="Apto, bloco..."
               />
               <UIInput
                 label="Referência"
                 value={address.reference}
-                onChange={(e) =>
-                  setAddress({ ...address, reference: e.target.value })
-                }
+                onChange={(e) => setAddress({ ...address, reference: e.target.value })}
                 placeholder="Perto de..."
               />
             </div>
@@ -512,9 +462,7 @@ export function ProductCheckoutModal({
                 label="Cidade"
                 required
                 value={address.city}
-                onChange={(e) =>
-                  setAddress({ ...address, city: e.target.value })
-                }
+                onChange={(e) => setAddress({ ...address, city: e.target.value })}
                 autoComplete="address-level2"
                 placeholder="Sua cidade"
               />
@@ -546,16 +494,10 @@ export function ProductCheckoutModal({
             placeholder="Seu nome completo"
           />
           <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-foreground">
-              WhatsApp
-            </span>
+            <span className="mb-2 block text-sm font-semibold text-foreground">WhatsApp</span>
             <span className="ui-field">
               <MessageCircle className="ui-field-icon" />
-              <PhoneInput
-                value={phone}
-                onChange={setPhone}
-                className="ui-field-input pl-11"
-              />
+              <PhoneInput value={phone} onChange={setPhone} className="ui-field-input pl-11" />
             </span>
           </label>
           <UIInput
@@ -628,9 +570,7 @@ export function ProductCheckoutModal({
 
         {pixDiscountActive && (
           <div>
-            <p className="mb-2 text-sm font-semibold text-foreground">
-              Como você paga?
-            </p>
+            <p className="mb-2 text-sm font-semibold text-foreground">Como você paga?</p>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -668,8 +608,8 @@ export function ProductCheckoutModal({
               </button>
             </div>
             <p className="mt-2 text-xs text-muted-foreground">
-              No Pix o desconto já entra no total e a tela de pagamento abre só
-              com Pix. Nos outros métodos vale o preço sem o desconto Pix.
+              No Pix o desconto já entra no total e a tela de pagamento abre só com Pix. Nos outros
+              métodos vale o preço sem o desconto Pix.
             </p>
           </div>
         )}
@@ -677,8 +617,7 @@ export function ProductCheckoutModal({
         {cashback?.enabled && cashback.balanceCents > 0 && (
           <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-2xl border border-border p-4 text-sm">
             <span>
-              Usar meu cashback de{" "}
-              <strong>{formatBRL(cashback.balanceCents)}</strong>
+              Usar meu cashback de <strong>{formatBRL(cashback.balanceCents)}</strong>
             </span>
             <input
               type="checkbox"
@@ -698,15 +637,13 @@ export function ProductCheckoutModal({
             <span className="inline-flex items-center gap-1.5 text-muted-foreground">
               <ShoppingBag className="h-4 w-4" /> Produtos
             </span>
-            <span className="tabular-nums">
-              {formatBRL(totals.subtotalCents)}
-            </span>
+            <span className="tabular-nums">{formatBRL(totals.subtotalCents)}</span>
           </p>
           {breakdown.missingQuantity > 0 && (
             <p className="text-xs font-semibold text-muted-foreground">
               Faltam {breakdown.missingQuantity}{" "}
-              {breakdown.missingQuantity === 1 ? "unidade" : "unidades"} para o
-              desconto por quantidade
+              {breakdown.missingQuantity === 1 ? "unidade" : "unidades"} para o desconto por
+              quantidade
               {config.discounts.qtyType === "percent"
                 ? ` de ${trimPercent(config.discounts.qtyValue)}%`
                 : ` de ${formatBRL(config.discounts.qtyValue)}`}
@@ -715,22 +652,14 @@ export function ProductCheckoutModal({
           )}
           {breakdown.qtyDiscountCents > 0 && (
             <p className="flex items-center justify-between gap-3">
-              <span className="text-muted-foreground">
-                Desconto por quantidade
-              </span>
-              <span className="tabular-nums">
-                −{formatBRL(breakdown.qtyDiscountCents)}
-              </span>
+              <span className="text-muted-foreground">Desconto por quantidade</span>
+              <span className="tabular-nums">−{formatBRL(breakdown.qtyDiscountCents)}</span>
             </p>
           )}
           {breakdown.couponDiscountCents > 0 && appliedCoupon && (
             <p className="flex items-center justify-between gap-3">
-              <span className="text-muted-foreground">
-                Cupom {appliedCoupon.code}
-              </span>
-              <span className="tabular-nums">
-                −{formatBRL(breakdown.couponDiscountCents)}
-              </span>
+              <span className="text-muted-foreground">Cupom {appliedCoupon.code}</span>
+              <span className="tabular-nums">−{formatBRL(breakdown.couponDiscountCents)}</span>
             </p>
           )}
           {breakdown.pixDiscountCents > 0 && (
@@ -738,26 +667,20 @@ export function ProductCheckoutModal({
               <span className="text-muted-foreground">
                 Desconto Pix ({trimPercent(config.discounts.pixPercent)}%)
               </span>
-              <span className="tabular-nums">
-                −{formatBRL(breakdown.pixDiscountCents)}
-              </span>
+              <span className="tabular-nums">−{formatBRL(breakdown.pixDiscountCents)}</span>
             </p>
           )}
           {method === "entrega" && (
             <p className="flex items-center justify-between gap-3">
               <span className="text-muted-foreground">Entrega</span>
               <span className="tabular-nums">
-                {totals.deliveryFeeCents === 0
-                  ? "Grátis"
-                  : formatBRL(totals.deliveryFeeCents)}
+                {totals.deliveryFeeCents === 0 ? "Grátis" : formatBRL(totals.deliveryFeeCents)}
               </span>
             </p>
           )}
           <p className="flex items-center justify-between gap-3 border-t border-border pt-2 text-base font-bold">
             <span>Total</span>
-            <span className="tabular-nums">
-              {formatBRL(breakdown.totalCents)}
-            </span>
+            <span className="tabular-nums">{formatBRL(breakdown.totalCents)}</span>
           </p>
         </div>
 
@@ -766,11 +689,7 @@ export function ProductCheckoutModal({
             <p className="mb-2 text-center text-xs font-semibold text-muted-foreground">
               Verificação de segurança
             </p>
-            <Turnstile
-              key={captchaKey}
-              siteKey={captchaSiteKey}
-              onToken={setCaptchaToken}
-            />
+            <Turnstile key={captchaKey} siteKey={captchaSiteKey} onToken={setCaptchaToken} />
           </div>
         )}
 

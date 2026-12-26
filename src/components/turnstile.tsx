@@ -52,6 +52,7 @@ export function Turnstile({
   useEffect(() => {
     let cancelled = false;
     let widgetId: string | undefined;
+    const host = hostRef.current;
     const callbackName = `__zodynTurnstile_${Math.random().toString(36).slice(2)}`;
     const globalScope = window as unknown as Record<string, unknown>;
 
@@ -107,7 +108,7 @@ export function Turnstile({
       cancelled = true;
       delete globalScope[callbackName];
       if (widgetId) window.turnstile?.remove(widgetId);
-      if (hostRef.current) hostRef.current.innerHTML = "";
+      if (host) host.innerHTML = "";
     };
   }, [siteKey, attempt]);
 

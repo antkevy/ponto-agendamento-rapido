@@ -9,6 +9,16 @@ import {
   mapConnectAccountStatus,
 } from "../../src/lib/stripe-connect-v1.ts";
 
+type PrefillParams = {
+  business_profile: { url?: string; mcc?: string; product_description?: string };
+  individual: {
+    first_name?: string;
+    last_name?: string;
+    phone?: string;
+    address: { city?: string; state?: string };
+  };
+};
+
 describe("Connect v1", () => {
   test("conta Standard BR com Pix, cartão e boleto", () => {
     const p = buildConnectAccountParams({
@@ -63,7 +73,7 @@ describe("Connect v1", () => {
       phone: "(88) 99999-0000",
       address: "Rua Exemplo, 123",
       city: "Brejo Santo - CE",
-    }) as any;
+    }) as unknown as PrefillParams;
     assert.equal(p.business_profile.url, "https://agendai-br.lovable.app/p/barbershopmd");
     assert.equal(p.business_profile.mcc, "7230");
     assert.match(p.business_profile.product_description, /agendamento online/);
@@ -82,7 +92,7 @@ describe("Connect v1", () => {
         mcc: "7299",
       },
       { business_profile: { url: "https://site.proprio", mcc: "7230" } },
-    ) as any;
+    ) as unknown as PrefillParams;
     assert.equal(p.business_profile.url, undefined);
     assert.equal(p.business_profile.mcc, undefined);
     assert.equal(connectMcc("Barbearia", "7299"), "7299");

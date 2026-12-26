@@ -141,24 +141,24 @@ test("abre /app/faturamento", async ({ page }) => {
   await page.goto("/app/faturamento");
   // Cold start do Vite na primeira página da suíte pode passar de 5s.
   await expect(page.getByText("Fechamento do período")).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole("tablist", { name: "Período do faturamento" })).toBeVisible({
+  await expect(page.getByRole("tablist", { name: "Período" })).toBeVisible({
     timeout: 20_000,
   });
 });
 
-test("filtro Mensal mostra período e entradas", async ({ page }) => {
+test("filtro Mês mostra período e entradas", async ({ page }) => {
   await mockSupabase(page);
   await page.goto("/app/faturamento");
-  await page.getByRole("tab", { name: "Mensal" }).click();
-  await expect(page.getByRole("tab", { name: "Mensal" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Mês" }).click();
+  await expect(page.getByRole("tab", { name: "Mês" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("Fechamento do período")).toBeVisible();
-  // Escopo no card de resultado: um getByText(/R\$/) global resolve para a
+  // Escopo no card de recebido: um getByText(/R\$/) global resolve para a
   // pill de medalha da topbar mobile (lg:hidden, primeira no DOM), oculta
   // no viewport desktop do teste. Aqui a asserção é sobre o conteúdo do
-  // Faturamento: período no rótulo e pill de entradas com valor.
-  const resultado = page.getByRole("region", { name: "Resultado líquido do período" });
-  await expect(resultado.getByText(/Resultado líquido ·/)).toBeVisible();
-  await expect(resultado.getByText(/Entradas R\$/)).toBeVisible();
+  // Faturamento: período no rótulo e valor recebido com R$.
+  const resultado = page.getByRole("region", { name: "Recebido no período" });
+  await expect(resultado.getByText("Recebido no mês")).toBeVisible();
+  await expect(resultado.getByText(/R\$/)).toBeVisible();
   await page.screenshot({ path: "test-results/faturamento-mensal.png", fullPage: true });
 });
 

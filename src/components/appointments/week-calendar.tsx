@@ -58,8 +58,7 @@ export function layEvents(events: Appt[]): LayeredEvent[] {
       lanes[lane].push(ev);
       placed.push({ ev, lane });
     }
-    for (const item of placed)
-      out.push({ a: item.ev, lane: item.lane, lanes: lanes.length });
+    for (const item of placed) out.push({ a: item.ev, lane: item.lane, lanes: lanes.length });
     cluster = [];
     clusterEnd = Number.NEGATIVE_INFINITY;
   };
@@ -252,13 +251,8 @@ function WeekCalendarInner({
         layEvents(list).map(({ a, lane, lanes }) => {
           const start = new Date(a.starts_at);
           const end = new Date(a.ends_at);
-          const startMin =
-            hourInTimeZone(start, timeZone) * 60 +
-            minuteInTimeZone(start, timeZone);
-          const durationMin = Math.max(
-            15,
-            Math.round((end.getTime() - start.getTime()) / 60000),
-          );
+          const startMin = hourInTimeZone(start, timeZone) * 60 + minuteInTimeZone(start, timeZone);
+          const durationMin = Math.max(15, Math.round((end.getTime() - start.getTime()) / 60000));
           const heightPx = Math.max((durationMin / 60) * CAL_HOUR_PX, 28);
           const laneW = 100 / lanes;
           return {
@@ -280,8 +274,7 @@ function WeekCalendarInner({
   const weekRangeStr = useMemo(() => {
     const a = weekDays[0];
     const b = weekDays[6];
-    const sameMonth =
-      a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear();
+    const sameMonth = a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear();
     return sameMonth
       ? `${a.getDate()} – ${b.getDate()} de ${a.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}`
       : `${a.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })} – ${b.toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" })}`;
@@ -332,10 +325,7 @@ function WeekCalendarInner({
       </div>
 
       {isError ? (
-        <div
-          role="alert"
-          className="py-10 text-center text-sm text-destructive"
-        >
+        <div role="alert" className="py-10 text-center text-sm text-destructive">
           Não foi possível carregar a semana. Tente novamente.
         </div>
       ) : events.length === 0 ? (
@@ -343,9 +333,7 @@ function WeekCalendarInner({
           <span className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-full bg-muted text-muted-foreground">
             <CalendarRange className="h-5 w-5" strokeWidth={2} />
           </span>
-          <p className="text-sm font-semibold text-foreground">
-            Nenhum agendamento nesta semana
-          </p>
+          <p className="text-sm font-semibold text-foreground">Nenhum agendamento nesta semana</p>
           <p className="text-xs text-muted-foreground mt-1">
             {search || status !== "all"
               ? "Ajuste os filtros para ver os horários."
@@ -420,11 +408,7 @@ function WeekCalendarInner({
                     }}
                   >
                     {dayEvents.map((ev) => (
-                      <CalendarEvent
-                        key={ev.a.id}
-                        ev={ev}
-                        onSelect={onSelect}
-                      />
+                      <CalendarEvent key={ev.a.id} ev={ev} onSelect={onSelect} />
                     ))}
                   </div>
                 );

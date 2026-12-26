@@ -678,7 +678,9 @@ function RankRow({
           <p className="line-clamp-2 break-words text-sm font-semibold" title={name}>
             {name}
           </p>
-          <p className="break-words text-xs leading-snug tabular-nums text-muted-foreground">{detail}</p>
+          <p className="break-words text-xs leading-snug tabular-nums text-muted-foreground">
+            {detail}
+          </p>
         </div>
         <span className="shrink-0 whitespace-nowrap rounded-full bg-secondary px-2.5 py-1 text-xs font-bold tabular-nums text-secondary-foreground">
           {value}
