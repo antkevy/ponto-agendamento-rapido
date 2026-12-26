@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { Reveal } from "@/components/reveal";
 import { cn } from "@/lib/utils";
 import { ZodymMascoteD, ZodymMascoteDBranco } from "@/components/zodym-mascots";
@@ -194,21 +193,21 @@ function BookingPreview() {
   return (
     <div
       aria-hidden="true"
-      className="relative select-none overflow-hidden rounded-[2rem] lg:rounded-none lg:rounded-bl-[7rem] bg-gradient-to-br from-[#A8113B] via-[#881337] to-[#5C0A24] px-6 pt-10 pb-8 sm:px-10 sm:pt-12 sm:pb-10 lg:px-12 lg:py-14 shadow-2xl lg:shadow-none lg:flex lg:flex-col lg:justify-center"
+      className="relative select-none overflow-hidden bg-gradient-to-b from-[#A8113B] via-[#881337] to-[#5C0A24] px-6 pt-12 pb-10 sm:px-10 lg:px-12 lg:py-16 flex flex-col justify-center"
     >
-      <div className="absolute -right-32 top-24 h-96 w-96 rounded-full border border-white/10" />
+      <div className="absolute -right-40 -top-10 h-[34rem] w-[34rem] rounded-full border border-white/10" />
       <div className="absolute -right-20 top-36 h-72 w-72 rounded-full bg-white/[0.04]" />
-      <div className="absolute -left-24 -bottom-40 h-80 w-80 rounded-full bg-[#B3123F]/50" />
+      <div className="absolute -left-32 -bottom-48 h-96 w-96 rounded-full bg-[#B3123F]/60" />
       <div className="absolute right-6 top-6 grid grid-cols-5 gap-2 opacity-40">
         {Array.from({ length: 25 }).map((_, i) => (
           <span key={i} className="h-1 w-1 rounded-full bg-white" />
         ))}
       </div>
       <div className="relative flex justify-center">
-        <ZodymMascoteDBranco className="w-60 sm:w-72 lg:hidden object-contain drop-shadow-2xl" />
-        <ZodymMascoteDBranco className="hidden lg:block w-[20rem] xl:w-[22.5rem] object-contain drop-shadow-2xl" />
+        <ZodymMascoteDBranco className="w-[62%] max-w-[15rem] sm:max-w-[17rem] lg:hidden drop-shadow-2xl" />
+        <ZodymMascoteDBranco className="hidden lg:block w-[54%] max-w-[23rem] drop-shadow-2xl" />
       </div>
-      <div className="relative mx-auto mt-5 lg:mt-7 flex w-full max-w-sm lg:max-w-md items-center gap-3 rounded-2xl bg-white px-4 py-3.5 shadow-xl">
+      <div className="relative mx-auto mt-6 lg:mt-8 flex w-[92%] max-w-md items-center gap-3 rounded-2xl bg-white px-4 py-3.5 shadow-xl">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#881337]/10 text-sm font-bold text-[#881337]">
           M
         </span>
@@ -231,10 +230,10 @@ function Landing() {
   return (
     <div className="min-h-screen bg-background overflow-x-clip">
       {/* Header */}
-      <header className="sticky top-0 z-50 border-b border-neutral-200/70 bg-[#FAF7F5] lg:border-b-0 lg:bg-[linear-gradient(90deg,#FAF7F5_55%,#A8113B_55%)]">
+      <header className="sticky top-0 z-50 border-b border-neutral-200/70 bg-[#FAF7F5] lg:border-b-0 lg:bg-[linear-gradient(90deg,#FAF7F5_50%,#A8113B_50%)]">
         <div className="max-w-6xl lg:max-w-none mx-auto px-5 sm:px-8 lg:px-12 xl:px-16 h-16 sm:h-20 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2.5">
-            <ZodymMascoteD className="w-9 h-9 sm:w-10 sm:h-10 object-contain" />
+            <ZodymMascoteD className="w-9 sm:w-10 shrink-0" />
             <span className="text-xl sm:text-2xl font-bold tracking-tight text-neutral-900">
               Zodym
             </span>
@@ -247,33 +246,24 @@ function Landing() {
               Recursos
             </a>
             <a
-              href="#como-funciona"
-              className="hover:text-neutral-900 lg:hover:text-white transition-colors"
-            >
-              Para negócios
-            </a>
-            <a
               href="#planos"
               className="hover:text-neutral-900 lg:hover:text-white transition-colors"
             >
               Preços
             </a>
+            <a
+              href="#como-funciona"
+              className="hover:text-neutral-900 lg:hover:text-white transition-colors"
+            >
+              Para negócios
+            </a>
           </nav>
           <div className="flex items-center gap-2">
             <Link
               to="/entrar"
-              className="text-sm text-neutral-700 hover:text-neutral-900 px-3 py-2 hidden sm:inline-flex lg:order-2 lg:rounded-full lg:border lg:border-white/60 lg:px-6 lg:py-2.5 lg:text-white lg:hover:bg-white/10"
+              className="text-sm text-neutral-800 hover:text-neutral-900 inline-flex rounded-full border border-neutral-300 px-5 py-2 lg:border-white/60 lg:px-6 lg:py-2.5 lg:text-white lg:hover:bg-white/10"
             >
               Entrar
-            </Link>
-            <span className="lg:order-1 lg:text-white [&_button]:lg:text-white">
-              <ThemeToggle />
-            </span>
-            <Link
-              to="/cadastrar"
-              className="btn-pill-solid hidden sm:inline-flex lg:hidden items-center text-sm"
-            >
-              Começar grátis
             </Link>
             <button
               type="button"
@@ -345,20 +335,20 @@ function Landing() {
 
       {/* Hero */}
       <section className="relative bg-[#FAF7F5]">
-        <div className="max-w-6xl lg:max-w-none mx-auto px-5 sm:px-8 lg:px-0 pt-10 pb-12 sm:pt-16 sm:pb-20 lg:py-0 grid gap-10 sm:gap-12 lg:gap-0 lg:grid-cols-[55%_45%] lg:items-stretch">
-          <div className="text-left bg-[#FAF7F5] lg:flex lg:flex-col lg:justify-center lg:px-12 xl:px-16 lg:py-20">
+        <div className="grid lg:grid-cols-2 lg:items-stretch">
+          <div className="text-left bg-[#FAF7F5] px-5 sm:px-8 pt-10 pb-12 sm:pt-14 lg:flex lg:flex-col lg:justify-center lg:px-12 xl:px-16 lg:py-24">
             <p className="animate-fade-in-up flex items-center gap-3 text-xs font-bold uppercase tracking-[0.22em] text-[#881337]">
               Agendamento para o Brasil
               <span aria-hidden="true" className="h-px w-8 bg-[#881337]/50" />
             </p>
 
-            <h1 className="mt-6 text-[2.6rem] leading-[1.05] sm:text-6xl xl:text-7xl font-sans font-black tracking-tight text-neutral-900">
+            <h1 className="mt-6 text-[2.15rem] leading-[1.08] sm:text-6xl lg:text-[3.4rem] xl:text-[3.9rem] font-sans font-black tracking-tight text-neutral-900">
               Sua agenda,
               <br />
               sem complicação.
             </h1>
 
-            <p className="mt-6 text-lg sm:text-xl text-neutral-600 leading-relaxed max-w-xl">
+            <p className="mt-6 text-lg text-neutral-600 leading-relaxed max-w-md">
               Agende, confirme e lembre seus clientes automaticamente. Mais tempo para o que
               importa.
             </p>
