@@ -203,7 +203,7 @@ function BookingPreview() {
         ))}
       </div>
       <div className="relative flex justify-center">
-        <ZodymMascoteD className="w-56 sm:w-72 lg:hidden rounded-[2.5rem] bg-white object-contain shadow-2xl motion-safe:animate-float" />
+        <ZodymMascoteDBranco className="w-56 sm:w-72 lg:hidden object-contain drop-shadow-2xl motion-safe:animate-float" />
         <ZodymMascoteDBranco className="hidden lg:block w-[24rem] xl:w-[27rem] object-contain drop-shadow-2xl motion-safe:animate-float" />
       </div>
       <div className="relative mx-auto mt-6 lg:-mt-4 flex w-full max-w-sm items-center gap-3 rounded-2xl bg-white px-4 py-3.5 shadow-xl">
@@ -232,7 +232,7 @@ function Landing() {
       <header className="sticky top-0 z-50 border-b border-border/60 bg-background lg:border-b-0 lg:bg-[linear-gradient(90deg,#FAF7F5_55%,#A8113B_55%)]">
         <div className="max-w-6xl lg:max-w-none mx-auto px-5 sm:px-8 lg:px-12 xl:px-16 h-16 sm:h-20 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2.5">
-            <ZodymMascoteD className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white object-contain shadow-md ring-1 ring-black/5" />
+            <ZodymMascoteD className="w-9 h-9 sm:w-10 sm:h-10 object-contain" />
             <span className="text-xl sm:text-2xl font-bold tracking-tight text-foreground lg:text-neutral-900">
               Zodym
             </span>
@@ -730,7 +730,7 @@ function Landing() {
       <footer className="border-t border-border">
         <div className="max-w-6xl mx-auto px-5 sm:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-muted-foreground">
           <span className="inline-flex items-center gap-2">
-            <ZodymMascoteD className="w-8 h-8 rounded-lg bg-white object-contain ring-1 ring-black/5" />
+            <ZodymMascoteD className="w-8 h-8 object-contain" />
             <span className="font-bold text-foreground text-base">Zodym</span>
           </span>
           <span className="flex gap-5">

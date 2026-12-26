@@ -554,7 +554,7 @@ export function AuthLayout({
         />
         <div className="relative z-10 h-full flex flex-col justify-between gap-10 p-10 xl:p-14">
           <div className="flex items-center gap-2.5 text-white">
-            <ZodymMascoteD className="h-11 w-11 rounded-xl bg-white object-contain shadow-md" />
+            <ZodymMascoteD className="h-11 w-11 object-contain" />
             <span className="text-2xl font-bold tracking-tight">Zodym</span>
           </div>
 

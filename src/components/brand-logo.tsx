@@ -15,9 +15,7 @@ export function BrandLogo({
 
   return (
     <Link to={to} className={`flex items-center gap-2.5 ${className}`}>
-      <ZodymMascoteD
-        className={`${dim} rounded-xl bg-white object-contain shadow-md ring-1 ring-black/5`}
-      />
+      <ZodymMascoteD className={`${dim} object-contain`} />
       <span className={`${text} font-bold tracking-tight text-foreground`}>Zodym</span>
     </Link>
   );
