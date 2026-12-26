@@ -560,37 +560,12 @@ function Page() {
             )}
           </div>
 
-          {/* Período em chips — fonte única do filtro de período
-              (antes só existia dentro do modal de Filtros). */}
-          <div
-            role="group"
-            aria-label="Período"
-            className="mb-3 grid min-w-0 grid-cols-4 gap-2 lg:mb-4 lg:flex"
-          >
-            {RANGES.map((r) => (
-              <button
-                key={r.key}
-                type="button"
-                onClick={() => pickRange(r.key)}
-                aria-pressed={range === r.key}
-                className={cn(
-                  "min-h-[44px] min-w-0 truncate panel-btn border px-2 text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:px-5",
-                  range === r.key
-                    ? "border-medal bg-medal text-medal-foreground"
-                    : "border-border bg-card text-foreground hover:bg-muted",
-                )}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
-
           {effectiveView !== "calendar" && (
             <>
               {/* Mobile: Hoje / Amanhã / próximos dias em chips roláveis. */}
               <div
                 role="group"
-                aria-label="Dia"
+                aria-label="Dia ou período"
                 className="scrollbar-slim -mx-1 mb-3 flex min-w-0 gap-2 overflow-x-auto px-1 pb-1 lg:hidden"
               >
                 {Array.from({ length: 7 }, (_, i) => dayKeyAdd(todayKey, i)).map((key, i) => (
@@ -614,66 +589,98 @@ function Page() {
                         : `${WEEKDAYS_PT_SHORT[dayKeyWeekday(key)]} ${Number(key.slice(8))}`}
                   </button>
                 ))}
-                {selectedDayKey && (
+                <span aria-hidden className="mx-1 h-6 w-px shrink-0 self-center bg-border" />
+                {RANGES.filter((r) => r.key !== "today").map((r) => (
                   <button
+                    key={r.key}
                     type="button"
-                    onClick={() => setDayKey(null)}
-                    className="min-h-[44px] shrink-0 panel-btn border border-dashed border-border px-4 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    onClick={() => pickRange(r.key)}
+                    aria-pressed={!selectedDayKey && range === r.key}
+                    className={cn(
+                      "min-h-[44px] shrink-0 panel-btn border px-4 text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      !selectedDayKey && range === r.key
+                        ? "border-medal bg-medal text-medal-foreground"
+                        : "border-dashed border-border text-muted-foreground hover:bg-muted hover:text-foreground",
+                    )}
                   >
-                    Ver período
+                    {r.label}
                   </button>
-                )}
+                ))}
               </div>
 
               {/* Desktop: faixa da semana Dom–Sáb. */}
-              <div
-                role="group"
-                aria-label="Dia da semana"
-                className="mb-4 hidden min-w-0 grid-cols-7 gap-2 lg:grid"
-              >
-                {Array.from({ length: 7 }, (_, i) =>
-                  dayKeyAdd(todayKey, i - dayKeyWeekday(todayKey)),
-                ).map((key) => {
-                  const count = dayCounts.get(key) ?? 0;
-                  const isToday = key === todayKey;
-                  const selected = selectedDayKey === key;
-                  return (
+              <div className="mb-4 hidden min-w-0 gap-2 lg:flex">
+                <div
+                  role="group"
+                  aria-label="Dia da semana"
+                  className="grid min-w-0 flex-1 grid-cols-7 gap-2"
+                >
+                  {Array.from({ length: 7 }, (_, i) =>
+                    dayKeyAdd(todayKey, i - dayKeyWeekday(todayKey)),
+                  ).map((key) => {
+                    const count = dayCounts.get(key) ?? 0;
+                    const isToday = key === todayKey;
+                    const selected = selectedDayKey === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => pickDay(key)}
+                        aria-pressed={selected}
+                        aria-label={`${dayKeyLabel(key)}${count > 0 ? `, ${count} horários` : ""}`}
+                        className={cn(
+                          "flex min-h-[64px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-[18px] border px-2 py-2 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          selected
+                            ? "border-medal bg-medal text-medal-foreground"
+                            : "border-border bg-card text-foreground hover:bg-muted",
+                          !selected && key < todayKey && "text-muted-foreground",
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "text-[11px] font-semibold uppercase tracking-wide",
+                            selected ? "text-medal-foreground" : "text-muted-foreground",
+                          )}
+                        >
+                          {isToday ? "Hoje" : WEEKDAYS_PT_SHORT[dayKeyWeekday(key)]}
+                        </span>
+                        <span className="text-lg font-bold leading-none tabular-nums">
+                          {Number(key.slice(8))}
+                        </span>
+                        <span
+                          className={cn(
+                            "text-[11px] tabular-nums",
+                            selected ? "text-medal-foreground" : "text-muted-foreground",
+                          )}
+                        >
+                          {count > 0 ? `${count} horário${count === 1 ? "" : "s"}` : " "}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div
+                  role="group"
+                  aria-label="Período"
+                  className="flex w-24 shrink-0 flex-col gap-2"
+                >
+                  {RANGES.filter((r) => r.key !== "today").map((r) => (
                     <button
-                      key={key}
+                      key={r.key}
                       type="button"
-                      onClick={() => pickDay(key)}
-                      aria-pressed={selected}
-                      aria-label={`${dayKeyLabel(key)}${count > 0 ? `, ${count} horários` : ""}`}
+                      onClick={() => pickRange(r.key)}
+                      aria-pressed={!selectedDayKey && range === r.key}
                       className={cn(
-                        "flex min-h-[64px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-[18px] border px-2 py-2 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        selected
+                        "min-h-[44px] flex-1 panel-btn border px-2 text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        !selectedDayKey && range === r.key
                           ? "border-medal bg-medal text-medal-foreground"
-                          : "border-border bg-card text-foreground hover:bg-muted",
-                        !selected && key < todayKey && "text-muted-foreground",
+                          : "border-dashed border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
                       )}
                     >
-                      <span
-                        className={cn(
-                          "text-[11px] font-semibold uppercase tracking-wide",
-                          selected ? "text-medal-foreground" : "text-muted-foreground",
-                        )}
-                      >
-                        {isToday ? "Hoje" : WEEKDAYS_PT_SHORT[dayKeyWeekday(key)]}
-                      </span>
-                      <span className="text-lg font-bold leading-none tabular-nums">
-                        {Number(key.slice(8))}
-                      </span>
-                      <span
-                        className={cn(
-                          "text-[11px] tabular-nums",
-                          selected ? "text-medal-foreground" : "text-muted-foreground",
-                        )}
-                      >
-                        {count > 0 ? `${count} horário${count === 1 ? "" : "s"}` : " "}
-                      </span>
+                      {r.label}
                     </button>
-                  );
-                })}
+                  ))}
+                </div>
               </div>
             </>
           )}
@@ -862,15 +869,6 @@ function Page() {
                         : ""
                     }`}
             </span>
-            {selectedDayKey && effectiveView !== "calendar" && (
-              <button
-                type="button"
-                onClick={() => setDayKey(null)}
-                className="hidden min-h-[44px] shrink-0 items-center rounded-full border border-dashed border-border px-4 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:inline-flex"
-              >
-                Ver período
-              </button>
-            )}
           </p>
 
           {effectiveView === "calendar" ? (
