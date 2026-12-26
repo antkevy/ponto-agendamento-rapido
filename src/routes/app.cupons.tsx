@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SheetSelect } from "@/components/sheet-select";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Loader2, Pencil, Plus, Ticket, Trash2, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
@@ -124,6 +124,18 @@ function Page() {
   const { data: pro, isLoading: loadingProfessional } = useMyProfessional();
   const qc = useQueryClient();
   const [form, setForm] = useState<CouponForm | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const codeInputRef = useRef<HTMLInputElement>(null);
+  /* Abrir o formulário (criar/editar) rola até ele e foca o código:
+     no mobile o botão fica no fim da lista e o form nasce no topo,
+     fora da tela. */
+  function openForm(next: CouponForm) {
+    setForm(next);
+    requestAnimationFrame(() => {
+      formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      codeInputRef.current?.focus({ preventScroll: true });
+    });
+  }
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const query = useQuery({
@@ -293,7 +305,8 @@ function Page() {
           <>
             {form && (
               <form
-                className="card-elevated space-y-4 p-5 sm:p-6"
+                ref={formRef}
+                className="card-elevated scroll-mt-24 space-y-4 p-5 sm:p-6"
                 onSubmit={(e) => {
                   e.preventDefault();
                   save.mutate();
@@ -304,6 +317,7 @@ function Page() {
                   <label className="block">
                     <span className="mb-1.5 block text-sm font-semibold">Código</span>
                     <input
+                      ref={codeInputRef}
                       value={form.code}
                       onChange={(e) =>
                         setForm({
@@ -563,7 +577,7 @@ function Page() {
                         <button
                           type="button"
                           onClick={() => {
-                            setForm(formFromCoupon(coupon));
+                            openForm(formFromCoupon(coupon));
                             setConfirmDeleteId(null);
                           }}
                           className="inline-flex min-h-[44px] items-center gap-1.5 panel-btn border border-border px-4 text-sm font-semibold text-foreground"
@@ -615,7 +629,7 @@ function Page() {
             {!form && (
               <button
                 type="button"
-                onClick={() => setForm({ ...EMPTY_FORM })}
+                onClick={() => openForm({ ...EMPTY_FORM })}
                 className="btn-brand flex min-h-[52px] w-full items-center justify-center gap-2 panel-btn px-5 text-base font-bold"
               >
                 <Plus className="h-5 w-5" /> Criar cupom

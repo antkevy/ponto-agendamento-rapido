@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { CalendarClock, CreditCard } from "lucide-react";
+import { CreditCard } from "lucide-react";
 import { formatBRL } from "@/lib/booking";
 import { displayPhoneBR } from "@/lib/phone";
 import { cn } from "@/lib/utils";
@@ -36,28 +36,49 @@ export function SubscriptionCard({
     (p) => Date.parse(p.period_start) <= now && Date.parse(p.period_end) > now,
   );
   const title = customer ? sub.plan_name : sub.client_name;
+  /* Iniciais duplas: primeira + última palavra do nome exibido. */
+  const initials =
+    title
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .filter((_, i, parts) => i === 0 || i === parts.length - 1)
+      .map((part) => part.charAt(0).toUpperCase())
+      .join("") || "?";
+  /* "Renova dia DD" a partir da data real do período (ou do fim, se
+     cancelamento agendado); sem data, a frase some — nada inventado. */
+  const renewIso = sub.cancel_at ?? sub.current_period_end;
+  const renewDate = renewIso ? new Date(renewIso) : null;
+  const renewLabel =
+    renewDate && !Number.isNaN(renewDate.getTime())
+      ? `${sub.cancel_at ? "Encerra" : sub.status === "canceled" ? "Último período até" : "Renova"} dia ${String(renewDate.getDate()).padStart(2, "0")}/${String(renewDate.getMonth() + 1).padStart(2, "0")} · ${sub.plan_periodicity === "annually" ? "Anual" : "Mensal"}`
+      : null;
   return (
-    <article className="min-w-0 space-y-4 rounded-[18px] border border-border bg-card p-4 text-card-foreground shadow-[var(--shadow-card)] sm:p-5">
-      <div className="flex min-w-0 items-start gap-3">
+    <article className="min-w-0 space-y-3 rounded-[18px] border border-border bg-card p-4 text-card-foreground shadow-[var(--shadow-card)]">
+      {/* Cabeçalho compacto: iniciais duplas, nome, plano/telefone,
+          renova dia e status numa linha só de metadados. Detalhes
+          (benefícios, pagamentos, histórico, ações) seguem abaixo. */}
+      <div className="flex min-w-0 items-center gap-3">
         <span
           aria-hidden
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent text-sm font-bold text-accent-foreground"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent text-[13px] font-bold tracking-wide text-accent-foreground"
         >
-          {title.trim().charAt(0).toUpperCase() || "?"}
+          {initials}
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-base font-bold tracking-tight" title={title}>
+          <h2 className="truncate text-base font-bold leading-tight tracking-tight" title={title}>
             {title}
           </h2>
-          <p className="mt-0.5 truncate text-[13px] font-medium text-foreground/75">
+          <p className="mt-0.5 truncate text-[13px] font-medium tabular-nums text-foreground/75">
             {customer
               ? sub.professional_business_name
-              : `${displayPhoneBR(sub.client_phone)} · ${sub.plan_name}`}
+              : `${sub.plan_name} · ${displayPhoneBR(sub.client_phone)}`}
+            {renewLabel ? ` · ${renewLabel}` : ""}
           </p>
         </div>
         <span
           className={cn(
-            "inline-flex shrink-0 items-center gap-1.5 self-start rounded-full px-2.5 py-1 text-[11px] font-semibold",
+            "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold",
             status.tone,
           )}
         >
@@ -65,18 +86,6 @@ export function SubscriptionCard({
           {status.label}
         </span>
       </div>
-      <p className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-semibold tabular-nums text-secondary-foreground">
-        <CalendarClock className="h-3.5 w-3.5 shrink-0" />
-        <span className="truncate">
-          {sub.cancel_at
-            ? "Encerra em"
-            : sub.status === "canceled"
-              ? "Último período até"
-              : "Próxima renovação"}
-          : {date(sub.cancel_at ?? sub.current_period_end)} ·{" "}
-          {sub.plan_periodicity === "annually" ? "Anual" : "Mensal"}
-        </span>
-      </p>
       <div className="space-y-2">
         <p className="text-xs font-semibold">Benefícios do ciclo atual</p>
         {!current ? (

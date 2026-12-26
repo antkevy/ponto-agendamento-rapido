@@ -159,12 +159,12 @@ function Page() {
                   Não há valor mensal (R$/mês) no dashboard: não inventar. */}
               <section
                 aria-label="Resumo dos assinantes"
-                className="min-w-0 rounded-3xl bg-secondary p-5 text-secondary-foreground shadow-[var(--shadow-card)] sm:p-6"
+                className="min-w-0 rounded-3xl bg-secondary p-4 text-secondary-foreground shadow-[var(--shadow-card)] sm:p-5"
               >
                 <div className="flex min-w-0 items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                      <span className="text-[28px] font-bold leading-none tracking-tight tabular-nums sm:text-[32px]">
+                      <span className="text-[24px] font-bold leading-none tracking-tight tabular-nums sm:text-[28px]">
                         {dashboard.active}
                       </span>
                       <span className="text-base font-semibold">

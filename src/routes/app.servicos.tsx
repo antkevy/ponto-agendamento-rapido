@@ -352,7 +352,7 @@ function ServicosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
       ) : visible.length === 0 ? (
         <CatalogNoResults search={search} onClear={() => setSearch("")} />
       ) : (
-        <div className="grid min-w-0 grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+        <div className="grid min-w-0 grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-2 lg:gap-5">
           {visible.map((item, i) => (
             <CatalogCard
               eager={i < 6}
@@ -654,7 +654,7 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
       ) : visiblePlans.length === 0 ? (
         <CatalogNoResults search={search} onClear={() => setSearch("")} />
       ) : (
-        <div className="grid min-w-0 grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+        <div className="grid min-w-0 grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-2 lg:gap-5">
           {visiblePlans.map((item, i) => (
             <CatalogCard
               eager={i < 6}
@@ -872,7 +872,7 @@ function ProdutosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
       ) : visible.length === 0 ? (
         <CatalogNoResults search={search} onClear={() => setSearch("")} />
       ) : (
-        <div className="grid min-w-0 grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+        <div className="grid min-w-0 grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-2 lg:gap-5">
           {visible.map((item, i) => (
             <CatalogCard
               eager={i < 6}
@@ -958,13 +958,13 @@ function CatalogHeader({
   searchLabel: string;
 }) {
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2">
+    <div className="flex min-w-0 items-center gap-2">
       <SearchPill
         value={search}
         onChange={onSearchChange}
         placeholder={searchPlaceholder}
         label={searchLabel}
-        className="min-w-[220px] flex-1 sm:max-w-md"
+        className="min-w-0 flex-1 sm:max-w-xs lg:max-w-sm"
       />
       <span className="shrink-0 whitespace-nowrap rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold tabular-nums text-medal">
         {countLabel}
@@ -1023,7 +1023,7 @@ function CatalogError({ message, onRetry }: { message: string; onRetry: () => vo
 function PriceText({ item, className }: { item: CatalogItem; className?: string }) {
   return (
     <span className={cn("inline-flex min-w-0 items-baseline gap-1 tabular-nums", className)}>
-      <span className="truncate text-base font-bold text-medal sm:text-xl">
+      <span className="truncate text-base font-bold text-medal sm:text-xl lg:text-2xl">
         {formatBRL(Math.round(item.price_cents))}
       </span>
       {item.priceSuffix && (
@@ -1049,12 +1049,12 @@ function ItemBody({ item }: { item: CatalogItem }) {
   return (
     <div className="space-y-2 border-t border-border/70 pt-2.5">
       {item.detail && (
-        <p className="line-clamp-2 text-xs leading-relaxed text-foreground/90">
+        <p className="line-clamp-2 text-xs leading-relaxed text-foreground/90 lg:line-clamp-3 lg:text-sm">
           {item.detail.replace(/^Inclui:\s*/, "Inclui: ")}
         </p>
       )}
       {item.description && (
-        <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+        <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground sm:text-sm lg:line-clamp-3">
           {item.description}
         </p>
       )}
@@ -1072,8 +1072,12 @@ function ItemActions({
   onDelete: () => void;
 }) {
   return (
-    <div className="flex gap-2 border-t border-border/70 pt-2.5">
-      <button type="button" onClick={onEdit} className={cn(outlinePillCls, "min-w-0 flex-1 px-2")}>
+    <div className="flex gap-2 border-t border-border/70 pt-2.5 lg:pt-3">
+      <button
+        type="button"
+        onClick={onEdit}
+        className={cn(outlinePillCls, "min-w-0 flex-1 px-2 lg:flex-none lg:px-8")}
+      >
         <Pencil className="h-4 w-4 shrink-0" />{" "}
         <span className="hidden min-[380px]:inline">Editar</span>
       </button>
@@ -1114,7 +1118,7 @@ function CatalogCard({
     <div
       className={cn(
         surfaceCls,
-        "flex min-w-0 flex-col overflow-hidden rounded-[18px]",
+        "flex min-w-0 flex-col overflow-hidden rounded-[18px] lg:flex-row",
         !item.is_active && "opacity-70",
       )}
     >
@@ -1124,18 +1128,18 @@ function CatalogCard({
           alt={item.name}
           loading={eager ? "eager" : "lazy"}
           decoding="async"
-          className="aspect-[4/3] w-full bg-muted object-cover sm:aspect-[16/10]"
+          className="aspect-[4/3] w-full bg-muted object-cover sm:aspect-[16/10] lg:aspect-auto lg:w-44 lg:shrink-0 lg:self-stretch xl:w-52"
         />
       ) : (
         <InitialBadge
           name={item.name}
-          className="aspect-[4/3] w-full border-0 bg-secondary text-medal sm:aspect-[16/10]"
+          className="aspect-[4/3] w-full border-0 bg-secondary text-medal sm:aspect-[16/10] lg:aspect-auto lg:w-44 lg:shrink-0 lg:self-stretch xl:w-52"
           textClassName="text-4xl"
         />
       )}
-      <div className="flex min-w-0 flex-1 flex-col gap-2 p-3 sm:gap-2.5 sm:p-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-2 p-3 sm:gap-2.5 sm:p-4 lg:gap-3 lg:p-5">
         <p
-          className="min-w-0 truncate text-[15px] font-semibold leading-snug text-foreground"
+          className="line-clamp-1 min-w-0 text-[15px] font-semibold leading-snug text-foreground lg:line-clamp-2 lg:text-lg"
           title={item.name}
         >
           {item.name}
@@ -1158,7 +1162,11 @@ function CatalogCard({
             </span>
           )}
         </div>
-        {meta && <p className="truncate text-xs text-muted-foreground">{meta}</p>}
+        {meta && (
+          <p className="truncate text-xs text-muted-foreground lg:w-fit lg:rounded-full lg:bg-secondary lg:px-2.5 lg:py-1 lg:font-semibold lg:text-medal">
+            {meta}
+          </p>
+        )}
         <ItemBody item={item} />
         {!readOnly && (
           <div className="mt-auto">

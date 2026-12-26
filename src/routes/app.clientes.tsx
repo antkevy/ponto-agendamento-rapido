@@ -10,6 +10,7 @@ import { useMyProfessional } from "@/hooks/use-my-professional";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
 import { displayPhoneBR } from "@/lib/phone";
+import { formatBRL, zonedMonthBounds, zonedTodayKey } from "@/lib/booking";
 
 /*
  * Clientes: quem já agendou com o negócio (tabela clientes, a mesma
@@ -24,7 +25,13 @@ export const Route = createFileRoute("/app/clientes")({
   component: Page,
 });
 
-type Cliente = { id: string; name: string; phone: string | null; email: string | null };
+type Cliente = {
+  id: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  created_at: string | null;
+};
 
 /** Telefone só com dígitos, sem o DDI 55, para casar cliente x agendamento. */
 function phoneKey(phone: string | null): string {
@@ -59,7 +66,7 @@ function Page() {
     queryFn: async (): Promise<Cliente[]> => {
       const { data, error } = await supabase
         .from(db.clientes)
-        .select("id, name, phone, email")
+        .select("id, name, phone, email, created_at")
         .eq("professional_id", pro!.id)
         .order("name");
       if (error) throw error;
@@ -74,32 +81,59 @@ function Page() {
     queryKey: ["clientes-visitas", pro?.id],
     enabled: !!pro?.id,
     staleTime: 60_000,
-    queryFn: async (): Promise<Map<string, { count: number; lastAt: number }> | null> => {
+    queryFn: async (): Promise<Map<
+      string,
+      { count: number; lastAt: number; totalCents: number }
+    > | null> => {
       const LIMIT = 5000;
       const { data, error } = await supabase
         .from(db.agendamentos)
-        .select("client_phone, starts_at")
+        .select("client_phone, starts_at, service_snapshot_price_cents")
         .eq("professional_id", pro!.id)
         .eq("status", "completed")
         .order("starts_at", { ascending: false })
         .limit(LIMIT);
       if (error || !data || data.length >= LIMIT) return null;
-      const byPhone = new Map<string, { count: number; lastAt: number }>();
-      for (const row of data as { client_phone: string | null; starts_at: string }[]) {
+      const byPhone = new Map<string, { count: number; lastAt: number; totalCents: number }>();
+      for (const row of data as {
+        client_phone: string | null;
+        starts_at: string;
+        service_snapshot_price_cents: number;
+      }[]) {
         const key = phoneKey(row.client_phone);
         if (!key) continue;
         const at = new Date(row.starts_at).getTime();
         const current = byPhone.get(key);
         if (current) {
           current.count += 1;
+          current.totalCents += row.service_snapshot_price_cents ?? 0;
           if (at > current.lastAt) current.lastAt = at;
         } else {
-          byPhone.set(key, { count: 1, lastAt: at });
+          byPhone.set(key, {
+            count: 1,
+            lastAt: at,
+            totalCents: row.service_snapshot_price_cents ?? 0,
+          });
         }
       }
       return byPhone;
     },
   });
+
+  // Novos este mês e selo "Nova": created_at dentro do mês civil atual
+  // no fuso do profissional (nunca data inventada; sem created_at, sem selo).
+  const monthBounds = useMemo(() => {
+    const [year, month] = zonedTodayKey(pro?.timezone ?? null)
+      .split("-")
+      .map(Number);
+    return zonedMonthBounds(year, month, pro?.timezone ?? null);
+  }, [pro?.timezone]);
+  const isNewThisMonth = (c: Cliente) => {
+    if (!c.created_at) return false;
+    const at = new Date(c.created_at).getTime();
+    return at >= monthBounds.start.getTime() && at < monthBounds.end.getTime();
+  };
+  const newThisMonth = (data ?? []).filter(isNewThisMonth).length;
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -171,13 +205,29 @@ function Page() {
             />
           ) : (
             <>
-              <p className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-sm font-semibold text-medal">
-                <Users aria-hidden className="h-4 w-4 shrink-0" />
-                {filtered.length} {filtered.length === 1 ? "cliente" : "clientes"}
-              </p>
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <p className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-sm font-semibold text-medal">
+                  <Users aria-hidden className="h-4 w-4 shrink-0" />
+                  {filtered.length} {filtered.length === 1 ? "cliente" : "clientes"}
+                  {search && data ? ` de ${data.length} no total` : ""}
+                </p>
+                <p className="inline-flex items-center rounded-full bg-success/10 px-3 py-1.5 text-sm font-semibold text-success">
+                  {newThisMonth} {newThisMonth === 1 ? "novo" : "novos"} este mês
+                </p>
+              </div>
               <ul className="mt-3 grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
                 {filtered.map((c) => {
                   const visit = visits?.get(phoneKey(c.phone));
+                  const nova = isNewThisMonth(c);
+                  // Fiel = 5+ atendimentos concluídos reais (por telefone).
+                  const fiel = (visit?.count ?? 0) >= 5;
+                  const since = c.created_at
+                    ? new Date(c.created_at).toLocaleDateString("pt-BR", {
+                        month: "short",
+                        year: "numeric",
+                        timeZone: pro?.timezone ?? undefined,
+                      })
+                    : null;
                   return (
                     <li
                       key={c.id}
@@ -190,8 +240,20 @@ function Page() {
                         {initials(c.name)}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate font-semibold leading-tight" title={c.name}>
-                          {c.name}
+                        <p className="flex min-w-0 flex-wrap items-center gap-1.5 font-semibold leading-tight">
+                          <span className="min-w-0 truncate" title={c.name}>
+                            {c.name}
+                          </span>
+                          {nova && (
+                            <span className="shrink-0 rounded-full bg-success/10 px-2 py-0.5 text-[11px] font-semibold text-success">
+                              Nova
+                            </span>
+                          )}
+                          {fiel && (
+                            <span className="shrink-0 rounded-full bg-medal/10 px-2 py-0.5 text-[11px] font-semibold text-medal">
+                              Fiel
+                            </span>
+                          )}
                         </p>
                         <p className="mt-0.5 truncate text-sm text-muted-foreground">
                           {c.phone ? displayPhoneBR(c.phone) : c.email || "Sem contato"}
@@ -200,16 +262,27 @@ function Page() {
                           <p className="mt-0.5 truncate text-xs text-muted-foreground">
                             veio {visit.count} {visit.count === 1 ? "vez" : "vezes"} ·{" "}
                             {lastVisitLabel(visit.lastAt)}
+                            {since ? ` · cliente desde ${since}` : ""}
                           </p>
-                        ) : (
-                          c.phone &&
-                          c.email && (
-                            <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                              {c.email}
-                            </p>
-                          )
-                        )}
+                        ) : c.phone && c.email ? (
+                          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                            {c.email}
+                            {since ? ` · cliente desde ${since}` : ""}
+                          </p>
+                        ) : since ? (
+                          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                            cliente desde {since}
+                          </p>
+                        ) : null}
                       </div>
+                      {visit && (
+                        <div className="shrink-0 text-right">
+                          <p className="text-sm font-bold tabular-nums">
+                            {formatBRL(visit.totalCents)}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">total gasto</p>
+                        </div>
+                      )}
                     </li>
                   );
                 })}

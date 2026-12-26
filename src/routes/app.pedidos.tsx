@@ -147,10 +147,13 @@ function addressLine(pedido: Pedido): string {
 function Page() {
   const { data: pro, isLoading: loadingProfessional } = useMyProfessional();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("ativos");
+  /* Paginação por limite crescente: busca 1 a mais que o limite para
+     saber se há próxima página sem inventar total. */
+  const [limit, setLimit] = useState(100);
   const qc = useQueryClient();
 
   const query = useQuery({
-    queryKey: ["pedidos", pro?.id],
+    queryKey: ["pedidos", pro?.id, limit],
     enabled: !!pro?.id,
     queryFn: async () => {
       const baseCols =
@@ -161,14 +164,14 @@ function Page() {
         .select(`${baseCols},stock_attention,${discountCols}`)
         .eq("professional_id", pro!.id)
         .order("created_at", { ascending: false })
-        .limit(100);
+        .limit(limit + 1);
       if (result.error && isMissingSchemaError(result.error)) {
         // Migração de descontos ainda não aplicada.
         result = await untypedFrom<Pedido[]>("pedidos")
           .select(`${baseCols},stock_attention`)
           .eq("professional_id", pro!.id)
           .order("created_at", { ascending: false })
-          .limit(100);
+          .limit(limit + 1);
       }
       if (result.error && isMissingSchemaError(result.error)) {
         // Migração de estoque ainda não aplicada.
@@ -176,7 +179,7 @@ function Page() {
           .select(baseCols)
           .eq("professional_id", pro!.id)
           .order("created_at", { ascending: false })
-          .limit(100);
+          .limit(limit + 1);
       }
       const { data, error } = result;
       if (error) {
@@ -185,6 +188,7 @@ function Page() {
             missing: true as const,
             pedidos: [] as Pedido[],
             itens: [] as PedidoItem[],
+            hasMore: false,
           };
         throw new Error("Não foi possível consultar os pedidos. Tente novamente.");
       }
@@ -197,10 +201,15 @@ function Page() {
             "pedido_id",
             pedidos.map((p) => p.id),
           )
-          .limit(1000);
+          .limit(Math.max(1000, pedidos.length * 20));
         if (!result.error) itens = result.data ?? [];
       }
-      return { missing: false as const, pedidos, itens };
+      return {
+        missing: false as const,
+        pedidos: pedidos.slice(0, limit),
+        itens,
+        hasMore: pedidos.length > limit,
+      };
     },
     retry: false,
   });
@@ -455,6 +464,18 @@ function Page() {
                   );
                 })}
               </div>
+            )}
+            {query.data?.hasMore && (
+              <button
+                type="button"
+                disabled={query.isFetching}
+                onClick={() => setLimit((current) => current + 100)}
+                className="btn-brand flex min-h-[52px] w-full items-center justify-center panel-btn px-5 text-base font-bold disabled:opacity-60"
+              >
+                {query.isFetching
+                  ? "Carregando..."
+                  : `Carregar mais pedidos (${query.data.pedidos.length} carregados)`}
+              </button>
             )}
           </>
         )}

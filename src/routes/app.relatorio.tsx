@@ -2,7 +2,17 @@ import { privatePageMetadata } from "@/lib/page-metadata";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { CalendarCheck, Receipt, Scissors, ShoppingBag, TrendingUp, Users } from "lucide-react";
+import {
+  CalendarCheck,
+  Download,
+  Receipt,
+  Scissors,
+  ShoppingBag,
+  TrendingDown,
+  TrendingUp,
+  UserPlus,
+  Users,
+} from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { EmptyState } from "@/components/empty-state";
 import { OnboardingCard } from "@/components/onboarding-card";
@@ -78,6 +88,11 @@ function Page() {
   }, [startKey, todayKey, timeZone]);
   const periodStart = bounds.start;
   const periodEnd = bounds.end;
+  // Período anterior equivalente: mesma quantidade de dias, logo antes.
+  const prevBounds = useMemo(() => {
+    const duration = periodEnd.getTime() - periodStart.getTime();
+    return { start: new Date(periodStart.getTime() - duration), end: periodStart };
+  }, [periodStart, periodEnd]);
 
   const {
     data: raw,
@@ -134,11 +149,50 @@ function Page() {
         empServicesData = (data ?? []) as { employee_id: string; service_id: string }[];
       }
 
+      // Anterior equivalente (só preço/status) para o selo de variação e
+      // clientes novos reais (clientes.created_at no período). Falha em
+      // qualquer um some com o selo/linha, sem derrubar o relatório.
+      let prevRecebido: number | null = null;
+      try {
+        let total = 0;
+        for (let from = 0; ; from += PAGE) {
+          const { data, error } = await supabase
+            .from(db.agendamentos)
+            .select("service_snapshot_price_cents, status")
+            .eq("professional_id", proId)
+            .gte("starts_at", prevBounds.start.toISOString())
+            .lt("starts_at", prevBounds.end.toISOString())
+            .range(from, from + PAGE - 1);
+          if (error) throw error;
+          const page = (data ?? []) as {
+            service_snapshot_price_cents: number;
+            status: string;
+          }[];
+          total += page
+            .filter((a) => a.status !== "cancelled")
+            .reduce((sum, a) => sum + a.service_snapshot_price_cents, 0);
+          if (page.length < PAGE) break;
+        }
+        prevRecebido = total;
+      } catch {
+        prevRecebido = null;
+      }
+      let newClients: number | null = null;
+      const newClientsR = await supabase
+        .from(db.clientes)
+        .select("id", { count: "exact", head: true })
+        .eq("professional_id", proId)
+        .gte("created_at", periodStart.toISOString())
+        .lt("created_at", periodEnd.toISOString());
+      if (!newClientsR.error) newClients = newClientsR.count ?? 0;
+
       return {
         appts: apptsData,
         employees: employeesR.data ?? [],
         empServices: empServicesData,
         services: servicesR.data ?? [],
+        prevRecebido,
+        newClients,
       };
     },
   });
@@ -244,12 +298,19 @@ function Page() {
     const recebido = active.reduce((sum, a) => sum + a.service_snapshot_price_cents, 0);
     const clientes = new Set(active.map((a) => `${a.client_name}|${a.client_phone}`)).size;
     const topService = [...services].sort((a, b) => b.qtd - a.qtd || b.receita - a.receita)[0];
+    const prevRecebido = raw?.prevRecebido ?? null;
     return {
       recebido,
       agendamentos: active.length,
       clientes,
+      newClients: raw?.newClients ?? null,
       ticket: active.length ? Math.round(recebido / active.length) : 0,
       topService: topService ?? null,
+      // Sem base anterior (> 0) não há % honesto: selo some.
+      variationPct:
+        prevRecebido !== null && prevRecebido > 0
+          ? ((recebido - prevRecebido) / prevRecebido) * 100
+          : null,
     };
   }, [raw, services]);
 
@@ -293,6 +354,62 @@ function Page() {
     return list;
   }, [raw, days, startKey, timeZone]);
 
+  function downloadReportCsv() {
+    const escape = (value: string) => `"${value.replace(/"/g, '""')}"`;
+    const money = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
+    const periodLabel = PERIODS.find((item) => item.key === period)?.label ?? period;
+    const lines = [
+      "Seção;Item;Detalhe;Valor",
+      ...[
+        ["Resumo", "Período", periodLabel, ""],
+        ["Resumo", "Recebido (R$)", "", money(summary.recebido)],
+        [
+          "Resumo",
+          "Variação vs período anterior (%)",
+          "",
+          summary.variationPct === null ? "" : summary.variationPct.toFixed(1).replace(".", ","),
+        ],
+        ["Resumo", "Agendamentos", "", String(summary.agendamentos)],
+        ["Resumo", "Clientes", "", String(summary.clientes)],
+        [
+          "Resumo",
+          "Clientes novos",
+          "",
+          summary.newClients === null ? "" : String(summary.newClients),
+        ],
+        ["Resumo", "Ticket médio (R$)", "", money(summary.ticket)],
+        [
+          "Resumo",
+          "Serviço mais pedido",
+          summary.topService ? `${summary.topService.name} · ${summary.topService.qtd}x` : "",
+          "",
+        ],
+        ...clients.map((c) => ["Top clientes", c.name, `${c.visits} visitas`, money(c.total)]),
+        ...services.map((svc) => [
+          "Serviços mais vendidos",
+          svc.name,
+          `${svc.qtd} vendidos`,
+          money(svc.receita),
+        ]),
+        ...employees.map((e) => [
+          "Equipe",
+          e.name,
+          `${e.especialidade} · ${e.servicos} atendimentos`,
+          money(e.receita),
+        ]),
+      ].map((row) => row.map(escape).join(";")),
+    ];
+    const blob = new Blob([`\uFEFF${lines.join("\r\n")}`], {
+      type: "text/csv;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `relatorio-${period}-${todayKey}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   const maxClient = clients[0]?.total ?? 0;
   const maxService = services[0]?.receita ?? 0;
   const maxEmployee = employees[0]?.receita ?? 0;
@@ -310,24 +427,34 @@ function Page() {
       ) : (
         <div className="min-w-0 space-y-3 sm:space-y-4">
           {/* Chips de período do conceito: 7 dias / 30 dias / 3 meses. */}
-          <div
-            className="flex min-w-0 items-center gap-0.5 rounded-full bg-secondary p-1 sm:w-fit sm:gap-1"
-            role="tablist"
-            aria-label="Período do relatório"
-          >
-            {PERIODS.map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                role="tab"
-                aria-selected={period === item.key}
-                data-selected={period === item.key}
-                onClick={() => setPeriod(item.key)}
-                className="min-h-[44px] min-w-0 flex-1 truncate panel-btn px-3 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground sm:flex-none sm:px-5 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground data-[selected=true]:hover:text-medal-foreground"
-              >
-                {item.label}
-              </button>
-            ))}
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <div
+              className="flex min-w-0 flex-1 items-center gap-0.5 rounded-full bg-secondary p-1 sm:w-fit sm:flex-none sm:gap-1"
+              role="tablist"
+              aria-label="Período do relatório"
+            >
+              {PERIODS.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={period === item.key}
+                  data-selected={period === item.key}
+                  onClick={() => setPeriod(item.key)}
+                  className="min-h-[44px] min-w-0 flex-1 truncate panel-btn px-3 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground sm:flex-none sm:px-5 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground data-[selected=true]:hover:text-medal-foreground"
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={downloadReportCsv}
+              disabled={isPending || isError}
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-4 text-sm font-semibold text-medal shadow-[var(--shadow-card)] transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Download className="h-4 w-4" /> Baixar relatório
+            </button>
           </div>
 
           {isError ? (
@@ -361,6 +488,7 @@ function Page() {
                 recebido={summary.recebido}
                 periodLabel={PERIODS.find((item) => item.key === period)?.label ?? ""}
                 buckets={buckets}
+                variationPct={summary.variationPct}
               />
 
               <section
@@ -374,6 +502,11 @@ function Page() {
                     value={String(summary.agendamentos)}
                   />
                   <SummaryLine icon={Users} label="Clientes" value={String(summary.clientes)} />
+                  <SummaryLine
+                    icon={UserPlus}
+                    label="Clientes novos"
+                    value={summary.newClients === null ? "—" : String(summary.newClients)}
+                  />
                   <SummaryLine
                     icon={Receipt}
                     label="Ticket médio"
@@ -584,10 +717,12 @@ function ReceivedChart({
   recebido,
   periodLabel,
   buckets,
+  variationPct,
 }: {
   recebido: number;
   periodLabel: string;
   buckets: { key: string; label: string; value: number }[];
+  variationPct: number | null;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   const max = Math.max(1, ...buckets.map((b) => b.value));
@@ -599,7 +734,26 @@ function ReceivedChart({
       <p className="mt-0.5 text-[30px] font-bold leading-tight tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-4xl">
         {formatBRL(recebido)}
       </p>
-      <p className="text-xs text-muted-foreground">nos últimos {periodLabel}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="text-xs text-muted-foreground">nos últimos {periodLabel}</p>
+        {variationPct !== null && (
+          <span
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums ${
+              variationPct >= 0
+                ? "bg-success/10 text-success"
+                : "bg-destructive/10 text-destructive"
+            }`}
+          >
+            {variationPct >= 0 ? (
+              <TrendingUp className="h-3.5 w-3.5" />
+            ) : (
+              <TrendingDown className="h-3.5 w-3.5" />
+            )}
+            {variationPct >= 0 ? "+" : ""}
+            {variationPct.toFixed(1).replace(".", ",")}% vs período anterior
+          </span>
+        )}
+      </div>
       {buckets.every((b) => b.value === 0) ? (
         <p className="mt-5 text-sm text-muted-foreground">
           Nada recebido neste período ainda. Quando houver atendimentos, o gráfico aparece aqui.

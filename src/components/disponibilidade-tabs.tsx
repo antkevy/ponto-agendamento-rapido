@@ -37,6 +37,9 @@ export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean })
   const qc = useQueryClient();
   const [addingWeekday, setAddingWeekday] = useState<number | null>(null);
   const [closingWeekday, setClosingWeekday] = useState<number | null>(null);
+  /* Grupos de dias idênticos expandidos para edição dia a dia
+     (chave = primeiro dia do grupo). */
+  const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<number>>(new Set());
 
   const {
     data: rows,
@@ -103,115 +106,189 @@ export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean })
     );
   }
 
+  /* Agrupa dias consecutivos (seg→dom) com faixas idênticas — inclusive
+     todos fechados — só na exibição. Editar expande o grupo e cada dia
+     volta a ter toggle, faixas removíveis e "adicionar outra faixa"
+     próprios: nada de edição se perde no agrupamento. */
+  const signature = (wd: number) =>
+    (rows ?? [])
+      .filter((r) => r.weekday === wd)
+      .map((r) => `${r.start_time}-${r.end_time}`)
+      .join("|");
+  const groups: number[][] = [];
+  for (const wd of WEEK_ORDER) {
+    const last = groups[groups.length - 1];
+    if (last && signature(last[0]) === signature(wd)) last.push(wd);
+    else groups.push([wd]);
+  }
+  const groupLabel = (days: number[]) => {
+    const first = WEEKDAYS_PT[days[0]];
+    if (days.length === 1) return first;
+    const last = WEEKDAYS_PT[days[days.length - 1]].toLowerCase();
+    return days.length === 2 ? `${first} e ${last}` : `${first} a ${last}`;
+  };
+
+  const renderDay = (wd: number) => {
+    const label = WEEKDAYS_PT[wd];
+    const dayRows = (rows ?? []).filter((r) => r.weekday === wd);
+    const open = dayRows.length > 0;
+    const adding = addingWeekday === wd;
+    const closing = closingWeekday === wd;
+    return (
+      <section key={wd} className={cn(surfaceCls, "p-4 sm:px-5")}>
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <h3 className="truncate text-base font-bold tracking-tight text-foreground">{label}</h3>
+            {open ? (
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-sm text-muted-foreground">
+                {dayRows.map((r, i) => (
+                  <span key={r.id} className="inline-flex items-center">
+                    {i > 0 && (
+                      <span aria-hidden className="mr-1">
+                        ·
+                      </span>
+                    )}
+                    <span className="font-medium tabular-nums">
+                      {r.start_time.slice(0, 5)}–{r.end_time.slice(0, 5)}
+                    </span>
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        onClick={() => remove.mutate(r.id)}
+                        aria-label={`Remover faixa das ${r.start_time.slice(0, 5)} de ${label}`}
+                        className="-my-1 grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </span>
+                ))}
+              </p>
+            ) : (
+              <p className="mt-0.5 text-sm text-muted-foreground">Fechado</p>
+            )}
+          </div>
+          <Switch
+            checked={open || adding}
+            disabled={readOnly || remove.isPending}
+            onCheckedChange={(checked: boolean) => {
+              if (checked && !open) {
+                setClosingWeekday(null);
+                setAddingWeekday(wd);
+              } else if (!checked && adding) {
+                setAddingWeekday(null);
+              } else if (!checked && open) {
+                setAddingWeekday(null);
+                setClosingWeekday(wd);
+              }
+            }}
+            aria-label={`${label}: ${open ? "aberto" : "fechado"}`}
+            className="origin-right shrink-0 scale-125"
+          />
+        </div>
+
+        {open && !adding && !closing && !readOnly && (
+          <button
+            type="button"
+            onClick={() => setAddingWeekday(wd)}
+            className="-mb-1 mt-1 inline-flex min-h-[36px] items-center gap-1 text-sm font-semibold text-primary transition-opacity duration-150 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Plus className="h-4 w-4" /> Adicionar outra faixa
+          </button>
+        )}
+
+        {adding && !readOnly && (
+          <TimeRangeForm
+            onCancel={() => setAddingWeekday(null)}
+            onSave={(s, e) => {
+              add.mutate({ weekday: wd, start_time: s, end_time: e });
+              setAddingWeekday(null);
+            }}
+          />
+        )}
+
+        {closing && !readOnly && (
+          <div className="mt-3 grid grid-cols-2 items-center gap-2 rounded-[18px] border border-border bg-muted/50 p-3 sm:flex sm:flex-wrap">
+            <p className="min-w-0 flex-1 text-sm text-foreground">
+              Fechar {label.toLowerCase()}? As faixas desse dia serão removidas.
+            </p>
+            <button
+              type="button"
+              disabled={remove.isPending}
+              onClick={() => {
+                dayRows.forEach((r) => remove.mutate(r.id));
+                setClosingWeekday(null);
+                toast.success(`${label} fechado.`);
+              }}
+              className={cn(solidPillCls, "px-4")}
+            >
+              Fechar dia
+            </button>
+            <button
+              type="button"
+              onClick={() => setClosingWeekday(null)}
+              className={outlinePillCls}
+            >
+              Voltar
+            </button>
+          </div>
+        )}
+      </section>
+    );
+  };
+
   return (
     <div className="space-y-3">
       {readOnly && <ReadOnlyNotice />}
       <div className="grid gap-2.5 lg:grid-cols-2">
-        {WEEK_ORDER.map((wd) => {
-          const label = WEEKDAYS_PT[wd];
-          const dayRows = (rows ?? []).filter((r) => r.weekday === wd);
-          const open = dayRows.length > 0;
-          const adding = addingWeekday === wd;
-          const closing = closingWeekday === wd;
+        {groups.map((days) => {
+          if (days.length === 1) return renderDay(days[0]);
+          const key = days[0];
+          const expanded =
+            expandedGroups.has(key) ||
+            (addingWeekday !== null && days.includes(addingWeekday)) ||
+            (closingWeekday !== null && days.includes(closingWeekday));
+          const dayRows = (rows ?? []).filter((r) => r.weekday === key);
           return (
-            <section key={wd} className={cn(surfaceCls, "p-4 sm:px-5")}>
+            <section key={key} className={cn(surfaceCls, "p-4 sm:px-5 lg:col-span-2")}>
               <div className="flex min-w-0 items-center gap-3">
                 <div className="min-w-0 flex-1">
                   <h3 className="truncate text-base font-bold tracking-tight text-foreground">
-                    {label}
+                    {groupLabel(days)}
                   </h3>
-                  {open ? (
-                    <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-sm text-muted-foreground">
-                      {dayRows.map((r, i) => (
-                        <span key={r.id} className="inline-flex items-center">
-                          {i > 0 && (
-                            <span aria-hidden className="mr-1">
-                              ·
-                            </span>
-                          )}
-                          <span className="font-medium tabular-nums">
-                            {r.start_time.slice(0, 5)}–{r.end_time.slice(0, 5)}
-                          </span>
-                          {!readOnly && (
-                            <button
-                              type="button"
-                              onClick={() => remove.mutate(r.id)}
-                              aria-label={`Remover faixa das ${r.start_time.slice(0, 5)} de ${label}`}
-                              className="-my-1 grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                            >
-                              <X className="h-3.5 w-3.5" />
-                            </button>
-                          )}
-                        </span>
-                      ))}
-                    </p>
-                  ) : (
-                    <p className="mt-0.5 text-sm text-muted-foreground">Fechado</p>
-                  )}
+                  <p className="mt-0.5 text-sm tabular-nums text-muted-foreground">
+                    {dayRows.length === 0
+                      ? "Fechado"
+                      : dayRows
+                          .map((r) => `${r.start_time.slice(0, 5)}–${r.end_time.slice(0, 5)}`)
+                          .join(" · ")}
+                  </p>
                 </div>
-                <Switch
-                  checked={open || adding}
-                  disabled={readOnly || remove.isPending}
-                  onCheckedChange={(checked: boolean) => {
-                    if (checked && !open) {
-                      setClosingWeekday(null);
-                      setAddingWeekday(wd);
-                    } else if (!checked && adding) {
-                      setAddingWeekday(null);
-                    } else if (!checked && open) {
-                      setAddingWeekday(null);
-                      setClosingWeekday(wd);
-                    }
-                  }}
-                  aria-label={`${label}: ${open ? "aberto" : "fechado"}`}
-                  className="origin-right shrink-0 scale-125"
-                />
-              </div>
-
-              {open && !adding && !closing && !readOnly && (
                 <button
                   type="button"
-                  onClick={() => setAddingWeekday(wd)}
-                  className="-mb-1 mt-1 inline-flex min-h-[36px] items-center gap-1 text-sm font-semibold text-primary transition-opacity duration-150 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-expanded={expanded}
+                  onClick={() =>
+                    setExpandedGroups((current) => {
+                      const next = new Set(current);
+                      if (next.has(key)) next.delete(key);
+                      else next.add(key);
+                      return next;
+                    })
+                  }
+                  className="inline-flex min-h-[44px] shrink-0 items-center gap-1 px-2 text-sm font-semibold text-primary transition-opacity duration-150 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <Plus className="h-4 w-4" /> Adicionar outra faixa
+                  {expanded ? "Recolher" : readOnly ? "Ver dias" : "Editar dias"}
+                  <ChevronRight
+                    className={cn(
+                      "h-4 w-4 transition-transform duration-150",
+                      expanded && "rotate-90",
+                    )}
+                  />
                 </button>
-              )}
-
-              {adding && !readOnly && (
-                <TimeRangeForm
-                  onCancel={() => setAddingWeekday(null)}
-                  onSave={(s, e) => {
-                    add.mutate({ weekday: wd, start_time: s, end_time: e });
-                    setAddingWeekday(null);
-                  }}
-                />
-              )}
-
-              {closing && !readOnly && (
-                <div className="mt-3 grid grid-cols-2 items-center gap-2 rounded-[18px] border border-border bg-muted/50 p-3 sm:flex sm:flex-wrap">
-                  <p className="min-w-0 flex-1 text-sm text-foreground">
-                    Fechar {label.toLowerCase()}? As faixas desse dia serão removidas.
-                  </p>
-                  <button
-                    type="button"
-                    disabled={remove.isPending}
-                    onClick={() => {
-                      dayRows.forEach((r) => remove.mutate(r.id));
-                      setClosingWeekday(null);
-                      toast.success(`${label} fechado.`);
-                    }}
-                    className={cn(solidPillCls, "px-4")}
-                  >
-                    Fechar dia
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setClosingWeekday(null)}
-                    className={outlinePillCls}
-                  >
-                    Voltar
-                  </button>
+              </div>
+              {expanded && (
+                <div className="mt-3 grid gap-2.5 border-t border-border pt-3 lg:grid-cols-2">
+                  {days.map((wd) => renderDay(wd))}
                 </div>
               )}
             </section>

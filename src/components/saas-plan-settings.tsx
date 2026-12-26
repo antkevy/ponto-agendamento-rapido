@@ -28,6 +28,7 @@ export function SaasPlanSettings() {
   const { data, isLoading, isError } = useSaasStatus();
   const qc = useQueryClient();
   const [busy, setBusy] = useState<string | null>(null);
+  const [showPlans, setShowPlans] = useState(false);
 
   // Retorno do Checkout: o estado real vem do servidor/Stripe, nunca da
   // URL. Antes o toast de sucesso saía só pelo parâmetro `saas=success`
@@ -125,16 +126,26 @@ export function SaasPlanSettings() {
   const { subscription, access, plans } = data;
   const trialEnd = dateBR(subscription.trialEndsAt);
   const periodEnd = dateBR(subscription.currentPeriodEnd);
+  const currentPlan = plans.find((plan) => plan.slug === subscription.planSlug);
 
   return (
     <div className="space-y-4">
+      {/* Card compacto do plano atual: nome, preço real do plano,
+          status e Trocar (abre as opções abaixo). Sem preço inventado:
+          se o plano atual não está na lista, o preço some. */}
       <section className="ui-card rounded-[1.75rem] p-4 sm:p-5" aria-label="Plano atual">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-base font-bold tracking-tight text-foreground">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-base font-bold tracking-tight text-foreground">
               Plano {subscription.planName ?? "do Zodyn"}
+              {currentPlan && (
+                <span className="font-semibold tabular-nums text-muted-foreground">
+                  {" · "}
+                  {brl(currentPlan.monthlyPriceCents)}/mês
+                </span>
+              )}
             </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-0.5 truncate text-sm text-muted-foreground">
               {STATUS_LABEL[subscription.status] ?? subscription.status}
               {subscription.status === "trialing" && trialEnd
                 ? ` até ${trialEnd}`
@@ -152,10 +163,22 @@ export function SaasPlanSettings() {
           >
             {access.allowed ? "Acesso liberado" : "Acesso pausado"}
           </span>
+          <button
+            type="button"
+            aria-expanded={showPlans}
+            onClick={() => setShowPlans((v) => !v)}
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-full bg-foreground px-5 text-sm font-semibold text-background transition-opacity hover:opacity-90"
+          >
+            {showPlans
+              ? "Fechar planos"
+              : subscription.hasStripeSubscription
+                ? "Trocar de plano"
+                : "Assinar plano"}
+          </button>
         </div>
-        <p className="mt-3 text-sm leading-relaxed text-foreground">{access.message}</p>
+        <p className="mt-2 text-sm leading-relaxed text-foreground">{access.message}</p>
         {data.testMode && (
-          <p className="mt-2 text-xs text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground">
             Ambiente de teste da Stripe: nenhuma cobrança real é feita nesta fase.
           </p>
         )}
@@ -164,59 +187,64 @@ export function SaasPlanSettings() {
             type="button"
             onClick={portal}
             disabled={busy !== null}
-            className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-full border border-border bg-card px-5 text-sm font-semibold text-foreground transition-colors hover:bg-muted disabled:opacity-60"
+            className="mt-3 inline-flex min-h-[44px] items-center justify-center rounded-full border border-border bg-card px-5 text-sm font-semibold text-foreground transition-colors hover:bg-muted disabled:opacity-60"
           >
             {busy === "portal" ? "Abrindo..." : "Gerenciar cobrança (cartão, faturas, cancelar)"}
           </button>
         )}
       </section>
 
-      <section aria-label="Planos disponíveis" className="grid gap-3 sm:grid-cols-2">
-        {plans.map((plan) => {
-          const current = plan.slug === subscription.planSlug;
-          const isPaidCurrent =
-            current && subscription.hasStripeSubscription && subscription.status === "active";
-          return (
-            <article key={plan.slug} className="ui-card flex flex-col rounded-[1.75rem] p-4 sm:p-5">
-              <h3 className="text-base font-bold tracking-tight text-foreground">{plan.name}</h3>
-              {plan.description && (
-                <p className="mt-1 text-sm text-muted-foreground">{plan.description}</p>
-              )}
-              <p className="mt-3 text-2xl font-bold tracking-tight text-foreground">
-                {brl(plan.monthlyPriceCents)}
-                <span className="text-sm font-medium text-muted-foreground">/mês</span>
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {plan.trialDays} dias grátis para começar.
-              </p>
-              <ul className="mt-3 flex-1 space-y-1.5">
-                {plan.features.map((feature) => (
-                  <li key={feature} className="flex items-start gap-2 text-sm text-foreground">
-                    <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                    <span className="min-w-0">{feature}</span>
-                  </li>
-                ))}
-              </ul>
-              <button
-                type="button"
-                disabled={busy !== null || isPaidCurrent}
-                onClick={() => subscribe(plan.slug)}
-                className="mt-4 inline-flex min-h-[48px] w-full items-center justify-center rounded-full bg-foreground px-5 text-sm font-semibold text-background transition-opacity hover:opacity-90 disabled:opacity-50"
+      {showPlans && (
+        <section aria-label="Planos disponíveis" className="grid gap-3 sm:grid-cols-2">
+          {plans.map((plan) => {
+            const current = plan.slug === subscription.planSlug;
+            const isPaidCurrent =
+              current && subscription.hasStripeSubscription && subscription.status === "active";
+            return (
+              <article
+                key={plan.slug}
+                className="ui-card flex flex-col rounded-[1.75rem] p-4 sm:p-5"
               >
-                {busy === plan.slug
-                  ? "Abrindo checkout..."
-                  : isPaidCurrent
-                    ? "Plano atual"
-                    : current
-                      ? `Assinar o ${plan.name}`
-                      : subscription.hasStripeSubscription
-                        ? `Trocar para o ${plan.name}`
-                        : `Assinar o ${plan.name}`}
-              </button>
-            </article>
-          );
-        })}
-      </section>
+                <h3 className="text-base font-bold tracking-tight text-foreground">{plan.name}</h3>
+                {plan.description && (
+                  <p className="mt-1 text-sm text-muted-foreground">{plan.description}</p>
+                )}
+                <p className="mt-3 text-2xl font-bold tracking-tight text-foreground">
+                  {brl(plan.monthlyPriceCents)}
+                  <span className="text-sm font-medium text-muted-foreground">/mês</span>
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {plan.trialDays} dias grátis para começar.
+                </p>
+                <ul className="mt-3 flex-1 space-y-1.5">
+                  {plan.features.map((feature) => (
+                    <li key={feature} className="flex items-start gap-2 text-sm text-foreground">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                      <span className="min-w-0">{feature}</span>
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  disabled={busy !== null || isPaidCurrent}
+                  onClick={() => subscribe(plan.slug)}
+                  className="mt-4 inline-flex min-h-[48px] w-full items-center justify-center rounded-full bg-foreground px-5 text-sm font-semibold text-background transition-opacity hover:opacity-90 disabled:opacity-50"
+                >
+                  {busy === plan.slug
+                    ? "Abrindo checkout..."
+                    : isPaidCurrent
+                      ? "Plano atual"
+                      : current
+                        ? `Assinar o ${plan.name}`
+                        : subscription.hasStripeSubscription
+                          ? `Trocar para o ${plan.name}`
+                          : `Assinar o ${plan.name}`}
+                </button>
+              </article>
+            );
+          })}
+        </section>
+      )}
 
       <p className="text-xs leading-relaxed text-muted-foreground">
         Pagamento por cartão, cobrado mensalmente pela Stripe. Atraso tem 7 dias de carência; depois

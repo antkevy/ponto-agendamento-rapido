@@ -113,50 +113,57 @@ function Dashboard() {
     queryFn: async () => {
       const proId = pro!.id;
 
-      const [currentR, previousR, todayR, upcomingR, yesterdayR, newClientsR] = await Promise.all([
-        supabase
-          .from(db.agendamentos)
-          .select("id, starts_at, service_snapshot_name, service_snapshot_price_cents, status")
-          .eq("professional_id", proId)
-          .gte("starts_at", monthStart.toISOString())
-          .lt("starts_at", monthEnd.toISOString()),
-        supabase
-          .from(db.agendamentos)
-          .select("id, starts_at, service_snapshot_name, service_snapshot_price_cents, status")
-          .eq("professional_id", proId)
-          .gte("starts_at", prevMonthStart.toISOString())
-          .lt("starts_at", prevMonthEnd.toISOString()),
-        supabase
-          .from(db.agendamentos)
-          .select(
-            "id, starts_at, ends_at, client_name, service_snapshot_name, service_snapshot_price_cents, status",
-          )
-          .eq("professional_id", proId)
-          .gte("starts_at", dayStart.toISOString())
-          .lt("starts_at", dayEnd.toISOString())
-          .order("starts_at"),
-        supabase
-          .from(db.agendamentos)
-          .select("id, starts_at, client_name, service_snapshot_name, status")
-          .eq("professional_id", proId)
-          .eq("status", "confirmed")
-          .gte("starts_at", monthStart.toISOString())
-          .lt("starts_at", monthEnd.toISOString())
-          .order("starts_at")
-          .limit(5),
-        supabase
-          .from(db.agendamentos)
-          .select("id, status")
-          .eq("professional_id", proId)
-          .gte("starts_at", yesterdayStart.toISOString())
-          .lt("starts_at", yesterdayEnd.toISOString()),
-        supabase
-          .from(db.clientes)
-          .select("id, created_at")
-          .eq("professional_id", proId)
-          .gte("created_at", monthStart.toISOString())
-          .lt("created_at", monthEnd.toISOString()),
-      ]);
+      const [currentR, previousR, todayR, upcomingR, yesterdayR, newClientsR, prevNewClientsR] =
+        await Promise.all([
+          supabase
+            .from(db.agendamentos)
+            .select("id, starts_at, service_snapshot_name, service_snapshot_price_cents, status")
+            .eq("professional_id", proId)
+            .gte("starts_at", monthStart.toISOString())
+            .lt("starts_at", monthEnd.toISOString()),
+          supabase
+            .from(db.agendamentos)
+            .select("id, starts_at, service_snapshot_name, service_snapshot_price_cents, status")
+            .eq("professional_id", proId)
+            .gte("starts_at", prevMonthStart.toISOString())
+            .lt("starts_at", prevMonthEnd.toISOString()),
+          supabase
+            .from(db.agendamentos)
+            .select(
+              "id, starts_at, ends_at, client_name, service_snapshot_name, service_snapshot_price_cents, status",
+            )
+            .eq("professional_id", proId)
+            .gte("starts_at", dayStart.toISOString())
+            .lt("starts_at", dayEnd.toISOString())
+            .order("starts_at"),
+          supabase
+            .from(db.agendamentos)
+            .select("id, starts_at, client_name, service_snapshot_name, status")
+            .eq("professional_id", proId)
+            .eq("status", "confirmed")
+            .gte("starts_at", monthStart.toISOString())
+            .lt("starts_at", monthEnd.toISOString())
+            .order("starts_at")
+            .limit(5),
+          supabase
+            .from(db.agendamentos)
+            .select("id, status")
+            .eq("professional_id", proId)
+            .gte("starts_at", yesterdayStart.toISOString())
+            .lt("starts_at", yesterdayEnd.toISOString()),
+          supabase
+            .from(db.clientes)
+            .select("id, created_at")
+            .eq("professional_id", proId)
+            .gte("created_at", monthStart.toISOString())
+            .lt("created_at", monthEnd.toISOString()),
+          supabase
+            .from(db.clientes)
+            .select("id, created_at")
+            .eq("professional_id", proId)
+            .gte("created_at", prevMonthStart.toISOString())
+            .lt("created_at", prevMonthEnd.toISOString()),
+        ]);
 
       // Um erro de rede/RLS não pode ser exibido como "zero agendamentos".
       for (const r of [currentR, previousR, todayR, upcomingR, yesterdayR]) {
@@ -212,6 +219,26 @@ function Dashboard() {
       ].filter((s) => s.value > 0);
 
       const avgTicket = monthCountValue > 0 ? Math.round(totalRevenue / monthCountValue) : 0;
+      // Hoje sem cancelados: KPI, contagens e previsto do dia usam só os
+      // agendamentos ativos (a lista continua mostrando o cancelado).
+      const todayActive = (todayR.data ?? []).filter((a) => a.status !== "cancelled");
+      const todayExpected = todayActive.reduce((sum, a) => sum + a.service_snapshot_price_cents, 0);
+      // Horários de pico do mês: agendamentos ativos por hora no fuso da loja.
+      const byHour = new Map<number, number>();
+      for (const a of activeCurrent) {
+        const h = hourInTimeZone(new Date(a.starts_at), timeZone);
+        byHour.set(h, (byHour.get(h) ?? 0) + 1);
+      }
+      const peakHours =
+        byHour.size === 0
+          ? []
+          : Array.from(
+              { length: Math.max(...byHour.keys()) - Math.min(...byHour.keys()) + 1 },
+              (_, i) => {
+                const hour = Math.min(...byHour.keys()) + i;
+                return { hour, count: byHour.get(hour) ?? 0 };
+              },
+            );
       const prevCompletedRevenue = allPrevious
         .filter((a) => a.status === "completed")
         .reduce((sum, a) => sum + a.service_snapshot_price_cents, 0);
@@ -232,6 +259,10 @@ function Dashboard() {
         avgTicket,
         yesterdayCount: (yesterdayR.data ?? []).filter((a) => a.status !== "cancelled").length,
         newClients: newClientsR.error ? null : (newClientsR.data?.length ?? 0),
+        prevNewClients: prevNewClientsR.error ? null : (prevNewClientsR.data?.length ?? 0),
+        todayActiveCount: todayActive.length,
+        todayExpected,
+        peakHours,
         prevCompletedRevenue,
       };
     },
@@ -252,21 +283,22 @@ function Dashboard() {
   const greeting = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
   const businessName = pro?.business_name?.trim();
   const isMobile = useIsMobile();
+  const [monthOpen, setMonthOpen] = useState<boolean | null>(null);
   const prevMonthName = new Date(currentMonth.year, currentMonth.month - 2, 1).toLocaleDateString(
     "pt-BR",
     { month: "long" },
   );
 
   const kpiCards = (
-    <div className="grid gap-3.5 sm:grid-cols-3 lg:gap-5" aria-label="Resumo">
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:gap-5" aria-label="Resumo">
       {[
         {
           icon: Calendar,
           label: "Agendamentos hoje",
-          value: stats ? String(stats.today.length) : "—",
+          value: stats ? String(stats.todayActiveCount) : "—",
           delta:
-            stats && stats.today.length !== stats.yesterdayCount
-              ? `${stats.today.length > stats.yesterdayCount ? "+" : ""}${stats.today.length - stats.yesterdayCount} em relação a ontem`
+            stats && stats.todayActiveCount !== stats.yesterdayCount
+              ? `${stats.todayActiveCount > stats.yesterdayCount ? "+" : ""}${stats.todayActiveCount - stats.yesterdayCount} em relação a ontem`
               : "Mesmo número de ontem",
           tone: "bg-medal/10 text-medal",
         },
@@ -284,21 +316,33 @@ function Dashboard() {
           icon: Users,
           label: "Novos clientes",
           value: stats?.newClients === null || !stats ? "—" : String(stats.newClients),
-          delta: "Clientes novos este mês",
+          delta:
+            stats && stats.newClients !== null && stats.prevNewClients !== null
+              ? stats.newClients === stats.prevNewClients
+                ? `Mesmo número de ${prevMonthName}`
+                : `${stats.newClients > stats.prevNewClients ? "+" : ""}${stats.newClients - stats.prevNewClients} em relação a ${prevMonthName}`
+              : "Clientes novos este mês",
           tone: "bg-medal/10 text-medal",
         },
-      ].map((k) => (
-        <section key={k.label} className="panel-card min-w-0 p-5 lg:p-6" aria-label={k.label}>
-          <span aria-hidden className={`grid h-12 w-12 place-items-center rounded-full ${k.tone}`}>
-            <k.icon className="h-[22px] w-[22px]" strokeWidth={2} />
+      ].map((k, kpiIndex) => (
+        <section
+          key={k.label}
+          className={`panel-card min-w-0 p-4 lg:p-6 ${kpiIndex === 2 ? "col-span-2 sm:col-span-1" : ""}`}
+          aria-label={k.label}
+        >
+          <span
+            aria-hidden
+            className={`grid h-10 w-10 place-items-center rounded-full lg:h-12 lg:w-12 ${k.tone}`}
+          >
+            <k.icon className="h-5 w-5 lg:h-[22px] lg:w-[22px]" strokeWidth={2} />
           </span>
-          <p className="mt-4 text-[15px] text-muted-foreground">{k.label}</p>
+          <p className="mt-3 text-sm text-muted-foreground lg:mt-4 lg:text-[15px]">{k.label}</p>
           <div className="mt-1 flex flex-wrap items-end justify-between gap-2">
-            <p className="text-[34px] font-bold leading-none tracking-tight tabular-nums">
+            <p className="text-[26px] font-bold leading-none tracking-tight tabular-nums lg:text-[34px]">
               {k.value}
             </p>
             <p
-              className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[13px] font-semibold ${
+              className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold lg:text-[13px] ${
                 k.delta.startsWith("-") || k.delta.startsWith("↓")
                   ? "bg-destructive/10 text-destructive"
                   : k.delta.startsWith("+") || k.delta.startsWith("↑")
@@ -420,7 +464,7 @@ function Dashboard() {
                       <span className="lg:hidden">{formatLongDate(new Date(), timeZone)}</span>
                       <span className="hidden normal-case lg:inline">
                         {stats
-                          ? `${stats.today.length} ${stats.today.length === 1 ? "horário" : "horários"} • ${stats.today.filter((a) => a.status === "confirmed").length} confirmados`
+                          ? `${stats.todayActiveCount} ${stats.todayActiveCount === 1 ? "horário" : "horários"} • ${stats.today.filter((a) => a.status === "confirmed").length} confirmados • ${formatBRL(stats.todayExpected)} previstos`
                           : formatLongDate(new Date(), timeZone)}
                       </span>
                     </p>
@@ -428,8 +472,8 @@ function Dashboard() {
                   {stats && (
                     <>
                       <span className="rounded-lg bg-medal/10 px-3 py-1.5 text-[13px] font-semibold text-medal lg:hidden">
-                        {stats.today.length}{" "}
-                        {stats.today.length === 1 ? "agendamento" : "agendamentos"}
+                        {stats.todayActiveCount}{" "}
+                        {stats.todayActiveCount === 1 ? "agendamento" : "agendamentos"}
                       </span>
                       <Link
                         to="/app/agendamentos"
@@ -440,6 +484,12 @@ function Dashboard() {
                     </>
                   )}
                 </div>
+                {stats && stats.todayActiveCount > 0 && (
+                  <p className="mt-3 flex items-baseline justify-between gap-3 rounded-xl bg-muted/60 px-3 py-2.5 text-sm">
+                    <span className="text-muted-foreground">Total previsto do dia</span>
+                    <span className="font-bold tabular-nums">{formatBRL(stats.todayExpected)}</span>
+                  </p>
+                )}
                 {!stats ? (
                   <div className="mt-4 space-y-2" role="status" aria-label="Carregando hoje">
                     <div className="skeleton h-14 !rounded-2xl" />
@@ -490,7 +540,7 @@ function Dashboard() {
                               idx === 0 ? "border-l-4 border-l-medal bg-medal/[0.06]" : ""
                             }`}
                           >
-                            <span className="w-[62px] shrink-0">
+                            <span className="w-[52px] shrink-0 lg:w-[62px]">
                               <span className="block text-[17px] font-bold tabular-nums text-medal">
                                 {formatTime(new Date(a.starts_at), timeZone)}
                               </span>
@@ -504,7 +554,7 @@ function Dashboard() {
                             </span>
                             <span
                               aria-hidden
-                              className={`grid h-12 w-12 shrink-0 place-items-center rounded-full text-sm font-bold ${avatarTones[idx % avatarTones.length]}`}
+                              className={`grid h-11 w-11 shrink-0 place-items-center rounded-full text-sm font-bold lg:h-12 lg:w-12 ${avatarTones[idx % avatarTones.length]}`}
                             >
                               {a.client_name
                                 .trim()
@@ -531,16 +581,17 @@ function Dashboard() {
                                 )}
                               </span>
                             </span>
-                            <span className="hidden shrink-0 text-[16px] font-semibold tabular-nums lg:block">
-                              {formatBRL(a.service_snapshot_price_cents)}
+                            <span className="flex shrink-0 flex-col items-end gap-1 lg:flex-row lg:items-center lg:gap-3">
+                              <span className="text-[15px] font-semibold tabular-nums lg:text-[16px]">
+                                {formatBRL(a.service_snapshot_price_cents)}
+                              </span>
+                              <span
+                                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold lg:px-3 lg:py-1.5 lg:text-[13px] ${status.cls}`}
+                              >
+                                <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />
+                                {status.label}
+                              </span>
                             </span>
-                            <span
-                              className={`hidden shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold lg:inline-flex ${status.cls}`}
-                            >
-                              <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />
-                              {status.label}
-                            </span>
-                            <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground lg:hidden" />
                           </Link>
                         </li>
                       );
@@ -566,7 +617,11 @@ function Dashboard() {
           </div>
           <div className="mb-5 lg:hidden">{kpiCards}</div>
 
-          <details className="group">
+          <details
+            className="group"
+            open={monthOpen ?? !isMobile}
+            onToggle={(event) => setMonthOpen(event.currentTarget.open)}
+          >
             <summary className="panel-btn mb-4 flex min-h-[52px] cursor-pointer list-none items-center justify-between border border-border bg-card px-5 font-semibold shadow-[var(--shadow-card)] [&::-webkit-details-marker]:hidden">
               Números do mês
               <ChevronRight className="h-5 w-5 transition-transform group-open:rotate-90" />
@@ -635,6 +690,48 @@ function Dashboard() {
 
             {!isError && stats && (
               <>
+                {/* Mini-KPIs do mês: valores já calculados acima, sem nova consulta. */}
+                <div
+                  className="mb-3 grid grid-cols-3 gap-2.5 lg:mb-4 lg:gap-4"
+                  aria-label="Mini indicadores do mês"
+                >
+                  {[
+                    {
+                      label: "Ticket médio",
+                      value: formatBRL(stats.avgTicket),
+                      sub: `${stats.monthCount} ${stats.monthCount === 1 ? "atendimento" : "atendimentos"}`,
+                    },
+                    {
+                      label: "Cancelamentos",
+                      value: String(stats.cancelledCount),
+                      sub:
+                        stats.monthCount + stats.cancelledCount > 0
+                          ? `${((stats.cancelledCount / (stats.monthCount + stats.cancelledCount)) * 100).toFixed(0)}% do total`
+                          : "nenhum no mês",
+                    },
+                    {
+                      label: "A receber",
+                      value: formatBRL(stats.revenueConfirmed),
+                      sub: "confirmados no mês",
+                    },
+                  ].map((mini) => (
+                    <section
+                      key={mini.label}
+                      className="stat-card min-w-0 rounded-3xl p-3.5 sm:p-5"
+                      aria-label={mini.label}
+                    >
+                      <p className="truncate text-[11px] font-medium text-muted-foreground sm:text-sm">
+                        {mini.label}
+                      </p>
+                      <p className="mt-1 truncate text-[17px] font-bold tabular-nums sm:text-2xl">
+                        {mini.value}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] text-muted-foreground sm:text-xs">
+                        {mini.sub}
+                      </p>
+                    </section>
+                  ))}
+                </div>
                 {/* Bento: gráfico largo + próximos agendamentos em lista */}
                 <div className="mb-3 grid gap-3 lg:mb-4 lg:grid-cols-3 lg:gap-4">
                   <section
@@ -791,6 +888,42 @@ function Dashboard() {
                     )}
                   </section>
                 </div>
+
+                <section
+                  className="stat-card mt-3 min-w-0 rounded-3xl p-4 sm:p-5 lg:mt-4"
+                  aria-label="Horários de pico"
+                >
+                  <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2 sm:mb-4">
+                    <div>
+                      <h2 className="text-base font-semibold tracking-tight text-foreground">
+                        Horários de pico
+                      </h2>
+                      <p className="text-xs text-muted-foreground">
+                        Agendamentos do mês por hora de início
+                      </p>
+                    </div>
+                    {stats.peakHours.length > 0 && (
+                      <p className="text-sm font-bold tabular-nums">
+                        Pico às{" "}
+                        {
+                          stats.peakHours.reduce((best, h) => (h.count > best.count ? h : best))
+                            .hour
+                        }
+                        h
+                      </p>
+                    )}
+                  </div>
+                  {stats.peakHours.length === 0 ? (
+                    <EmptyState
+                      icon={CalendarClock}
+                      title="Nenhum horário no período"
+                      description="Os horários mais procurados aparecem com os agendamentos do mês."
+                      className="border-0 py-5 sm:py-8"
+                    />
+                  ) : (
+                    <PeakHoursChart data={stats.peakHours} />
+                  )}
+                </section>
               </>
             )}
           </details>
@@ -901,6 +1034,65 @@ function DailyRevenueChart({
           );
         })}
       </div>
+    </div>
+  );
+}
+
+function PeakHoursChart({ data }: { data: { hour: number; count: number }[] }) {
+  const max = Math.max(...data.map((d) => d.count), 1);
+  const [selected, setSelected] = useState<number | null>(null);
+  const active = data.find((d) => d.hour === selected);
+  return (
+    <div className="w-full min-w-0">
+      <div className="flex h-28 w-full min-w-0 items-end gap-1 sm:h-36">
+        {data.map((d) => {
+          const isPeak = d.count === max && d.count > 0;
+          const isSelected = selected === d.hour;
+          return (
+            <button
+              key={d.hour}
+              type="button"
+              onClick={() => setSelected(isSelected ? null : d.hour)}
+              aria-label={`${d.hour}h — ${d.count} ${d.count === 1 ? "agendamento" : "agendamentos"}`}
+              aria-pressed={isSelected}
+              className="flex h-full min-h-[24px] min-w-0 flex-1 items-end"
+            >
+              <span
+                aria-hidden
+                title={`${d.hour}h — ${d.count}`}
+                className={`mx-auto w-full max-w-8 rounded-t-md transition-colors ${
+                  d.count === 0
+                    ? "bg-muted-foreground/15"
+                    : isPeak || isSelected
+                      ? "bg-accent"
+                      : "bg-accent/50"
+                }`}
+                style={{ height: `${d.count === 0 ? 3 : Math.max((d.count / max) * 100, 8)}%` }}
+              />
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-2 flex w-full min-w-0 gap-1" aria-hidden>
+        {data.map((d, i) => (
+          <span
+            key={d.hour}
+            className={`min-w-0 flex-1 text-center text-[10px] font-semibold tabular-nums leading-none sm:text-[11px] ${
+              selected === d.hour ? "text-accent" : "text-muted-foreground"
+            }`}
+          >
+            {data.length <= 12 || i % 2 === 0 || i === data.length - 1 ? `${d.hour}h` : ""}
+          </span>
+        ))}
+      </div>
+      {active && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          {active.hour}h:{" "}
+          <span className="font-bold tabular-nums text-accent">
+            {active.count} {active.count === 1 ? "agendamento" : "agendamentos"}
+          </span>
+        </p>
+      )}
     </div>
   );
 }

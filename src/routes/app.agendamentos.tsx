@@ -46,6 +46,7 @@ import {
   SlidersHorizontal,
   CalendarRange,
   Rows3,
+  Link2,
 } from "lucide-react";
 import { displayPhoneBR, isValidPhoneBR } from "@/lib/phone";
 import { ViewToggle } from "@/components/view-toggle";
@@ -95,6 +96,60 @@ const RANGES: { key: Filter; label: string }[] = [
   { key: "all", label: "Todos" },
 ];
 
+/** Janela livre real: união dos inícios que `computeSlots` aprovou. */
+type FreeWindow = { start: Date; end: Date };
+
+/** Soma dias a uma chave "YYYY-MM-DD" sem depender do fuso do navegador. */
+function dayKeyAdd(key: string, days: number): string {
+  const [y, m, d] = key.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d + days));
+  const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(date.getUTCDate()).padStart(2, "0");
+  return `${date.getUTCFullYear()}-${mm}-${dd}`;
+}
+
+/** 0=domingo..6=sábado da chave de dia. */
+function dayKeyWeekday(key: string): number {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
+/** Data local (meia-noite) da chave, formato que `computeSlots` espera. */
+function dayKeyLocalDate(key: string): Date {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function dayKeyLabel(key: string): string {
+  const [y, m, d] = key.split("-").map(Number);
+  return formatLongDate(new Date(Date.UTC(y, m - 1, d, 12)), "UTC");
+}
+
+/**
+ * Funde inícios livres consecutivos (passo de 15 min) em janelas: cada
+ * início aprovado cobre `durationMinutes`, então a união continua sendo
+ * tempo comprovadamente livre — nunca atravessa um atendimento/bloqueio.
+ */
+function mergeFreeWindows(starts: Date[], durationMinutes: number): FreeWindow[] {
+  const windows: FreeWindow[] = [];
+  for (const start of starts) {
+    const end = new Date(start.getTime() + durationMinutes * 60000);
+    const last = windows[windows.length - 1];
+    if (last && start.getTime() <= last.end.getTime()) {
+      if (end > last.end) last.end = end;
+    } else {
+      windows.push({ start, end });
+    }
+  }
+  return windows;
+}
+
+function minutesLabel(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const rest = minutes % 60;
+  return rest === 0 ? `${minutes / 60}h` : `${Math.floor(minutes / 60)}h${rest}`;
+}
+
 function Page() {
   const { data: pro, isLoading } = useMyProfessional();
   const [range, setRange] = useState<Filter>("week");
@@ -111,6 +166,11 @@ function Page() {
   const effectiveView: ViewMode = isMobile ? mobileView : view;
   const [employeeFilter, setEmployeeFilter] = useState("all");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // Dia selecionado no seletor: undefined = hoje (padrão da referência),
+  // null = período inteiro (chips Hoje/7 dias/30 dias/Todos mandam).
+  const [dayKey, setDayKey] = useState<string | null | undefined>(undefined);
+  // Slot livre tocado: abre o formulário já com esse horário.
+  const [prefill, setPrefill] = useState<{ slot: Date; windowMinutes: number } | null>(null);
   const { data: filterEmployees } = useQuery({
     queryKey: ["appt-new-employees", pro?.id],
     enabled: !!pro?.id,
@@ -135,11 +195,14 @@ function Page() {
   const qc = useQueryClient();
 
   const timeZone = pro?.timezone ?? null;
+  const todayKey = zonedTodayKey(timeZone);
+  const selectedDayKey = dayKey === undefined ? todayKey : dayKey;
   const {
     data: appts,
     refetch,
     isFetching,
     isLoading: apptsLoading,
+    isPlaceholderData: apptsPlaceholder,
     isError,
   } = useQuery({
     queryKey: ["appointments", pro?.id, range, timeZone],
@@ -181,7 +244,7 @@ function Page() {
     },
   });
 
-  const filtered = useMemo(() => {
+  const periodFiltered = useMemo(() => {
     const list = (appts ?? []).filter(
       (a) =>
         (status === "all" || a.status === status) &&
@@ -198,20 +261,169 @@ function Page() {
     );
   }, [appts, deferredSearch, status, employeeFilter]);
 
+  // Seletor de dia é sub-filtro do período: busca/status/profissional
+  // continuam valendo, e as contagens do modal seguem sendo do período.
+  const filtered = useMemo(() => {
+    if (!selectedDayKey) return periodFiltered;
+    return periodFiltered.filter(
+      (a) => zonedDateKey(new Date(a.starts_at), timeZone) === selectedDayKey,
+    );
+  }, [periodFiltered, selectedDayKey, timeZone]);
+
+  const dayCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const a of periodFiltered) {
+      const key = zonedDateKey(new Date(a.starts_at), timeZone);
+      map.set(key, (map.get(key) ?? 0) + 1);
+    }
+    return map;
+  }, [periodFiltered, timeZone]);
+
   const counts = useMemo(() => {
     const c = {
-      all: filtered.length,
+      all: periodFiltered.length,
       confirmed: 0,
       completed: 0,
       cancelled: 0,
     };
-    for (const a of filtered) {
+    for (const a of periodFiltered) {
       if (a.status === "confirmed") c.confirmed += 1;
       else if (a.status === "completed") c.completed += 1;
       else if (a.status === "cancelled") c.cancelled += 1;
     }
     return c;
-  }, [filtered]);
+  }, [periodFiltered]);
+
+  // Slot livre real do dia selecionado: disponibilidade + bloqueios +
+  // ocupados (não cancelados) via o mesmo `computeSlots` do formulário,
+  // com a duração do serviço ativo mais curto. Sem serviço ativo, sem
+  // busca/status filtrando e sem dados provisórios de outro período.
+  const freeEnabled =
+    !!pro?.id &&
+    !!selectedDayKey &&
+    effectiveView !== "calendar" &&
+    !deferredSearch.trim() &&
+    status === "all";
+  const { data: dayAvail } = useQuery({
+    queryKey: ["appt-avail", pro?.id],
+    enabled: freeEnabled,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from(db.horarios)
+        .select("*")
+        .eq("professional_id", pro!.id);
+      if (error) throw error;
+      return data as AvailabilityRow[];
+    },
+  });
+  const { data: dayBlocks } = useQuery({
+    queryKey: ["appt-blocks-day", pro?.id, selectedDayKey, timeZone],
+    enabled: freeEnabled,
+    queryFn: async () => {
+      const [y, m, d] = selectedDayKey!.split("-").map(Number);
+      const { start, end } = zonedDayBounds(y, m, d, timeZone);
+      const { data, error } = await supabase
+        .from(db.bloqueios)
+        .select("starts_at,ends_at")
+        .eq("professional_id", pro!.id)
+        .lt("starts_at", end.toISOString())
+        .gt("ends_at", start.toISOString());
+      if (error) throw error;
+      return data as Block[];
+    },
+  });
+  const { data: activeServices } = useQuery({
+    queryKey: ["appt-new-services", pro?.id],
+    enabled: freeEnabled,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from(db.servicos)
+        .select("id, name, duration_minutes, price_cents")
+        .eq("professional_id", pro!.id)
+        .eq("is_active", true)
+        .order("name");
+      if (error) throw error;
+      return data as ServiceOption[];
+    },
+  });
+  const freeWindows = useMemo<FreeWindow[]>(() => {
+    if (!freeEnabled || !selectedDayKey || !dayAvail || !dayBlocks || !appts) return [];
+    if (apptsPlaceholder) return [];
+    const durations = (activeServices ?? []).map((sv) => sv.duration_minutes).filter((d) => d > 0);
+    if (durations.length === 0) return [];
+    const minDuration = Math.min(...durations);
+    const [by, bm, bd] = selectedDayKey.split("-").map(Number);
+    const bounds = zonedDayBounds(by, bm, bd, timeZone);
+    const busy: BusySlot[] = appts
+      .filter(
+        (a) =>
+          a.status !== "cancelled" &&
+          new Date(a.starts_at) < bounds.end &&
+          new Date(a.ends_at) > bounds.start,
+      )
+      .map((a) => ({ starts_at: a.starts_at, ends_at: a.ends_at }));
+    const starts = computeSlots({
+      day: dayKeyLocalDate(selectedDayKey),
+      serviceDurationMinutes: minDuration,
+      availability: dayAvail,
+      blocks: dayBlocks,
+      busy,
+      timeZone,
+    });
+    return mergeFreeWindows(starts, minDuration);
+  }, [
+    freeEnabled,
+    selectedDayKey,
+    dayAvail,
+    dayBlocks,
+    appts,
+    apptsPlaceholder,
+    activeServices,
+    timeZone,
+  ]);
+
+  const pickDay = (key: string) => {
+    setDayKey(key);
+    // Garante que a janela buscada cobre o dia tocado: passado só existe
+    // em "Todos"; amanhã em diante não existe no período "Hoje".
+    if (key < todayKey && range !== "all") setRange("all");
+    else if (key > todayKey && range === "today") setRange("week");
+  };
+  const pickRange = (r: Filter) => {
+    setRange(r);
+    setDayKey(null);
+  };
+  const openFreeSlot = (w: FreeWindow) => {
+    setPrefill({
+      slot: w.start,
+      windowMinutes: Math.round((w.end.getTime() - w.start.getTime()) / 60000),
+    });
+    setCreating(true);
+  };
+  const closeCreating = () => {
+    setCreating(false);
+    setPrefill(null);
+  };
+  const showProColumns =
+    effectiveView === "list" &&
+    !!selectedDayKey &&
+    employeeFilter === "all" &&
+    (filterEmployees?.length ?? 0) >= 2;
+  const gridEntries = useMemo(() => {
+    const entries: (
+      { kind: "appt"; start: number; a: Appt } | { kind: "free"; start: number; w: FreeWindow }
+    )[] = [
+      ...filtered.map((a) => ({
+        kind: "appt" as const,
+        start: new Date(a.starts_at).getTime(),
+        a,
+      })),
+      ...freeWindows.map((w) => ({ kind: "free" as const, start: w.start.getTime(), w })),
+    ];
+    return entries.sort((x, y) => x.start - y.start);
+  }, [filtered, freeWindows]);
 
   const update = useMutation({
     mutationFn: async ({
@@ -273,6 +485,9 @@ function Page() {
         setView("list");
       }
       if (status !== "all") setStatus("all");
+      const createdKey = zonedDateKey(created, timeZone);
+      if (selectedDayKey && createdKey !== selectedDayKey) setDayKey(createdKey);
+      setPrefill(null);
 
       qc.invalidateQueries({ queryKey: ["appointments"] });
       qc.invalidateQueries({ queryKey: ["appt-calendar-week"] });
@@ -302,30 +517,47 @@ function Page() {
         <div className="flex min-w-0 flex-col pb-4 lg:pb-0">
           {/* CTA único: embaixo e largura total no mobile (conceito),
               no topo à direita no desktop — sem botão repetido. */}
-          <div className="order-last mt-4 flex items-center gap-2 lg:order-first lg:mb-4 lg:mt-0 lg:justify-end">
-            <button
-              type="button"
-              onClick={refresh}
-              disabled={isFetching}
-              aria-busy={isFetching || undefined}
-              aria-label="Atualizar agendamentos"
-              title="Atualizar"
-              className={cn(
-                "grid min-h-[52px] min-w-[52px] shrink-0 place-items-center panel-btn border bg-card transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-[44px] lg:min-w-[44px]",
-                isFetching
-                  ? "border-border text-foreground disabled:opacity-100"
-                  : "border-border text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-60",
-              )}
-            >
-              <RefreshCw className={cn("h-4 w-4", isFetching && "animate-spin")} />
-            </button>
-            <button
-              type="button"
-              onClick={() => setCreating(true)}
-              className="btn-brand inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 panel-btn lg:min-h-[44px] lg:flex-none"
-            >
-              <Plus className="h-4 w-4 shrink-0" /> Novo agendamento
-            </button>
+          <div className="order-last mt-4 flex flex-col gap-2 lg:order-first lg:mb-4 lg:mt-0 lg:flex-row lg:items-center lg:justify-end">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={refresh}
+                disabled={isFetching}
+                aria-busy={isFetching || undefined}
+                aria-label="Atualizar agendamentos"
+                title="Atualizar"
+                className={cn(
+                  "grid min-h-[52px] min-w-[52px] shrink-0 place-items-center panel-btn border bg-card transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-[44px] lg:min-w-[44px]",
+                  isFetching
+                    ? "border-border text-foreground disabled:opacity-100"
+                    : "border-border text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-60",
+                )}
+              >
+                <RefreshCw className={cn("h-4 w-4", isFetching && "animate-spin")} />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPrefill(null);
+                  setCreating(true);
+                }}
+                className="btn-brand inline-flex min-h-[52px] flex-1 items-center justify-center gap-2 panel-btn lg:min-h-[44px] lg:flex-none"
+              >
+                <Plus className="h-4 w-4 shrink-0" /> Novo agendamento
+              </button>
+            </div>
+            {pro.slug && (
+              <a
+                href={`/p/${pro.slug}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Abrir sua página pública de agendamento"
+                className="inline-flex min-h-[44px] max-w-full items-center gap-2 self-start rounded-full border border-border bg-card px-4 text-sm font-semibold text-medal transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+              >
+                <Link2 className="h-4 w-4 shrink-0" />
+                <span className="min-w-0 truncate">zodyn.lovable.app/p/{pro.slug}</span>
+              </a>
+            )}
           </div>
 
           {/* Período em chips — fonte única do filtro de período
@@ -339,7 +571,7 @@ function Page() {
               <button
                 key={r.key}
                 type="button"
-                onClick={() => setRange(r.key)}
+                onClick={() => pickRange(r.key)}
                 aria-pressed={range === r.key}
                 className={cn(
                   "min-h-[44px] min-w-0 truncate panel-btn border px-2 text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:px-5",
@@ -352,6 +584,99 @@ function Page() {
               </button>
             ))}
           </div>
+
+          {effectiveView !== "calendar" && (
+            <>
+              {/* Mobile: Hoje / Amanhã / próximos dias em chips roláveis. */}
+              <div
+                role="group"
+                aria-label="Dia"
+                className="scrollbar-slim -mx-1 mb-3 flex min-w-0 gap-2 overflow-x-auto px-1 pb-1 lg:hidden"
+              >
+                {Array.from({ length: 7 }, (_, i) => dayKeyAdd(todayKey, i)).map((key, i) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => pickDay(key)}
+                    aria-pressed={selectedDayKey === key}
+                    aria-label={dayKeyLabel(key)}
+                    className={cn(
+                      "min-h-[44px] shrink-0 panel-btn border px-4 text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      selectedDayKey === key
+                        ? "border-medal bg-medal text-medal-foreground"
+                        : "border-border bg-card text-foreground hover:bg-muted",
+                    )}
+                  >
+                    {i === 0
+                      ? "Hoje"
+                      : i === 1
+                        ? "Amanhã"
+                        : `${WEEKDAYS_PT_SHORT[dayKeyWeekday(key)]} ${Number(key.slice(8))}`}
+                  </button>
+                ))}
+                {selectedDayKey && (
+                  <button
+                    type="button"
+                    onClick={() => setDayKey(null)}
+                    className="min-h-[44px] shrink-0 panel-btn border border-dashed border-border px-4 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Ver período
+                  </button>
+                )}
+              </div>
+
+              {/* Desktop: faixa da semana Dom–Sáb. */}
+              <div
+                role="group"
+                aria-label="Dia da semana"
+                className="mb-4 hidden min-w-0 grid-cols-7 gap-2 lg:grid"
+              >
+                {Array.from({ length: 7 }, (_, i) =>
+                  dayKeyAdd(todayKey, i - dayKeyWeekday(todayKey)),
+                ).map((key) => {
+                  const count = dayCounts.get(key) ?? 0;
+                  const isToday = key === todayKey;
+                  const selected = selectedDayKey === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => pickDay(key)}
+                      aria-pressed={selected}
+                      aria-label={`${dayKeyLabel(key)}${count > 0 ? `, ${count} horários` : ""}`}
+                      className={cn(
+                        "flex min-h-[64px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-[18px] border px-2 py-2 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        selected
+                          ? "border-medal bg-medal text-medal-foreground"
+                          : "border-border bg-card text-foreground hover:bg-muted",
+                        !selected && key < todayKey && "text-muted-foreground",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "text-[11px] font-semibold uppercase tracking-wide",
+                          selected ? "text-medal-foreground" : "text-muted-foreground",
+                        )}
+                      >
+                        {isToday ? "Hoje" : WEEKDAYS_PT_SHORT[dayKeyWeekday(key)]}
+                      </span>
+                      <span className="text-lg font-bold leading-none tabular-nums">
+                        {Number(key.slice(8))}
+                      </span>
+                      <span
+                        className={cn(
+                          "text-[11px] tabular-nums",
+                          selected ? "text-medal-foreground" : "text-muted-foreground",
+                        )}
+                      >
+                        {count > 0 ? `${count} horário${count === 1 ? "" : "s"}` : " "}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
 
           <div className="mb-3 min-w-0 lg:mb-4">
             <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
@@ -519,12 +844,33 @@ function Page() {
             />
           )}
 
-          <p className="mb-3 min-w-0 truncate text-sm text-muted-foreground">
-            {isError
-              ? "—"
-              : apptsLoading && !appts
-                ? "Carregando..."
-                : `${filtered.length} horário${filtered.length === 1 ? "" : "s"}`}
+          <p className="mb-3 flex min-w-0 items-center gap-3 text-sm text-muted-foreground">
+            <span className="min-w-0 truncate">
+              {isError
+                ? "—"
+                : apptsLoading && !appts
+                  ? "Carregando..."
+                  : `${filtered.length} horário${filtered.length === 1 ? "" : "s"}${
+                      selectedDayKey
+                        ? ` · ${
+                            selectedDayKey === todayKey
+                              ? "Hoje"
+                              : selectedDayKey === dayKeyAdd(todayKey, 1)
+                                ? "Amanhã"
+                                : dayKeyLabel(selectedDayKey)
+                          }`
+                        : ""
+                    }`}
+            </span>
+            {selectedDayKey && effectiveView !== "calendar" && (
+              <button
+                type="button"
+                onClick={() => setDayKey(null)}
+                className="hidden min-h-[44px] shrink-0 items-center rounded-full border border-dashed border-border px-4 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:inline-flex"
+              >
+                Ver período
+              </button>
+            )}
           </p>
 
           {effectiveView === "calendar" ? (
@@ -540,7 +886,7 @@ function Page() {
             />
           ) : apptsLoading && !appts ? (
             <ApptsListSkeleton />
-          ) : filtered.length === 0 ? (
+          ) : filtered.length === 0 && freeWindows.length === 0 ? (
             <EmptyState
               icon={CalendarClock}
               title={isError ? "Erro ao carregar agendamentos" : "Nenhum agendamento encontrado"}
@@ -549,7 +895,9 @@ function Page() {
                   ? "Não foi possível consultar seus agendamentos. Tente novamente."
                   : search || activeFilters > 0
                     ? "Nenhum resultado para a busca e os filtros atuais. Ajuste os filtros para ver mais."
-                    : "Você ainda não tem agendamentos neste período."
+                    : selectedDayKey
+                      ? "Nenhum agendamento neste dia. Toque em outro dia ou crie um novo agendamento."
+                      : "Você ainda não tem agendamentos neste período."
               }
               variant={isError ? "error" : "default"}
               className="rounded-3xl"
@@ -570,40 +918,74 @@ function Page() {
               }
             />
           ) : effectiveView === "list" ? (
-            <ApptsList
-              appts={filtered}
-              businessName={pro.business_name}
-              timeZone={timeZone}
-              msgConfirmed={pro.msg_confirmed}
-              msgCancelled={pro.msg_cancelled}
-              onUpdateById={(id, st) => update.mutate({ id, status: st })}
-              onDetail={setDetail}
-            />
-          ) : (
-            <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {filtered.map((a) => (
-                <ApptCard
-                  key={a.id}
-                  a={a}
+            <>
+              <div className={cn(showProColumns && "lg:hidden")}>
+                <ApptsList
+                  appts={filtered}
+                  freeWindows={freeWindows}
+                  onPickFree={openFreeSlot}
                   businessName={pro.business_name}
                   timeZone={timeZone}
                   msgConfirmed={pro.msg_confirmed}
                   msgCancelled={pro.msg_cancelled}
-                  onUpdate={(st) => update.mutate({ id: a.id, status: st })}
-                  onDetail={() => setDetail(a)}
+                  onUpdateById={(id, st) => update.mutate({ id, status: st })}
+                  onDetail={setDetail}
                 />
-              ))}
+              </div>
+              {showProColumns && (
+                <div className="hidden lg:block">
+                  <ProColumns
+                    employees={filterEmployees ?? []}
+                    appts={filtered}
+                    freeWindows={freeWindows}
+                    onPickFree={openFreeSlot}
+                    businessName={pro.business_name}
+                    timeZone={timeZone}
+                    msgConfirmed={pro.msg_confirmed}
+                    msgCancelled={pro.msg_cancelled}
+                    onUpdateById={(id, st) => update.mutate({ id, status: st })}
+                    onDetail={setDetail}
+                  />
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {gridEntries.map((entry) =>
+                entry.kind === "free" ? (
+                  <FreeSlotCard
+                    key={`free-${entry.w.start.toISOString()}`}
+                    w={entry.w}
+                    timeZone={timeZone}
+                    onPick={() => openFreeSlot(entry.w)}
+                  />
+                ) : (
+                  <ApptCard
+                    key={entry.a.id}
+                    a={entry.a}
+                    businessName={pro.business_name}
+                    timeZone={timeZone}
+                    msgConfirmed={pro.msg_confirmed}
+                    msgCancelled={pro.msg_cancelled}
+                    onUpdate={(st) => update.mutate({ id: entry.a.id, status: st })}
+                    onDetail={() => setDetail(entry.a)}
+                  />
+                ),
+              )}
             </div>
           )}
 
           {creating && (
-            <Modal onClose={() => setCreating(false)} size="xl" hideFooter>
+            <Modal onClose={closeCreating} size="xl" hideFooter>
               <NewAppointmentForm
                 proId={pro.id}
                 timeZone={pro.timezone}
                 saving={create.isPending}
+                initialSlot={prefill?.slot ?? null}
+                initialWindowMinutes={prefill?.windowMinutes ?? null}
+                initialEmployeeId={employeeFilter !== "all" ? employeeFilter : ""}
                 onSubmit={(v) => create.mutate(v)}
-                onClose={() => setCreating(false)}
+                onClose={closeCreating}
               />
             </Modal>
           )}
@@ -689,6 +1071,8 @@ function ApptsListSkeleton() {
 
 function ApptsList({
   appts,
+  freeWindows = [],
+  onPickFree,
   businessName,
   timeZone,
   msgConfirmed,
@@ -697,6 +1081,8 @@ function ApptsList({
   onDetail,
 }: {
   appts: Appt[];
+  freeWindows?: FreeWindow[];
+  onPickFree?: (w: FreeWindow) => void;
   businessName: string;
   timeZone?: string | null;
   msgConfirmed: string | null;
@@ -712,24 +1098,35 @@ function ApptsList({
       new Date(zonedDayBounds(y, m, d, timeZone).end.getTime() + 12 * 3600000),
       timeZone,
     );
-    const byDay = new Map<string, Appt[]>();
+    const byDay = new Map<string, { items: Appt[]; windows: FreeWindow[] }>();
     for (const a of appts) {
       const key = zonedDateKey(new Date(a.starts_at), timeZone);
-      const list = byDay.get(key);
-      if (list) list.push(a);
-      else byDay.set(key, [a]);
+      const group = byDay.get(key) ?? { items: [], windows: [] };
+      group.items.push(a);
+      byDay.set(key, group);
     }
-    return [...byDay.entries()].map(([key, items]) => ({
-      key,
-      items,
-      label:
-        key === todayKey
-          ? "Hoje"
-          : key === tomorrowKey
-            ? "Amanhã"
-            : formatLongDate(new Date(items[0].starts_at), timeZone),
-    }));
-  }, [appts, timeZone]);
+    for (const w of freeWindows) {
+      const key = zonedDateKey(w.start, timeZone);
+      const group = byDay.get(key) ?? { items: [], windows: [] };
+      group.windows.push(w);
+      byDay.set(key, group);
+    }
+    return [...byDay.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, group]) => ({
+        key,
+        ...group,
+        label:
+          key === todayKey
+            ? "Hoje"
+            : key === tomorrowKey
+              ? "Amanhã"
+              : formatLongDate(
+                  group.items[0] ? new Date(group.items[0].starts_at) : group.windows[0].start,
+                  timeZone,
+                ),
+      }));
+  }, [appts, freeWindows, timeZone]);
 
   return (
     <div className="min-w-0 space-y-3 lg:space-y-4">
@@ -744,21 +1141,247 @@ function ApptsList({
             </span>
           </header>
           <ul className="space-y-2.5">
-            {group.items.map((a) => (
-              <ApptRow
-                key={a.id}
-                a={a}
-                businessName={businessName}
-                timeZone={timeZone}
-                msgConfirmed={msgConfirmed}
-                msgCancelled={msgCancelled}
-                onUpdate={(st) => onUpdateById(a.id, st)}
-                onDetail={() => onDetail(a)}
-              />
-            ))}
+            {[
+              ...group.items.map((a) => ({
+                kind: "appt" as const,
+                start: new Date(a.starts_at).getTime(),
+                a,
+              })),
+              ...group.windows.map((w) => ({
+                kind: "free" as const,
+                start: w.start.getTime(),
+                w,
+              })),
+            ]
+              .sort((x, y) => x.start - y.start)
+              .map((entry) =>
+                entry.kind === "free" ? (
+                  <FreeSlotRow
+                    key={`free-${entry.w.start.toISOString()}`}
+                    w={entry.w}
+                    timeZone={timeZone}
+                    onPick={() => onPickFree?.(entry.w)}
+                  />
+                ) : (
+                  <ApptRow
+                    key={entry.a.id}
+                    a={entry.a}
+                    businessName={businessName}
+                    timeZone={timeZone}
+                    msgConfirmed={msgConfirmed}
+                    msgCancelled={msgCancelled}
+                    onUpdate={(st) => onUpdateById(entry.a.id, st)}
+                    onDetail={() => onDetail(entry.a)}
+                  />
+                ),
+              )}
           </ul>
         </section>
       ))}
+    </div>
+  );
+}
+
+function freeWindowLabel(w: FreeWindow, timeZone?: string | null): string {
+  const minutes = Math.round((w.end.getTime() - w.start.getTime()) / 60000);
+  return `Horário livre das ${formatTime(w.start, timeZone)} às ${formatTime(w.end, timeZone)}, ${minutesLabel(minutes)}. Toque para agendar.`;
+}
+
+/** Slot livre tracejado tocável: abre novo agendamento já nesse horário. */
+function FreeSlotRow({
+  w,
+  timeZone,
+  onPick,
+}: {
+  w: FreeWindow;
+  timeZone?: string | null;
+  onPick: () => void;
+}) {
+  const minutes = Math.round((w.end.getTime() - w.start.getTime()) / 60000);
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onPick}
+        aria-label={freeWindowLabel(w, timeZone)}
+        className="flex min-h-[56px] w-full min-w-0 items-center gap-3 rounded-[18px] border border-dashed border-medal/50 bg-medal/[0.04] px-3 py-2.5 text-left transition-colors duration-150 hover:bg-medal/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-4"
+      >
+        <span className="w-[52px] shrink-0">
+          <span className="block text-[15px] font-bold leading-tight tabular-nums text-medal">
+            {formatTime(w.start, timeZone)}
+          </span>
+          <span className="block truncate text-xs tabular-nums text-muted-foreground">
+            até {formatTime(w.end, timeZone)}
+          </span>
+        </span>
+        <span
+          aria-hidden="true"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-dashed border-medal/50 text-medal"
+        >
+          <Plus className="h-4 w-4" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold text-foreground">
+            Horário livre
+          </span>
+          <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+            {minutesLabel(minutes)} disponíveis
+          </span>
+        </span>
+        <span className="shrink-0 rounded-full bg-medal px-3 py-1.5 text-xs font-bold text-medal-foreground">
+          Agendar
+        </span>
+      </button>
+    </li>
+  );
+}
+
+function FreeSlotCard({
+  w,
+  timeZone,
+  onPick,
+}: {
+  w: FreeWindow;
+  timeZone?: string | null;
+  onPick: () => void;
+}) {
+  const minutes = Math.round((w.end.getTime() - w.start.getTime()) / 60000);
+  return (
+    <button
+      type="button"
+      onClick={onPick}
+      aria-label={freeWindowLabel(w, timeZone)}
+      className="flex min-h-[96px] min-w-0 flex-col justify-center gap-1 rounded-[18px] border border-dashed border-medal/50 bg-medal/[0.04] p-3 text-left transition-colors duration-150 hover:bg-medal/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-4"
+    >
+      <span className="flex min-w-0 items-center gap-2">
+        <Plus className="h-4 w-4 shrink-0 text-medal" />
+        <span className="truncate text-sm font-semibold text-foreground">Horário livre</span>
+      </span>
+      <span className="truncate text-sm font-bold tabular-nums text-medal">
+        {formatTime(w.start, timeZone)}–{formatTime(w.end, timeZone)}
+      </span>
+      <span className="truncate text-xs text-muted-foreground">
+        {minutesLabel(minutes)} disponíveis · toque para agendar
+      </span>
+    </button>
+  );
+}
+
+/**
+ * Desktop, dia selecionado: uma coluna por profissional (WeekCalendar
+ * continua sendo a visão de semana). Slots livres são da casa — a
+ * disponibilidade cadastrada não é por profissional — então ficam numa
+ * faixa acima das colunas, sem fingir que pertencem a alguém.
+ */
+function ProColumns({
+  employees,
+  appts,
+  freeWindows,
+  onPickFree,
+  businessName,
+  timeZone,
+  msgConfirmed,
+  msgCancelled,
+  onUpdateById,
+  onDetail,
+}: {
+  employees: { id: string; name: string; photo_url: string | null }[];
+  appts: Appt[];
+  freeWindows: FreeWindow[];
+  onPickFree: (w: FreeWindow) => void;
+  businessName: string;
+  timeZone?: string | null;
+  msgConfirmed: string | null;
+  msgCancelled: string | null;
+  onUpdateById: (id: string, s: Appt["status"]) => void;
+  onDetail: (a: Appt) => void;
+}) {
+  const known = new Set(employees.map((e) => e.id));
+  const orphans = appts.filter((a) => !a.employee_id || !known.has(a.employee_id));
+  const columns = [
+    ...employees.map((e) => ({
+      id: e.id,
+      name: e.name,
+      photoUrl: e.photo_url,
+      items: appts.filter((a) => a.employee_id === e.id),
+    })),
+    ...(orphans.length > 0
+      ? [{ id: "__none__", name: "Sem profissional", photoUrl: null, items: orphans }]
+      : []),
+  ];
+  return (
+    <div className="min-w-0">
+      {freeWindows.length > 0 && (
+        <div className="mb-4 flex min-w-0 flex-wrap gap-2" aria-label="Horários livres do dia">
+          {freeWindows.map((w) => (
+            <button
+              key={w.start.toISOString()}
+              type="button"
+              onClick={() => onPickFree(w)}
+              aria-label={freeWindowLabel(w, timeZone)}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-dashed border-medal/50 bg-medal/[0.04] px-4 text-sm font-semibold text-medal transition-colors duration-150 hover:bg-medal/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              Livre {formatTime(w.start, timeZone)}–{formatTime(w.end, timeZone)}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="scrollbar-slim max-w-full overflow-x-auto overscroll-x-contain pb-1">
+        <div
+          className="grid min-w-0 gap-4"
+          style={{
+            gridTemplateColumns: `repeat(${columns.length}, minmax(260px, 1fr))`,
+          }}
+        >
+          {columns.map((col) => (
+            <section key={col.id} aria-label={`Agendamentos de ${col.name}`} className="min-w-0">
+              <header className="flex items-center gap-2.5 pb-3">
+                {col.photoUrl ? (
+                  <img
+                    src={col.photoUrl}
+                    alt=""
+                    className="h-10 w-10 shrink-0 rounded-full bg-muted object-cover"
+                  />
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-secondary text-xs font-bold text-medal"
+                  >
+                    {initials(col.name)}
+                  </span>
+                )}
+                <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
+                  {col.name}
+                </h2>
+                <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-semibold tabular-nums text-medal">
+                  {col.items.length} {col.items.length === 1 ? "horário" : "horários"}
+                </span>
+              </header>
+              {col.items.length === 0 ? (
+                <div className="rounded-[18px] border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
+                  Sem horários neste dia
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {col.items.map((a) => (
+                    <ApptCard
+                      key={a.id}
+                      a={a}
+                      businessName={businessName}
+                      timeZone={timeZone}
+                      msgConfirmed={msgConfirmed}
+                      msgCancelled={msgCancelled}
+                      onUpdate={(st) => onUpdateById(a.id, st)}
+                      onDetail={() => onDetail(a)}
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
@@ -1011,12 +1634,20 @@ function NewAppointmentForm({
   proId,
   timeZone,
   saving,
+  initialSlot = null,
+  initialWindowMinutes = null,
+  initialEmployeeId = "",
   onSubmit,
   onClose,
 }: {
   proId: string;
   timeZone?: string | null;
   saving: boolean;
+  /** Horário vindo do slot livre tocado na agenda. */
+  initialSlot?: Date | null;
+  /** Tamanho da janela livre: serviço maior que isso limpa o horário. */
+  initialWindowMinutes?: number | null;
+  initialEmployeeId?: string;
   onSubmit: (v: NewAppointmentPayload) => void;
   onClose: () => void;
 }) {
@@ -1026,8 +1657,8 @@ function NewAppointmentForm({
   const [clientName, setClientName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
-  const [slot, setSlot] = useState<Date | null>(null);
-  const [employeeId, setEmployeeId] = useState("");
+  const [slot, setSlot] = useState<Date | null>(initialSlot);
+  const [employeeId, setEmployeeId] = useState(initialEmployeeId);
   const [notes, setNotes] = useState("");
 
   const { data: services, isLoading: servicesLoading } = useQuery({
@@ -1261,10 +1892,23 @@ function NewAppointmentForm({
                     key={s.id}
                     type="button"
                     onClick={() => {
-                      setSelectedServices((prev) =>
-                        isSelected ? prev.filter((x) => x.id !== s.id) : [...prev, s],
-                      );
-                      setSlot(null);
+                      const next = isSelected
+                        ? selectedServices.filter((x) => x.id !== s.id)
+                        : [...selectedServices, s];
+                      setSelectedServices(next);
+                      const nextDuration = next.reduce((acc, x) => acc + x.duration_minutes, 0);
+                      const isPrefilledSlot =
+                        !!slot && !!initialSlot && slot.getTime() === initialSlot.getTime();
+                      if (isPrefilledSlot && initialWindowMinutes != null) {
+                        if (nextDuration > initialWindowMinutes) {
+                          setSlot(null);
+                          toast.info(
+                            "Esse horário livre não comporta a duração escolhida. Escolha outro horário.",
+                          );
+                        }
+                      } else {
+                        setSlot(null);
+                      }
                     }}
                     aria-pressed={isSelected}
                     className={cn(
@@ -1447,6 +2091,16 @@ function NewAppointmentForm({
 
           <section className="space-y-3">
             <SectionLabel>Data e hora</SectionLabel>
+            {slot && totalDuration === 0 && (
+              <UINotice
+                icon={CalendarClock}
+                title={`Horário escolhido: ${formatLongDate(slot, timeZone)} às ${formatTime(slot, timeZone)}`}
+              >
+                {initialWindowMinutes != null
+                  ? `Escolha um serviço de até ${minutesLabel(initialWindowMinutes)} para manter esse horário.`
+                  : "Escolha um serviço para confirmar esse horário."}
+              </UINotice>
+            )}
             <AvailabilityPicker
               proId={proId}
               timeZone={timeZone}
@@ -1520,7 +2174,7 @@ function AvailabilityPicker({
   onPick: (d: Date | null) => void;
 }) {
   const [monthStart, setMonthStart] = useState(() => {
-    const d = new Date();
+    const d = selectedSlot ? new Date(selectedSlot) : new Date();
     d.setDate(1);
     d.setHours(0, 0, 0, 0);
     return d;

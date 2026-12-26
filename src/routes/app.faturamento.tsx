@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Download,
   Info,
   Pencil,
   Receipt,
@@ -58,6 +59,7 @@ type PeriodKey = "week" | "month" | "year" | "custom";
 type ApptRow = {
   id: string;
   starts_at: string;
+  client_name?: string | null;
   employee_id: string | null;
   service_snapshot_name: string;
   service_snapshot_price_cents: number;
@@ -309,6 +311,7 @@ function Page() {
   const [to, setTo] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [showAllEntries, setShowAllEntries] = useState(false);
+  const [selectedWeek, setSelectedWeek] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
 
   const todayKey = useMemo(() => zonedTodayKey(timeZone), [timeZone]);
@@ -320,6 +323,11 @@ function Page() {
     () => periodBounds(selectedKey, period, from, to, timeZone),
     [selectedKey, period, from, to, timeZone],
   );
+  // Período anterior equivalente: mesma duração, imediatamente antes.
+  const prevBounds = useMemo(() => {
+    const duration = bounds.end.getTime() - bounds.start.getTime();
+    return { start: new Date(bounds.start.getTime() - duration), end: bounds.start };
+  }, [bounds]);
 
   const {
     data: raw,
@@ -327,7 +335,13 @@ function Page() {
     isError,
     refetch,
   } = useQuery({
-    queryKey: ["faturamento", pro?.id, bounds.start.toISOString(), bounds.end.toISOString()],
+    queryKey: [
+      "faturamento",
+      pro?.id,
+      bounds.start.toISOString(),
+      bounds.end.toISOString(),
+      prevBounds.start.toISOString(),
+    ],
     // No período personalizado, só busca com o intervalo fechado: tocar na
     // 1ª data não dispara uma consulta pesada de 1 dia antes da 2ª.
     enabled: !!pro?.id && (period !== "custom" || (!!from && !!to)),
@@ -337,15 +351,18 @@ function Page() {
       const PAGE = 1000;
       const MAX_PAGES = 20;
       const BASE_COLS =
-        "id, starts_at, employee_id, service_snapshot_name, service_snapshot_price_cents, status";
+        "id, starts_at, client_name, employee_id, service_snapshot_name, service_snapshot_price_cents, status";
 
-      const fetchApptPage = async (range: number): Promise<ApptRow[]> => {
+      const fetchApptPage = async (
+        range: number,
+        rangeBounds: { start: Date; end: Date } = bounds,
+      ): Promise<ApptRow[]> => {
         let result = await supabase
           .from(db.agendamentos)
           .select(`${BASE_COLS}, billing_source, covered_amount_cents`)
           .eq("professional_id", proId)
-          .gte("starts_at", bounds.start.toISOString())
-          .lt("starts_at", bounds.end.toISOString())
+          .gte("starts_at", rangeBounds.start.toISOString())
+          .lt("starts_at", rangeBounds.end.toISOString())
           .order("starts_at", { ascending: true })
           .order("id", { ascending: true })
           .range(range, range + PAGE - 1);
@@ -359,8 +376,8 @@ function Page() {
             .from(db.agendamentos)
             .select(BASE_COLS)
             .eq("professional_id", proId)
-            .gte("starts_at", bounds.start.toISOString())
-            .lt("starts_at", bounds.end.toISOString())
+            .gte("starts_at", rangeBounds.start.toISOString())
+            .lt("starts_at", rangeBounds.end.toISOString())
             .order("starts_at", { ascending: true })
             .order("id", { ascending: true })
             .range(range, range + PAGE - 1);
@@ -438,7 +455,22 @@ function Page() {
         employees = (withCommission.data ?? []) as EmployeeRow[];
       }
 
-      return { appts, employees, commissionReady };
+      // Anterior equivalente só para o delta do recebido. Se falhar,
+      // a tela segue sem o selo (nunca um delta inventado).
+      let prevAppts: ApptRow[] | null = null;
+      try {
+        const rows: ApptRow[] = [];
+        for (let range = 0; ; range += PAGE) {
+          const page = await fetchApptPage(range, prevBounds);
+          rows.push(...page);
+          if (page.length < PAGE || rows.length >= PAGE * MAX_PAGES) break;
+        }
+        prevAppts = rows;
+      } catch {
+        prevAppts = null;
+      }
+
+      return { appts, employees, commissionReady, prevAppts };
     },
   });
 
@@ -518,16 +550,59 @@ function Page() {
       .sort((a, b) => Date.parse(b.starts_at) - Date.parse(a.starts_at))
       .map((a) => ({
         id: a.id,
+        // Nome real do cliente; serviço vai no detalhe. Sem forma de
+        // pagamento: ela não existe nesta base, então não é exibida.
+        clientName: a.client_name?.trim() || a.service_snapshot_name,
         name: a.service_snapshot_name,
         startsAt: a.starts_at,
         value: a.service_snapshot_price_cents,
       }));
+    // Entradas por semana: blocos de 7 dias a partir do início do
+    // período, somando só o que já entrou (mesma base das entradas).
+    const startKey = zonedDateKey(bounds.start, timeZone);
+    const endKey = zonedDateKey(bounds.end, timeZone);
+    const toUtcDay = (key: string) => {
+      const [y, m, d] = key.split("-").map(Number);
+      return Date.UTC(y, m - 1, d);
+    };
+    const periodDays = Math.max(1, Math.round((toUtcDay(endKey) - toUtcDay(startKey)) / 86400000));
+    const byDay = new Map<string, number>();
+    for (const a of past) {
+      const key = zonedDateKey(new Date(a.starts_at), timeZone);
+      byDay.set(key, (byDay.get(key) ?? 0) + a.service_snapshot_price_cents);
+    }
+    const weeklyEntradas = Array.from({ length: Math.ceil(periodDays / 7) }, (_, week) => {
+      const chunkStart = shiftKey(startKey, week * 7);
+      let value = 0;
+      for (let i = 0; i < 7 && week * 7 + i < periodDays; i += 1) {
+        value += byDay.get(shiftKey(chunkStart, i)) ?? 0;
+      }
+      const [, m, d] = chunkStart.split("-");
+      return { key: chunkStart, label: `${d}/${m}`, value };
+    });
+    // Delta vs anterior equivalente, truncado no mesmo tempo decorrido
+    // (mês em curso não compara metade com mês cheio).
+    const duration = bounds.end.getTime() - bounds.start.getTime();
+    const elapsed = Math.min(Math.max(now - bounds.start.getTime(), 0), duration);
+    const prevRecebido =
+      raw.prevAppts === null || bounds.start.getTime() > now
+        ? null
+        : raw.prevAppts
+            .filter(
+              (a) =>
+                a.status !== "cancelled" &&
+                (a.billing_source ?? "single") !== "subscription" &&
+                Date.parse(a.starts_at) < prevBounds.start.getTime() + elapsed,
+            )
+            .reduce((sum, a) => sum + a.service_snapshot_price_cents, 0);
     return {
       recebido,
       recebidoCount: past.length,
       aReceber,
       aReceberCount: future.length,
       entradas,
+      weeklyEntradas,
+      prevRecebido,
       gross,
       commissions,
       net: gross - commissions,
@@ -542,7 +617,32 @@ function Page() {
       unassignedCount,
       unassignedRevenue,
     };
-  }, [raw]);
+  }, [raw, bounds, prevBounds, timeZone]);
+
+  function exportEntradasCsv() {
+    if (!summary || summary.entradas.length === 0) return;
+    const escape = (value: string) => `"${value.replace(/"/g, '""')}"`;
+    const lines = [
+      "Data;Cliente;Serviço;Valor (R$)",
+      ...summary.entradas.map((entry) =>
+        [
+          escape(entryWhen(entry.startsAt, todayKey, timeZone)),
+          escape(entry.clientName),
+          escape(entry.name),
+          (entry.value / 100).toFixed(2).replace(".", ","),
+        ].join(";"),
+      ),
+    ];
+    const blob = new Blob([`\uFEFF${lines.join("\r\n")}`], {
+      type: "text/csv;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `entradas-${zonedDateKey(bounds.start, timeZone)}-a-${zonedDateKey(new Date(bounds.end.getTime() - 1), timeZone)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
 
   function commitCommission(employee: EmployeeTotal) {
     const percent = Number(draft.replace(",", "."));
@@ -728,6 +828,23 @@ function Page() {
                 {summary.recebidoCount}{" "}
                 {summary.recebidoCount === 1 ? "atendimento" : "atendimentos"} já realizados
               </p>
+              {summary.prevRecebido !== null && summary.prevRecebido > 0 && (
+                <p
+                  className={`mt-2 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums ${
+                    summary.recebido >= summary.prevRecebido
+                      ? "bg-success/10 text-success"
+                      : "bg-destructive/10 text-destructive"
+                  }`}
+                >
+                  {summary.recebido >= summary.prevRecebido ? "↑" : "↓"}{" "}
+                  {Math.abs(
+                    ((summary.recebido - summary.prevRecebido) / summary.prevRecebido) * 100,
+                  )
+                    .toFixed(0)
+                    .replace(".", ",")}
+                  % vs período anterior
+                </p>
+              )}
             </section>
             <section
               aria-label="Recebido hoje"
@@ -790,13 +907,106 @@ function Page() {
         )}
       </div>
 
+      {/* Entradas por semana: barras do que já entrou no período. */}
+      {summary && (
+        <section
+          aria-label="Entradas por semana"
+          className="stat-card mb-4 min-w-0 rounded-3xl p-4 sm:p-5"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-base font-bold tracking-tight text-foreground">
+              Entradas por semana
+            </h2>
+            <span className="text-xs tabular-nums text-muted-foreground">{periodLabel}</span>
+          </div>
+          {summary.weeklyEntradas.every((week) => week.value === 0) ? (
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+              Nada entrou neste período ainda. As semanas aparecem aqui com os atendimentos.
+            </p>
+          ) : (
+            <>
+              <div className="mt-4 flex h-32 w-full min-w-0 items-end gap-1.5 sm:h-40">
+                {summary.weeklyEntradas.map((week) => {
+                  const maxWeek = Math.max(...summary.weeklyEntradas.map((w) => w.value), 1);
+                  const isSelected = selectedWeek === week.key;
+                  return (
+                    <button
+                      key={week.key}
+                      type="button"
+                      onClick={() => setSelectedWeek(isSelected ? null : week.key)}
+                      aria-label={`Semana de ${week.label}: ${formatBRL(week.value)}`}
+                      aria-pressed={isSelected}
+                      className="flex h-full min-h-[24px] min-w-0 flex-1 items-end"
+                    >
+                      <span
+                        aria-hidden
+                        title={`${week.label}: ${formatBRL(week.value)}`}
+                        className={`mx-auto w-full max-w-10 rounded-t-md transition-colors ${
+                          week.value === 0
+                            ? "bg-muted-foreground/15"
+                            : isSelected
+                              ? "bg-accent"
+                              : "bg-accent/85"
+                        }`}
+                        style={{
+                          height: `${week.value === 0 ? 3 : Math.max((week.value / maxWeek) * 100, 8)}%`,
+                        }}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="mt-2 flex w-full min-w-0 gap-1.5" aria-hidden>
+                {summary.weeklyEntradas.map((week, index) => {
+                  const step = Math.max(1, Math.ceil(summary.weeklyEntradas.length / 8));
+                  return (
+                    <span
+                      key={week.key}
+                      className={`min-w-0 flex-1 text-center text-[10px] font-semibold tabular-nums leading-none sm:text-[11px] ${
+                        selectedWeek === week.key ? "text-accent" : "text-muted-foreground"
+                      }`}
+                    >
+                      {index % step === 0 || index === summary.weeklyEntradas.length - 1
+                        ? week.label
+                        : ""}
+                    </span>
+                  );
+                })}
+              </div>
+              {selectedWeek &&
+                (() => {
+                  const week = summary.weeklyEntradas.find((w) => w.key === selectedWeek);
+                  return week ? (
+                    <p className="mt-3 text-xs text-muted-foreground">
+                      Semana de {week.label}:{" "}
+                      <span className="font-bold tabular-nums text-accent">
+                        {formatBRL(week.value)}
+                      </span>
+                    </p>
+                  ) : null;
+                })()}
+            </>
+          )}
+        </section>
+      )}
+
       {/* Últimas entradas: lista simples, valor sempre visível. */}
       {summary && (
         <section
           aria-label="Últimas entradas"
           className="stat-card mb-4 min-w-0 rounded-3xl p-4 sm:p-5"
         >
-          <h2 className="text-base font-bold tracking-tight text-foreground">Últimas entradas</h2>
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-bold tracking-tight text-foreground">Últimas entradas</h2>
+            <button
+              type="button"
+              onClick={exportEntradasCsv}
+              disabled={summary.entradas.length === 0}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-border px-4 text-sm font-semibold text-medal transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Download className="h-4 w-4" /> Exportar CSV
+            </button>
+          </div>
           {summary.entradas.length === 0 ? (
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
               Nada entrou neste período ainda. Quando houver atendimentos, eles aparecem aqui.
@@ -815,12 +1025,12 @@ function Page() {
                     <div className="min-w-0 flex-1">
                       <p
                         className="truncate text-sm font-semibold text-foreground"
-                        title={entry.name}
+                        title={entry.clientName}
                       >
-                        {entry.name}
+                        {entry.clientName}
                       </p>
                       <p className="truncate text-xs tabular-nums text-muted-foreground">
-                        {entryWhen(entry.startsAt, todayKey, timeZone)}
+                        {entry.name} · {entryWhen(entry.startsAt, todayKey, timeZone)}
                       </p>
                     </div>
                     <span className="shrink-0 text-right text-sm font-bold tabular-nums [overflow-wrap:anywhere]">

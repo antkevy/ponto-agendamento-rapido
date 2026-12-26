@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { OnboardingCard } from "@/components/onboarding-card";
 import { useMyProfessional } from "@/hooks/use-my-professional";
+import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
 import { slugify } from "@/lib/booking";
@@ -21,6 +22,7 @@ import {
   CreditCard,
   ExternalLink,
   Globe,
+  LogOut,
   ShieldCheck,
   Store,
   Wallet,
@@ -112,6 +114,7 @@ export const Route = createFileRoute("/app/configuracoes")({
 
 function Page() {
   const { data: pro, isLoading } = useMyProfessional();
+  const { user } = useAuth();
   const qc = useQueryClient();
   const { tab } = Route.useSearch();
   const navigate = useNavigate();
@@ -314,12 +317,30 @@ function Page() {
   /* Faixa e ações apontam para a página publicada, não para um slug
      ainda não salvo digitado no Perfil. */
   const publicSlug = pro?.slug || form.slug;
+  /* Identidade da conta: nome do login quando existe, senão o nome do
+     negócio; e-mail é o da sessão. Nada inventado. */
+  const accountName =
+    (typeof user?.user_metadata?.full_name === "string" && user.user_metadata.full_name.trim()) ||
+    (typeof user?.user_metadata?.name === "string" && user.user_metadata.name.trim()) ||
+    pro?.business_name ||
+    "";
+  const accountInitials = accountName
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .filter((_, i, parts) => i === 0 || i === parts.length - 1)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("");
 
   return (
     <AppShell
-      title={activeTab === "loja" || activeTab === "pagamentos" ? undefined : "Configurações"}
+      title={
+        ["loja", "pagamentos", "aparencia", "plano"].includes(activeTab)
+          ? undefined
+          : "Configurações"
+      }
       description={
-        activeTab === "loja" || activeTab === "pagamentos"
+        ["loja", "pagamentos", "aparencia", "plano"].includes(activeTab)
           ? undefined
           : "Sua loja, perfil, aparência, pagamentos, mensagens e segurança."
       }
@@ -384,7 +405,7 @@ function Page() {
               {(
                 [
                   { tab: "perfil" as const, label: "Perfil do negócio", icon: Store },
-                  { tab: "plano" as const, label: "Plano do Zodyn", icon: CreditCard },
+                  { tab: "plano" as const, label: "Minha conta", icon: CreditCard },
                   { tab: "mensagens" as const, label: "Mensagens", icon: BellRing },
                   { tab: "seguranca" as const, label: "Segurança", icon: ShieldCheck },
                 ] as const
@@ -409,38 +430,44 @@ function Page() {
           <div className="min-w-0 space-y-4 sm:space-y-6">
             {/* Faixa compacta da página pública: uma linha só, e some em
               Segurança, que é conta do usuário, não do estabelecimento. */}
-            {activeTab !== "seguranca" && activeTab !== "loja" && activeTab !== "pagamentos" && (
-              <div className="flex min-w-0 max-w-3xl items-center gap-2 rounded-2xl bg-medal py-1.5 pl-4 pr-1.5 text-medal-foreground shadow-[var(--shadow-card)]">
-                <span className="sr-only">Sua página pública:</span>
-                <span className="min-w-0 flex-1 truncate font-mono text-sm font-semibold">
-                  /p/{publicSlug}
-                </span>
-                <button
-                  type="button"
-                  aria-label="Copiar link da página pública"
-                  onClick={() => {
-                    void navigator.clipboard.writeText(`${window.location.origin}/p/${publicSlug}`);
-                    toast.success("Link copiado!");
-                    setCopied(true);
-                    window.setTimeout(() => setCopied(false), 2000);
-                  }}
-                  className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 panel-btn bg-medal-foreground/15 px-3.5 text-sm font-semibold text-medal-foreground transition-colors duration-150 hover:bg-medal-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-medal-foreground sm:px-4"
-                >
-                  {copied ? <Check className="h-4 w-4" /> : <CopyCheck className="h-4 w-4" />}
-                  Copiar
-                </button>
-                <a
-                  href={`/p/${publicSlug}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Abrir página pública em nova aba"
-                  className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 panel-btn bg-medal-foreground px-3.5 text-sm font-semibold text-medal transition-opacity duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-medal sm:px-4"
-                >
-                  <ExternalLink className="h-4 w-4" />
-                  Abrir
-                </a>
-              </div>
-            )}
+            {activeTab !== "seguranca" &&
+              activeTab !== "loja" &&
+              activeTab !== "pagamentos" &&
+              activeTab !== "aparencia" &&
+              activeTab !== "plano" && (
+                <div className="flex min-w-0 max-w-3xl items-center gap-2 rounded-2xl bg-medal py-1.5 pl-4 pr-1.5 text-medal-foreground shadow-[var(--shadow-card)]">
+                  <span className="sr-only">Sua página pública:</span>
+                  <span className="min-w-0 flex-1 truncate font-mono text-sm font-semibold">
+                    /p/{publicSlug}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Copiar link da página pública"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(
+                        `${window.location.origin}/p/${publicSlug}`,
+                      );
+                      toast.success("Link copiado!");
+                      setCopied(true);
+                      window.setTimeout(() => setCopied(false), 2000);
+                    }}
+                    className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 panel-btn bg-medal-foreground/15 px-3.5 text-sm font-semibold text-medal-foreground transition-colors duration-150 hover:bg-medal-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-medal-foreground sm:px-4"
+                  >
+                    {copied ? <Check className="h-4 w-4" /> : <CopyCheck className="h-4 w-4" />}
+                    Copiar
+                  </button>
+                  <a
+                    href={`/p/${publicSlug}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Abrir página pública em nova aba"
+                    className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 panel-btn bg-medal-foreground px-3.5 text-sm font-semibold text-medal transition-opacity duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-medal sm:px-4"
+                  >
+                    <ExternalLink className="h-4 w-4" />
+                    Abrir
+                  </a>
+                </div>
+              )}
 
             <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full min-w-0">
               <div ref={tabsWrapRef} className="min-w-0 max-w-3xl xl:hidden">
@@ -452,13 +479,13 @@ function Page() {
                     Perfil
                   </TabsTrigger>
                   <TabsTrigger value="aparencia" className={pillTriggerCls}>
-                    Aparência
+                    Minha página
                   </TabsTrigger>
                   <TabsTrigger value="pagamentos" className={pillTriggerCls}>
                     Pagamentos
                   </TabsTrigger>
                   <TabsTrigger value="plano" className={pillTriggerCls}>
-                    Plano do Zodyn
+                    Minha conta
                   </TabsTrigger>
                   <TabsTrigger value="mensagens" className={pillTriggerCls}>
                     Mensagens
@@ -656,9 +683,26 @@ function Page() {
               </TabsContent>
 
               <TabsContent value="aparencia" className={`${tabContentCls} max-w-3xl`}>
+                {/* Minha página: título próprio e preview real nesta aba
+                    (não em Pagamentos). */}
+                <div>
+                  <h2 className="text-[34px] font-bold leading-[1.12] tracking-tight text-foreground lg:text-[38px]">
+                    Minha página
+                  </h2>
+                  <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
+                    É assim que o cliente vê seu negócio ao agendar. Escolha a cor e confira na
+                    pré-visualização com seus dados reais.
+                  </p>
+                </div>
                 <AppearanceSettings
                   proId={pro.id}
                   initialTheme={pro.theme_colors as ProfessionalTheme | null}
+                  page={{
+                    businessName: pro.business_name,
+                    slug: publicSlug,
+                    description: pro.description,
+                    logoUrl: pro.logo_url,
+                  }}
                 />
               </TabsContent>
 
@@ -685,7 +729,67 @@ function Page() {
               </TabsContent>
 
               <TabsContent value="plano" className={`${tabContentCls} max-w-3xl`}>
+                {/* Minha conta: identidade, plano compacto e atalhos para
+                    os fluxos que já existem (Mensagens, Segurança, Sair).
+                    Sem lembrete aqui. */}
+                <div>
+                  <h2 className="text-[34px] font-bold leading-[1.12] tracking-tight text-foreground lg:text-[38px]">
+                    Minha conta
+                  </h2>
+                  <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
+                    Sua identidade, seu plano do Zodyn e o acesso à conta.
+                  </p>
+                </div>
+                <section
+                  aria-label="Identidade da conta"
+                  className="card-elevated flex min-w-0 items-center gap-3.5 p-5 sm:p-6"
+                >
+                  <span
+                    aria-hidden
+                    className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-medal text-sm font-bold text-medal-foreground"
+                  >
+                    {accountInitials || "?"}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-base font-bold tracking-tight">
+                      {accountName || "Sua conta"}
+                    </p>
+                    {user?.email && (
+                      <p className="mt-0.5 truncate text-sm text-muted-foreground">{user.email}</p>
+                    )}
+                  </div>
+                </section>
                 <SaasPlanSettings />
+                <nav aria-label="Conta" className="card-elevated divide-y divide-border p-2">
+                  {(
+                    [
+                      { tab: "mensagens" as const, label: "Mensagens", icon: BellRing },
+                      { tab: "seguranca" as const, label: "Segurança", icon: ShieldCheck },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.tab}
+                      type="button"
+                      onClick={() => handleTabChange(item.tab)}
+                      className="flex min-h-[52px] w-full items-center gap-3.5 rounded-xl px-3.5 text-left text-[15px] font-medium text-foreground transition-colors hover:bg-medal/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <item.icon className="h-5 w-5 shrink-0 text-muted-foreground" />
+                      {item.label}
+                      <ChevronRight className="ml-auto h-4 w-4 text-muted-foreground" />
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await supabase.auth.signOut();
+                      void navigate({ to: "/entrar" });
+                    }}
+                    className="flex min-h-[52px] w-full items-center gap-3.5 rounded-xl px-3.5 text-left text-[15px] font-medium text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <LogOut className="h-5 w-5 shrink-0" />
+                    Sair
+                  </button>
+                </nav>
               </TabsContent>
 
               <TabsContent value="mensagens" className={`${tabContentCls} max-w-3xl`}>

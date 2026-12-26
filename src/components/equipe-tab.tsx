@@ -232,35 +232,62 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
               return (
                 <div
                   key={e.id}
+                  /* Card inteiro clicável abre o editor; os botões de
+                     ação param a propagação. O cabeçalho também é um
+                     botão de verdade para teclado/leitor de tela. */
+                  onClick={
+                    readOnly
+                      ? undefined
+                      : () => {
+                          setEditorTab("data");
+                          setEditing(e);
+                        }
+                  }
                   className={cn(
                     surfaceCls,
                     "flex min-w-0 flex-col gap-2 !rounded-[18px] p-4",
+                    !readOnly && "cursor-pointer transition-colors hover:bg-muted/50",
                     !e.is_active && "opacity-70",
                   )}
                 >
                   <div className="flex min-w-0 items-center gap-3.5">
-                    {e.photo_url ? (
-                      <img
-                        src={optimizedImageUrl(e.photo_url, 128) ?? e.photo_url}
-                        alt=""
-                        loading={i < 8 ? "eager" : "lazy"}
-                        decoding="async"
-                        className="h-12 w-12 shrink-0 rounded-full border border-border bg-muted object-cover"
-                      />
-                    ) : (
-                      <InitialBadge
-                        name={e.name}
-                        className="h-12 w-12 rounded-full border-0 bg-medal/15 text-medal"
-                      />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[16px] font-semibold text-foreground">{e.name}</p>
-                      <p className="mt-0.5 truncate text-sm text-muted-foreground">{subtitle}</p>
-                    </div>
+                    <button
+                      type="button"
+                      disabled={readOnly}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setEditorTab("data");
+                        setEditing(e);
+                      }}
+                      aria-label={readOnly ? e.name : `Editar ${e.name}`}
+                      className="flex min-w-0 flex-1 items-center gap-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
+                    >
+                      {e.photo_url ? (
+                        <img
+                          src={optimizedImageUrl(e.photo_url, 128) ?? e.photo_url}
+                          alt=""
+                          loading={i < 8 ? "eager" : "lazy"}
+                          decoding="async"
+                          className="h-12 w-12 shrink-0 rounded-full border border-border bg-muted object-cover"
+                        />
+                      ) : (
+                        <InitialBadge
+                          name={e.name}
+                          className="h-12 w-12 rounded-full border-0 bg-medal/15 text-medal"
+                        />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[16px] font-semibold text-foreground">
+                          {e.name}
+                        </p>
+                        <p className="mt-0.5 truncate text-sm text-muted-foreground">{subtitle}</p>
+                      </div>
+                    </button>
                     {!readOnly && (
                       <button
                         type="button"
-                        onClick={() => {
+                        onClick={(event) => {
+                          event.stopPropagation();
                           setEditorTab("data");
                           setEditing(e);
                         }}
@@ -275,7 +302,10 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
                     <div className="flex min-w-0 items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => toggle.mutate(e)}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          toggle.mutate(e);
+                        }}
                         aria-label={e.is_active ? `Desativar ${e.name}` : `Ativar ${e.name}`}
                         title={e.is_active ? "Desativar" : "Ativar"}
                         disabled={toggle.isPending}
@@ -286,7 +316,8 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
                       <button
                         type="button"
                         disabled={remove.isPending}
-                        onClick={() => {
+                        onClick={(event) => {
+                          event.stopPropagation();
                           if (
                             confirm(
                               `Excluir ${e.name}? Os agendamentos passados dele serão preservados.`,
@@ -302,7 +333,8 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
+                        onClick={(event) => {
+                          event.stopPropagation();
                           setEditorTab("hours");
                           setEditing(e);
                         }}
