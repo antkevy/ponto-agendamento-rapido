@@ -155,7 +155,7 @@ export function BloqueiosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }
                   type="button"
                   onClick={() => remove.mutate(b.id)}
                   aria-label="Excluir bloqueio"
-                  className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center panel-btn text-muted-foreground transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -285,7 +285,7 @@ export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean })
                         <button
                           onClick={() => remove.mutate(r.id)}
                           aria-label={`Remover faixa das ${r.start_time.slice(0, 5)}`}
-                          className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center panel-btn text-muted-foreground transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <X className="h-3.5 w-3.5" />
                         </button>
@@ -344,7 +344,7 @@ function TimeRangeForm({
         value={start}
         onChange={(e) => setStart(e.target.value)}
         aria-label="Início"
-        className="min-h-[44px] min-w-0 flex-1 rounded-full border border-border bg-card px-3.5 text-sm tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:flex-none"
+        className="min-h-[44px] min-w-0 flex-1 panel-btn border border-border bg-card px-3.5 text-sm tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:flex-none"
       />
       <span className="text-muted-foreground">–</span>
       <input
@@ -352,7 +352,7 @@ function TimeRangeForm({
         value={end}
         onChange={(e) => setEnd(e.target.value)}
         aria-label="Fim"
-        className="min-h-[44px] min-w-0 flex-1 rounded-full border border-border bg-card px-3.5 text-sm tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:flex-none"
+        className="min-h-[44px] min-w-0 flex-1 panel-btn border border-border bg-card px-3.5 text-sm tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:flex-none"
       />
       <button
         type="button"

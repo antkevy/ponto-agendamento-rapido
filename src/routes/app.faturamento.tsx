@@ -484,7 +484,7 @@ function CommissionEditor({
       type="button"
       disabled={!canEdit || !ready}
       onClick={onStart}
-      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-muted px-3 font-semibold tabular-nums text-foreground transition-colors hover:bg-accent/10 disabled:cursor-default disabled:hover:bg-muted"
+      className="inline-flex min-h-[44px] items-center gap-1.5 panel-btn bg-muted px-3 font-semibold tabular-nums text-foreground transition-colors hover:bg-accent/10 disabled:cursor-default disabled:hover:bg-muted"
     >
       {employee.commission.toFixed(2).replace(".", ",")}%
       {canEdit && ready && <Pencil className="h-3.5 w-3.5 text-accent" />}
@@ -733,7 +733,7 @@ function Page() {
 
   if (!proLoading && !pro) {
     return (
-      <AppShell title="Faturamento">
+      <AppShell title="Dinheiro">
         <OnboardingCard />
       </AppShell>
     );
@@ -744,8 +744,8 @@ function Page() {
 
   return (
     <AppShell
-      title="Faturamento"
-      description="Fechamento do período, comissões da equipe, medalhas e evolução do negócio."
+      title="Dinheiro"
+      description="Quanto entrou, comissões da equipe e evolução do negócio."
     >
       {isError && (
         <EmptyState
@@ -758,7 +758,7 @@ function Page() {
             <button
               type="button"
               onClick={() => void refetch()}
-              className="min-h-[44px] rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity duration-150 hover:opacity-90"
+              className="min-h-[44px] panel-btn bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity duration-150 hover:opacity-90"
             >
               Tentar novamente
             </button>
@@ -789,7 +789,7 @@ function Page() {
                 setOffset(0);
                 setEditing(null);
               }}
-              className="min-h-[44px] min-w-0 flex-1 truncate rounded-full px-2 text-[13px] font-semibold min-[380px]:px-3 min-[380px]:text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground sm:flex-none sm:px-4 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground data-[selected=true]:hover:text-medal-foreground"
+              className="min-h-[44px] min-w-0 flex-1 truncate panel-btn px-2 text-[13px] font-semibold min-[380px]:px-3 min-[380px]:text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground sm:flex-none sm:px-4 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground data-[selected=true]:hover:text-medal-foreground"
             >
               {item.label}
             </button>
@@ -801,7 +801,7 @@ function Page() {
               type="button"
               aria-label="Período anterior"
               onClick={() => setOffset((value) => value - 1)}
-              className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center panel-btn transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -812,7 +812,7 @@ function Page() {
               type="button"
               aria-label="Próximo período"
               onClick={() => setOffset((value) => value + 1)}
-              className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center panel-btn transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -909,16 +909,16 @@ function Page() {
                 </div>
                 <span
                   aria-hidden
-                  className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-medal-foreground/15"
+                  className="grid h-11 w-11 shrink-0 place-items-center panel-btn bg-medal-foreground/15"
                 >
                   <CircleDollarSign className="h-5 w-5" />
                 </span>
               </div>
               <div className="mt-4 flex flex-wrap gap-2">
-                <span className="rounded-full bg-medal-foreground/15 px-2.5 py-1 text-[11px] font-semibold tabular-nums">
+                <span className="panel-btn bg-medal-foreground/15 px-2.5 py-1 text-[11px] font-semibold tabular-nums">
                   Entradas {formatBRL(summary.gross)}
                 </span>
-                <span className="max-w-full rounded-full bg-medal-foreground/15 px-2.5 py-1 text-[11px] font-semibold tabular-nums">
+                <span className="max-w-full panel-btn bg-medal-foreground/15 px-2.5 py-1 text-[11px] font-semibold tabular-nums">
                   <span className="hidden min-[420px]:inline">Comissão da equipe </span>
                   <span className="min-[420px]:hidden">Comissão </span>−
                   {formatBRL(summary.commissions)}

@@ -42,7 +42,7 @@ function Page() {
 
   return (
     <AppShell
-      title="Disponibilidade"
+      title="Horários"
       description="Quando você atende: horários de funcionamento e bloqueios."
     >
       {isLoading ? (

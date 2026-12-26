@@ -216,7 +216,7 @@ export function DepositSettings() {
                     );
                   }}
                   disabled={option.value === "full" && false}
-                  className="min-h-[44px] shrink-0 rounded-full px-3 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground sm:px-4 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground data-[selected=true]:hover:text-medal-foreground"
+                  className="min-h-[44px] shrink-0 panel-btn px-3 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground sm:px-4 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground data-[selected=true]:hover:text-medal-foreground"
                 >
                   {option.label}
                 </button>
@@ -299,7 +299,7 @@ export function DepositSettings() {
         onClick={save}
         disabled={saving || disabled}
         className={cn(
-          "btn-brand inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-6 sm:w-auto",
+          "btn-brand inline-flex min-h-[48px] w-full items-center justify-center gap-2 panel-btn px-6 sm:w-auto",
           (saving || disabled) && "opacity-60",
         )}
       >

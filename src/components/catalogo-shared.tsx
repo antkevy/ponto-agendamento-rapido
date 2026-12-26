@@ -21,11 +21,11 @@ export const inputCls =
 
 /** Botão primário sólido em pílula (novo item, salvar). */
 export const solidPillCls =
-  "btn-brand inline-flex min-h-[44px] items-center justify-center gap-2 !rounded-full disabled:opacity-60";
+  "btn-brand inline-flex min-h-[44px] items-center justify-center gap-2 !panel-btn disabled:opacity-60";
 
 /** Botão secundário em pílula (editar, publicar, adicionar faixa). */
 export const outlinePillCls =
-  "inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60";
+  "inline-flex min-h-[44px] items-center justify-center gap-1.5 panel-btn border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60";
 
 /** Lista de abas internas em pílula, igual ao seletor do Faturamento. */
 export const pillTabsListCls =
@@ -33,7 +33,7 @@ export const pillTabsListCls =
 
 /** Aba interna em pílula; selecionada em destaque sólido. */
 export const pillTabsTriggerCls =
-  "min-h-[44px] min-w-0 flex-1 truncate rounded-full px-3 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground sm:flex-none sm:px-4 data-[state=active]:bg-medal data-[state=active]:text-medal-foreground data-[state=active]:shadow-none data-[state=active]:hover:text-medal-foreground";
+  "min-h-[44px] min-w-0 flex-1 truncate panel-btn px-3 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground sm:flex-none sm:px-4 data-[state=active]:bg-medal data-[state=active]:text-medal-foreground data-[state=active]:shadow-none data-[state=active]:hover:text-medal-foreground";
 
 /** Superfície única de card/linha das listas. */
 export const surfaceCls =
@@ -160,7 +160,7 @@ export function SearchPill({
           type="button"
           onClick={() => onChange("")}
           aria-label="Limpar busca"
-          className="absolute right-0 top-1/2 grid min-h-[44px] min-w-[44px] -translate-y-1/2 place-items-center rounded-full text-muted-foreground transition-colors hover:text-foreground"
+          className="absolute right-0 top-1/2 grid min-h-[44px] min-w-[44px] -translate-y-1/2 place-items-center panel-btn text-muted-foreground transition-colors hover:text-foreground"
         >
           <X className="h-4 w-4" />
         </button>

@@ -18,7 +18,7 @@ function OptionAvatar({ option, size = "md" }: { option: SheetSelectOption; size
     return (
       <span
         aria-hidden
-        className={`${cls} relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-primary font-bold text-primary-foreground`}
+        className={`${cls} relative grid shrink-0 place-items-center overflow-hidden panel-btn bg-primary font-bold text-primary-foreground`}
       >
         {option.label.trim().charAt(0).toUpperCase() || "?"}
         <img
@@ -36,7 +36,7 @@ function OptionAvatar({ option, size = "md" }: { option: SheetSelectOption; size
   return (
     <span
       aria-hidden
-      className={`${cls} grid shrink-0 place-items-center rounded-full bg-primary font-bold text-primary-foreground`}
+      className={`${cls} grid shrink-0 place-items-center panel-btn bg-primary font-bold text-primary-foreground`}
     >
       {option.label.trim().charAt(0).toUpperCase() || "?"}
     </span>
@@ -119,7 +119,7 @@ export function SheetSelect({
               type="button"
               aria-label="Fechar"
               onClick={() => setOpen(false)}
-              className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center panel-btn text-muted-foreground hover:bg-muted hover:text-foreground"
             >
               <X className="h-5 w-5" />
             </button>

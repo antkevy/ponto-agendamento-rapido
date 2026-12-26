@@ -316,10 +316,7 @@ function Page() {
   };
 
   return (
-    <AppShell
-      title="Agendamentos"
-      description="Agenda do período, próximos atendimentos e status de cada cliente."
-    >
+    <AppShell title="Agenda" description="Seus horários, clientes e status de cada atendimento.">
       {isLoading ? (
         <AgendamentosSkeleton />
       ) : !pro ? (
@@ -335,7 +332,7 @@ function Page() {
               aria-label="Atualizar agendamentos"
               title="Atualizar"
               className={cn(
-                "grid min-h-[44px] min-w-[44px] place-items-center rounded-full border bg-card transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "grid min-h-[44px] min-w-[44px] place-items-center panel-btn border bg-card transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 isFetching
                   ? "border-border text-foreground disabled:opacity-100"
                   : "border-border text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-60",
@@ -346,7 +343,7 @@ function Page() {
             <button
               type="button"
               onClick={() => setCreating(true)}
-              className="btn-brand inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 !rounded-full sm:flex-none"
+              className="btn-brand inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 !panel-btn sm:flex-none"
             >
               <Plus className="h-4 w-4" /> Novo agendamento
             </button>
@@ -360,7 +357,7 @@ function Page() {
                 <span className="truncate text-xs font-medium text-medal-foreground/80 sm:text-[13px]">
                   Hoje
                 </span>
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-medal-foreground/15 sm:h-9 sm:w-9">
+                <span className="grid h-8 w-8 shrink-0 place-items-center panel-btn bg-medal-foreground/15 sm:h-9 sm:w-9">
                   <CalendarClock className="h-[18px] w-[18px]" strokeWidth={2} />
                 </span>
               </div>
@@ -413,7 +410,7 @@ function Page() {
                     type="button"
                     onClick={() => setSearch("")}
                     aria-label="Limpar busca"
-                    className="absolute right-0.5 top-1/2 grid min-h-[44px] min-w-[44px] -translate-y-1/2 place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground"
+                    className="absolute right-0.5 top-1/2 grid min-h-[44px] min-w-[44px] -translate-y-1/2 place-items-center panel-btn text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -442,11 +439,11 @@ function Page() {
                   type="button"
                   onClick={() => setFiltersOpen(true)}
                   aria-expanded={filtersOpen}
-                  className="relative inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full border border-border bg-background px-4 text-sm font-semibold text-foreground lg:flex-none"
+                  className="relative inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 panel-btn border border-border bg-background px-4 text-sm font-semibold text-foreground lg:flex-none"
                 >
                   <SlidersHorizontal className="h-4 w-4" /> Filtros
                   {activeFilters > 0 && (
-                    <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] font-bold text-primary-foreground">
+                    <span className="grid h-5 min-w-5 place-items-center panel-btn bg-primary px-1 text-[11px] font-bold text-primary-foreground">
                       {activeFilters}
                     </span>
                   )}
@@ -493,7 +490,7 @@ function Page() {
                   type="button"
                   onClick={() => setFiltersOpen(false)}
                   aria-label="Fechar filtros"
-                  className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full border border-border text-foreground"
+                  className="grid min-h-[44px] min-w-[44px] place-items-center panel-btn border border-border text-foreground"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -554,7 +551,7 @@ function Page() {
                       setStatus("all");
                       setRange("week");
                     }}
-                    className="min-h-[48px] flex-1 rounded-full border border-border px-4 text-sm font-semibold text-foreground"
+                    className="min-h-[48px] flex-1 panel-btn border border-border px-4 text-sm font-semibold text-foreground"
                   >
                     Limpar filtros
                   </button>
@@ -562,7 +559,7 @@ function Page() {
                 <button
                   type="button"
                   onClick={() => setFiltersOpen(false)}
-                  className="min-h-[48px] flex-1 rounded-full bg-primary px-4 text-sm font-bold text-primary-foreground"
+                  className="min-h-[48px] flex-1 panel-btn bg-primary px-4 text-sm font-bold text-primary-foreground"
                 >
                   Ver resultados
                 </button>
@@ -581,7 +578,7 @@ function Page() {
                 <button
                   type="button"
                   onClick={refresh}
-                  className="min-h-[44px] rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity duration-150 hover:opacity-90"
+                  className="min-h-[44px] panel-btn bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity duration-150 hover:opacity-90"
                 >
                   Tentar novamente
                 </button>
@@ -935,7 +932,7 @@ function ApptRow({
           }}
           aria-label={`Enviar mensagem para ${a.client_name}`}
           title="Mensagem"
-          className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="grid min-h-[44px] min-w-[44px] place-items-center panel-btn text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <MessageSquare className="h-4 w-4" />
         </button>
@@ -945,7 +942,7 @@ function ApptRow({
             onClick={() => onUpdate("completed")}
             aria-label={`Concluir agendamento de ${a.client_name}`}
             title="Concluir"
-            className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="grid min-h-[44px] min-w-[44px] place-items-center panel-btn text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <CheckCheck className="h-4 w-4" />
           </button>
@@ -958,7 +955,7 @@ function ApptRow({
             }}
             aria-label={`Cancelar agendamento de ${a.client_name}`}
             title="Cancelar"
-            className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="grid min-h-[44px] min-w-[44px] place-items-center panel-btn text-muted-foreground transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X className="h-4 w-4" />
           </button>
@@ -1460,7 +1457,7 @@ function NewAppointmentForm({
                   setClientKey("");
                 }}
                 className={cn(
-                  "min-h-[44px] rounded-full text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "min-h-[44px] panel-btn text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   clientMode === "new"
                     ? "bg-medal text-medal-foreground"
                     : "text-muted-foreground hover:text-foreground",
@@ -1472,7 +1469,7 @@ function NewAppointmentForm({
                 type="button"
                 onClick={() => setClientMode("existing")}
                 className={cn(
-                  "min-h-[44px] rounded-full text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "min-h-[44px] panel-btn text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   clientMode === "existing"
                     ? "bg-medal text-medal-foreground"
                     : "text-muted-foreground hover:text-foreground",
@@ -1766,7 +1763,7 @@ function AvailabilityPicker({
                 }}
                 disabled={!canGoPrev}
                 aria-label="Mês anterior"
-                className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+                className="grid min-h-[44px] min-w-[44px] place-items-center panel-btn text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -1784,7 +1781,7 @@ function AvailabilityPicker({
                   setMonthStart(d);
                 }}
                 aria-label="Próximo mês"
-                className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="grid min-h-[44px] min-w-[44px] place-items-center panel-btn text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>

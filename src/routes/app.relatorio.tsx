@@ -226,7 +226,7 @@ function Page() {
   return (
     <AppShell
       title="Relatório"
-      description="Rankings do mês: clientes, serviços e equipe. O fechamento do dinheiro fica no Faturamento."
+      description="Rankings do mês: clientes, serviços e equipe. O fechamento do dinheiro fica em Dinheiro."
     >
       {isLoading ? (
         <div role="status" aria-label="Carregando relatório" className="space-y-3 sm:space-y-4">

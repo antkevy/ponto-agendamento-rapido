@@ -201,7 +201,7 @@ export function CashbackSettings() {
             type="button"
             onClick={() => void save()}
             disabled={saving}
-            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-60"
+            className="inline-flex min-h-11 items-center gap-2 panel-btn bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-60"
           >
             {saving && <Loader2 className="h-4 w-4 animate-spin" />} Salvar cashback
           </button>

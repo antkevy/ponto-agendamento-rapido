@@ -75,7 +75,7 @@ function Page() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar por nome, telefone ou e-mail"
-              className="min-h-[52px] w-full rounded-full border border-border bg-card pl-11 pr-4 text-sm shadow-[var(--shadow-card)] outline-none transition-colors placeholder:text-muted-foreground focus:border-medal focus:ring-2 focus:ring-ring/40"
+              className="min-h-[52px] w-full panel-btn border border-border bg-card pl-11 pr-4 text-sm shadow-[var(--shadow-card)] outline-none transition-colors placeholder:text-muted-foreground focus:border-medal focus:ring-2 focus:ring-ring/40"
             />
           </label>
 
@@ -90,7 +90,7 @@ function Page() {
                 <button
                   type="button"
                   onClick={() => void refetch()}
-                  className="min-h-[44px] rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+                  className="min-h-[44px] panel-btn bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
                 >
                   Tentar novamente
                 </button>
@@ -123,7 +123,7 @@ function Page() {
                   >
                     <span
                       aria-hidden
-                      className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-medal/10 text-sm font-bold text-medal"
+                      className="grid h-11 w-11 shrink-0 place-items-center panel-btn bg-medal/10 text-sm font-bold text-medal"
                     >
                       {c.name.trim().slice(0, 2).toUpperCase() || "?"}
                     </span>
@@ -141,7 +141,7 @@ function Page() {
               </ul>
               <Link
                 to="/app/agendamentos"
-                className="mt-5 inline-flex min-h-[48px] items-center gap-2 rounded-full bg-medal px-5 font-semibold text-medal-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="mt-5 inline-flex min-h-[48px] items-center gap-2 panel-btn bg-medal px-5 font-semibold text-medal-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Calendar className="h-4 w-4" /> Ver agenda
               </Link>

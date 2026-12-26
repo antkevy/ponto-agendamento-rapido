@@ -236,14 +236,14 @@ function Page() {
                     type="button"
                     data-selected={filter === option.id}
                     onClick={() => setFilter(option.id)}
-                    className="min-h-[44px] shrink-0 rounded-full px-3 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground sm:px-4 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground"
+                    className="min-h-[44px] shrink-0 panel-btn px-3 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground sm:px-4 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground"
                   >
                     {option.label}
                   </button>
                 ))}
               </div>
               {newPaid > 0 && (
-                <span className="inline-flex min-h-[32px] items-center rounded-full bg-foreground px-3 text-xs font-bold text-background">
+                <span className="inline-flex min-h-[32px] items-center panel-btn bg-foreground px-3 text-xs font-bold text-background">
                   {newPaid} novo{newPaid > 1 ? "s" : ""} pago
                   {newPaid > 1 ? "s" : ""}
                 </span>
@@ -389,7 +389,7 @@ function Page() {
                           )}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-border px-4 text-sm font-semibold text-foreground"
+                          className="inline-flex min-h-[44px] items-center gap-1.5 panel-btn border border-border px-4 text-sm font-semibold text-foreground"
                         >
                           <MessageCircle className="h-4 w-4" /> WhatsApp
                         </a>
@@ -400,7 +400,7 @@ function Page() {
                             disabled={advance.isPending}
                             onClick={() => advance.mutate({ id: pedido.id, status })}
                             className={cn(
-                              "inline-flex min-h-[44px] items-center rounded-full px-4 text-sm font-semibold disabled:opacity-60",
+                              "inline-flex min-h-[44px] items-center panel-btn px-4 text-sm font-semibold disabled:opacity-60",
                               status === "cancelado"
                                 ? "border border-border text-muted-foreground"
                                 : "bg-foreground text-background",

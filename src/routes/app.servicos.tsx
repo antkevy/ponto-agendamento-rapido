@@ -1300,7 +1300,7 @@ function ServiceForm({
               type="button"
               onClick={clearImage}
               aria-label="Remover imagem"
-              className="absolute top-2 right-2 grid min-h-[44px] min-w-[44px] place-items-center rounded-full bg-background/80"
+              className="absolute top-2 right-2 grid min-h-[44px] min-w-[44px] place-items-center panel-btn bg-background/80"
             >
               <X className="h-4 w-4" />
             </button>
@@ -1504,7 +1504,7 @@ function PlanoForm({
               type="button"
               onClick={clearImage}
               aria-label="Remover imagem"
-              className="absolute top-2 right-2 grid min-h-[44px] min-w-[44px] place-items-center rounded-full bg-background/80"
+              className="absolute top-2 right-2 grid min-h-[44px] min-w-[44px] place-items-center panel-btn bg-background/80"
             >
               <X className="h-4 w-4" />
             </button>
@@ -1637,7 +1637,7 @@ function PlanoForm({
                         ),
                       )
                     }
-                    className="min-h-[44px] w-20 shrink-0 rounded-full border border-border bg-card px-2 text-center text-sm tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                    className="min-h-[44px] w-20 shrink-0 panel-btn border border-border bg-card px-2 text-center text-sm tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                   />
                 )}
               </div>
@@ -1734,7 +1734,7 @@ function ProdutoForm({
               type="button"
               onClick={clearImage}
               aria-label="Remover imagem"
-              className="absolute top-2 right-2 grid min-h-[44px] min-w-[44px] place-items-center rounded-full bg-background/80"
+              className="absolute top-2 right-2 grid min-h-[44px] min-w-[44px] place-items-center panel-btn bg-background/80"
             >
               <X className="h-4 w-4" />
             </button>

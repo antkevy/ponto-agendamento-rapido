@@ -175,15 +175,15 @@ function Page() {
                         {formatBRL(dashboard.received_cents)}
                       </p>
                     </div>
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-medal-foreground/15">
+                    <span className="grid h-11 w-11 shrink-0 place-items-center panel-btn bg-medal-foreground/15">
                       <CreditCard className="h-5 w-5" strokeWidth={2} />
                     </span>
                   </div>
                   <div className="mt-4 flex flex-wrap gap-1.5">
-                    <span className="rounded-full bg-medal-foreground/15 px-2.5 py-1 text-[11px] font-semibold tabular-nums">
+                    <span className="panel-btn bg-medal-foreground/15 px-2.5 py-1 text-[11px] font-semibold tabular-nums">
                       {dashboard.active} ativas
                     </span>
-                    <span className="rounded-full bg-medal-foreground/15 px-2.5 py-1 text-[11px] font-semibold tabular-nums">
+                    <span className="panel-btn bg-medal-foreground/15 px-2.5 py-1 text-[11px] font-semibold tabular-nums">
                       {dashboard.overdue} inadimplentes
                     </span>
                   </div>
@@ -215,7 +215,7 @@ function Page() {
                       setPage(0);
                     }}
                     placeholder="Cliente, telefone ou plano"
-                    className="min-h-[44px] w-full min-w-0 rounded-full border border-border bg-card pl-11 pr-4 text-sm shadow-[var(--shadow-card)] outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    className="min-h-[44px] w-full min-w-0 panel-btn border border-border bg-card pl-11 pr-4 text-sm shadow-[var(--shadow-card)] outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
                   />
                 </label>
                 <div
@@ -233,7 +233,7 @@ function Page() {
                         setFilter(item.id);
                         setPage(0);
                       }}
-                      className="min-h-[44px] shrink-0 truncate rounded-full px-3 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground sm:px-4 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground data-[selected=true]:hover:text-medal-foreground"
+                      className="min-h-[44px] shrink-0 truncate panel-btn px-3 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground sm:px-4 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground data-[selected=true]:hover:text-medal-foreground"
                     >
                       {item.label}
                     </button>

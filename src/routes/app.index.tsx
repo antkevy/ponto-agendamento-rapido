@@ -19,8 +19,9 @@ import {
 import {
   Calendar,
   CalendarClock,
-  DollarSign,
-  CheckCircle2,
+  Banknote,
+  TrendingUp,
+  Users,
   ChevronLeft,
   ChevronRight,
   Percent,
@@ -34,7 +35,7 @@ import { EmptyState } from "@/components/empty-state";
 import { OnboardingCard } from "@/components/onboarding-card";
 import { useAuth } from "@/hooks/use-auth";
 import { fetchIsPlatformAdmin } from "@/lib/platform-admin-api";
-import { StatCard } from "@/components/ui/stat-card";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { ParaResolver } from "@/components/loja-simples";
 
 export const Route = createFileRoute("/app/")({
@@ -88,6 +89,16 @@ function Dashboard() {
     const [year, month, day] = todayKey.split("-").map(Number);
     return zonedDayBounds(year, month, day, timeZone);
   }, [todayKey, timeZone]);
+  const { start: yesterdayStart, end: yesterdayEnd } = useMemo(() => {
+    const [year, month, day] = todayKey.split("-").map(Number);
+    const prev = new Date(Date.UTC(year, month - 1, day - 1));
+    return zonedDayBounds(
+      prev.getUTCFullYear(),
+      prev.getUTCMonth() + 1,
+      prev.getUTCDate(),
+      timeZone,
+    );
+  }, [todayKey, timeZone]);
 
   const {
     data: stats,
@@ -102,7 +113,7 @@ function Dashboard() {
     queryFn: async () => {
       const proId = pro!.id;
 
-      const [currentR, previousR, todayR, upcomingR] = await Promise.all([
+      const [currentR, previousR, todayR, upcomingR, yesterdayR, newClientsR] = await Promise.all([
         supabase
           .from(db.agendamentos)
           .select("id, starts_at, service_snapshot_name, service_snapshot_price_cents, status")
@@ -118,7 +129,7 @@ function Dashboard() {
         supabase
           .from(db.agendamentos)
           .select(
-            "id, starts_at, client_name, service_snapshot_name, service_snapshot_price_cents, status",
+            "id, starts_at, ends_at, client_name, service_snapshot_name, service_snapshot_price_cents, status",
           )
           .eq("professional_id", proId)
           .gte("starts_at", dayStart.toISOString())
@@ -133,10 +144,22 @@ function Dashboard() {
           .lt("starts_at", monthEnd.toISOString())
           .order("starts_at")
           .limit(5),
+        supabase
+          .from(db.agendamentos)
+          .select("id, status")
+          .eq("professional_id", proId)
+          .gte("starts_at", yesterdayStart.toISOString())
+          .lt("starts_at", yesterdayEnd.toISOString()),
+        supabase
+          .from(db.clientes)
+          .select("id, created_at")
+          .eq("professional_id", proId)
+          .gte("created_at", monthStart.toISOString())
+          .lt("created_at", monthEnd.toISOString()),
       ]);
 
       // Um erro de rede/RLS não pode ser exibido como "zero agendamentos".
-      for (const r of [currentR, previousR, todayR, upcomingR]) {
+      for (const r of [currentR, previousR, todayR, upcomingR, yesterdayR]) {
         if (r.error) throw r.error;
       }
       const allCurrent = currentR.data ?? [];
@@ -189,6 +212,9 @@ function Dashboard() {
       ].filter((s) => s.value > 0);
 
       const avgTicket = monthCountValue > 0 ? Math.round(totalRevenue / monthCountValue) : 0;
+      const prevCompletedRevenue = allPrevious
+        .filter((a) => a.status === "completed")
+        .reduce((sum, a) => sum + a.service_snapshot_price_cents, 0);
 
       return {
         today: todayR.data ?? [],
@@ -204,6 +230,9 @@ function Dashboard() {
         serviceData,
         statusData,
         avgTicket,
+        yesterdayCount: (yesterdayR.data ?? []).filter((a) => a.status !== "cancelled").length,
+        newClients: newClientsR.error ? null : (newClientsR.data?.length ?? 0),
+        prevCompletedRevenue,
       };
     },
   });
@@ -222,11 +251,69 @@ function Dashboard() {
   const hour = hourInTimeZone(new Date(), timeZone);
   const greeting = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
   const businessName = pro?.business_name?.trim();
+  const isMobile = useIsMobile();
+  const prevMonthName = new Date(currentMonth.year, currentMonth.month - 2, 1).toLocaleDateString(
+    "pt-BR",
+    { month: "long" },
+  );
+
+  const kpiCards = (
+    <div className="grid gap-3.5 sm:grid-cols-3 lg:gap-5" aria-label="Resumo">
+      {[
+        {
+          icon: Calendar,
+          label: "Agendamentos hoje",
+          value: stats ? String(stats.today.length) : "—",
+          delta:
+            stats && stats.today.length !== stats.yesterdayCount
+              ? `${stats.today.length > stats.yesterdayCount ? "+" : ""}${stats.today.length - stats.yesterdayCount} em relação a ontem`
+              : "Mesmo número de ontem",
+          tone: "bg-medal/10 text-medal",
+        },
+        {
+          icon: Banknote,
+          label: "Recebido no mês",
+          value: stats ? formatBRL(stats.revenueCompleted) : "—",
+          delta:
+            stats && pct(stats.revenueCompleted, stats.prevCompletedRevenue) !== null
+              ? `${pct(stats.revenueCompleted, stats.prevCompletedRevenue)! >= 0 ? "↑" : "↓"} ${Math.abs(pct(stats.revenueCompleted, stats.prevCompletedRevenue)!).toFixed(0)}% em relação a ${prevMonthName}`
+              : "Atendimentos concluídos no mês",
+          tone: "bg-success/15 text-success",
+        },
+        {
+          icon: Users,
+          label: "Novos clientes",
+          value: stats?.newClients === null || !stats ? "—" : String(stats.newClients),
+          delta: "Clientes novos este mês",
+          tone: "bg-medal/10 text-medal",
+        },
+      ].map((k) => (
+        <section key={k.label} className="panel-card min-w-0 p-5 lg:p-6" aria-label={k.label}>
+          <span aria-hidden className={`grid h-12 w-12 place-items-center rounded-full ${k.tone}`}>
+            <k.icon className="h-[22px] w-[22px]" strokeWidth={2} />
+          </span>
+          <p className="mt-4 text-[15px] text-muted-foreground">{k.label}</p>
+          <div className="mt-1 flex flex-wrap items-end justify-between gap-2">
+            <p className="text-[34px] font-bold leading-none tracking-tight tabular-nums">
+              {k.value}
+            </p>
+            <p className="inline-flex items-center gap-1 rounded-lg bg-success/10 px-2 py-1 text-[13px] font-semibold text-success">
+              <TrendingUp className="h-3.5 w-3.5" /> {k.delta}
+            </p>
+          </div>
+        </section>
+      ))}
+    </div>
+  );
 
   return (
     <AppShell
-      title={businessName ? `${greeting}, ${businessName}` : "Início"}
-      description={`Veja o resumo do seu dia · ${formatLongDate(new Date(), timeZone)}`}
+      title={businessName ? `${isMobile ? "Olá" : greeting}, ${businessName}` : "Início"}
+      description={
+        isMobile
+          ? "Veja o resumo do seu dia."
+          : `Aqui está o resumo do seu dia, ${formatLongDate(new Date(), timeZone)}.`
+      }
       actions={
         pro ? (
           <span className="hidden items-center gap-2 lg:inline-flex">
@@ -235,7 +322,7 @@ function Dashboard() {
                 href={`/p/${pro.slug}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-border bg-card px-5 text-sm font-semibold transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex min-h-[44px] items-center gap-2 panel-btn border border-border bg-card px-5 text-[15px] font-semibold text-medal transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <ExternalLink className="h-4 w-4" /> Ver minha página
               </a>
@@ -243,7 +330,7 @@ function Dashboard() {
             <Link
               to="/app/agendamentos"
               search={{ novo: true }}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-medal px-5 text-sm font-semibold text-medal-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-[44px] items-center gap-2 panel-btn bg-medal px-5 text-[15px] font-semibold text-medal-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Plus className="h-4 w-4" /> Novo agendamento
             </Link>
@@ -302,29 +389,44 @@ function Dashboard() {
               </Link>
             )}
             {pro.slug && (
-              <span className="truncate text-xs text-muted-foreground">
+              <span className="hidden truncate text-xs text-muted-foreground sm:block">
                 zodyn.lovable.app/p/{pro.slug}
               </span>
             )}
           </div>
 
-          <div className="mb-4 grid items-start gap-3 lg:mb-6 lg:grid-cols-3 lg:gap-4">
+          <div className="mb-5 hidden lg:block">{kpiCards}</div>
+          <div className="mb-4 grid items-start gap-3.5 lg:mb-6 lg:grid-cols-3 lg:gap-5">
             <div className="min-w-0 lg:col-span-2">
-              <section
-                className="stat-card min-w-0 rounded-3xl p-4 sm:p-5"
-                aria-label="Agendamentos de hoje"
-              >
+              <section className="panel-card min-w-0 p-5 lg:p-6" aria-label="Agendamentos de hoje">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <h2 className="text-lg font-bold tracking-tight text-foreground">Hoje</h2>
-                    <p className="text-sm capitalize text-muted-foreground">
-                      {formatLongDate(new Date(), timeZone)}
+                    <h2 className="text-[22px] font-bold tracking-tight text-foreground">
+                      <span className="lg:hidden">Hoje</span>
+                      <span className="hidden lg:inline">Agendamentos de hoje</span>
+                    </h2>
+                    <p className="mt-0.5 text-sm capitalize text-muted-foreground">
+                      <span className="lg:hidden">{formatLongDate(new Date(), timeZone)}</span>
+                      <span className="hidden normal-case lg:inline">
+                        {stats
+                          ? `${stats.today.length} ${stats.today.length === 1 ? "horário" : "horários"} • ${stats.today.filter((a) => a.status === "confirmed").length} confirmados`
+                          : formatLongDate(new Date(), timeZone)}
+                      </span>
                     </p>
                   </div>
                   {stats && (
-                    <span className="rounded-full bg-medal/10 px-3 py-1 text-xs font-semibold text-medal">
-                      {stats.today.length} agendamento(s)
-                    </span>
+                    <>
+                      <span className="rounded-lg bg-medal/10 px-3 py-1.5 text-[13px] font-semibold text-medal lg:hidden">
+                        {stats.today.length}{" "}
+                        {stats.today.length === 1 ? "agendamento" : "agendamentos"}
+                      </span>
+                      <Link
+                        to="/app/agendamentos"
+                        className="hidden min-h-[44px] items-center gap-1.5 text-[15px] font-semibold text-medal hover:underline lg:inline-flex"
+                      >
+                        Ver agenda completa <ChevronRight className="h-4 w-4" />
+                      </Link>
+                    </>
                   )}
                 </div>
                 {!stats ? (
@@ -340,337 +442,347 @@ function Dashboard() {
                     className="border-0 py-5 sm:py-8"
                   />
                 ) : (
-                  <ul className="mt-2 divide-y divide-border">
-                    {stats.today.map((a) => (
-                      <li key={a.id}>
-                        <Link
-                          to="/app/agendamentos"
-                          className="flex min-h-[64px] min-w-0 items-center gap-3 rounded-2xl px-2 py-2.5 transition-colors duration-150 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          <span className="w-[68px] shrink-0">
-                            <span className="block font-bold tabular-nums text-medal">
-                              {formatTime(new Date(a.starts_at), timeZone)}
-                            </span>
-                            <span className="block text-[11px] capitalize leading-tight text-muted-foreground">
-                              {a.status === "confirmed"
-                                ? "confirmado"
-                                : a.status === "completed"
-                                  ? "concluído"
-                                  : a.status === "cancelled"
-                                    ? "cancelado"
-                                    : a.status}
-                            </span>
-                          </span>
-                          <span
-                            aria-hidden
-                            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-medal/10 text-sm font-bold text-medal"
+                  <ul className="mt-3 divide-y divide-border">
+                    {stats.today.map((a, idx) => {
+                      const duration = a.ends_at
+                        ? Math.max(
+                            0,
+                            Math.round(
+                              (new Date(a.ends_at).getTime() - new Date(a.starts_at).getTime()) /
+                                60000,
+                            ),
+                          )
+                        : null;
+                      const avatarTones = [
+                        "bg-medal text-medal-foreground",
+                        "bg-orange-200 text-orange-900",
+                        "bg-slate-300 text-slate-800",
+                        "bg-emerald-200 text-emerald-900",
+                        "bg-violet-200 text-violet-900",
+                      ];
+                      const status =
+                        a.status === "confirmed"
+                          ? { label: "Confirmado", cls: "bg-success/12 text-success" }
+                          : a.status === "completed"
+                            ? { label: "Concluído", cls: "bg-success/12 text-success" }
+                            : a.status === "cancelled"
+                              ? { label: "Cancelado", cls: "bg-destructive/10 text-destructive" }
+                              : {
+                                  label: "Aguardando confirmação",
+                                  cls: "bg-warning/20 text-warning",
+                                };
+                      return (
+                        <li key={a.id}>
+                          <Link
+                            to="/app/agendamentos"
+                            className={`flex min-h-[76px] min-w-0 items-center gap-3.5 rounded-xl px-2 py-3 transition-colors duration-150 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-4 sm:px-3 ${
+                              idx === 0 ? "border-l-4 border-l-medal bg-medal/[0.06]" : ""
+                            }`}
                           >
-                            {a.client_name.trim().slice(0, 2).toUpperCase() || "?"}
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate font-semibold">{a.client_name}</span>
-                            <span className="block truncate text-sm text-muted-foreground">
-                              {a.service_snapshot_name}
+                            <span className="w-[62px] shrink-0">
+                              <span className="block text-[17px] font-bold tabular-nums text-medal">
+                                {formatTime(new Date(a.starts_at), timeZone)}
+                              </span>
+                              {duration !== null && (
+                                <span className="block text-[13px] leading-tight text-muted-foreground">
+                                  {duration >= 60
+                                    ? `${Math.floor(duration / 60)}h${duration % 60 ? String(duration % 60).padStart(2, "0") : ""}`
+                                    : `${duration} min`}
+                                </span>
+                              )}
                             </span>
-                          </span>
-                          <span className="hidden shrink-0 font-semibold tabular-nums sm:block">
-                            {formatBRL(a.service_snapshot_price_cents)}
-                          </span>
-                          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                        </Link>
-                      </li>
-                    ))}
+                            <span
+                              aria-hidden
+                              className={`grid h-12 w-12 shrink-0 place-items-center rounded-full text-sm font-bold ${avatarTones[idx % avatarTones.length]}`}
+                            >
+                              {a.client_name
+                                .trim()
+                                .split(/\s+/)
+                                .slice(0, 2)
+                                .map((w) => w.charAt(0))
+                                .join("")
+                                .toUpperCase() || "?"}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-[16px] font-semibold">
+                                {a.client_name}
+                              </span>
+                              <span className="block truncate text-sm text-muted-foreground">
+                                {a.service_snapshot_name}
+                                {duration !== null && (
+                                  <span className="hidden lg:inline">
+                                    {" "}
+                                    •{" "}
+                                    {duration >= 60
+                                      ? `${Math.floor(duration / 60)}h${duration % 60 ? String(duration % 60).padStart(2, "0") : ""}`
+                                      : `${duration} min`}
+                                  </span>
+                                )}
+                              </span>
+                            </span>
+                            <span className="hidden shrink-0 text-[16px] font-semibold tabular-nums lg:block">
+                              {formatBRL(a.service_snapshot_price_cents)}
+                            </span>
+                            <span
+                              className={`hidden shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold lg:inline-flex ${status.cls}`}
+                            >
+                              <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />
+                              {status.label}
+                            </span>
+                            <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground lg:hidden" />
+                          </Link>
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
                 <Link
                   to="/app/agendamentos"
-                  className="mt-2 flex min-h-[48px] items-center justify-center gap-1 rounded-full text-sm font-semibold text-medal transition-colors hover:bg-medal/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="mt-2 flex min-h-[52px] items-center justify-center gap-1.5 border-t border-border text-[16px] font-semibold text-medal transition-colors hover:bg-medal/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
                 >
-                  Ver agenda completa <ChevronRight className="h-4 w-4" />
+                  Ver agenda completa <span aria-hidden>→</span>
                 </Link>
               </section>
               <Link
                 to="/app/agendamentos"
                 search={{ novo: true }}
-                className="mt-3 flex min-h-[60px] w-full items-center justify-center gap-2 rounded-full bg-medal px-6 text-base font-semibold text-medal-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+                className="panel-btn mt-4 flex min-h-[64px] w-full items-center justify-center gap-2.5 bg-medal px-6 text-[18px] font-semibold text-medal-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
               >
                 <Plus className="h-5 w-5" /> Novo agendamento
               </Link>
             </div>
             <ParaResolver />
           </div>
+          <div className="mb-5 lg:hidden">{kpiCards}</div>
 
-          {/* Seletor de mês em pílula + atualizar */}
-          <div className="mb-3 flex items-center justify-between gap-2 lg:mb-5 lg:gap-3">
-            <div className="flex min-w-0 flex-1 items-center gap-0.5 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:flex-none sm:gap-1">
-              <button
-                onClick={() => setMonthOffset((p) => p - 1)}
-                className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                aria-label="Mês anterior"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <span className="min-w-0 flex-1 truncate text-center text-sm font-semibold capitalize sm:min-w-36 sm:flex-none sm:text-base">
-                {monthLabel}
-              </span>
-              <button
-                onClick={() => setMonthOffset((p) => p + 1)}
-                className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                aria-label="Próximo mês"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-              {monthOffset !== 0 && (
+          <details className="group">
+            <summary className="panel-btn mb-4 flex min-h-[52px] cursor-pointer list-none items-center justify-between border border-border bg-card px-5 font-semibold shadow-[var(--shadow-card)] [&::-webkit-details-marker]:hidden">
+              Números do mês
+              <ChevronRight className="h-5 w-5 transition-transform group-open:rotate-90" />
+            </summary>
+            {/* Seletor de mês em pílula + atualizar */}
+            <div className="mb-3 flex items-center justify-between gap-2 lg:mb-5 lg:gap-3">
+              <div className="flex min-w-0 flex-1 items-center gap-0.5 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:flex-none sm:gap-1">
                 <button
-                  onClick={() => setMonthOffset(0)}
-                  className="min-h-[40px] rounded-full px-3 text-xs font-semibold text-accent transition-colors duration-150 hover:bg-accent/10"
+                  onClick={() => setMonthOffset((p) => p - 1)}
+                  className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label="Mês anterior"
                 >
-                  Mês atual
+                  <ChevronLeft className="h-4 w-4" />
                 </button>
-              )}
+                <span className="min-w-0 flex-1 truncate text-center text-sm font-semibold capitalize sm:min-w-36 sm:flex-none sm:text-base">
+                  {monthLabel}
+                </span>
+                <button
+                  onClick={() => setMonthOffset((p) => p + 1)}
+                  className="grid min-h-[40px] min-w-[40px] place-items-center rounded-full transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label="Próximo mês"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+                {monthOffset !== 0 && (
+                  <button
+                    onClick={() => setMonthOffset(0)}
+                    className="min-h-[40px] rounded-full px-3 text-xs font-semibold text-accent transition-colors duration-150 hover:bg-accent/10"
+                  >
+                    Mês atual
+                  </button>
+                )}
+              </div>
+              <button
+                onClick={() => void refetch()}
+                disabled={isFetching}
+                aria-busy={isFetching || undefined}
+                title="Atualizar dados"
+                className={`grid min-h-[44px] min-w-[44px] shrink-0 place-items-center panel-btn border bg-card shadow-[var(--shadow-card)] transition-colors duration-150 ${
+                  isFetching
+                    ? "border-accent/40 text-accent disabled:opacity-100"
+                    : "border-border text-muted-foreground hover:bg-muted disabled:opacity-60"
+                }`}
+              >
+                <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin text-accent" : ""}`} />
+              </button>
             </div>
-            <button
-              onClick={() => void refetch()}
-              disabled={isFetching}
-              aria-busy={isFetching || undefined}
-              title="Atualizar dados"
-              className={`grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full border bg-card shadow-[var(--shadow-card)] transition-colors duration-150 ${
-                isFetching
-                  ? "border-accent/40 text-accent disabled:opacity-100"
-                  : "border-border text-muted-foreground hover:bg-muted disabled:opacity-60"
-              }`}
-            >
-              <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin text-accent" : ""}`} />
-            </button>
-          </div>
 
-          {isError && (
-            <EmptyState
-              variant="error"
-              icon={AlertTriangle}
-              title="Não foi possível carregar o painel"
-              description="Os dados não vieram do servidor. Isso não significa agenda vazia."
-              className="mb-3 rounded-3xl lg:mb-4"
-              action={
-                <button
-                  onClick={() => void refetch()}
-                  className="min-h-[44px] rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity duration-150 hover:opacity-90"
-                >
-                  Tentar novamente
-                </button>
-              }
-            />
-          )}
-
-          {/* KPIs: cards neutros arredondados, delta em pill.
-              O único card colorido da tela é a meta, no topo direito. */}
-          <div className="mb-3 grid grid-cols-2 gap-3 lg:mb-4 lg:grid-cols-3 lg:gap-4">
-            {!stats || isError ? (
-              Array.from({ length: 4 }).map((_, i) => (
-                <div
-                  key={i}
-                  className="stat-card min-w-0 rounded-3xl p-4 sm:p-5"
-                  role="status"
-                  aria-label="Carregando indicadores"
-                >
-                  <div className="skeleton h-4 w-16 sm:w-20" />
-                  <div className="skeleton mt-2 h-7 w-20 sm:mt-3 sm:h-9 sm:w-28" />
-                  <div className="skeleton mt-2 h-3 w-20 sm:mt-3 sm:w-24" />
-                </div>
-              ))
-            ) : (
-              <>
-                <StatCard
-                  icon={Calendar}
-                  label="Agendamentos hoje"
-                  value={stats.today.length}
-                  hint="agendamentos"
-                  tone="accent"
-                  ticker
-                  className="min-w-0 rounded-3xl"
-                />
-                <StatCard
-                  icon={CheckCircle2}
-                  label="Atendimentos no mês"
-                  value={stats.monthCount}
-                  hint="no mês"
-                  tone="accent"
-                  trend={pct(stats.monthCount, stats.prevCount)}
-                  ticker
-                  className="min-w-0 rounded-3xl"
-                />
-                <StatCard
-                  icon={DollarSign}
-                  label="Receita do mês"
-                  value={stats.totalRevenue}
-                  hint="agendado + concluído"
-                  tone="accent"
-                  trend={pct(stats.totalRevenue, stats.prevRevenue)}
-                  ticker
-                  formatTicker={(n) => formatBRL(Math.round(n))}
-                  className="col-span-2 min-w-0 rounded-3xl lg:col-span-1"
-                />
-              </>
+            {isError && (
+              <EmptyState
+                variant="error"
+                icon={AlertTriangle}
+                title="Não foi possível carregar o painel"
+                description="Os dados não vieram do servidor. Isso não significa agenda vazia."
+                className="mb-3 rounded-3xl lg:mb-4"
+                action={
+                  <button
+                    onClick={() => void refetch()}
+                    className="min-h-[44px] panel-btn bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity duration-150 hover:opacity-90"
+                  >
+                    Tentar novamente
+                  </button>
+                }
+              />
             )}
-          </div>
 
-          {!isError && stats && (
-            <>
-              {/* Bento: gráfico largo + próximos agendamentos em lista */}
-              <div className="mb-3 grid gap-3 lg:mb-4 lg:grid-cols-3 lg:gap-4">
-                <section
-                  className="stat-card min-w-0 rounded-3xl p-4 sm:p-5 lg:col-span-2"
-                  aria-label="Receita diária"
-                >
-                  <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2 sm:mb-4">
-                    <div>
-                      <h2 className="text-base font-semibold tracking-tight text-foreground">
-                        Receita diária
-                      </h2>
-                      <p className="text-xs text-muted-foreground">
-                        Barras sólidas: realizado · hachuradas: previsto nos próximos dias
+            {!isError && stats && (
+              <>
+                {/* Bento: gráfico largo + próximos agendamentos em lista */}
+                <div className="mb-3 grid gap-3 lg:mb-4 lg:grid-cols-3 lg:gap-4">
+                  <section
+                    className="stat-card min-w-0 rounded-3xl p-4 sm:p-5 lg:col-span-2"
+                    aria-label="Receita diária"
+                  >
+                    <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2 sm:mb-4">
+                      <div>
+                        <h2 className="text-base font-semibold tracking-tight text-foreground">
+                          Receita diária
+                        </h2>
+                        <p className="text-xs text-muted-foreground">
+                          Barras sólidas: realizado · hachuradas: previsto nos próximos dias
+                        </p>
+                      </div>
+                      <p className="text-sm font-bold tabular-nums">
+                        {formatBRL(stats.totalRevenue)}
                       </p>
                     </div>
-                    <p className="text-sm font-bold tabular-nums">
-                      {formatBRL(stats.totalRevenue)}
-                    </p>
-                  </div>
-                  {stats.dailyData.every((d) => d.receita === 0) ? (
-                    <EmptyState
-                      icon={Inbox}
-                      title="Nenhuma receita no período"
-                      description="Quando houver agendamentos neste mês, a receita diária aparece aqui."
-                      className="border-0 py-5 sm:py-8"
-                    />
-                  ) : (
-                    <DailyRevenueChart data={stats.dailyData} todayDay={todayDay} />
-                  )}
-                </section>
+                    {stats.dailyData.every((d) => d.receita === 0) ? (
+                      <EmptyState
+                        icon={Inbox}
+                        title="Nenhuma receita no período"
+                        description="Quando houver agendamentos neste mês, a receita diária aparece aqui."
+                        className="border-0 py-5 sm:py-8"
+                      />
+                    ) : (
+                      <DailyRevenueChart data={stats.dailyData} todayDay={todayDay} />
+                    )}
+                  </section>
 
-                <section
-                  className="stat-card min-w-0 rounded-3xl p-4 sm:p-5"
-                  aria-label="Próximos agendamentos"
-                >
-                  <div className="mb-3 flex items-center justify-between gap-2">
-                    <h2 className="text-base font-semibold tracking-tight text-foreground">
-                      Próximos agendamentos
-                    </h2>
-                    <Link
-                      to="/app/agendamentos"
-                      className="inline-flex min-h-[40px] items-center rounded-full px-2 text-xs font-semibold text-accent transition-colors duration-150 hover:bg-accent/10"
-                    >
-                      Ver todos
-                    </Link>
-                  </div>
-                  {stats.upcoming.length === 0 ? (
-                    <EmptyState
-                      icon={CalendarClock}
-                      title="Nada agendado ainda"
-                      description="Os próximos atendimentos confirmados aparecem aqui."
-                      className="border-0 py-5 sm:py-8"
-                    />
-                  ) : (
-                    <ul className="space-y-1">
-                      {stats.upcoming.map((a) => (
-                        <li
-                          key={a.id}
-                          className="flex items-center gap-3 rounded-2xl px-2 py-2.5 transition-colors duration-150 hover:bg-muted/60"
-                        >
-                          <span
-                            aria-hidden
-                            className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent/10 text-sm font-bold text-accent"
+                  <section
+                    className="stat-card min-w-0 rounded-3xl p-4 sm:p-5"
+                    aria-label="Próximos agendamentos"
+                  >
+                    <div className="mb-3 flex items-center justify-between gap-2">
+                      <h2 className="text-base font-semibold tracking-tight text-foreground">
+                        Próximos agendamentos
+                      </h2>
+                      <Link
+                        to="/app/agendamentos"
+                        className="inline-flex min-h-[40px] items-center rounded-full px-2 text-xs font-semibold text-accent transition-colors duration-150 hover:bg-accent/10"
+                      >
+                        Ver todos
+                      </Link>
+                    </div>
+                    {stats.upcoming.length === 0 ? (
+                      <EmptyState
+                        icon={CalendarClock}
+                        title="Nada agendado ainda"
+                        description="Os próximos atendimentos confirmados aparecem aqui."
+                        className="border-0 py-5 sm:py-8"
+                      />
+                    ) : (
+                      <ul className="space-y-1">
+                        {stats.upcoming.map((a) => (
+                          <li
+                            key={a.id}
+                            className="flex items-center gap-3 rounded-2xl px-2 py-2.5 transition-colors duration-150 hover:bg-muted/60"
                           >
-                            {a.client_name.trim().charAt(0).toUpperCase() || "?"}
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-medium">{a.client_name}</p>
-                            <p className="truncate text-xs text-muted-foreground">
-                              {a.service_snapshot_name}
+                            <span
+                              aria-hidden
+                              className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent/10 text-sm font-bold text-accent"
+                            >
+                              {a.client_name.trim().charAt(0).toUpperCase() || "?"}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-medium">{a.client_name}</p>
+                              <p className="truncate text-xs text-muted-foreground">
+                                {a.service_snapshot_name}
+                              </p>
+                            </div>
+                            <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-[11px] font-semibold tabular-nums text-muted-foreground">
+                              {new Date(a.starts_at).toLocaleString("pt-BR", {
+                                day: "2-digit",
+                                month: "short",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+                </div>
+
+                {/* Bento: hoje, serviços e status/comparação */}
+                <div className="grid gap-3 lg:grid-cols-2 lg:gap-4">
+                  <section
+                    className="stat-card min-w-0 rounded-3xl p-4 sm:p-5"
+                    aria-label="Receita por serviço"
+                  >
+                    <h2 className="mb-3 text-base font-semibold tracking-tight text-foreground sm:mb-4">
+                      Receita por serviço
+                    </h2>
+                    {stats.serviceData.length === 0 ? (
+                      <EmptyState
+                        icon={Inbox}
+                        title="Nenhum dado no período"
+                        description="A receita por serviço aparece com os primeiros agendamentos do mês."
+                        className="border-0 py-5 sm:py-8"
+                      />
+                    ) : (
+                      <ServiceBars data={stats.serviceData} />
+                    )}
+                  </section>
+
+                  <section
+                    className="stat-card min-w-0 rounded-3xl p-4 sm:p-5"
+                    aria-label="Status dos agendamentos"
+                  >
+                    <h2 className="mb-3 text-base font-semibold tracking-tight text-foreground sm:mb-4">
+                      Status dos agendamentos
+                    </h2>
+                    {stats.statusData.length === 0 ? (
+                      <EmptyState
+                        icon={Inbox}
+                        title="Nenhum dado no período"
+                        description="Agendados, concluídos e cancelados aparecem aqui."
+                        className="border-0 py-5 sm:py-8"
+                      />
+                    ) : (
+                      <StatusBars data={stats.statusData} />
+                    )}
+                    {(stats.prevRevenue > 0 || stats.prevCount > 0) && (
+                      <div className="mt-5 border-t border-border pt-4">
+                        <p className="mb-3 text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                          Vs mês anterior
+                        </p>
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="min-w-0">
+                            <p className="text-xs text-muted-foreground">Receita</p>
+                            <p className="truncate text-lg font-bold tabular-nums">
+                              {formatBRL(stats.totalRevenue)}
                             </p>
+                            <ComparisonBadge
+                              current={stats.totalRevenue}
+                              previous={stats.prevRevenue}
+                            />
                           </div>
-                          <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-[11px] font-semibold tabular-nums text-muted-foreground">
-                            {new Date(a.starts_at).toLocaleString("pt-BR", {
-                              day: "2-digit",
-                              month: "short",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-              </div>
-
-              {/* Bento: hoje, serviços e status/comparação */}
-              <div className="grid gap-3 lg:grid-cols-2 lg:gap-4">
-                <section
-                  className="stat-card min-w-0 rounded-3xl p-4 sm:p-5"
-                  aria-label="Receita por serviço"
-                >
-                  <h2 className="mb-3 text-base font-semibold tracking-tight text-foreground sm:mb-4">
-                    Receita por serviço
-                  </h2>
-                  {stats.serviceData.length === 0 ? (
-                    <EmptyState
-                      icon={Inbox}
-                      title="Nenhum dado no período"
-                      description="A receita por serviço aparece com os primeiros agendamentos do mês."
-                      className="border-0 py-5 sm:py-8"
-                    />
-                  ) : (
-                    <ServiceBars data={stats.serviceData} />
-                  )}
-                </section>
-
-                <section
-                  className="stat-card min-w-0 rounded-3xl p-4 sm:p-5"
-                  aria-label="Status dos agendamentos"
-                >
-                  <h2 className="mb-3 text-base font-semibold tracking-tight text-foreground sm:mb-4">
-                    Status dos agendamentos
-                  </h2>
-                  {stats.statusData.length === 0 ? (
-                    <EmptyState
-                      icon={Inbox}
-                      title="Nenhum dado no período"
-                      description="Agendados, concluídos e cancelados aparecem aqui."
-                      className="border-0 py-5 sm:py-8"
-                    />
-                  ) : (
-                    <StatusBars data={stats.statusData} />
-                  )}
-                  {(stats.prevRevenue > 0 || stats.prevCount > 0) && (
-                    <div className="mt-5 border-t border-border pt-4">
-                      <p className="mb-3 text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-                        Vs mês anterior
-                      </p>
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="min-w-0">
-                          <p className="text-xs text-muted-foreground">Receita</p>
-                          <p className="truncate text-lg font-bold tabular-nums">
-                            {formatBRL(stats.totalRevenue)}
-                          </p>
-                          <ComparisonBadge
-                            current={stats.totalRevenue}
-                            previous={stats.prevRevenue}
-                          />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-xs text-muted-foreground">Atendimentos</p>
-                          <p className="truncate text-lg font-bold tabular-nums">
-                            {stats.monthCount}
-                          </p>
-                          <ComparisonBadge current={stats.monthCount} previous={stats.prevCount} />
+                          <div className="min-w-0">
+                            <p className="text-xs text-muted-foreground">Atendimentos</p>
+                            <p className="truncate text-lg font-bold tabular-nums">
+                              {stats.monthCount}
+                            </p>
+                            <ComparisonBadge
+                              current={stats.monthCount}
+                              previous={stats.prevCount}
+                            />
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  )}
-                </section>
-              </div>
-            </>
-          )}
+                    )}
+                  </section>
+                </div>
+              </>
+            )}
+          </details>
         </>
       )}
     </AppShell>

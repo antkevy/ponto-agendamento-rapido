@@ -1,5 +1,5 @@
 import { privatePageMetadata } from "@/lib/page-metadata";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -13,7 +13,21 @@ import { PhoneInput } from "@/components/phone-input";
 import { isValidPhoneBR, onlyDigits } from "@/lib/phone";
 import { ImageUpload } from "@/components/image-upload";
 import { HelpLabel, HelpTip } from "@/components/help-tip";
-import { Check, CopyCheck, ExternalLink } from "lucide-react";
+import {
+  BellRing,
+  Check,
+  ChevronRight,
+  Clock,
+  CopyCheck,
+  CreditCard,
+  ExternalLink,
+  Globe,
+  Scissors,
+  ShieldCheck,
+  Store,
+  Users,
+  Wallet,
+} from "lucide-react";
 import { AppearanceSettings } from "@/components/appearance-settings";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { SecuritySettings } from "@/components/security-settings";
@@ -308,8 +322,12 @@ function Page() {
 
   return (
     <AppShell
-      title="Configurações"
-      description="Sua loja, perfil, aparência, pagamentos, mensagens e segurança."
+      title={activeTab === "loja" || activeTab === "pagamentos" ? undefined : "Configurações"}
+      description={
+        activeTab === "loja" || activeTab === "pagamentos"
+          ? undefined
+          : "Sua loja, perfil, aparência, pagamentos, mensagens e segurança."
+      }
     >
       {isLoading ? (
         <div
@@ -331,436 +349,509 @@ function Page() {
             e.preventDefault();
             save.mutate(form);
           }}
-          className="w-full min-w-0 space-y-4 sm:space-y-6"
+          className="grid w-full min-w-0 items-start gap-8 lg:grid-cols-[248px_minmax(0,1fr)]"
         >
-          {/* Faixa compacta da página pública: uma linha só, e some em
+          <aside aria-label="Seções de configurações" className="sticky top-24 hidden lg:block">
+            <nav className="space-y-1">
+              {(
+                [
+                  { tab: "loja" as const, label: "Minha loja", icon: Store },
+                  { href: "/app/disponibilidade", label: "Horários", icon: Clock },
+                  { href: "/app/servicos", label: "Serviços", icon: Scissors },
+                  { href: "/app/equipe", label: "Equipe", icon: Users },
+                  { tab: "pagamentos" as const, label: "Pagamentos", icon: Wallet },
+                  { tab: "aparencia" as const, label: "Página pública", icon: Globe },
+                ] as const
+              ).map((item) =>
+                "href" in item ? (
+                  <Link
+                    key={item.label}
+                    to={item.href as never}
+                    className="flex min-h-[52px] items-center gap-3.5 rounded-xl px-4 text-[15px] font-medium text-foreground/75 transition-colors hover:bg-medal/[0.07] hover:text-foreground"
+                  >
+                    <item.icon className="h-5 w-5 shrink-0" /> {item.label}
+                  </Link>
+                ) : (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={() => handleTabChange(item.tab)}
+                    aria-current={activeTab === item.tab ? "page" : undefined}
+                    className={`flex min-h-[52px] w-full items-center gap-3.5 rounded-xl px-4 text-left text-[15px] transition-colors ${
+                      activeTab === item.tab
+                        ? "bg-medal/10 font-semibold text-medal"
+                        : "font-medium text-foreground/75 hover:bg-medal/[0.07] hover:text-foreground"
+                    }`}
+                  >
+                    <item.icon className="h-5 w-5 shrink-0" /> {item.label}
+                    {activeTab === item.tab && <ChevronRight className="ml-auto h-4 w-4" />}
+                  </button>
+                ),
+              )}
+              <div className="my-3 border-t border-border" />
+              {(
+                [
+                  { tab: "perfil" as const, label: "Perfil do negócio", icon: Store },
+                  { tab: "plano" as const, label: "Plano da Zodyn", icon: CreditCard },
+                  { tab: "mensagens" as const, label: "Mensagens e lembrete", icon: BellRing },
+                  { tab: "seguranca" as const, label: "Segurança", icon: ShieldCheck },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  onClick={() => handleTabChange(item.tab)}
+                  aria-current={activeTab === item.tab ? "page" : undefined}
+                  className={`flex min-h-[52px] w-full items-center gap-3.5 rounded-xl px-4 text-left text-[15px] transition-colors ${
+                    activeTab === item.tab
+                      ? "bg-medal/10 font-semibold text-medal"
+                      : "font-medium text-foreground/75 hover:bg-medal/[0.07] hover:text-foreground"
+                  }`}
+                >
+                  <item.icon className="h-5 w-5 shrink-0" /> {item.label}
+                  {activeTab === item.tab && <ChevronRight className="ml-auto h-4 w-4" />}
+                </button>
+              ))}
+            </nav>
+          </aside>
+          <div className="min-w-0 space-y-4 sm:space-y-6">
+            {/* Faixa compacta da página pública: uma linha só, e some em
               Segurança, que é conta do usuário, não do estabelecimento. */}
-          {activeTab !== "seguranca" && (
-            <div className="flex min-w-0 max-w-3xl items-center gap-2 rounded-full bg-medal py-1.5 pl-4 pr-1.5 text-medal-foreground shadow-[var(--shadow-card)]">
-              <span className="sr-only">Sua página pública:</span>
-              <span className="min-w-0 flex-1 truncate font-mono text-sm font-semibold">
-                /p/{publicSlug}
-              </span>
-              <button
-                type="button"
-                aria-label="Copiar link da página pública"
-                onClick={() => {
-                  void navigator.clipboard.writeText(`${window.location.origin}/p/${publicSlug}`);
-                  toast.success("Link copiado!");
-                  setCopied(true);
-                  window.setTimeout(() => setCopied(false), 2000);
-                }}
-                className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-medal-foreground/15 px-3.5 text-sm font-semibold text-medal-foreground transition-colors duration-150 hover:bg-medal-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-medal-foreground sm:px-4"
-              >
-                {copied ? <Check className="h-4 w-4" /> : <CopyCheck className="h-4 w-4" />}
-                Copiar
-              </button>
-              <a
-                href={`/p/${publicSlug}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Abrir página pública em nova aba"
-                className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-medal-foreground px-3.5 text-sm font-semibold text-medal transition-opacity duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-medal sm:px-4"
-              >
-                <ExternalLink className="h-4 w-4" />
-                Abrir
-              </a>
-            </div>
-          )}
-
-          <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full min-w-0">
-            <div ref={tabsWrapRef} className="min-w-0 max-w-3xl">
-              <TabsList className={pillListCls}>
-                <TabsTrigger value="loja" className={pillTriggerCls}>
-                  Minha loja
-                </TabsTrigger>
-                <TabsTrigger value="perfil" className={pillTriggerCls}>
-                  Perfil
-                </TabsTrigger>
-                <TabsTrigger value="aparencia" className={pillTriggerCls}>
-                  Aparência
-                </TabsTrigger>
-                <TabsTrigger value="pagamentos" className={pillTriggerCls}>
-                  Pagamentos
-                </TabsTrigger>
-                <TabsTrigger value="plano" className={pillTriggerCls}>
-                  Plano da Zodyn
-                </TabsTrigger>
-                <TabsTrigger value="mensagens" className={pillTriggerCls}>
-                  Mensagens
-                </TabsTrigger>
-                {/* Segurança é conta, não negócio: divisor em vez de fileira. */}
-                <span aria-hidden className="mx-1 h-6 w-px shrink-0 self-center bg-border" />
-                <TabsTrigger value="seguranca" className={pillTriggerCls}>
-                  Segurança
-                </TabsTrigger>
-              </TabsList>
-            </div>
-
-            <TabsContent value="loja" className={`${tabContentCls} max-w-3xl`}>
-              <LojaChecklist />
-            </TabsContent>
-
-            <TabsContent value="perfil" className={`${tabContentCls} max-w-3xl`}>
-              <div className="card-elevated space-y-6 p-5 sm:p-6">
-                <div>
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                    <h3 className="text-lg font-bold tracking-tight">Perfil do negócio</h3>
-                    <span className="text-xs font-semibold tabular-nums text-muted-foreground">
-                      {completenessPercent === 100
-                        ? "Perfil completo"
-                        : `${completenessPercent}% completo`}
-                    </span>
-                  </div>
-                  <div
-                    role="progressbar"
-                    aria-label="Completude do perfil"
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={completenessPercent}
-                    className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-muted"
-                  >
-                    <div
-                      aria-hidden
-                      className="h-full rounded-full bg-medal transition-[width] duration-300"
-                      style={{ width: `${completenessPercent}%` }}
-                    />
-                  </div>
-                  {completenessMissing.length > 0 && (
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      Falta preencher: {completenessMissing.join(", ")}.
-                    </p>
-                  )}
-                </div>
-
-                <section aria-labelledby="config-identidade" className="space-y-5">
-                  <h4 id="config-identidade" className={sectionTitleCls}>
-                    Identidade
-                  </h4>
-                  <ImageUpload
-                    value={form.logo_url}
-                    onChange={(v) => setForm({ ...form, logo_url: v })}
-                    label="Logo do negócio"
-                    help={{
-                      purpose:
-                        "identifica seu negócio no topo da página pública e passa confiança ao cliente.",
-                      how: "toque em Selecionar imagem e envie uma foto quadrada (PNG, JPG ou WEBP, até 3 MB), ou cole a URL da imagem na aba URL.",
-                    }}
-                    shape="circle"
-                    folder="logos"
-                  />
-                  <F
-                    label="Nome do negócio"
-                    help={{
-                      purpose: "é o nome que o cliente vê na página pública e nas mensagens.",
-                      how: "escreva o nome como ele é conhecido, ex.: Barbearia do João.",
-                    }}
-                  >
-                    <input
-                      required
-                      value={form.business_name}
-                      onChange={(e) => setForm({ ...form, business_name: e.target.value })}
-                      placeholder="Ex.: Barbearia do João"
-                      className={cls}
-                    />
-                  </F>
-                  <F
-                    label="Descrição"
-                    help={{
-                      purpose:
-                        "apresenta seu negócio na página pública e ajuda o cliente a decidir agendar.",
-                      how: "escreva 1 ou 2 frases curtas sobre o que você faz e seu diferencial. É opcional.",
-                    }}
-                  >
-                    <textarea
-                      rows={3}
-                      value={form.description}
-                      onChange={(e) => setForm({ ...form, description: e.target.value })}
-                      className={cls}
-                      placeholder="Fale um pouco sobre seu negócio..."
-                    />
-                  </F>
-                </section>
-
-                <section
-                  aria-labelledby="config-endereco-publico"
-                  className="space-y-5 border-t border-border pt-6"
+            {activeTab !== "seguranca" && activeTab !== "loja" && activeTab !== "pagamentos" && (
+              <div className="flex min-w-0 max-w-3xl items-center gap-2 rounded-2xl bg-medal py-1.5 pl-4 pr-1.5 text-medal-foreground shadow-[var(--shadow-card)]">
+                <span className="sr-only">Sua página pública:</span>
+                <span className="min-w-0 flex-1 truncate font-mono text-sm font-semibold">
+                  /p/{publicSlug}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Copiar link da página pública"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(`${window.location.origin}/p/${publicSlug}`);
+                    toast.success("Link copiado!");
+                    setCopied(true);
+                    window.setTimeout(() => setCopied(false), 2000);
+                  }}
+                  className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 panel-btn bg-medal-foreground/15 px-3.5 text-sm font-semibold text-medal-foreground transition-colors duration-150 hover:bg-medal-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-medal-foreground sm:px-4"
                 >
-                  <div>
-                    <h4 id="config-endereco-publico" className={sectionTitleCls}>
-                      Endereço público
-                    </h4>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      URL que seus clientes usam para agendar.
-                    </p>
-                  </div>
-                  <F
-                    label="Endereço da página"
-                    help={{
-                      purpose: "é o link que você divulga para os clientes agendarem online.",
-                      how: "use letras minúsculas, números e hífen, sem espaços nem acentos, ex.: barbearia-do-joao. Se mudar, o link antigo para de funcionar.",
-                    }}
-                    hint={`zodyn.lovable.app/p/${form.slug || "seu-negocio"}`}
-                  >
-                    <input
-                      required
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      value={form.slug}
-                      onChange={(e) => setForm({ ...form, slug: e.target.value })}
-                      placeholder="meu-negocio"
-                      className={cls}
-                    />
-                  </F>
-                </section>
-
-                <section
-                  id="config-localizacao"
-                  aria-labelledby="config-localizacao-titulo"
-                  className="scroll-mt-24 space-y-5 border-t border-border pt-6"
+                  {copied ? <Check className="h-4 w-4" /> : <CopyCheck className="h-4 w-4" />}
+                  Copiar
+                </button>
+                <a
+                  href={`/p/${publicSlug}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Abrir página pública em nova aba"
+                  className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 panel-btn bg-medal-foreground px-3.5 text-sm font-semibold text-medal transition-opacity duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-medal sm:px-4"
                 >
-                  <h4 id="config-localizacao-titulo" className={sectionTitleCls}>
-                    Localização & contato
-                  </h4>
-                  <F
-                    label="Endereço físico"
-                    help={{
-                      purpose:
-                        "mostra onde fica seu negócio na página pública e ajuda na busca do mapa abaixo.",
-                      how: "escreva rua, número, bairro, cidade - UF, ex.: Rua A, 78 - Centro, Brejo Santo - CE. É opcional se marcar o pin.",
-                    }}
-                  >
-                    <input
-                      value={form.address}
-                      onChange={(e) => setForm({ ...form, address: e.target.value })}
-                      placeholder="Rua, número, bairro, cidade - UF"
-                      className={cls}
-                    />
-                  </F>
-                  <div>
-                    <p className="mb-1.5">
-                      <HelpLabel
-                        label="Local exato no mapa"
-                        purpose="marca o ponto exato do negócio; o cliente toca e abre a rota no mapa."
-                        how="busque o endereço ou toque no mapa para colocar o pin e arraste para ajustar. Depois salve as alterações."
-                      />
-                    </p>
-                    <LocationMapPicker
-                      value={
-                        form.lat != null && form.lng != null
-                          ? { lat: form.lat, lng: form.lng }
-                          : null
-                      }
-                      address={form.address}
-                      city={pro.city}
-                      onChange={(next: LatLng | null) =>
-                        setForm((current) => ({
-                          ...current,
-                          lat: next?.lat ?? null,
-                          lng: next?.lng ?? null,
-                        }))
-                      }
-                    />
-                  </div>
-                  <F
-                    label="Telefone de contato"
-                    help={{
-                      purpose:
-                        "é o número que o cliente usa para ligar ou chamar no WhatsApp pela página pública.",
-                      how: "digite o WhatsApp do negócio com DDD, ex.: (85) 99999-9999.",
-                    }}
-                  >
-                    <PhoneInput
-                      value={form.phone}
-                      onChange={(v) => setForm({ ...form, phone: v })}
-                      className={cls}
-                    />
-                  </F>
-                </section>
+                  <ExternalLink className="h-4 w-4" />
+                  Abrir
+                </a>
               </div>
-            </TabsContent>
+            )}
 
-            <TabsContent value="aparencia" className={`${tabContentCls} max-w-3xl`}>
-              <AppearanceSettings
-                proId={pro.id}
-                initialTheme={pro.theme_colors as ProfessionalTheme | null}
-              />
-            </TabsContent>
+            <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full min-w-0">
+              <div ref={tabsWrapRef} className="min-w-0 max-w-3xl lg:hidden">
+                <TabsList className={pillListCls}>
+                  <TabsTrigger value="loja" className={pillTriggerCls}>
+                    Minha loja
+                  </TabsTrigger>
+                  <TabsTrigger value="perfil" className={pillTriggerCls}>
+                    Perfil
+                  </TabsTrigger>
+                  <TabsTrigger value="aparencia" className={pillTriggerCls}>
+                    Aparência
+                  </TabsTrigger>
+                  <TabsTrigger value="pagamentos" className={pillTriggerCls}>
+                    Pagamentos
+                  </TabsTrigger>
+                  <TabsTrigger value="plano" className={pillTriggerCls}>
+                    Plano da Zodyn
+                  </TabsTrigger>
+                  <TabsTrigger value="mensagens" className={pillTriggerCls}>
+                    Mensagens
+                  </TabsTrigger>
+                  {/* Segurança é conta, não negócio: divisor em vez de fileira. */}
+                  <span aria-hidden className="mx-1 h-6 w-px shrink-0 self-center bg-border" />
+                  <TabsTrigger value="seguranca" className={pillTriggerCls}>
+                    Segurança
+                  </TabsTrigger>
+                </TabsList>
+              </div>
 
-            <TabsContent value="pagamentos" className={tabContentCls}>
-              {/* Simples primeiro (interruptores que salvam sozinhos),
+              <TabsContent value="loja" className={`${tabContentCls} max-w-3xl`}>
+                <LojaChecklist />
+              </TabsContent>
+
+              <TabsContent value="perfil" className={`${tabContentCls} max-w-3xl`}>
+                <div className="card-elevated space-y-6 p-5 sm:p-6">
+                  <div>
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                      <h3 className="text-lg font-bold tracking-tight">Perfil do negócio</h3>
+                      <span className="text-xs font-semibold tabular-nums text-muted-foreground">
+                        {completenessPercent === 100
+                          ? "Perfil completo"
+                          : `${completenessPercent}% completo`}
+                      </span>
+                    </div>
+                    <div
+                      role="progressbar"
+                      aria-label="Completude do perfil"
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={completenessPercent}
+                      className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-muted"
+                    >
+                      <div
+                        aria-hidden
+                        className="h-full panel-btn bg-medal transition-[width] duration-300"
+                        style={{ width: `${completenessPercent}%` }}
+                      />
+                    </div>
+                    {completenessMissing.length > 0 && (
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        Falta preencher: {completenessMissing.join(", ")}.
+                      </p>
+                    )}
+                  </div>
+
+                  <section aria-labelledby="config-identidade" className="space-y-5">
+                    <h4 id="config-identidade" className={sectionTitleCls}>
+                      Identidade
+                    </h4>
+                    <ImageUpload
+                      value={form.logo_url}
+                      onChange={(v) => setForm({ ...form, logo_url: v })}
+                      label="Logo do negócio"
+                      help={{
+                        purpose:
+                          "identifica seu negócio no topo da página pública e passa confiança ao cliente.",
+                        how: "toque em Selecionar imagem e envie uma foto quadrada (PNG, JPG ou WEBP, até 3 MB), ou cole a URL da imagem na aba URL.",
+                      }}
+                      shape="circle"
+                      folder="logos"
+                    />
+                    <F
+                      label="Nome do negócio"
+                      help={{
+                        purpose: "é o nome que o cliente vê na página pública e nas mensagens.",
+                        how: "escreva o nome como ele é conhecido, ex.: Barbearia do João.",
+                      }}
+                    >
+                      <input
+                        required
+                        value={form.business_name}
+                        onChange={(e) => setForm({ ...form, business_name: e.target.value })}
+                        placeholder="Ex.: Barbearia do João"
+                        className={cls}
+                      />
+                    </F>
+                    <F
+                      label="Descrição"
+                      help={{
+                        purpose:
+                          "apresenta seu negócio na página pública e ajuda o cliente a decidir agendar.",
+                        how: "escreva 1 ou 2 frases curtas sobre o que você faz e seu diferencial. É opcional.",
+                      }}
+                    >
+                      <textarea
+                        rows={3}
+                        value={form.description}
+                        onChange={(e) => setForm({ ...form, description: e.target.value })}
+                        className={cls}
+                        placeholder="Fale um pouco sobre seu negócio..."
+                      />
+                    </F>
+                  </section>
+
+                  <section
+                    aria-labelledby="config-endereco-publico"
+                    className="space-y-5 border-t border-border pt-6"
+                  >
+                    <div>
+                      <h4 id="config-endereco-publico" className={sectionTitleCls}>
+                        Endereço público
+                      </h4>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        URL que seus clientes usam para agendar.
+                      </p>
+                    </div>
+                    <F
+                      label="Endereço da página"
+                      help={{
+                        purpose: "é o link que você divulga para os clientes agendarem online.",
+                        how: "use letras minúsculas, números e hífen, sem espaços nem acentos, ex.: barbearia-do-joao. Se mudar, o link antigo para de funcionar.",
+                      }}
+                      hint={`zodyn.lovable.app/p/${form.slug || "seu-negocio"}`}
+                    >
+                      <input
+                        required
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        value={form.slug}
+                        onChange={(e) => setForm({ ...form, slug: e.target.value })}
+                        placeholder="meu-negocio"
+                        className={cls}
+                      />
+                    </F>
+                  </section>
+
+                  <section
+                    id="config-localizacao"
+                    aria-labelledby="config-localizacao-titulo"
+                    className="scroll-mt-24 space-y-5 border-t border-border pt-6"
+                  >
+                    <h4 id="config-localizacao-titulo" className={sectionTitleCls}>
+                      Localização & contato
+                    </h4>
+                    <F
+                      label="Endereço físico"
+                      help={{
+                        purpose:
+                          "mostra onde fica seu negócio na página pública e ajuda na busca do mapa abaixo.",
+                        how: "escreva rua, número, bairro, cidade - UF, ex.: Rua A, 78 - Centro, Brejo Santo - CE. É opcional se marcar o pin.",
+                      }}
+                    >
+                      <input
+                        value={form.address}
+                        onChange={(e) => setForm({ ...form, address: e.target.value })}
+                        placeholder="Rua, número, bairro, cidade - UF"
+                        className={cls}
+                      />
+                    </F>
+                    <div>
+                      <p className="mb-1.5">
+                        <HelpLabel
+                          label="Local exato no mapa"
+                          purpose="marca o ponto exato do negócio; o cliente toca e abre a rota no mapa."
+                          how="busque o endereço ou toque no mapa para colocar o pin e arraste para ajustar. Depois salve as alterações."
+                        />
+                      </p>
+                      <LocationMapPicker
+                        value={
+                          form.lat != null && form.lng != null
+                            ? { lat: form.lat, lng: form.lng }
+                            : null
+                        }
+                        address={form.address}
+                        city={pro.city}
+                        onChange={(next: LatLng | null) =>
+                          setForm((current) => ({
+                            ...current,
+                            lat: next?.lat ?? null,
+                            lng: next?.lng ?? null,
+                          }))
+                        }
+                      />
+                    </div>
+                    <F
+                      label="Telefone de contato"
+                      help={{
+                        purpose:
+                          "é o número que o cliente usa para ligar ou chamar no WhatsApp pela página pública.",
+                        how: "digite o WhatsApp do negócio com DDD, ex.: (85) 99999-9999.",
+                      }}
+                    >
+                      <PhoneInput
+                        value={form.phone}
+                        onChange={(v) => setForm({ ...form, phone: v })}
+                        className={cls}
+                      />
+                    </F>
+                  </section>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="aparencia" className={`${tabContentCls} max-w-3xl`}>
+                <AppearanceSettings
+                  proId={pro.id}
+                  initialTheme={pro.theme_colors as ProfessionalTheme | null}
+                />
+              </TabsContent>
+
+              <TabsContent value="pagamentos" className={tabContentCls}>
+                {/* Simples primeiro (interruptores que salvam sozinhos),
                   prévia da página pública ao lado no desktop e os
                   detalhes de sempre logo abaixo, sem perder nada. */}
-              <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-                <div className="min-w-0 space-y-4 sm:space-y-6">
-                  <PagamentosSimples />
-                  <StripeConnectSettings />
-                  <DepositSettings />
-                  <ProductOrderSettings />
-                  <CashbackSettings />
-                  <DepositHelp />
+                <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+                  <div className="min-w-0 space-y-4 sm:space-y-6">
+                    <PagamentosSimples />
+                    <details className="group">
+                      <summary className="panel-btn flex min-h-[52px] cursor-pointer list-none items-center justify-between border border-border bg-card px-5 font-semibold shadow-[var(--shadow-card)] [&::-webkit-details-marker]:hidden">
+                        Detalhes e ajustes avançados
+                        <ChevronRight className="h-5 w-5 transition-transform group-open:rotate-90" />
+                      </summary>
+                      <div className="mt-4 space-y-4 sm:space-y-6">
+                        <StripeConnectSettings />
+                        <DepositSettings />
+                        <ProductOrderSettings />
+                        <CashbackSettings />
+                        <DepositHelp />
+                      </div>
+                    </details>
+                  </div>
+                  <div className="min-w-0 lg:sticky lg:top-6">
+                    <PublicPagePreview />
+                  </div>
                 </div>
-                <div className="min-w-0 lg:sticky lg:top-6">
-                  <PublicPagePreview />
+              </TabsContent>
+
+              <TabsContent value="plano" className={`${tabContentCls} max-w-3xl`}>
+                <SaasPlanSettings />
+              </TabsContent>
+
+              <TabsContent value="mensagens" className={`${tabContentCls} max-w-3xl`}>
+                <div className="card-elevated space-y-5 p-5 sm:p-6">
+                  <h3 className="text-lg font-bold tracking-tight">
+                    <HelpLabel
+                      label="Mensagens do WhatsApp"
+                      className="text-lg font-bold tracking-tight"
+                      purpose="são os textos enviados ao cliente quando um agendamento é confirmado ou cancelado."
+                      how="escreva o texto e use as variáveis entre chaves: elas são trocadas pelos dados reais de cada agendamento. Se deixar vazio, vale o texto padrão."
+                    />
+                  </h3>
+                  <p className="text-xs text-muted-foreground -mt-3">
+                    Use{" "}
+                    <code className="rounded bg-emerald-500/20 px-1 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
+                      {"{nome}"}
+                    </code>
+                    ,{" "}
+                    <code className="rounded bg-emerald-500/20 px-1 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
+                      {"{negocio}"}
+                    </code>
+                    ,{" "}
+                    <code className="rounded bg-emerald-500/20 px-1 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
+                      {"{servico}"}
+                    </code>
+                    ,{" "}
+                    <code className="rounded bg-emerald-500/20 px-1 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
+                      {"{valor}"}
+                    </code>
+                    ,{" "}
+                    <code className="rounded bg-emerald-500/20 px-1 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
+                      {"{data}"}
+                    </code>
+                    ,{" "}
+                    <code className="rounded bg-emerald-500/20 px-1 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
+                      {"{horario}"}
+                    </code>{" "}
+                    para personalizar.
+                  </p>
+                  <F
+                    label="Agendado"
+                    help={{
+                      purpose: "mensagem enviada ao cliente quando o agendamento é confirmado.",
+                      how: "escreva como você falaria no WhatsApp e use {nome}, {data}, {horario}, {servico} e {valor} onde quiser os dados do agendamento.",
+                    }}
+                  >
+                    <TemplateTextarea
+                      rows={4}
+                      value={form.msg_confirmed}
+                      onChange={(v) => setForm({ ...form, msg_confirmed: v })}
+                      placeholder={
+                        "Olá {nome}! Seu agendamento na {negocio} está agendado!\n\nData: {data}\nHorário: {horario}\nServiço: {servico}\nValor: {valor}"
+                      }
+                    />
+                  </F>
+                  <F
+                    label="Cancelado"
+                    help={{
+                      purpose: "mensagem enviada ao cliente quando um agendamento é cancelado.",
+                      how: "escreva um texto curto e educado, convidando a remarcar. Pode usar {nome} e {negocio}.",
+                    }}
+                  >
+                    <TemplateTextarea
+                      rows={4}
+                      value={form.msg_cancelled}
+                      onChange={(v) => setForm({ ...form, msg_cancelled: v })}
+                      placeholder={
+                        "Olá {nome}! Notamos que você cancelou seu agendamento na {negocio}.\n\nSe precisar de ajuda ou quiser remarcar, é só nos chamar!"
+                      }
+                    />
+                  </F>
                 </div>
-              </div>
-            </TabsContent>
+                <PushReminderSettings />
+              </TabsContent>
 
-            <TabsContent value="plano" className={`${tabContentCls} max-w-3xl`}>
-              <SaasPlanSettings />
-            </TabsContent>
+              <TabsContent value="seguranca" className={`${tabContentCls} max-w-3xl`}>
+                <SecuritySettings />
+              </TabsContent>
+            </Tabs>
 
-            <TabsContent value="mensagens" className={`${tabContentCls} max-w-3xl`}>
-              <div className="card-elevated space-y-5 p-5 sm:p-6">
-                <h3 className="text-lg font-bold tracking-tight">
-                  <HelpLabel
-                    label="Mensagens do WhatsApp"
-                    className="text-lg font-bold tracking-tight"
-                    purpose="são os textos enviados ao cliente quando um agendamento é confirmado ou cancelado."
-                    how="escreva o texto e use as variáveis entre chaves: elas são trocadas pelos dados reais de cada agendamento. Se deixar vazio, vale o texto padrão."
-                  />
-                </h3>
-                <p className="text-xs text-muted-foreground -mt-3">
-                  Use{" "}
-                  <code className="rounded bg-emerald-500/20 px-1 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
-                    {"{nome}"}
-                  </code>
-                  ,{" "}
-                  <code className="rounded bg-emerald-500/20 px-1 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
-                    {"{negocio}"}
-                  </code>
-                  ,{" "}
-                  <code className="rounded bg-emerald-500/20 px-1 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
-                    {"{servico}"}
-                  </code>
-                  ,{" "}
-                  <code className="rounded bg-emerald-500/20 px-1 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
-                    {"{valor}"}
-                  </code>
-                  ,{" "}
-                  <code className="rounded bg-emerald-500/20 px-1 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
-                    {"{data}"}
-                  </code>
-                  ,{" "}
-                  <code className="rounded bg-emerald-500/20 px-1 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
-                    {"{horario}"}
-                  </code>{" "}
-                  para personalizar.
-                </p>
-                <F
-                  label="Agendado"
-                  help={{
-                    purpose: "mensagem enviada ao cliente quando o agendamento é confirmado.",
-                    how: "escreva como você falaria no WhatsApp e use {nome}, {data}, {horario}, {servico} e {valor} onde quiser os dados do agendamento.",
-                  }}
-                >
-                  <TemplateTextarea
-                    rows={4}
-                    value={form.msg_confirmed}
-                    onChange={(v) => setForm({ ...form, msg_confirmed: v })}
-                    placeholder={
-                      "Olá {nome}! Seu agendamento na {negocio} está agendado!\n\nData: {data}\nHorário: {horario}\nServiço: {servico}\nValor: {valor}"
-                    }
-                  />
-                </F>
-                <F
-                  label="Cancelado"
-                  help={{
-                    purpose: "mensagem enviada ao cliente quando um agendamento é cancelado.",
-                    how: "escreva um texto curto e educado, convidando a remarcar. Pode usar {nome} e {negocio}.",
-                  }}
-                >
-                  <TemplateTextarea
-                    rows={4}
-                    value={form.msg_cancelled}
-                    onChange={(v) => setForm({ ...form, msg_cancelled: v })}
-                    placeholder={
-                      "Olá {nome}! Notamos que você cancelou seu agendamento na {negocio}.\n\nSe precisar de ajuda ou quiser remarcar, é só nos chamar!"
-                    }
-                  />
-                </F>
-              </div>
-              <PushReminderSettings />
-            </TabsContent>
-
-            <TabsContent value="seguranca" className={`${tabContentCls} max-w-3xl`}>
-              <SecuritySettings />
-            </TabsContent>
-          </Tabs>
-
-          {/* Barra de salvar: só com alteração pendente e só nas abas do
+            {/* Barra de salvar: só com alteração pendente e só nas abas do
               formulário. Fixa acima da navegação inferior no mobile,
               rodapé do conteúdo no desktop. */}
-          {showSaveBar && (
-            <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 flex min-w-0 animate-in items-center gap-3 rounded-full bg-medal py-1.5 pl-4 pr-1.5 text-medal-foreground shadow-[var(--shadow-card)] duration-200 fade-in-0 slide-in-from-bottom-2 sm:static">
-              <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-medal-foreground" />
-              <span aria-live="polite" className="min-w-0 flex-1 truncate text-sm font-medium">
-                Alterações não salvas
-              </span>
-              <button
-                type="submit"
-                disabled={save.isPending}
-                className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-full bg-medal-foreground px-5 text-sm font-semibold text-medal transition-opacity duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-medal disabled:opacity-60"
-              >
-                {save.isPending ? "Salvando..." : "Salvar"}
-              </button>
-            </div>
-          )}
+            {showSaveBar && (
+              <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 flex min-w-0 animate-in items-center gap-3 rounded-2xl bg-medal py-1.5 pl-4 pr-1.5 text-medal-foreground shadow-[var(--shadow-card)] duration-200 fade-in-0 slide-in-from-bottom-2 sm:static">
+                <span aria-hidden className="h-2 w-2 shrink-0 panel-btn bg-medal-foreground" />
+                <span aria-live="polite" className="min-w-0 flex-1 truncate text-sm font-medium">
+                  Alterações não salvas
+                </span>
+                <button
+                  type="submit"
+                  disabled={save.isPending}
+                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center panel-btn bg-medal-foreground px-5 text-sm font-semibold text-medal transition-opacity duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-medal disabled:opacity-60"
+                >
+                  {save.isPending ? "Salvando..." : "Salvar"}
+                </button>
+              </div>
+            )}
 
-          {pendingTab && (
-            <div
-              className="fixed inset-0 z-50 flex animate-in items-end justify-center bg-black/50 p-4 duration-200 fade-in-0 sm:items-center"
-              onClick={closePending}
-            >
+            {pendingTab && (
               <div
-                ref={dialogRef}
-                role="alertdialog"
-                aria-modal="true"
-                aria-labelledby="config-unsaved-title"
-                aria-describedby="config-unsaved-description"
-                className="w-full max-w-sm space-y-4 rounded-3xl border border-border bg-card p-5 text-foreground shadow-[var(--shadow-card)]"
-                onClick={(e) => e.stopPropagation()}
+                className="fixed inset-0 z-50 flex animate-in items-end justify-center bg-black/50 p-4 duration-200 fade-in-0 sm:items-center"
+                onClick={closePending}
               >
-                <div>
-                  <h3 id="config-unsaved-title" className="text-lg font-bold tracking-tight">
-                    Alterações não salvas
-                  </h3>
-                  <p
-                    id="config-unsaved-description"
-                    className="mt-1 text-sm leading-relaxed text-muted-foreground"
-                  >
-                    Você alterou o Perfil ou as Mensagens e ainda não salvou. Se trocar de aba
-                    agora, as alterações ficam aguardando: volte para Perfil ou Mensagens para
-                    salvar.
-                  </p>
-                </div>
-                <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-                  <button
-                    type="button"
-                    autoFocus
-                    onClick={closePending}
-                    className="btn-brand inline-flex min-h-[48px] items-center justify-center rounded-full px-5 text-sm font-semibold"
-                  >
-                    Continuar editando
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigateTab(pendingTab);
-                      setPendingTab(null);
-                      tabsWrapRef.current
-                        ?.querySelectorAll<HTMLElement>('[role="tab"]')
-                        [CONFIG_TABS.indexOf(pendingTab)]?.focus();
-                    }}
-                    className="btn-pill-outline inline-flex min-h-[48px] items-center justify-center rounded-full px-5 text-sm font-semibold"
-                  >
-                    Trocar sem salvar
-                  </button>
+                <div
+                  ref={dialogRef}
+                  role="alertdialog"
+                  aria-modal="true"
+                  aria-labelledby="config-unsaved-title"
+                  aria-describedby="config-unsaved-description"
+                  className="w-full max-w-sm space-y-4 rounded-3xl border border-border bg-card p-5 text-foreground shadow-[var(--shadow-card)]"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div>
+                    <h3 id="config-unsaved-title" className="text-lg font-bold tracking-tight">
+                      Alterações não salvas
+                    </h3>
+                    <p
+                      id="config-unsaved-description"
+                      className="mt-1 text-sm leading-relaxed text-muted-foreground"
+                    >
+                      Você alterou o Perfil ou as Mensagens e ainda não salvou. Se trocar de aba
+                      agora, as alterações ficam aguardando: volte para Perfil ou Mensagens para
+                      salvar.
+                    </p>
+                  </div>
+                  <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+                    <button
+                      type="button"
+                      autoFocus
+                      onClick={closePending}
+                      className="btn-brand inline-flex min-h-[48px] items-center justify-center panel-btn px-5 text-sm font-semibold"
+                    >
+                      Continuar editando
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigateTab(pendingTab);
+                        setPendingTab(null);
+                        tabsWrapRef.current
+                          ?.querySelectorAll<HTMLElement>('[role="tab"]')
+                          [CONFIG_TABS.indexOf(pendingTab)]?.focus();
+                      }}
+                      className="btn-pill-outline inline-flex min-h-[48px] items-center justify-center panel-btn px-5 text-sm font-semibold"
+                    >
+                      Trocar sem salvar
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </form>
       )}
     </AppShell>
@@ -770,13 +861,13 @@ function Page() {
 /* Abas em pílula numa fileira só; a lista rola na horizontal dentro dela
    mesma no mobile, sem empurrar a página e sem barra de rolagem visível. */
 const pillListCls =
-  "relative h-auto w-full min-w-0 justify-start gap-0.5 overflow-x-auto rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-1";
+  "relative h-auto w-full min-w-0 justify-start gap-1 overflow-x-auto rounded-2xl border border-border bg-card p-1.5 shadow-[var(--shadow-card)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 const pillTriggerCls =
-  "min-h-[44px] shrink-0 rounded-full px-3.5 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4 data-[state=active]:bg-medal data-[state=active]:text-medal-foreground data-[state=active]:shadow-none data-[state=active]:hover:text-medal-foreground";
+  "min-h-[44px] shrink-0 rounded-xl px-3.5 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4 data-[state=active]:bg-medal/10 data-[state=active]:text-medal data-[state=active]:shadow-none data-[state=active]:hover:text-medal";
 
 /* Largura única para todas as abas (max-w-3xl no formulário): o conteúdo
    não pula ao trocar de aba. */
-const tabContentCls = "mt-4 min-w-0 space-y-4 outline-none sm:mt-6 sm:space-y-6";
+const tabContentCls = "mt-4 min-w-0 space-y-4 outline-none sm:mt-6 sm:space-y-6 lg:mt-0";
 const sectionTitleCls = "text-base font-bold tracking-tight";
 
 const cls =

@@ -304,7 +304,7 @@ function Page() {
                 <button
                   type="button"
                   onClick={() => setForm({ ...EMPTY_FORM })}
-                  className="btn-brand inline-flex min-h-[48px] items-center gap-2 rounded-full px-5 text-sm font-bold"
+                  className="btn-brand inline-flex min-h-[48px] items-center gap-2 panel-btn px-5 text-sm font-bold"
                 >
                   <Plus className="h-4 w-4" /> Novo cupom
                 </button>
@@ -476,7 +476,7 @@ function Page() {
                   <button
                     type="submit"
                     disabled={save.isPending}
-                    className="btn-brand inline-flex min-h-[48px] items-center gap-2 rounded-full px-6 text-sm font-bold disabled:opacity-60"
+                    className="btn-brand inline-flex min-h-[48px] items-center gap-2 panel-btn px-6 text-sm font-bold disabled:opacity-60"
                   >
                     {save.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                     {form.id ? "Salvar cupom" : "Criar cupom"}
@@ -484,7 +484,7 @@ function Page() {
                   <button
                     type="button"
                     onClick={() => setForm(null)}
-                    className="min-h-[48px] rounded-full border border-border px-6 text-sm font-semibold text-foreground"
+                    className="min-h-[48px] panel-btn border border-border px-6 text-sm font-semibold text-foreground"
                   >
                     Cancelar
                   </button>
@@ -554,11 +554,11 @@ function Page() {
                             setForm(formFromCoupon(coupon));
                             setConfirmDeleteId(null);
                           }}
-                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-border px-4 text-sm font-semibold text-foreground"
+                          className="inline-flex min-h-[44px] items-center gap-1.5 panel-btn border border-border px-4 text-sm font-semibold text-foreground"
                         >
                           <Pencil className="h-4 w-4" /> Editar
                         </button>
-                        <span className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-border px-3 text-sm font-semibold">
+                        <span className="inline-flex min-h-[44px] items-center gap-2 panel-btn border border-border px-3 text-sm font-semibold">
                           Ativo
                           <Switch
                             checked={coupon.isActive}
@@ -573,14 +573,14 @@ function Page() {
                               type="button"
                               disabled={remove.isPending}
                               onClick={() => remove.mutate(coupon)}
-                              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-destructive px-4 text-sm font-bold text-destructive-foreground disabled:opacity-60"
+                              className="inline-flex min-h-[44px] items-center gap-1.5 panel-btn bg-destructive px-4 text-sm font-bold text-destructive-foreground disabled:opacity-60"
                             >
                               <Trash2 className="h-4 w-4" /> Excluir mesmo
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteId(null)}
-                              className="min-h-[44px] rounded-full px-3 text-sm font-semibold text-muted-foreground"
+                              className="min-h-[44px] panel-btn px-3 text-sm font-semibold text-muted-foreground"
                             >
                               Voltar
                             </button>
@@ -589,7 +589,7 @@ function Page() {
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(coupon.id)}
-                            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-muted-foreground"
+                            className="inline-flex min-h-[44px] items-center gap-1.5 panel-btn px-3 text-sm font-semibold text-muted-foreground"
                           >
                             <Trash2 className="h-4 w-4" /> Excluir
                           </button>

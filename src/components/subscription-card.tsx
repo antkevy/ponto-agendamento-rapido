@@ -98,7 +98,7 @@ export function SubscriptionCard({
                   aria-valuemin={0}
                   aria-valuemax={benefit.quantity}
                   aria-valuenow={Math.min(benefit.quantity, benefit.used)}
-                  className="h-2.5 overflow-hidden rounded-full bg-foreground/15"
+                  className="h-2.5 overflow-hidden panel-btn bg-foreground/15"
                 >
                   <div
                     className="h-full rounded-full bg-accent transition-[width] duration-500"

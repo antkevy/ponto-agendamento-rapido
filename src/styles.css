@@ -1098,51 +1098,161 @@
 /* Paletas alternativas do painel/landing (teste reversível).
    Só tokens de destaque; fundos seguem branco/preto. A página pública
    /p/:slug sobrescreve estes tokens inline com a cor do negócio. */
-:root[data-palette="verde-floresta"] { --primary:#166534; --primary-foreground:#FFFFFF; --brand:#166534; --brand-foreground:#FFFFFF; --accent:#166534; --accent-foreground:#FFFFFF; --ring:#166534; --medal:#166534; --medal-foreground:#FFFFFF; --sidebar-primary:#166534; --sidebar-primary-foreground:#FFFFFF; --sidebar-ring:#166534; }
-.dark[data-palette="verde-floresta"] { --primary:#4ADE80; --primary-foreground:#052E16; --brand:#4ADE80; --brand-foreground:#052E16; --accent:#4ADE80; --accent-foreground:#052E16; --ring:#4ADE80; --medal:#4ADE80; --medal-foreground:#052E16; --sidebar-primary:#4ADE80; --sidebar-primary-foreground:#052E16; --sidebar-ring:#4ADE80; }
-:root[data-palette="azul-profundo"] { --primary:#1D4ED8; --primary-foreground:#FFFFFF; --brand:#1D4ED8; --brand-foreground:#FFFFFF; --accent:#1D4ED8; --accent-foreground:#FFFFFF; --ring:#1D4ED8; --medal:#1D4ED8; --medal-foreground:#FFFFFF; --sidebar-primary:#1D4ED8; --sidebar-primary-foreground:#FFFFFF; --sidebar-ring:#1D4ED8; }
-.dark[data-palette="azul-profundo"] { --primary:#60A5FA; --primary-foreground:#172554; --brand:#60A5FA; --brand-foreground:#172554; --accent:#60A5FA; --accent-foreground:#172554; --ring:#60A5FA; --medal:#60A5FA; --medal-foreground:#172554; --sidebar-primary:#60A5FA; --sidebar-primary-foreground:#172554; --sidebar-ring:#60A5FA; }
-:root[data-palette="terracota"] { --primary:#C2410C; --primary-foreground:#FFFFFF; --brand:#C2410C; --brand-foreground:#FFFFFF; --accent:#C2410C; --accent-foreground:#FFFFFF; --ring:#C2410C; --medal:#C2410C; --medal-foreground:#FFFFFF; --sidebar-primary:#C2410C; --sidebar-primary-foreground:#FFFFFF; --sidebar-ring:#C2410C; }
-.dark[data-palette="terracota"] { --primary:#FB923C; --primary-foreground:#431407; --brand:#FB923C; --brand-foreground:#431407; --accent:#FB923C; --accent-foreground:#431407; --ring:#FB923C; --medal:#FB923C; --medal-foreground:#431407; --sidebar-primary:#FB923C; --sidebar-primary-foreground:#431407; --sidebar-ring:#FB923C; }
+:root[data-palette="verde-floresta"] {
+  --primary: #166534;
+  --primary-foreground: #ffffff;
+  --brand: #166534;
+  --brand-foreground: #ffffff;
+  --accent: #166534;
+  --accent-foreground: #ffffff;
+  --ring: #166534;
+  --medal: #166534;
+  --medal-foreground: #ffffff;
+  --sidebar-primary: #166534;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-ring: #166534;
+}
+.dark[data-palette="verde-floresta"] {
+  --primary: #4ade80;
+  --primary-foreground: #052e16;
+  --brand: #4ade80;
+  --brand-foreground: #052e16;
+  --accent: #4ade80;
+  --accent-foreground: #052e16;
+  --ring: #4ade80;
+  --medal: #4ade80;
+  --medal-foreground: #052e16;
+  --sidebar-primary: #4ade80;
+  --sidebar-primary-foreground: #052e16;
+  --sidebar-ring: #4ade80;
+}
+:root[data-palette="azul-profundo"] {
+  --primary: #1d4ed8;
+  --primary-foreground: #ffffff;
+  --brand: #1d4ed8;
+  --brand-foreground: #ffffff;
+  --accent: #1d4ed8;
+  --accent-foreground: #ffffff;
+  --ring: #1d4ed8;
+  --medal: #1d4ed8;
+  --medal-foreground: #ffffff;
+  --sidebar-primary: #1d4ed8;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-ring: #1d4ed8;
+}
+.dark[data-palette="azul-profundo"] {
+  --primary: #60a5fa;
+  --primary-foreground: #172554;
+  --brand: #60a5fa;
+  --brand-foreground: #172554;
+  --accent: #60a5fa;
+  --accent-foreground: #172554;
+  --ring: #60a5fa;
+  --medal: #60a5fa;
+  --medal-foreground: #172554;
+  --sidebar-primary: #60a5fa;
+  --sidebar-primary-foreground: #172554;
+  --sidebar-ring: #60a5fa;
+}
+:root[data-palette="terracota"] {
+  --primary: #c2410c;
+  --primary-foreground: #ffffff;
+  --brand: #c2410c;
+  --brand-foreground: #ffffff;
+  --accent: #c2410c;
+  --accent-foreground: #ffffff;
+  --ring: #c2410c;
+  --medal: #c2410c;
+  --medal-foreground: #ffffff;
+  --sidebar-primary: #c2410c;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-ring: #c2410c;
+}
+.dark[data-palette="terracota"] {
+  --primary: #fb923c;
+  --primary-foreground: #431407;
+  --brand: #fb923c;
+  --brand-foreground: #431407;
+  --accent: #fb923c;
+  --accent-foreground: #431407;
+  --ring: #fb923c;
+  --medal: #fb923c;
+  --medal-foreground: #431407;
+  --sidebar-primary: #fb923c;
+  --sidebar-primary-foreground: #431407;
+  --sidebar-ring: #fb923c;
+}
 
 /* Paleta B (Antony, 2026-12-23): Azul céu #0EA5E9 + Branco #FFFFFF +
    azul escuro #082F49. Padrão do painel/landing. Todos os tokens abaixo
    são sobrescritos inline na raiz da página pública /p/:slug pela cor
    do negócio, então ela não muda. */
 :root[data-palette="azul-ceu"] {
-  --background:#FFFFFF; --foreground:#082F49;
-  --card:#FFFFFF; --card-foreground:#082F49;
-  --popover:#FFFFFF; --popover-foreground:#082F49;
-  --primary:#0EA5E9; --primary-foreground:#082F49;
-  --brand:#0EA5E9; --brand-foreground:#082F49;
-  --secondary:#E0F2FE; --secondary-foreground:#082F49;
-  --surface:#FFFFFF;
-  --muted:#F0F9FF; --muted-foreground:#0369A1;
-  --accent:#0EA5E9; --accent-foreground:#082F49;
-  --border:#BAE6FD; --input:#BAE6FD; --ring:#0284C7;
-  --sidebar:#FFFFFF; --sidebar-foreground:#082F49;
-  --sidebar-primary:#0EA5E9; --sidebar-primary-foreground:#082F49;
-  --sidebar-accent:#E0F2FE; --sidebar-accent-foreground:#082F49;
-  --sidebar-border:#BAE6FD; --sidebar-ring:#0284C7;
-  --medal:#0EA5E9; --medal-foreground:#082F49;
+  --background: #ffffff;
+  --foreground: #082f49;
+  --card: #ffffff;
+  --card-foreground: #082f49;
+  --popover: #ffffff;
+  --popover-foreground: #082f49;
+  --primary: #0ea5e9;
+  --primary-foreground: #082f49;
+  --brand: #0ea5e9;
+  --brand-foreground: #082f49;
+  --secondary: #e0f2fe;
+  --secondary-foreground: #082f49;
+  --surface: #ffffff;
+  --muted: #f0f9ff;
+  --muted-foreground: #0369a1;
+  --accent: #0ea5e9;
+  --accent-foreground: #082f49;
+  --border: #bae6fd;
+  --input: #bae6fd;
+  --ring: #0284c7;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #082f49;
+  --sidebar-primary: #0ea5e9;
+  --sidebar-primary-foreground: #082f49;
+  --sidebar-accent: #e0f2fe;
+  --sidebar-accent-foreground: #082f49;
+  --sidebar-border: #bae6fd;
+  --sidebar-ring: #0284c7;
+  --medal: #0ea5e9;
+  --medal-foreground: #082f49;
 }
 .dark[data-palette="azul-ceu"] {
-  --background:#082F49; --foreground:#F0F9FF;
-  --card:#0C3A5C; --card-foreground:#F0F9FF;
-  --popover:#0C3A5C; --popover-foreground:#F0F9FF;
-  --primary:#38BDF8; --primary-foreground:#082F49;
-  --brand:#38BDF8; --brand-foreground:#082F49;
-  --secondary:#0C3A5C; --secondary-foreground:#F0F9FF;
-  --surface:#0A3552;
-  --muted:#0C3A5C; --muted-foreground:#7DD3FC;
-  --accent:#38BDF8; --accent-foreground:#082F49;
-  --border:#155E7D; --input:#155E7D; --ring:#38BDF8;
-  --sidebar:#062A42; --sidebar-foreground:#F0F9FF;
-  --sidebar-primary:#38BDF8; --sidebar-primary-foreground:#082F49;
-  --sidebar-accent:#0C3A5C; --sidebar-accent-foreground:#F0F9FF;
-  --sidebar-border:#155E7D; --sidebar-ring:#38BDF8;
-  --medal:#38BDF8; --medal-foreground:#082F49;
-  --header-color:#0C3A5C; --input-bg:#0C3A5C; --hover-color:#10456B;
+  --background: #082f49;
+  --foreground: #f0f9ff;
+  --card: #0c3a5c;
+  --card-foreground: #f0f9ff;
+  --popover: #0c3a5c;
+  --popover-foreground: #f0f9ff;
+  --primary: #38bdf8;
+  --primary-foreground: #082f49;
+  --brand: #38bdf8;
+  --brand-foreground: #082f49;
+  --secondary: #0c3a5c;
+  --secondary-foreground: #f0f9ff;
+  --surface: #0a3552;
+  --muted: #0c3a5c;
+  --muted-foreground: #7dd3fc;
+  --accent: #38bdf8;
+  --accent-foreground: #082f49;
+  --border: #155e7d;
+  --input: #155e7d;
+  --ring: #38bdf8;
+  --sidebar: #062a42;
+  --sidebar-foreground: #f0f9ff;
+  --sidebar-primary: #38bdf8;
+  --sidebar-primary-foreground: #082f49;
+  --sidebar-accent: #0c3a5c;
+  --sidebar-accent-foreground: #f0f9ff;
+  --sidebar-border: #155e7d;
+  --sidebar-ring: #38bdf8;
+  --medal: #38bdf8;
+  --medal-foreground: #082f49;
+  --header-color: #0c3a5c;
+  --input-bg: #0c3a5c;
+  --hover-color: #10456b;
 }
 
 /* Paleta Vinho (Antony, 2026-12-24): padrão do painel/landing.
@@ -1150,39 +1260,134 @@
    (não rosado) com acento vinho #B3123F. Tokens sobrescritos inline
    na raiz da página pública /p/:slug pela cor do negócio. */
 :root[data-palette="vinho"] {
-  --background:#FFFFFF; --foreground:#1F1216;
-  --card:#FFFFFF; --card-foreground:#1F1216;
-  --popover:#FFFFFF; --popover-foreground:#1F1216;
-  --primary:#881337; --primary-foreground:#FFFFFF;
-  --brand:#881337; --brand-foreground:#FFFFFF;
-  --secondary:#F9EEF1; --secondary-foreground:#4C0519;
-  --surface:#FFFFFF;
-  --muted:#F7F2F3; --muted-foreground:#5F4A51;
-  --accent:#881337; --accent-foreground:#FFFFFF;
-  --border:#D8B7C0; --input:#D8B7C0; --ring:#881337;
-  --sidebar:#FFFFFF; --sidebar-foreground:#1F1216;
-  --sidebar-primary:#881337; --sidebar-primary-foreground:#FFFFFF;
-  --sidebar-accent:#F9EEF1; --sidebar-accent-foreground:#4C0519;
-  --sidebar-border:#D8B7C0; --sidebar-ring:#881337;
-  --medal:#881337; --medal-foreground:#FFFFFF;
-  --shadow-card:0 1px 3px rgb(76 5 25 / 0.14), 0 4px 14px rgb(76 5 25 / 0.08);
+  --background: #ffffff;
+  --foreground: #1f1216;
+  --card: #ffffff;
+  --card-foreground: #1f1216;
+  --popover: #ffffff;
+  --popover-foreground: #1f1216;
+  --primary: #881337;
+  --primary-foreground: #ffffff;
+  --brand: #881337;
+  --brand-foreground: #ffffff;
+  --secondary: #f9eef1;
+  --secondary-foreground: #4c0519;
+  --surface: #ffffff;
+  --muted: #f7f2f3;
+  --muted-foreground: #5f4a51;
+  --accent: #881337;
+  --accent-foreground: #ffffff;
+  --border: #d8b7c0;
+  --input: #d8b7c0;
+  --ring: #881337;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #1f1216;
+  --sidebar-primary: #881337;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f9eef1;
+  --sidebar-accent-foreground: #4c0519;
+  --sidebar-border: #d8b7c0;
+  --sidebar-ring: #881337;
+  --medal: #881337;
+  --medal-foreground: #ffffff;
+  --shadow-card: 0 1px 3px rgb(76 5 25 / 0.14), 0 4px 14px rgb(76 5 25 / 0.08);
 }
 .dark[data-palette="vinho"] {
-  --background:#0B0B0D; --foreground:#F4EFEF;
-  --card:#171417; --card-foreground:#F4EFEF;
-  --popover:#171417; --popover-foreground:#F4EFEF;
-  --primary:#B3123F; --primary-foreground:#FFFFFF;
-  --brand:#B3123F; --brand-foreground:#FFFFFF;
-  --secondary:#221D20; --secondary-foreground:#F4EFEF;
-  --surface:#121013;
-  --muted:#1E1A1D; --muted-foreground:#ABA0A4;
-  --accent:#B3123F; --accent-foreground:#FFFFFF;
-  --border:#332C30; --input:#332C30; --ring:#B3123F;
-  --sidebar:#0B0B0D; --sidebar-foreground:#F4EFEF;
-  --sidebar-primary:#B3123F; --sidebar-primary-foreground:#FFFFFF;
-  --sidebar-accent:#221D20; --sidebar-accent-foreground:#F4EFEF;
-  --sidebar-border:#262124; --sidebar-ring:#B3123F;
-  --medal:#B3123F; --medal-foreground:#FFFFFF;
-  --header-color:#171417; --input-bg:#171417; --hover-color:#221D20;
-  --shadow-card:0 1px 3px rgb(0 0 0 / 0.5);
+  --background: #0b0b0d;
+  --foreground: #f4efef;
+  --card: #171417;
+  --card-foreground: #f4efef;
+  --popover: #171417;
+  --popover-foreground: #f4efef;
+  --primary: #b3123f;
+  --primary-foreground: #ffffff;
+  --brand: #b3123f;
+  --brand-foreground: #ffffff;
+  --secondary: #221d20;
+  --secondary-foreground: #f4efef;
+  --surface: #121013;
+  --muted: #1e1a1d;
+  --muted-foreground: #aba0a4;
+  --accent: #b3123f;
+  --accent-foreground: #ffffff;
+  --border: #332c30;
+  --input: #332c30;
+  --ring: #b3123f;
+  --sidebar: #0b0b0d;
+  --sidebar-foreground: #f4efef;
+  --sidebar-primary: #b3123f;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #221d20;
+  --sidebar-accent-foreground: #f4efef;
+  --sidebar-border: #262124;
+  --sidebar-ring: #b3123f;
+  --medal: #b3123f;
+  --medal-foreground: #ffffff;
+  --header-color: #171417;
+  --input-bg: #171417;
+  --hover-color: #221d20;
+  --shadow-card: 0 1px 3px rgb(0 0 0 / 0.5);
+}
+
+/* Reforma painel simples (referências 2026-12-26): off-white quente,
+   vinho, ativo rosa pálido, cards ~18px. Escopado ao painel para não
+   tocar landing/página pública. */
+.zodyn-panel {
+  --background: #faf7f6;
+  --foreground: #201418;
+  --card: #ffffff;
+  --card-foreground: #201418;
+  --popover: #ffffff;
+  --popover-foreground: #201418;
+  --secondary: #f9e7ec;
+  --secondary-foreground: #4c0519;
+  --muted: #f6edef;
+  --muted-foreground: #6b5a60;
+  --border: #e8dcd9;
+  --input: #e0cfd2;
+  --sidebar: #fcfaf9;
+  --sidebar-foreground: #201418;
+  --sidebar-accent: #f9e7ec;
+  --sidebar-accent-foreground: #881337;
+  --sidebar-border: #e8dcd9;
+  --shadow-card: 0 1px 2px rgb(76 5 25 / 0.05), 0 8px 24px rgb(76 5 25 / 0.04);
+  background: var(--background);
+  color: var(--foreground);
+}
+.dark .zodyn-panel {
+  --background: #0b0b0d;
+  --foreground: #f4efef;
+  --card: #171417;
+  --card-foreground: #f4efef;
+  --popover: #171417;
+  --popover-foreground: #f4efef;
+  --secondary: #2a141c;
+  --secondary-foreground: #f4efef;
+  --muted: #1e1a1d;
+  --muted-foreground: #aba0a4;
+  --border: #332c30;
+  --input: #3a3034;
+  --sidebar: #100d0f;
+  --sidebar-foreground: #f4efef;
+  --sidebar-accent: #2a141c;
+  --sidebar-accent-foreground: #fda4af;
+  --sidebar-border: #262124;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.5);
+}
+.zodyn-panel .stat-card,
+.zodyn-panel .glassmorphism,
+.zodyn-panel .card-elevated {
+  border-radius: 18px;
+}
+.zodyn-panel .rounded-3xl {
+  border-radius: 18px;
+}
+.zodyn-panel .panel-card {
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+}
+.zodyn-panel .panel-btn {
+  border-radius: 12px;
 }

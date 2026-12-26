@@ -57,7 +57,7 @@ export function StripeConnectSettings() {
               type="button"
               onClick={() => void refetch()}
               disabled={isRefetching}
-              className="btn-pill-outline inline-flex min-h-[48px] items-center gap-2 rounded-full px-5 disabled:opacity-60"
+              className="btn-pill-outline inline-flex min-h-[48px] items-center gap-2 panel-btn px-5 disabled:opacity-60"
             >
               {isRefetching ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               Tentar de novo
@@ -66,7 +66,7 @@ export function StripeConnectSettings() {
               type="button"
               onClick={() => onboarding.mutate()}
               disabled={onboarding.isPending}
-              className="btn-brand inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full px-5 disabled:opacity-60"
+              className="btn-brand inline-flex min-h-[48px] items-center justify-center gap-2 panel-btn px-5 disabled:opacity-60"
             >
               {onboarding.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -89,7 +89,7 @@ export function StripeConnectSettings() {
             type="button"
             onClick={() => onboarding.mutate()}
             disabled={onboarding.isPending}
-            className="btn-brand inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-5 disabled:opacity-60 sm:w-auto"
+            className="btn-brand inline-flex min-h-[48px] w-full items-center justify-center gap-2 panel-btn px-5 disabled:opacity-60 sm:w-auto"
           >
             {onboarding.isPending ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -114,7 +114,7 @@ export function StripeConnectSettings() {
               type="button"
               onClick={() => onboarding.mutate()}
               disabled={onboarding.isPending}
-              className="btn-pill-outline inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 disabled:opacity-60"
+              className="btn-pill-outline inline-flex min-h-[44px] items-center gap-2 panel-btn px-4 disabled:opacity-60"
             >
               {onboarding.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

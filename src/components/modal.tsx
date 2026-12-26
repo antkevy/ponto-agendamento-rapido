@@ -105,7 +105,7 @@ export function Modal({
         {variant === "sheet" && (
           <div
             aria-hidden
-            className="absolute left-1/2 top-2 z-10 h-1.5 w-12 -translate-x-1/2 rounded-full bg-foreground/25 sm:hidden"
+            className="absolute left-1/2 top-2 z-10 h-1.5 w-12 -translate-x-1/2 panel-btn bg-foreground/25 sm:hidden"
           />
         )}
         {children}
