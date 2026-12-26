@@ -15,7 +15,6 @@ import {
   Shield,
   Smartphone,
   MessageCircle,
-  CircleCheck,
   Menu,
   X,
 } from "lucide-react";
@@ -190,98 +189,34 @@ const CATEGORIES = [
   "Clínica",
 ];
 
-const WEEK_DAYS = ["S", "T", "Q", "Q", "S", "S", "D"];
-const WEEK_DATES = ["19", "20", "21", "22", "23", "24", "25"];
-const TIME_SLOTS = ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30"];
-
 function BookingPreview() {
   return (
-    <div aria-hidden="true" className="relative select-none">
-      <div className="absolute -inset-6 rounded-[3rem] bg-gradient-to-br from-accent/25 via-accent/10 to-transparent blur-3xl" />
-
-      <div className="relative rounded-3xl border border-border bg-card p-6 sm:p-7 shadow-2xl ring-1 ring-black/5">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Terça-feira
-            </p>
-            <p className="mt-1 text-2xl sm:text-3xl font-black tracking-tight text-foreground">
-              18 de novembro
-            </p>
-          </div>
-          <span className="badge-pill shrink-0 text-xs">Corte + Barba · 45 min</span>
-        </div>
-
-        <div className="mt-6">
-          <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] text-muted-foreground">
-            {WEEK_DAYS.map((d, i) => (
-              <span key={`${d}${i}`}>{d}</span>
-            ))}
-          </div>
-          <div className="mt-1.5 grid grid-cols-7 gap-1.5">
-            {WEEK_DATES.map((d, i) => (
-              <span
-                key={d}
-                className={cn(
-                  "aspect-square grid place-items-center rounded-full text-xs font-semibold",
-                  i === 5
-                    ? "bg-accent text-accent-foreground shadow-lg shadow-accent/30"
-                    : "text-foreground",
-                )}
-              >
-                {d}
-              </span>
-            ))}
-          </div>
-        </div>
-
-        <div className="mt-6 grid grid-cols-3 gap-2">
-          {TIME_SLOTS.map((t, i) => (
-            <span
-              key={t}
-              className={cn(
-                "rounded-xl border py-2.5 text-center text-sm font-medium",
-                i === 3
-                  ? "border-accent bg-accent text-accent-foreground shadow-md shadow-accent/25"
-                  : "border-border text-foreground",
-              )}
-            >
-              {t}
-            </span>
-          ))}
-        </div>
-
-        <div className="mt-6 rounded-xl bg-accent py-3 text-center text-sm font-bold text-accent-foreground shadow-lg shadow-accent/30">
-          Confirmar 10:30
-        </div>
+    <div
+      aria-hidden="true"
+      className="relative select-none overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#B3123F] via-[#881337] to-[#5C0A24] px-6 pt-10 pb-8 sm:px-10 sm:pt-14 sm:pb-10 shadow-2xl"
+    >
+      <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-white/10" />
+      <div className="absolute -left-28 -bottom-32 h-80 w-80 rounded-full bg-black/20" />
+      <div className="absolute right-6 top-6 grid grid-cols-5 gap-2 opacity-40">
+        {Array.from({ length: 25 }).map((_, i) => (
+          <span key={i} className="h-1 w-1 rounded-full bg-white" />
+        ))}
       </div>
-
-      {/* mascote D */}
-      <ZodymMascoteD className="absolute -top-12 right-1 sm:-right-6 w-20 sm:w-28 rounded-3xl bg-white object-contain shadow-2xl ring-1 ring-black/5 rotate-3 motion-safe:animate-float" />
-
-      {/* floating: confirmed */}
-      <div className="ui-card-glass absolute left-2 sm:-left-8 top-10 flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 motion-safe:animate-float">
-        <span className="grid h-8 w-8 place-items-center rounded-full bg-success/15 text-success">
-          <CircleCheck className="h-4 w-4" />
-        </span>
-        <span>
-          <span className="block text-[11px] font-bold text-foreground leading-tight">
-            Agendado
-          </span>
-          <span className="block text-[10px] text-muted-foreground">Hoje · 14h00 · Corte</span>
-        </span>
+      <div className="relative flex justify-center">
+        <ZodymMascoteD className="w-56 sm:w-72 lg:w-80 rounded-[2.5rem] bg-white object-contain shadow-2xl motion-safe:animate-float" />
       </div>
-
-      {/* floating: new booking */}
-      <div className="ui-card-glass absolute right-2 sm:-right-8 bottom-10 flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 motion-safe:animate-float-delay">
-        <span className="grid h-8 w-8 place-items-center rounded-full bg-[#25D366]/15 text-[#25D366]">
-          <MessageCircle className="h-4 w-4" />
+      <div className="relative mx-auto mt-6 flex max-w-sm items-center gap-3 rounded-2xl bg-white px-4 py-3.5 shadow-xl">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#881337]/10 text-sm font-bold text-[#881337]">
+          M
         </span>
-        <span>
-          <span className="block text-[11px] font-bold text-foreground leading-tight">
-            Novo agendamento
+        <span className="min-w-0 flex-1 text-left">
+          <span className="block text-sm font-bold leading-tight text-neutral-900">
+            Horário confirmado
           </span>
-          <span className="block text-[10px] text-muted-foreground">Marina · agora · 10:30</span>
+          <span className="block text-xs text-neutral-500">Hoje, 14:30</span>
+        </span>
+        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#881337] text-white">
+          <Check className="h-4 w-4" strokeWidth={3} />
         </span>
       </div>
     </div>
@@ -400,55 +335,49 @@ function Landing() {
       {/* Hero */}
       <section className="relative bg-page-gradient">
         <div className="max-w-6xl mx-auto px-5 sm:px-8 pt-10 pb-12 sm:pt-20 sm:pb-24 grid gap-10 sm:gap-12 lg:gap-16 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
-          <div className="text-center lg:text-left">
-            <div className="animate-fade-in-up inline-flex">
-              <span className="badge-pill">
-                <Sparkles className="h-4 w-4 text-accent" />
-                <span className="text-muted-foreground">
-                  <span className="text-foreground font-semibold">Novo</span> · Confirmações
-                  automáticas por WhatsApp
-                </span>
-              </span>
-            </div>
-
-            <h1 className="mt-8 text-[2.6rem] leading-[1.05] sm:text-6xl font-sans font-black tracking-tight text-foreground">
-              Gerencie seus agendamentos <span className="ui-accent-text">de forma simples.</span>
-            </h1>
-
-            <p className="mt-6 sm:mt-8 text-lg sm:text-xl text-muted-foreground leading-relaxed max-w-xl mx-auto lg:mx-0">
-              Organize seus clientes, horários e serviços em um único lugar. Uma plataforma
-              minimalista, rápida e feita para profissionais como você.
+          <div className="text-left">
+            <p className="animate-fade-in-up text-xs font-bold uppercase tracking-[0.22em] text-accent">
+              Agendamento para o Brasil
             </p>
 
-            <div className="mt-8 sm:mt-10 flex flex-col sm:flex-row items-center lg:justify-start justify-center gap-3">
+            <h1 className="mt-8 text-[2.6rem] leading-[1.05] sm:text-6xl font-sans font-black tracking-tight text-foreground">
+              Sua agenda,
+              <br />
+              sem complicação.
+            </h1>
+
+            <p className="mt-6 sm:mt-8 text-lg sm:text-xl text-muted-foreground leading-relaxed max-w-xl">
+              Agende, confirme e lembre seus clientes automaticamente. Mais tempo para o que
+              importa.
+            </p>
+
+            <div className="mt-8 sm:mt-10 flex flex-col sm:flex-row items-center justify-start gap-3">
               <Link
                 to="/cadastrar"
                 className="btn-gradient inline-flex items-center gap-2 w-full sm:w-auto justify-center"
               >
-                Agendar agora
+                Começar grátis
                 <ArrowRight className="h-5 w-5" />
               </Link>
-              <Link
-                to="/entrar"
+              <a
+                href="#como-funciona"
                 className="btn-pill-outline inline-flex items-center w-full sm:w-auto justify-center"
               >
-                Conhecer plataforma
-              </Link>
+                Ver demonstração
+              </a>
             </div>
 
-            <ul className="mt-8 sm:mt-10 flex flex-col sm:flex-row sm:flex-wrap items-center lg:justify-start justify-center gap-x-8 gap-y-2 sm:gap-y-3 text-sm text-muted-foreground">
-              {["Sem cartão de crédito", "Configuração em 2 min", "Cancele quando quiser"].map(
-                (item) => (
-                  <li key={item} className="inline-flex items-center gap-2">
-                    <Check
-                      className="h-4 w-4"
-                      style={{ color: "oklch(0.6 0.15 155)" }}
-                      strokeWidth={3}
-                    />
-                    {item}
-                  </li>
-                ),
-              )}
+            <ul className="mt-8 sm:mt-10 flex flex-col sm:flex-row sm:flex-wrap items-start justify-start gap-x-6 gap-y-2 sm:gap-y-3 text-sm text-muted-foreground">
+              {["Grátis por 14 dias", "Sem cartão", "Suporte em português"].map((item) => (
+                <li key={item} className="inline-flex items-center gap-2">
+                  <Check
+                    className="h-4 w-4"
+                    style={{ color: "oklch(0.6 0.15 155)" }}
+                    strokeWidth={3}
+                  />
+                  {item}
+                </li>
+              ))}
             </ul>
           </div>
 
