@@ -30,6 +30,7 @@ import {
   AlertTriangle,
   Plus,
   ExternalLink,
+  MoreHorizontal,
 } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { OnboardingCard } from "@/components/onboarding-card";
@@ -279,6 +280,19 @@ function Dashboard() {
   };
 
   const todayDay = monthOffset === 0 ? Number(todayKey.split("-")[2]) : null;
+  // Referência: "terça-feira, 21 de maio" — sem ano.
+  const todayLabel = (() => {
+    try {
+      return new Intl.DateTimeFormat("pt-BR", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        ...(timeZone ? { timeZone } : {}),
+      }).format(new Date());
+    } catch {
+      return formatLongDate(new Date(), timeZone);
+    }
+  })();
   const hour = hourInTimeZone(new Date(), timeZone);
   const greeting = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
   const businessName = pro?.business_name?.trim();
@@ -298,8 +312,11 @@ function Dashboard() {
           value: stats ? String(stats.todayActiveCount) : "—",
           delta:
             stats && stats.todayActiveCount !== stats.yesterdayCount
-              ? `${stats.todayActiveCount > stats.yesterdayCount ? "+" : ""}${stats.todayActiveCount - stats.yesterdayCount} em relação a ontem`
+              ? stats.todayActiveCount > stats.yesterdayCount
+                ? `+${stats.todayActiveCount - stats.yesterdayCount} a mais que ontem`
+                : `${stats.yesterdayCount - stats.todayActiveCount} a menos que ontem`
               : "Mesmo número de ontem",
+          deltaPill: true,
           tone: "bg-medal/10 text-medal",
         },
         {
@@ -310,6 +327,7 @@ function Dashboard() {
             stats && pct(stats.revenueCompleted, stats.prevCompletedRevenue) !== null
               ? `${pct(stats.revenueCompleted, stats.prevCompletedRevenue)! >= 0 ? "↑" : "↓"} ${Math.abs(pct(stats.revenueCompleted, stats.prevCompletedRevenue)!).toFixed(0)}% em relação a ${prevMonthName}`
               : "Atendimentos concluídos no mês",
+          deltaPill: false,
           tone: "bg-success/15 text-success",
         },
         {
@@ -320,8 +338,9 @@ function Dashboard() {
             stats && stats.newClients !== null && stats.prevNewClients !== null
               ? stats.newClients === stats.prevNewClients
                 ? `Mesmo número de ${prevMonthName}`
-                : `${stats.newClients > stats.prevNewClients ? "+" : ""}${stats.newClients - stats.prevNewClients} em relação a ${prevMonthName}`
+                : `${stats.newClients > stats.prevNewClients ? "↑" : "↓"} ${Math.abs(stats.newClients - stats.prevNewClients)} em relação a ${prevMonthName}`
               : "Clientes novos este mês",
+          deltaPill: false,
           tone: "bg-medal/10 text-medal",
         },
       ].map((k, kpiIndex) => (
@@ -337,17 +356,27 @@ function Dashboard() {
             <k.icon className="h-5 w-5 lg:h-[22px] lg:w-[22px]" strokeWidth={2} />
           </span>
           <p className="mt-3 text-sm text-muted-foreground lg:mt-4 lg:text-[15px]">{k.label}</p>
-          <div className="mt-1 flex flex-wrap items-end justify-between gap-2">
+          <div
+            className={k.deltaPill ? "mt-1 flex flex-wrap items-end justify-between gap-2" : "mt-1"}
+          >
             <p className="text-[26px] font-bold leading-none tracking-tight tabular-nums lg:text-[34px]">
               {k.value}
             </p>
             <p
-              className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold lg:text-[13px] ${
-                k.delta.startsWith("-") || k.delta.startsWith("↓")
-                  ? "bg-destructive/10 text-destructive"
+              className={`${k.deltaPill ? "inline-flex" : "mt-1.5 flex"} items-center gap-1 text-[13px] font-medium ${
+                k.deltaPill ? "rounded-lg px-2 py-1 text-xs font-semibold lg:text-[13px]" : ""
+              } ${
+                k.delta.includes("a menos") || k.delta.startsWith("↓")
+                  ? k.deltaPill
+                    ? "bg-destructive/10 text-destructive"
+                    : "text-destructive"
                   : k.delta.startsWith("+") || k.delta.startsWith("↑")
-                    ? "bg-success/10 text-success"
-                    : "bg-muted text-muted-foreground"
+                    ? k.deltaPill
+                      ? "bg-success/10 text-success"
+                      : "text-success"
+                    : k.deltaPill
+                      ? "bg-muted text-muted-foreground"
+                      : "text-muted-foreground"
               }`}
             >
               {(k.delta.startsWith("+") || k.delta.startsWith("↑")) && (
@@ -365,9 +394,30 @@ function Dashboard() {
     <AppShell
       title={businessName ? `${isMobile ? "Olá" : greeting}, ${businessName}` : "Início"}
       description={
-        isMobile
-          ? "Veja o resumo do seu dia."
-          : `Aqui está o resumo do seu dia, ${formatLongDate(new Date(), timeZone)}.`
+        isMobile ? "Veja o resumo do seu dia." : `Aqui está o resumo do seu dia, ${todayLabel}.`
+      }
+      descriptionAside={
+        pro ? (
+          pro.slug ? (
+            <a
+              href={`/p/${pro.slug}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-success/10 px-3 text-[13px] font-semibold text-success transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+            >
+              <span aria-hidden className="h-2 w-2 rounded-full bg-success" />
+              Sua página está no ar
+            </a>
+          ) : (
+            <Link
+              to="/app/configuracoes"
+              search={{ tab: "loja" } as never}
+              className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-warning/10 px-3 text-[13px] font-semibold text-warning focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+            >
+              Configure sua página
+            </Link>
+          )
+        ) : undefined
       }
       actions={
         pro ? (
@@ -395,8 +445,8 @@ function Dashboard() {
     >
       {isLoading || (!pro && adminCheckPending) ? (
         <div className="space-y-3 lg:space-y-4" role="status" aria-label="Carregando painel">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-            {Array.from({ length: 4 }).map((_, i) => (
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-5">
+            {Array.from({ length: 3 }).map((_, i) => (
               <div key={i} className="stat-card min-w-0 rounded-3xl p-4 sm:p-5">
                 <div className="skeleton h-4 w-16 sm:w-20" />
                 <div className="skeleton mt-2 h-7 w-20 sm:mt-3 sm:h-9 sm:w-28" />
@@ -423,49 +473,22 @@ function Dashboard() {
         <>
           {/* Início simples: página no ar, hoje, novo agendamento e
               o que falta resolver — antes dos números e gráficos. */}
-          <div className="mb-4 flex flex-wrap items-center gap-2">
-            {pro.slug ? (
-              <a
-                href={`/p/${pro.slug}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-[36px] items-center gap-2 rounded-full bg-success/10 px-3.5 text-sm font-semibold text-success transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <span aria-hidden className="h-2 w-2 rounded-full bg-success" />
-                Sua página está no ar
-              </a>
-            ) : (
-              <Link
-                to="/app/configuracoes"
-                search={{ tab: "loja" } as never}
-                className="inline-flex min-h-[36px] items-center gap-2 rounded-full bg-warning/10 px-3.5 text-sm font-semibold text-warning focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                Configure sua página
-              </Link>
-            )}
-            {pro.slug && (
-              <span className="hidden truncate text-xs text-muted-foreground sm:block">
-                zodyn.lovable.app/p/{pro.slug}
-              </span>
-            )}
-          </div>
-
           <div className="mb-5 hidden lg:block">{kpiCards}</div>
           <div className="mb-4 grid items-start gap-3.5 lg:mb-6 lg:grid-cols-3 lg:gap-5">
             <div className="min-w-0 lg:col-span-2">
               <section className="panel-card min-w-0 p-5 lg:p-6" aria-label="Agendamentos de hoje">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <h2 className="text-[22px] font-bold tracking-tight text-foreground">
+                    <h2 className="text-[24px] font-bold tracking-tight text-foreground lg:text-[20px]">
                       <span className="lg:hidden">Hoje</span>
                       <span className="hidden lg:inline">Agendamentos de hoje</span>
                     </h2>
-                    <p className="mt-0.5 text-sm capitalize text-muted-foreground">
-                      <span className="lg:hidden">{formatLongDate(new Date(), timeZone)}</span>
+                    <p className="mt-0.5 text-sm text-muted-foreground">
+                      <span className="lg:hidden">{todayLabel}</span>
                       <span className="hidden normal-case lg:inline">
                         {stats
                           ? `${stats.todayActiveCount} ${stats.todayActiveCount === 1 ? "horário" : "horários"} • ${stats.today.filter((a) => a.status === "confirmed").length} confirmados • ${formatBRL(stats.todayExpected)} previstos`
-                          : formatLongDate(new Date(), timeZone)}
+                          : todayLabel}
                       </span>
                     </p>
                   </div>
@@ -479,17 +502,11 @@ function Dashboard() {
                         to="/app/agendamentos"
                         className="hidden min-h-[44px] items-center gap-1.5 text-[15px] font-semibold text-medal hover:underline lg:inline-flex"
                       >
-                        Ver agenda completa <ChevronRight className="h-4 w-4" />
+                        Ver agenda completa <span aria-hidden>→</span>
                       </Link>
                     </>
                   )}
                 </div>
-                {stats && stats.todayActiveCount > 0 && (
-                  <p className="mt-3 flex items-baseline justify-between gap-3 rounded-xl bg-muted/60 px-3 py-2.5 text-sm">
-                    <span className="text-muted-foreground">Total previsto do dia</span>
-                    <span className="font-bold tabular-nums">{formatBRL(stats.todayExpected)}</span>
-                  </p>
-                )}
                 {!stats ? (
                   <div className="mt-4 space-y-2" role="status" aria-label="Carregando hoje">
                     <div className="skeleton h-14 !rounded-2xl" />
@@ -514,12 +531,13 @@ function Dashboard() {
                             ),
                           )
                         : null;
+                      // Mobile: avatar rosa claro. Desktop: sólido colorido.
                       const avatarTones = [
-                        "bg-medal text-medal-foreground",
-                        "bg-secondary text-medal",
-                        "bg-muted text-foreground",
-                        "bg-success/15 text-success",
-                        "bg-secondary text-medal",
+                        "lg:bg-medal lg:text-medal-foreground",
+                        "lg:bg-warning/30 lg:text-foreground",
+                        "lg:bg-muted lg:text-foreground",
+                        "lg:bg-success/25 lg:text-foreground",
+                        "lg:bg-secondary lg:text-medal",
                       ];
                       const status =
                         a.status === "confirmed"
@@ -536,16 +554,16 @@ function Dashboard() {
                         <li key={a.id}>
                           <Link
                             to="/app/agendamentos"
-                            className={`flex min-h-[76px] min-w-0 items-center gap-3.5 rounded-xl px-2 py-3 transition-colors duration-150 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-4 sm:px-3 ${
-                              idx === 0 ? "border-l-4 border-l-medal bg-medal/[0.06]" : ""
+                            className={`flex min-h-[76px] min-w-0 items-center gap-3.5 rounded-xl px-0 py-3 transition-colors duration-150 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-4 lg:px-3 ${
+                              idx === 0 ? "lg:border-l-4 lg:border-l-medal lg:bg-medal/[0.06]" : ""
                             }`}
                           >
                             <span className="w-[52px] shrink-0 lg:w-[62px]">
-                              <span className="block text-[17px] font-bold tabular-nums text-medal">
+                              <span className="block text-[17px] font-bold tabular-nums text-medal lg:text-[15px] lg:font-semibold lg:text-foreground">
                                 {formatTime(new Date(a.starts_at), timeZone)}
                               </span>
                               {duration !== null && (
-                                <span className="block text-[13px] leading-tight text-muted-foreground">
+                                <span className="block text-[13px] leading-tight text-muted-foreground lg:hidden">
                                   {duration >= 60
                                     ? `${Math.floor(duration / 60)}h${duration % 60 ? String(duration % 60).padStart(2, "0") : ""}`
                                     : `${duration} min`}
@@ -554,7 +572,7 @@ function Dashboard() {
                             </span>
                             <span
                               aria-hidden
-                              className={`grid h-11 w-11 shrink-0 place-items-center rounded-full text-sm font-bold lg:h-12 lg:w-12 ${avatarTones[idx % avatarTones.length]}`}
+                              className={`grid h-11 w-11 shrink-0 place-items-center rounded-full bg-medal/10 text-sm font-bold text-medal lg:h-12 lg:w-12 ${avatarTones[idx % avatarTones.length]}`}
                             >
                               {a.client_name
                                 .trim()
@@ -581,7 +599,7 @@ function Dashboard() {
                                 )}
                               </span>
                             </span>
-                            <span className="flex shrink-0 flex-col items-end gap-1 lg:flex-row lg:items-center lg:gap-3">
+                            <span className="hidden shrink-0 items-center gap-3 lg:flex">
                               <span className="text-[15px] font-semibold tabular-nums lg:text-[16px]">
                                 {formatBRL(a.service_snapshot_price_cents)}
                               </span>
@@ -591,7 +609,15 @@ function Dashboard() {
                                 <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />
                                 {status.label}
                               </span>
+                              <MoreHorizontal
+                                aria-hidden
+                                className="h-5 w-5 shrink-0 text-muted-foreground"
+                              />
                             </span>
+                            <ChevronRight
+                              aria-hidden
+                              className="h-5 w-5 shrink-0 text-muted-foreground lg:hidden"
+                            />
                           </Link>
                         </li>
                       );
@@ -615,7 +641,6 @@ function Dashboard() {
             </div>
             <ParaResolver />
           </div>
-          <div className="mb-5 lg:hidden">{kpiCards}</div>
 
           <details
             className="group"

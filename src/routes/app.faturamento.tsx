@@ -4,6 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,
+  ArrowRight,
+  Banknote,
+  CalendarCheck,
   CalendarRange,
   Check,
   ChevronDown,
@@ -15,7 +18,6 @@ import {
   Pencil,
   Receipt,
   Users,
-  Wallet,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -578,7 +580,7 @@ function Page() {
         value += byDay.get(shiftKey(chunkStart, i)) ?? 0;
       }
       const [, m, d] = chunkStart.split("-");
-      return { key: chunkStart, label: `${d}/${m}`, value };
+      return { key: chunkStart, label: `${d}/${m}`, semLabel: `Sem ${week + 1}`, value };
     });
     // Delta vs anterior equivalente, truncado no mesmo tempo decorrido
     // (mês em curso não compara metade com mês cheio).
@@ -663,9 +665,42 @@ function Page() {
 
   const commissionRate = summary && summary.gross ? (summary.commissions / summary.gross) * 100 : 0;
   const periodLabel = formatRange(bounds.start, bounds.end, timeZone);
+  // Delta do recebido vs período anterior equivalente (só com base > 0).
+  const deltaPct =
+    summary && summary.prevRecebido !== null && summary.prevRecebido > 0
+      ? ((summary.recebido - summary.prevRecebido) / summary.prevRecebido) * 100
+      : null;
+  const deltaLabel =
+    period === "month"
+      ? `em relação a ${prevBounds.start.toLocaleDateString("pt-BR", {
+          month: "long",
+          timeZone: timeZone ?? undefined,
+        })}`
+      : "vs período anterior";
+  // Seletor do gráfico (desktop): nome do mês em curso ou o intervalo.
+  const chartNavLabel =
+    period === "month"
+      ? bounds.start.toLocaleDateString("pt-BR", {
+          month: "long",
+          timeZone: timeZone ?? undefined,
+        })
+      : periodLabel;
 
   return (
-    <AppShell title="Dinheiro" description="Quanto entrou e quanto falta receber">
+    <AppShell
+      title="Dinheiro"
+      description="Quanto entrou e quanto falta receber"
+      actions={
+        <button
+          type="button"
+          onClick={exportEntradasCsv}
+          disabled={!summary || summary.entradas.length === 0}
+          className="hidden min-h-[48px] items-center gap-2 rounded-full border border-border bg-card px-5 font-semibold text-foreground shadow-[var(--shadow-card)] transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:inline-flex"
+        >
+          <Download className="h-4 w-4" /> Exportar
+        </button>
+      }
+    >
       {isError && (
         <EmptyState
           variant="error"
@@ -715,7 +750,7 @@ function Page() {
           ))}
         </div>
         {period !== "custom" && (
-          <div className="flex w-full min-w-0 items-center justify-between gap-1 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:w-auto sm:justify-start">
+          <div className="flex w-full min-w-0 items-center justify-between gap-1 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] sm:w-auto sm:justify-start lg:hidden">
             <button
               type="button"
               aria-label="Período anterior"
@@ -813,36 +848,43 @@ function Page() {
               aria-label="Recebido no período"
               className="stat-card col-span-2 min-w-0 rounded-3xl p-5 sm:p-6 lg:col-span-1"
             >
-              <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-2">
-                <p className="min-w-0 text-sm text-muted-foreground">
-                  {PERIODS.find((item) => item.key === period)?.recebido}
+              {/* Desktop: ícone em círculo no topo do KPI (referência). */}
+              <span
+                aria-hidden
+                className="mb-3 hidden h-11 w-11 place-items-center rounded-xl bg-secondary text-medal lg:grid"
+              >
+                <CalendarCheck className="h-5 w-5" strokeWidth={2} />
+              </span>
+              <p className="min-w-0 text-sm text-muted-foreground">
+                {PERIODS.find((item) => item.key === period)?.recebido}
+              </p>
+              <div className="mt-1 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                <p className="min-w-0 text-[32px] font-bold leading-tight tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-4xl">
+                  {formatBRL(summary.recebido)}
                 </p>
-                <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-semibold capitalize text-secondary-foreground">
-                  {periodLabel}
-                </span>
+                {/* Mobile: delta em pill verde ao lado do valor. */}
+                {deltaPct !== null && (
+                  <span
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-sm font-semibold tabular-nums lg:hidden ${
+                      deltaPct >= 0
+                        ? "bg-success/15 text-success"
+                        : "bg-destructive/10 text-destructive"
+                    }`}
+                  >
+                    {deltaPct >= 0 ? "↑" : "↓"} {deltaPct >= 0 ? "+" : "−"}
+                    {Math.abs(deltaPct).toFixed(0).replace(".", ",")}%
+                  </span>
+                )}
               </div>
-              <p className="mt-1 text-[28px] font-bold leading-tight tracking-tight tabular-nums [overflow-wrap:anywhere] min-[420px]:text-[32px] sm:text-4xl">
-                {formatBRL(summary.recebido)}
-              </p>
-              <p className="mt-1 text-xs leading-snug text-muted-foreground">
-                {summary.recebidoCount}{" "}
-                {summary.recebidoCount === 1 ? "atendimento" : "atendimentos"} já realizados
-              </p>
-              {summary.prevRecebido !== null && summary.prevRecebido > 0 && (
+              {/* Desktop: delta como linha verde abaixo do valor. */}
+              {deltaPct !== null && (
                 <p
-                  className={`mt-2 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums ${
-                    summary.recebido >= summary.prevRecebido
-                      ? "bg-success/10 text-success"
-                      : "bg-destructive/10 text-destructive"
+                  className={`mt-1.5 hidden text-sm font-semibold tabular-nums lg:block ${
+                    deltaPct >= 0 ? "text-success" : "text-destructive"
                   }`}
                 >
-                  {summary.recebido >= summary.prevRecebido ? "↑" : "↓"}{" "}
-                  {Math.abs(
-                    ((summary.recebido - summary.prevRecebido) / summary.prevRecebido) * 100,
-                  )
-                    .toFixed(0)
-                    .replace(".", ",")}
-                  % vs período anterior
+                  {deltaPct >= 0 ? "↑" : "↓"} {Math.abs(deltaPct).toFixed(0).replace(".", ",")}%{" "}
+                  {deltaLabel}
                 </p>
               )}
             </section>
@@ -850,14 +892,14 @@ function Page() {
               aria-label="Recebido hoje"
               className="stat-card min-w-0 rounded-3xl p-4 sm:p-5"
             >
-              <div className="flex min-w-0 items-start justify-between gap-2">
-                <p className="min-w-0 text-sm text-muted-foreground">Hoje</p>
+              <div className="flex min-w-0 items-start justify-between gap-2 lg:flex-col lg:items-start">
                 <span
                   aria-hidden
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-secondary text-accent"
+                  className="order-2 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-secondary text-medal lg:order-1 lg:mb-3 lg:h-11 lg:w-11 lg:rounded-xl"
                 >
-                  <Wallet className="h-4 w-4" strokeWidth={2} />
+                  <Banknote className="h-[18px] w-[18px] lg:h-5 lg:w-5" strokeWidth={2} />
                 </span>
+                <p className="order-1 min-w-0 text-sm text-muted-foreground lg:order-2">Hoje</p>
               </div>
               {overviewError ? (
                 <>
@@ -877,27 +919,29 @@ function Page() {
                   <p className="mt-1 break-words [overflow-wrap:anywhere] text-[clamp(15px,4.8vw,24px)] font-bold leading-tight tracking-tight tabular-nums sm:text-[28px]">
                     {formatBRL(overview.day)}
                   </p>
-                  <p className="mt-1 text-xs leading-snug text-muted-foreground">
+                  <p className="mt-1 hidden text-sm leading-snug text-muted-foreground lg:block">
                     {overview.todayCount}{" "}
-                    {overview.todayCount === 1 ? "agendamento" : "agendamentos"} hoje
+                    {overview.todayCount === 1 ? "atendimento" : "atendimentos"} hoje
                   </p>
                 </>
               )}
             </section>
             <section aria-label="A receber" className="stat-card min-w-0 rounded-3xl p-4 sm:p-5">
-              <div className="flex min-w-0 items-start justify-between gap-2">
-                <p className="min-w-0 text-sm text-muted-foreground">A receber</p>
+              <div className="flex min-w-0 items-start justify-between gap-2 lg:flex-col lg:items-start">
                 <span
                   aria-hidden
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-secondary text-accent"
+                  className="order-2 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-secondary text-medal lg:order-1 lg:mb-3 lg:h-11 lg:w-11 lg:rounded-xl"
                 >
-                  <Clock className="h-4 w-4" strokeWidth={2} />
+                  <Clock className="h-[18px] w-[18px] lg:h-5 lg:w-5" strokeWidth={2} />
                 </span>
+                <p className="order-1 min-w-0 text-sm text-muted-foreground lg:order-2">
+                  A receber
+                </p>
               </div>
               <p className="mt-1 break-words [overflow-wrap:anywhere] text-[clamp(15px,4.8vw,24px)] font-bold leading-tight tracking-tight tabular-nums sm:text-[28px]">
                 {formatBRL(summary.aReceber)}
               </p>
-              <p className="mt-1 text-xs leading-snug text-muted-foreground">
+              <p className="mt-1 hidden text-sm leading-snug text-muted-foreground lg:block">
                 {summary.aReceberCount === 0
                   ? "nada agendado no período"
                   : `${summary.aReceberCount} ${summary.aReceberCount === 1 ? "agendamento futuro" : "agendamentos futuros"}`}
@@ -907,151 +951,189 @@ function Page() {
         )}
       </div>
 
-      {/* Entradas por semana: barras do que já entrou no período. */}
+      {/* Desktop: gráfico Entradas por semana à esquerda e O que entrou
+          recentemente à direita (referência). Mobile: só Últimas entradas,
+          com o título fora do card; o gráfico é do desktop. */}
       {summary && (
-        <section
-          aria-label="Entradas por semana"
-          className="stat-card mb-4 min-w-0 rounded-3xl p-4 sm:p-5"
-        >
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-base font-bold tracking-tight text-foreground">
-              Entradas por semana
-            </h2>
-            <span className="text-xs tabular-nums text-muted-foreground">{periodLabel}</span>
-          </div>
-          {summary.weeklyEntradas.every((week) => week.value === 0) ? (
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-              Nada entrou neste período ainda. As semanas aparecem aqui com os atendimentos.
-            </p>
-          ) : (
-            <>
-              <div className="mt-4 flex h-32 w-full min-w-0 items-end gap-1.5 sm:h-40">
-                {summary.weeklyEntradas.map((week) => {
-                  const maxWeek = Math.max(...summary.weeklyEntradas.map((w) => w.value), 1);
-                  const isSelected = selectedWeek === week.key;
-                  return (
-                    <button
-                      key={week.key}
-                      type="button"
-                      onClick={() => setSelectedWeek(isSelected ? null : week.key)}
-                      aria-label={`Semana de ${week.label}: ${formatBRL(week.value)}`}
-                      aria-pressed={isSelected}
-                      className="flex h-full min-h-[24px] min-w-0 flex-1 items-end"
-                    >
-                      <span
-                        aria-hidden
-                        title={`${week.label}: ${formatBRL(week.value)}`}
-                        className={`mx-auto w-full max-w-10 rounded-t-md transition-colors ${
-                          week.value === 0
-                            ? "bg-muted-foreground/15"
-                            : isSelected
-                              ? "bg-accent"
-                              : "bg-accent/85"
-                        }`}
-                        style={{
-                          height: `${week.value === 0 ? 3 : Math.max((week.value / maxWeek) * 100, 8)}%`,
-                        }}
-                      />
-                    </button>
-                  );
-                })}
+        <div className="mb-4 grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-stretch">
+          <section
+            aria-label="Entradas por semana"
+            className="stat-card hidden min-w-0 rounded-3xl p-5 lg:block"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h2 className="text-base font-bold tracking-tight text-foreground">
+                  Entradas por semana
+                </h2>
+                <p className="mt-0.5 text-sm text-muted-foreground">
+                  {period === "month" ? "Últimas 4 semanas" : periodLabel}
+                </p>
               </div>
-              <div className="mt-2 flex w-full min-w-0 gap-1.5" aria-hidden>
-                {summary.weeklyEntradas.map((week, index) => {
-                  const step = Math.max(1, Math.ceil(summary.weeklyEntradas.length / 8));
-                  return (
-                    <span
-                      key={week.key}
-                      className={`min-w-0 flex-1 text-center text-[10px] font-semibold tabular-nums leading-none sm:text-[11px] ${
-                        selectedWeek === week.key ? "text-accent" : "text-muted-foreground"
-                      }`}
-                    >
-                      {index % step === 0 || index === summary.weeklyEntradas.length - 1
-                        ? week.label
-                        : ""}
-                    </span>
-                  );
-                })}
-              </div>
-              {selectedWeek &&
-                (() => {
-                  const week = summary.weeklyEntradas.find((w) => w.key === selectedWeek);
-                  return week ? (
-                    <p className="mt-3 text-xs text-muted-foreground">
-                      Semana de {week.label}:{" "}
-                      <span className="font-bold tabular-nums text-accent">
-                        {formatBRL(week.value)}
-                      </span>
-                    </p>
-                  ) : null;
-                })()}
-            </>
-          )}
-        </section>
-      )}
-
-      {/* Últimas entradas: lista simples, valor sempre visível. */}
-      {summary && (
-        <section
-          aria-label="Últimas entradas"
-          className="stat-card mb-4 min-w-0 rounded-3xl p-4 sm:p-5"
-        >
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-bold tracking-tight text-foreground">Últimas entradas</h2>
-            <button
-              type="button"
-              onClick={exportEntradasCsv}
-              disabled={summary.entradas.length === 0}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-border px-4 text-sm font-semibold text-medal transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Download className="h-4 w-4" /> Exportar CSV
-            </button>
-          </div>
-          {summary.entradas.length === 0 ? (
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-              Nada entrou neste período ainda. Quando houver atendimentos, eles aparecem aqui.
-            </p>
-          ) : (
-            <>
-              <ul className="mt-2 divide-y divide-border/60">
-                {(showAllEntries ? summary.entradas : summary.entradas.slice(0, 5)).map((entry) => (
-                  <li key={entry.id} className="flex min-w-0 items-center gap-3 py-3">
-                    <span
-                      aria-hidden
-                      className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-secondary text-accent"
-                    >
-                      <Receipt className="h-[18px] w-[18px]" strokeWidth={2} />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p
-                        className="truncate text-sm font-semibold text-foreground"
-                        title={entry.clientName}
-                      >
-                        {entry.clientName}
-                      </p>
-                      <p className="truncate text-xs tabular-nums text-muted-foreground">
-                        {entry.name} · {entryWhen(entry.startsAt, todayKey, timeZone)}
-                      </p>
-                    </div>
-                    <span className="shrink-0 text-right text-sm font-bold tabular-nums [overflow-wrap:anywhere]">
-                      + {formatBRL(entry.value)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              {summary.entradas.length > 5 && (
-                <button
-                  type="button"
-                  onClick={() => setShowAllEntries((v) => !v)}
-                  aria-expanded={showAllEntries}
-                  className="mt-3 min-h-[48px] w-full rounded-full border border-accent/50 px-5 text-sm font-semibold text-accent transition-colors duration-150 hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {showAllEntries ? "Mostrar menos" : "Ver tudo que entrou"}
-                </button>
+              {period !== "custom" && (
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    aria-label="Período anterior"
+                    onClick={() => setOffset((value) => value - 1)}
+                    className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <span className="min-w-0 truncate text-sm font-semibold capitalize text-foreground">
+                    {chartNavLabel}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Próximo período"
+                    onClick={() => setOffset((value) => value + 1)}
+                    className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
               )}
-            </>
-          )}
-        </section>
+            </div>
+            {summary.weeklyEntradas.every((week) => week.value === 0) ? (
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                Nada entrou neste período ainda. As semanas aparecem aqui com os atendimentos.
+              </p>
+            ) : (
+              <>
+                <div className="mt-5 flex h-44 w-full min-w-0 items-end gap-3">
+                  {summary.weeklyEntradas.map((week) => {
+                    const maxWeek = Math.max(...summary.weeklyEntradas.map((w) => w.value), 1);
+                    const isMax = week.value === maxWeek && week.value > 0;
+                    const isSelected = selectedWeek === week.key;
+                    return (
+                      <button
+                        key={week.key}
+                        type="button"
+                        onClick={() => setSelectedWeek(isSelected ? null : week.key)}
+                        aria-label={`Semana de ${week.label}: ${formatBRL(week.value)}`}
+                        aria-pressed={isSelected}
+                        className="flex h-full min-h-[24px] min-w-0 flex-1 items-end"
+                      >
+                        <span
+                          aria-hidden
+                          title={`${week.label}: ${formatBRL(week.value)}`}
+                          className={`mx-auto w-full max-w-14 rounded-t-lg transition-colors ${
+                            week.value === 0
+                              ? "bg-muted-foreground/15"
+                              : isMax || isSelected
+                                ? "bg-medal"
+                                : "bg-medal/25"
+                          }`}
+                          style={{
+                            height: `${week.value === 0 ? 3 : Math.max((week.value / maxWeek) * 100, 8)}%`,
+                          }}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="mt-2.5 flex w-full min-w-0 gap-3" aria-hidden>
+                  {summary.weeklyEntradas.map((week, index) => {
+                    const step = Math.max(1, Math.ceil(summary.weeklyEntradas.length / 8));
+                    return (
+                      <span
+                        key={week.key}
+                        className={`min-w-0 flex-1 text-center text-xs font-semibold tabular-nums leading-none ${
+                          selectedWeek === week.key ? "text-medal" : "text-muted-foreground"
+                        }`}
+                      >
+                        {index % step === 0 || index === summary.weeklyEntradas.length - 1
+                          ? period === "month"
+                            ? week.semLabel
+                            : week.label
+                          : ""}
+                      </span>
+                    );
+                  })}
+                </div>
+                {selectedWeek &&
+                  (() => {
+                    const week = summary.weeklyEntradas.find((w) => w.key === selectedWeek);
+                    return week ? (
+                      <p className="mt-3 text-xs text-muted-foreground">
+                        Semana de {week.label}:{" "}
+                        <span className="font-bold tabular-nums text-medal">
+                          {formatBRL(week.value)}
+                        </span>
+                      </p>
+                    ) : null;
+                  })()}
+              </>
+            )}
+          </section>
+
+          <div className="min-w-0">
+            <h2 className="mb-3 text-lg font-bold tracking-tight text-foreground lg:hidden">
+              Últimas entradas
+            </h2>
+            <section
+              aria-label="Últimas entradas"
+              className="stat-card h-full min-w-0 rounded-3xl p-4 sm:p-5"
+            >
+              <h2 className="hidden text-base font-bold tracking-tight text-foreground lg:block">
+                O que entrou recentemente
+              </h2>
+              {summary.entradas.length === 0 ? (
+                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                  Nada entrou neste período ainda. Quando houver atendimentos, eles aparecem aqui.
+                </p>
+              ) : (
+                <>
+                  <ul className="divide-y divide-border/60 lg:mt-2">
+                    {(showAllEntries ? summary.entradas : summary.entradas.slice(0, 3)).map(
+                      (entry) => (
+                        <li key={entry.id} className="flex min-w-0 items-center gap-3 py-3">
+                          {/* Ícone genérico: a forma de pagamento não existe
+                              nesta base, então nenhum método é rotulado. */}
+                          <span
+                            aria-hidden
+                            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-secondary text-medal"
+                          >
+                            <Receipt className="h-5 w-5" strokeWidth={2} />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p
+                              className="truncate text-sm font-semibold text-foreground"
+                              title={entry.clientName}
+                            >
+                              {entry.clientName}
+                            </p>
+                            <p className="truncate text-xs tabular-nums text-muted-foreground">
+                              {entry.name} · {entryWhen(entry.startsAt, todayKey, timeZone)}
+                            </p>
+                          </div>
+                          <span className="shrink-0 text-right text-sm font-bold tabular-nums [overflow-wrap:anywhere]">
+                            + {formatBRL(entry.value)}
+                          </span>
+                        </li>
+                      ),
+                    )}
+                  </ul>
+                  {summary.entradas.length > 3 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllEntries((v) => !v)}
+                      aria-expanded={showAllEntries}
+                      className="mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full border border-medal/60 px-5 font-semibold text-medal transition-colors duration-150 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {showAllEntries ? (
+                        "Mostrar menos"
+                      ) : (
+                        <>
+                          Ver tudo que entrou <ArrowRight className="h-4 w-4 shrink-0" />
+                        </>
+                      )}
+                    </button>
+                  )}
+                </>
+              )}
+            </section>
+          </div>
+        </div>
       )}
 
       {/* Equipe e fechamento num card só: quem recebe comissão à esquerda;

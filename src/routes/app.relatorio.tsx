@@ -5,7 +5,6 @@ import { useMemo, useState } from "react";
 import {
   CalendarCheck,
   Download,
-  Receipt,
   Scissors,
   ShoppingBag,
   TrendingDown,
@@ -46,8 +45,8 @@ type PeriodKey = "7d" | "30d" | "90d";
 
 const PERIODS: { key: PeriodKey; label: string; days: number }[] = [
   { key: "7d", label: "7 dias", days: 7 },
-  { key: "30d", label: "30 dias", days: 30 },
   { key: "90d", label: "3 meses", days: 90 },
+  { key: "30d", label: "30 dias", days: 30 },
 ];
 
 /** Soma dias a uma chave civil "AAAA-MM-DD" sem depender do fuso local. */
@@ -314,8 +313,9 @@ function Page() {
     };
   }, [raw, services]);
 
-  // Barras do recebido: dia a dia até 30 dias; em 3 meses, semana a semana
-  // para a barra não virar um fio no celular.
+  // Barras do recebido: 7 dias dia a dia; 30 dias somados por dia da
+  // semana (Seg a Dom, como na referência — domingo entra para a soma
+  // das barras bater com o total); 3 meses semana a semana.
   const buckets = useMemo(() => {
     const active = (raw?.appts ?? []).filter((a) => a.status !== "cancelled");
     const byKey = new Map<string, number>();
@@ -324,7 +324,22 @@ function Page() {
       byKey.set(key, (byKey.get(key) ?? 0) + a.service_snapshot_price_cents);
     }
     const list: { key: string; label: string; value: number }[] = [];
-    if (days <= 31) {
+    if (days === 30) {
+      const weekdayLabels = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+      const byWeekday = new Map<number, number>();
+      for (const [key, value] of byKey) {
+        const [y, m, d] = key.split("-").map(Number);
+        const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+        byWeekday.set(weekday, (byWeekday.get(weekday) ?? 0) + value);
+      }
+      for (const weekday of [1, 2, 3, 4, 5, 6, 0]) {
+        list.push({
+          key: `weekday-${weekday}`,
+          label: weekdayLabels[weekday],
+          value: byWeekday.get(weekday) ?? 0,
+        });
+      }
+    } else if (days <= 31) {
       for (let i = 0; i < days; i += 1) {
         const key = addDaysKey(startKey, i);
         const [y, m, d] = key.split("-").map(Number);
@@ -426,10 +441,11 @@ function Page() {
         <OnboardingCard />
       ) : (
         <div className="min-w-0 space-y-3 sm:space-y-4">
-          {/* Chips de período do conceito: 7 dias / 30 dias / 3 meses. */}
+          {/* Segmented da referência: 7 dias / 3 meses / 30 dias,
+              selecionado em vinho. */}
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <div
-              className="flex min-w-0 flex-1 items-center gap-0.5 rounded-full bg-secondary p-1 sm:w-fit sm:flex-none sm:gap-1"
+              className="flex min-w-0 flex-1 items-center gap-1 rounded-2xl bg-muted p-1 sm:w-fit sm:flex-none"
               role="tablist"
               aria-label="Período do relatório"
             >
@@ -441,20 +457,12 @@ function Page() {
                   aria-selected={period === item.key}
                   data-selected={period === item.key}
                   onClick={() => setPeriod(item.key)}
-                  className="min-h-[44px] min-w-0 flex-1 truncate panel-btn px-3 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground sm:flex-none sm:px-5 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground data-[selected=true]:hover:text-medal-foreground"
+                  className="min-h-[44px] min-w-0 flex-1 truncate rounded-xl px-3 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground sm:flex-none sm:px-5 data-[selected=true]:bg-medal data-[selected=true]:text-medal-foreground data-[selected=true]:hover:text-medal-foreground"
                 >
                   {item.label}
                 </button>
               ))}
             </div>
-            <button
-              type="button"
-              onClick={downloadReportCsv}
-              disabled={isPending || isError}
-              className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-4 text-sm font-semibold text-medal shadow-[var(--shadow-card)] transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Download className="h-4 w-4" /> Baixar relatório
-            </button>
           </div>
 
           {isError ? (
@@ -501,28 +509,26 @@ function Page() {
                     label="Agendamentos"
                     value={String(summary.agendamentos)}
                   />
-                  <SummaryLine icon={Users} label="Clientes" value={String(summary.clientes)} />
                   <SummaryLine
                     icon={UserPlus}
                     label="Clientes novos"
                     value={summary.newClients === null ? "—" : String(summary.newClients)}
                   />
                   <SummaryLine
-                    icon={Receipt}
-                    label="Ticket médio"
-                    value={formatBRL(summary.ticket)}
-                  />
-                  <SummaryLine
                     icon={Scissors}
-                    label="Serviço mais pedido"
-                    value={
-                      summary.topService
-                        ? `${summary.topService.name} · ${summary.topService.qtd}x`
-                        : "—"
-                    }
+                    label="Serviço mais pedido:"
+                    value={summary.topService ? summary.topService.name : "—"}
                   />
                 </ul>
               </section>
+
+              <button
+                type="button"
+                onClick={downloadReportCsv}
+                className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full border border-medal/60 px-5 font-semibold text-medal transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:w-auto lg:px-8"
+              >
+                <Download className="h-4 w-4 shrink-0" /> Baixar relatório
+              </button>
 
               <div className="grid min-w-0 gap-3 lg:grid-cols-2">
                 <Section icon={Users} title="Top clientes" subtitle="Quem mais gastou no período">
@@ -731,29 +737,30 @@ function ReceivedChart({
   return (
     <section aria-label="Recebido no período" className="stat-card min-w-0 rounded-3xl p-4 sm:p-5">
       <p className="text-sm text-muted-foreground">Recebido</p>
-      <p className="mt-0.5 text-[30px] font-bold leading-tight tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-4xl">
-        {formatBRL(recebido)}
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="text-xs text-muted-foreground">nos últimos {periodLabel}</p>
+      <div className="mt-0.5 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <p className="min-w-0 text-[32px] font-bold leading-tight tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-4xl">
+          {formatBRL(recebido)}
+        </p>
         {variationPct !== null && (
           <span
-            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums ${
+            title="Variação vs período anterior equivalente"
+            className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-sm font-semibold tabular-nums ${
               variationPct >= 0
-                ? "bg-success/10 text-success"
+                ? "bg-success/15 text-success"
                 : "bg-destructive/10 text-destructive"
             }`}
           >
             {variationPct >= 0 ? (
-              <TrendingUp className="h-3.5 w-3.5" />
+              <TrendingUp className="h-4 w-4" />
             ) : (
-              <TrendingDown className="h-3.5 w-3.5" />
+              <TrendingDown className="h-4 w-4" />
             )}
             {variationPct >= 0 ? "+" : ""}
-            {variationPct.toFixed(1).replace(".", ",")}% vs período anterior
+            {variationPct.toFixed(1).replace(".", ",")}%
           </span>
         )}
       </div>
+      <p className="mt-0.5 text-sm text-muted-foreground">recebido nos últimos {periodLabel}</p>
       {buckets.every((b) => b.value === 0) ? (
         <p className="mt-5 text-sm text-muted-foreground">
           Nada recebido neste período ainda. Quando houver atendimentos, o gráfico aparece aqui.
@@ -775,12 +782,8 @@ function ReceivedChart({
                 >
                   <span
                     aria-hidden
-                    className={`mx-auto w-full max-w-7 rounded-t-md transition-colors ${
-                      bucket.value === 0
-                        ? "bg-muted-foreground/15"
-                        : isSelected
-                          ? "bg-accent"
-                          : "bg-accent/85"
+                    className={`mx-auto w-full max-w-10 rounded-t-lg transition-colors ${
+                      bucket.value === 0 ? "bg-muted-foreground/15" : "bg-medal"
                     }`}
                     style={{ height: `${height}%` }}
                   />
@@ -798,7 +801,7 @@ function ReceivedChart({
                     : index === buckets.length - 1
                       ? "text-right"
                       : "text-center"
-                } ${selected === bucket.key ? "text-accent" : "text-muted-foreground"}`}
+                } ${selected === bucket.key ? "text-medal" : "text-muted-foreground"}`}
               >
                 {index % step === 0 || index === buckets.length - 1 ? bucket.label : ""}
               </span>
@@ -807,7 +810,7 @@ function ReceivedChart({
           {active && (
             <p className="mt-3 text-xs capitalize text-muted-foreground">
               {active.label}:{" "}
-              <span className="font-bold tabular-nums text-accent">{formatBRL(active.value)}</span>
+              <span className="font-bold tabular-nums text-medal">{formatBRL(active.value)}</span>
             </p>
           )}
         </>
@@ -830,11 +833,11 @@ function SummaryLine({
     <li className="flex min-w-0 items-center gap-3 py-3 first:pt-0 last:pb-0">
       <span
         aria-hidden
-        className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-secondary text-accent"
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-secondary text-medal"
       >
-        <Icon className="h-[18px] w-[18px]" strokeWidth={2} />
+        <Icon className="h-5 w-5" strokeWidth={2} />
       </span>
-      <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{label}</span>
+      <span className="min-w-0 flex-1 truncate text-[15px] text-foreground">{label}</span>
       <span
         className="shrink-0 text-right text-sm font-bold tabular-nums [overflow-wrap:anywhere]"
         title={value}

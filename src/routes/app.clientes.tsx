@@ -1,23 +1,24 @@
 import { privatePageMetadata } from "@/lib/page-metadata";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
-import { AlertTriangle, Calendar, Search, Users } from "lucide-react";
+import { createFileRoute } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle, ChevronRight, Plus, Search, User, Users, X } from "lucide-react";
+import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { OnboardingCard } from "@/components/onboarding-card";
 import { EmptyState } from "@/components/empty-state";
 import { useMyProfessional } from "@/hooks/use-my-professional";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
-import { displayPhoneBR } from "@/lib/phone";
+import { displayPhoneBR, formatPhoneBR, isValidPhoneBR, normalizeBRNumber } from "@/lib/phone";
 import { formatBRL, zonedMonthBounds, zonedTodayKey } from "@/lib/booking";
 
 /*
- * Clientes: quem já agendou com o negócio (tabela clientes, a mesma
- * que a Agenda usa). Busca por nome/telefone/e-mail, visitas reais
- * (agendamentos concluídos, casados pelo telefone) e atalho único
- * para a agenda — não há cadastro manual de cliente, então nenhum
- * botão "novo cliente" é inventado aqui.
+ * Clientes (referência mobile + desktop): quem já agendou com o negócio
+ * (tabela clientes, a mesma que a Agenda usa) mais o cadastro manual
+ * real pelo botão "Novo cliente" — insert direto em clientes com nome
+ * e telefone (obrigatórios na tabela; telefone único por negócio).
+ * Visitas reais = agendamentos concluídos casados pelo telefone.
  */
 export const Route = createFileRoute("/app/clientes")({
   head: () =>
@@ -48,16 +49,51 @@ function initials(name: string): string {
   return `${first}${last}`.toUpperCase();
 }
 
-function lastVisitLabel(lastAt: number): string {
+/*
+ * Avatar: mobile sempre rosa claro com iniciais vinho (referência);
+ * desktop grande e colorido variado (vinho, pêssego, verde, azul,
+ * lilás, amarelo suave), com variante escura neutra no dark.
+ * A cor é determinística pelo nome+telefone, nunca aleatória a cada render.
+ */
+const AVATAR_COLORS = [
+  "bg-secondary text-medal lg:bg-medal lg:text-medal-foreground",
+  "bg-secondary text-medal lg:bg-[#f6c9a8] lg:text-[#7a3b12] dark:lg:bg-[#4a3220] dark:lg:text-[#f6c9a8]",
+  "bg-secondary text-medal lg:bg-[#b7d8b0] lg:text-[#2f5d2a] dark:lg:bg-[#2c4030] dark:lg:text-[#b7d8b0]",
+  "bg-secondary text-medal lg:bg-[#b9cbe0] lg:text-[#2c4a6b] dark:lg:bg-[#2b3644] dark:lg:text-[#b9cbe0]",
+  "bg-secondary text-medal lg:bg-[#ddd0ec] lg:text-[#51356e] dark:lg:bg-[#38304a] dark:lg:text-[#ddd0ec]",
+  "bg-secondary text-medal lg:bg-[#f2dfae] lg:text-[#6e5510] dark:lg:bg-[#453b20] dark:lg:text-[#f2dfae]",
+];
+
+function avatarColor(cliente: Cliente): string {
+  const seed = `${cliente.name}|${cliente.phone ?? ""}`;
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  return AVATAR_COLORS[hash % AVATAR_COLORS.length];
+}
+
+/** "último há 9 dias" / "último ontem" / "último hoje" (referência). */
+function lastVisitLabel(lastAt: number, capitalize = false): string {
   const days = Math.floor((Date.now() - lastAt) / 86400000);
-  if (days <= 0) return "última vez hoje";
-  if (days === 1) return "última vez ontem";
-  return `última vez há ${days} dias`;
+  const label = days <= 0 ? "último hoje" : days === 1 ? "último ontem" : `último há ${days} dias`;
+  return capitalize ? label.charAt(0).toUpperCase() + label.slice(1) : label;
 }
 
 function Page() {
   const { data: pro, isLoading } = useMyProfessional();
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
+  const [formOpen, setFormOpen] = useState(false);
+  const [formName, setFormName] = useState("");
+  const [formPhone, setFormPhone] = useState("");
+  const [formEmail, setFormEmail] = useState("");
+  const [formError, setFormError] = useState("");
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // Abrir pelo CTA do rodapé (mobile) ou do topo (desktop) leva o
+  // formulário para a tela; ele mora logo abaixo da busca.
+  useEffect(() => {
+    if (formOpen) formRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [formOpen]);
 
   const { data, isPending, isError, refetch } = useQuery({
     queryKey: ["clientes", pro?.id],
@@ -144,11 +180,77 @@ function Page() {
     );
   }, [data, search]);
 
+  // Cadastro manual real: insert em clientes (nome + telefone dígitos
+  // 10/11, como o booking grava; e-mail opcional). Telefone repetido
+  // bate no UNIQUE (professional_id, phone) e vira aviso, sem duplicar.
+  const createCliente = useMutation({
+    mutationFn: async () => {
+      const name = formName.trim();
+      const phone = normalizeBRNumber(formPhone);
+      const email = formEmail.trim();
+      if (!name) throw new Error("Informe o nome do cliente.");
+      if (!isValidPhoneBR(phone)) {
+        throw new Error("Informe um telefone válido com DDD, ex.: (11) 98765-4321.");
+      }
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        throw new Error("Esse e-mail não parece válido. Confira ou deixe em branco.");
+      }
+      if ((data ?? []).some((c) => phoneKey(c.phone) === phone)) {
+        throw new Error("Já existe um cliente com esse telefone na lista.");
+      }
+      const { error } = await supabase.from(db.clientes).insert({
+        professional_id: pro!.id,
+        name,
+        phone,
+        email: email || null,
+      });
+      if (error) {
+        if (error.code === "23505") {
+          throw new Error("Já existe um cliente com esse telefone na lista.");
+        }
+        throw new Error(`Não foi possível cadastrar. ${error.message}`);
+      }
+    },
+    onSuccess: () => {
+      setFormOpen(false);
+      setFormName("");
+      setFormPhone("");
+      setFormEmail("");
+      setFormError("");
+      toast.success("Cliente cadastrado.");
+      void queryClient.invalidateQueries({ queryKey: ["clientes", pro?.id] });
+    },
+    onError: (error) => setFormError(error.message),
+  });
+
+  const novoClienteButton = (className: string) => (
+    <button
+      type="button"
+      onClick={() => {
+        setFormError("");
+        setFormOpen((open) => !open);
+      }}
+      aria-expanded={formOpen}
+      className={className}
+    >
+      <Plus className="h-4 w-4 shrink-0" /> Novo cliente
+    </button>
+  );
+
   return (
-    <AppShell title="Clientes" description="Quem já agendou com você.">
+    <AppShell
+      title="Clientes"
+      actions={
+        pro
+          ? novoClienteButton(
+              "hidden min-h-[48px] items-center justify-center gap-2 panel-btn bg-medal px-5 font-semibold text-medal-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:inline-flex",
+            )
+          : undefined
+      }
+    >
       {isLoading ? (
         <div className="space-y-3" role="status" aria-label="Carregando clientes">
-          <div className="skeleton h-[52px] w-full !rounded-full sm:max-w-xl" />
+          <div className="skeleton h-[52px] w-full !rounded-2xl" />
           <div className="skeleton h-20 !rounded-[18px]" />
           <div className="skeleton h-20 !rounded-[18px]" />
         </div>
@@ -156,19 +258,107 @@ function Page() {
         <OnboardingCard />
       ) : (
         <div className="min-w-0 pb-4">
-          <label className="relative block w-full sm:max-w-xl">
+          {/* Desktop: subtítulo da referência. Mobile não tem subtítulo:
+              título grande, busca e chip rosa, nessa ordem. */}
+          {data && (
+            <p className="-mt-4 mb-5 hidden text-[15px] text-muted-foreground lg:-mt-6 lg:block">
+              {data.length} {data.length === 1 ? "cliente cadastrado" : "clientes cadastrados"} •{" "}
+              {newThisMonth} {newThisMonth === 1 ? "novo" : "novos"} este mês
+            </p>
+          )}
+
+          <label className="relative block w-full">
             <span className="sr-only">Buscar cliente</span>
             <Search
               aria-hidden
-              className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground"
             />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar cliente"
-              className="h-[48px] w-full rounded-full border border-border bg-card pl-11 pr-4 text-base shadow-[var(--shadow-card)] outline-none transition-colors placeholder:text-muted-foreground focus:border-medal focus:ring-2 focus:ring-ring/40 sm:h-[44px] sm:text-sm"
+              className="h-[52px] w-full rounded-2xl border border-border bg-card pl-12 pr-4 text-base shadow-[var(--shadow-card)] outline-none transition-colors placeholder:text-muted-foreground focus:border-medal focus:ring-2 focus:ring-ring/40 sm:text-sm"
             />
           </label>
+
+          {/* Chip rosa só no mobile (desktop mostra a contagem no subtítulo). */}
+          {data && !isError && (
+            <p className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-secondary px-3.5 py-2 text-sm font-semibold text-medal lg:hidden">
+              <Users aria-hidden className="h-4 w-4 shrink-0" />
+              {filtered.length} {filtered.length === 1 ? "cliente" : "clientes"}
+              {search ? ` de ${data.length} no total` : ""}
+            </p>
+          )}
+
+          {formOpen && (
+            <form
+              ref={formRef}
+              className="mt-4 min-w-0 rounded-[18px] border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:p-5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                setFormError("");
+                createCliente.mutate();
+              }}
+            >
+              <div className="flex min-w-0 items-center justify-between gap-3">
+                <h2 className="text-base font-bold tracking-tight">Novo cliente</h2>
+                <button
+                  type="button"
+                  aria-label="Fechar cadastro de cliente"
+                  onClick={() => setFormOpen(false)}
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-full transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <div className="mt-3 grid min-w-0 gap-3 sm:grid-cols-2">
+                <label className="block min-w-0">
+                  <span className="text-sm font-semibold">Nome</span>
+                  <input
+                    value={formName}
+                    onChange={(e) => setFormName(e.target.value)}
+                    placeholder="Nome do cliente"
+                    autoComplete="name"
+                    className="mt-1.5 h-[52px] w-full rounded-2xl border border-border bg-background px-4 text-base outline-none transition-colors placeholder:text-muted-foreground focus:border-medal focus:ring-2 focus:ring-ring/40 sm:text-sm"
+                  />
+                </label>
+                <label className="block min-w-0">
+                  <span className="text-sm font-semibold">Telefone (com DDD)</span>
+                  <input
+                    value={formPhone}
+                    onChange={(e) => setFormPhone(formatPhoneBR(e.target.value))}
+                    placeholder="(11) 98765-4321"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    className="mt-1.5 h-[52px] w-full rounded-2xl border border-border bg-background px-4 text-base outline-none transition-colors placeholder:text-muted-foreground focus:border-medal focus:ring-2 focus:ring-ring/40 sm:text-sm"
+                  />
+                </label>
+                <label className="block min-w-0 sm:col-span-2">
+                  <span className="text-sm font-semibold">E-mail (opcional)</span>
+                  <input
+                    value={formEmail}
+                    onChange={(e) => setFormEmail(e.target.value)}
+                    placeholder="cliente@email.com"
+                    inputMode="email"
+                    autoComplete="email"
+                    className="mt-1.5 h-[52px] w-full rounded-2xl border border-border bg-background px-4 text-base outline-none transition-colors placeholder:text-muted-foreground focus:border-medal focus:ring-2 focus:ring-ring/40 sm:text-sm"
+                  />
+                </label>
+              </div>
+              {formError && (
+                <p role="alert" className="mt-3 text-sm font-semibold text-destructive">
+                  {formError}
+                </p>
+              )}
+              <button
+                type="submit"
+                disabled={createCliente.isPending}
+                className="mt-4 flex min-h-[52px] w-full items-center justify-center panel-btn bg-medal px-5 font-semibold text-medal-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex sm:w-auto"
+              >
+                {createCliente.isPending ? "Cadastrando…" : "Cadastrar cliente"}
+              </button>
+            </form>
+          )}
 
           {isError ? (
             <EmptyState
@@ -199,105 +389,115 @@ function Page() {
               description={
                 search
                   ? "Tente outro nome, telefone ou e-mail."
-                  : "Quando alguém agendar pela sua página, o cliente aparece aqui."
+                  : "Cadastre pelo botão Novo cliente ou aguarde alguém agendar pela sua página."
               }
               className="mt-4 rounded-[18px]"
             />
           ) : (
-            <>
-              <div className="mt-4 flex flex-wrap items-center gap-2">
-                <p className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-sm font-semibold text-medal">
-                  <Users aria-hidden className="h-4 w-4 shrink-0" />
-                  {filtered.length} {filtered.length === 1 ? "cliente" : "clientes"}
-                  {search && data ? ` de ${data.length} no total` : ""}
-                </p>
-                <p className="inline-flex items-center rounded-full bg-success/10 px-3 py-1.5 text-sm font-semibold text-success">
-                  {newThisMonth} {newThisMonth === 1 ? "novo" : "novos"} este mês
-                </p>
-              </div>
-              <ul className="mt-3 grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
-                {filtered.map((c) => {
-                  const visit = visits?.get(phoneKey(c.phone));
-                  const nova = isNewThisMonth(c);
-                  // Fiel = 5+ atendimentos concluídos reais (por telefone).
-                  const fiel = (visit?.count ?? 0) >= 5;
-                  const since = c.created_at
-                    ? new Date(c.created_at).toLocaleDateString("pt-BR", {
-                        month: "short",
-                        year: "numeric",
-                        timeZone: pro?.timezone ?? undefined,
-                      })
-                    : null;
-                  return (
-                    <li
-                      key={c.id}
-                      className="flex min-w-0 items-center gap-3 rounded-[18px] border border-border bg-card p-4 shadow-[var(--shadow-card)]"
+            <ul className="mt-3 grid min-w-0 grid-cols-1 gap-3 lg:mt-5">
+              {filtered.map((c) => {
+                const visit = visits?.get(phoneKey(c.phone));
+                const nova = isNewThisMonth(c);
+                // Fiel = mais de 5 atendimentos concluídos reais (a
+                // referência mostra o selo com 12 visitas, não com 5).
+                const fiel = (visit?.count ?? 0) > 5;
+                const since = c.created_at
+                  ? new Date(c.created_at).toLocaleDateString("pt-BR", {
+                      month: "short",
+                      year: "numeric",
+                      timeZone: pro?.timezone ?? undefined,
+                    })
+                  : null;
+                return (
+                  <li
+                    key={c.id}
+                    className="flex min-w-0 items-center gap-3.5 rounded-[18px] border border-border bg-card p-4 shadow-[var(--shadow-card)] lg:gap-5 lg:p-5"
+                  >
+                    <span
+                      aria-hidden
+                      className={`grid h-[52px] w-[52px] shrink-0 place-items-center rounded-full text-base font-bold lg:h-16 lg:w-16 lg:text-xl ${avatarColor(c)}`}
                     >
-                      <span
-                        aria-hidden
-                        className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-secondary text-base font-bold text-medal"
-                      >
-                        {initials(c.name)}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="flex min-w-0 flex-wrap items-center gap-1.5 font-semibold leading-tight">
-                          <span className="min-w-0 truncate" title={c.name}>
-                            {c.name}
-                          </span>
-                          {nova && (
-                            <span className="shrink-0 rounded-full bg-success/10 px-2 py-0.5 text-[11px] font-semibold text-success">
-                              Nova
-                            </span>
-                          )}
-                          {fiel && (
-                            <span className="shrink-0 rounded-full bg-medal/10 px-2 py-0.5 text-[11px] font-semibold text-medal">
-                              Fiel
-                            </span>
-                          )}
+                      {initials(c.name)}
+                    </span>
+
+                    {/* Mobile: nome + veio N vezes • último há N dias, ou a
+                        pill verde de nova cliente; chevron à direita. */}
+                    <div className="min-w-0 flex-1 lg:hidden">
+                      <p className="truncate font-semibold leading-tight" title={c.name}>
+                        {c.name}
+                      </p>
+                      {visit ? (
+                        <p className="mt-1 truncate text-sm text-muted-foreground">
+                          veio {visit.count} {visit.count === 1 ? "vez" : "vezes"} •{" "}
+                          {lastVisitLabel(visit.lastAt)}
                         </p>
-                        <p className="mt-0.5 truncate text-sm text-muted-foreground">
+                      ) : nova ? (
+                        <p className="mt-1.5">
+                          <span className="inline-flex rounded-full bg-success/15 px-2.5 py-0.5 text-xs font-semibold text-success">
+                            nova cliente
+                          </span>
+                        </p>
+                      ) : (
+                        <p className="mt-1 truncate text-sm text-muted-foreground">
                           {c.phone ? displayPhoneBR(c.phone) : c.email || "Sem contato"}
                         </p>
-                        {visit ? (
-                          <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                            veio {visit.count} {visit.count === 1 ? "vez" : "vezes"} ·{" "}
-                            {lastVisitLabel(visit.lastAt)}
-                            {since ? ` · cliente desde ${since}` : ""}
-                          </p>
-                        ) : c.phone && c.email ? (
-                          <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                            {c.email}
-                            {since ? ` · cliente desde ${since}` : ""}
-                          </p>
-                        ) : since ? (
-                          <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                            cliente desde {since}
-                          </p>
-                        ) : null}
-                      </div>
-                      {visit && (
-                        <div className="shrink-0 text-right">
-                          <p className="text-sm font-bold tabular-nums">
-                            {formatBRL(visit.totalCents)}
-                          </p>
-                          <p className="text-[11px] text-muted-foreground">total gasto</p>
-                        </div>
                       )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </>
+                    </div>
+                    <ChevronRight
+                      aria-hidden
+                      className="h-5 w-5 shrink-0 text-muted-foreground lg:hidden"
+                    />
+
+                    {/* Desktop: nome, telefone • pill de visitas, último/total
+                        e pill Cliente fiel/Nova à direita. */}
+                    <div className="hidden min-w-0 flex-1 lg:block">
+                      <p className="truncate text-lg font-bold leading-tight" title={c.name}>
+                        {c.name}
+                      </p>
+                      <p className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+                        <span className="inline-flex min-w-0 items-center gap-1.5">
+                          <User aria-hidden className="h-4 w-4 shrink-0" />
+                          <span className="truncate tabular-nums">
+                            {c.phone ? displayPhoneBR(c.phone) : c.email || "Sem contato"}
+                          </span>
+                        </span>
+                        {visit && (
+                          <>
+                            <span aria-hidden>•</span>
+                            <span className="shrink-0 rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-medal">
+                              {visit.count} {visit.count === 1 ? "visita" : "visitas"}
+                            </span>
+                          </>
+                        )}
+                      </p>
+                      <p className="mt-1.5 truncate text-sm text-muted-foreground">
+                        {visit
+                          ? `${lastVisitLabel(visit.lastAt, true)} • ${formatBRL(visit.totalCents)} total`
+                          : since
+                            ? `Ainda sem atendimento • cliente desde ${since}`
+                            : "Ainda sem atendimento"}
+                      </p>
+                    </div>
+                    {(nova || fiel) && (
+                      <span
+                        className={`hidden shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold lg:inline-flex ${
+                          nova ? "bg-success/15 text-success" : "bg-secondary text-medal"
+                        }`}
+                      >
+                        {nova ? "Nova" : "Cliente fiel"}
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           )}
 
-          {/* CTA único: sem cadastro manual de cliente, o caminho é a agenda.
-              Largura total no mobile; o pb do AppShell livra a barra inferior. */}
-          <Link
-            to="/app/agendamentos"
-            className="mt-5 flex min-h-[52px] w-full items-center justify-center gap-2 panel-btn bg-medal px-5 font-semibold text-medal-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex sm:w-auto"
-          >
-            <Calendar className="h-4 w-4 shrink-0" /> Ver agenda
-          </Link>
+          {/* CTA da referência no mobile: largura total no fim da lista.
+              No desktop o botão fica no topo, à direita do título. */}
+          {novoClienteButton(
+            "mt-5 flex min-h-[56px] w-full items-center justify-center gap-2 panel-btn bg-medal px-5 text-base font-semibold text-medal-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden",
+          )}
         </div>
       )}
     </AppShell>

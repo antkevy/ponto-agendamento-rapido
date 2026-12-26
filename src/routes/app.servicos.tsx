@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { OnboardingCard } from "@/components/onboarding-card";
 import { useMyProfessional } from "@/hooks/use-my-professional";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useUserRole } from "@/hooks/use-user-role";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
@@ -33,7 +34,6 @@ import {
   pillTabsListCls,
   pillTabsTriggerCls,
   ReadOnlyNotice,
-  SearchPill,
   solidPillCls,
   surfaceCls,
   type Pro,
@@ -41,10 +41,10 @@ import {
 import {
   AlertTriangle,
   CalendarSync,
+  Info,
   Package,
-  Pencil,
   Plus,
-  SearchX,
+  Scissors,
   Sparkles,
   Trash2,
   Upload,
@@ -120,13 +120,6 @@ function parsePriceBR(value: string): number | null {
   return Math.round(Number(clean.replace(",", ".")) * 100);
 }
 
-/** Busca local por nome/descrição, sem nova query. */
-function matchesSearch(item: { name: string; description: string | null }, search: string) {
-  const term = search.trim().toLowerCase();
-  if (!term) return true;
-  return `${item.name} ${item.description ?? ""}`.toLowerCase().includes(term);
-}
-
 function Page() {
   const { data: pro, isLoading } = useMyProfessional();
   const { canEdit } = useUserRole();
@@ -135,9 +128,19 @@ function Page() {
   const activeTab: CatalogTab = (CATALOG_TABS as readonly string[]).includes(tab ?? "")
     ? (tab as CatalogTab)
     : "servicos";
+  const isMobile = useIsMobile();
+  const tabNote =
+    activeTab === "servicos"
+      ? "Produtos e planos ficam nas abas ao lado"
+      : activeTab === "produtos"
+        ? "Serviços e planos ficam nas abas ao lado"
+        : "Serviços e produtos ficam nas abas ao lado";
 
   return (
-    <AppShell title="Catálogo" description="Serviços, produtos e planos que você vende.">
+    <AppShell
+      title="Catálogo"
+      description={isMobile ? undefined : "Gerencie seus serviços, produtos e planos."}
+    >
       {isLoading ? (
         <div className="space-y-4">
           <div className="skeleton h-[52px] w-full !rounded-full sm:w-96" aria-hidden />
@@ -155,21 +158,40 @@ function Page() {
               replace: true,
             })
           }
-          className="w-full"
+          className="relative w-full"
         >
           <TabsList
             className={cn(
               pillTabsListCls,
-              "grid w-full grid-cols-3 border-transparent bg-secondary sm:inline-flex sm:w-auto",
+              // Mobile: segmented. Desktop: abas com sublinhado.
+              "grid w-full grid-cols-3 rounded-2xl border-transparent bg-secondary lg:inline-flex lg:w-auto lg:gap-7 lg:rounded-none lg:border-x-0 lg:border-b lg:border-t-0 lg:border-border lg:bg-transparent lg:p-0 lg:shadow-none",
             )}
           >
-            <TabsTrigger value="servicos" className={cn(pillTabsTriggerCls, "px-2")}>
+            <TabsTrigger
+              value="servicos"
+              className={cn(
+                pillTabsTriggerCls,
+                "rounded-xl px-2 lg:-mb-px lg:rounded-none lg:border-b-2 lg:border-transparent lg:px-1 lg:data-[state=active]:border-medal lg:data-[state=active]:bg-transparent lg:data-[state=active]:text-medal lg:data-[state=active]:hover:text-medal",
+              )}
+            >
               Serviços
             </TabsTrigger>
-            <TabsTrigger value="produtos" className={cn(pillTabsTriggerCls, "px-2")}>
+            <TabsTrigger
+              value="produtos"
+              className={cn(
+                pillTabsTriggerCls,
+                "rounded-xl px-2 lg:-mb-px lg:rounded-none lg:border-b-2 lg:border-transparent lg:px-1 lg:data-[state=active]:border-medal lg:data-[state=active]:bg-transparent lg:data-[state=active]:text-medal lg:data-[state=active]:hover:text-medal",
+              )}
+            >
               Produtos
             </TabsTrigger>
-            <TabsTrigger value="planos" className={cn(pillTabsTriggerCls, "px-2")}>
+            <TabsTrigger
+              value="planos"
+              className={cn(
+                pillTabsTriggerCls,
+                "rounded-xl px-2 lg:-mb-px lg:rounded-none lg:border-b-2 lg:border-transparent lg:px-1 lg:data-[state=active]:border-medal lg:data-[state=active]:bg-transparent lg:data-[state=active]:text-medal lg:data-[state=active]:hover:text-medal",
+              )}
+            >
               Planos
             </TabsTrigger>
           </TabsList>
@@ -185,6 +207,11 @@ function Page() {
           </TabsContent>
         </Tabs>
       )}
+      {pro && !isLoading && (
+        <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-[13px] text-muted-foreground lg:hidden">
+          <Info className="h-4 w-4 shrink-0" aria-hidden /> {tabNote}
+        </p>
+      )}
     </AppShell>
   );
 }
@@ -192,7 +219,6 @@ function Page() {
 function ServicosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
   const qc = useQueryClient();
   const [editing, setEditing] = useState<Partial<Service> | null>(null);
-  const [search, setSearch] = useState("");
 
   const {
     data: services,
@@ -322,7 +348,7 @@ function ServicosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const visible = (services ?? []).filter((s) => matchesSearch(s, search));
+  const visible = services ?? [];
 
   return (
     <div className="flex min-w-0 flex-col gap-4 pb-4 lg:pb-0">
@@ -331,13 +357,6 @@ function ServicosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
         label="Novo serviço"
         readOnly={readOnly}
         onCreate={() => setEditing({ duration_minutes: 30 })}
-      />
-      <CatalogHeader
-        countLabel={`${services?.length ?? 0} ${(services?.length ?? 0) === 1 ? "serviço" : "serviços"}`}
-        search={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Buscar serviço"
-        searchLabel="Buscar serviço"
       />
       {isLoading ? (
         <ListSkeleton label="Carregando serviços" />
@@ -349,8 +368,6 @@ function ServicosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
           title="Nenhum serviço ainda"
           message="Crie o primeiro serviço para começar a receber agendamentos."
         />
-      ) : visible.length === 0 ? (
-        <CatalogNoResults search={search} onClear={() => setSearch("")} />
       ) : (
         <div className="grid min-w-0 grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-2 lg:gap-5">
           {visible.map((item, i) => (
@@ -358,13 +375,12 @@ function ServicosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
               eager={i < 6}
               key={item.id}
               item={item}
+              icon={Scissors}
+              index={i}
               readOnly={readOnly}
               togglePending={toggleActive.isPending}
               onToggleActive={() => toggleActive.mutate(item)}
               onEdit={() => setEditing(item)}
-              onDelete={() => {
-                if (confirm("Excluir este serviço?")) remove.mutate(item.id);
-              }}
             />
           ))}
         </div>
@@ -373,6 +389,20 @@ function ServicosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
       {editing && (
         <Modal onClose={() => setEditing(null)}>
           <ServiceForm initial={editing} onSubmit={(v) => save.mutate(v)} saving={save.isPending} />
+          {editing.id && !readOnly && (
+            <button
+              type="button"
+              onClick={() => {
+                if (confirm("Excluir este serviço?")) {
+                  remove.mutate(editing.id!);
+                  setEditing(null);
+                }
+              }}
+              className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-1.5 text-sm font-semibold text-destructive hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Trash2 className="h-4 w-4" /> Excluir
+            </button>
+          )}
         </Modal>
       )}
     </div>
@@ -382,7 +412,6 @@ function ServicosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
 function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
   const qc = useQueryClient();
   const [editing, setEditing] = useState<Partial<Plano> | null>(null);
-  const [search, setSearch] = useState("");
 
   const {
     data: planos,
@@ -569,7 +598,7 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
       priceSuffix: p.periodicity === "annually" ? "/ano" : "/mês",
     };
   });
-  const visiblePlans = planItems.filter((p) => matchesSearch(p, search));
+  const visiblePlans = planItems;
 
   function togglePlanActive(plan: Plano) {
     save.mutate({
@@ -631,13 +660,6 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
           {publish.isPending ? "Publicando..." : "Publicar planos"}
         </button>
       </div>
-      <CatalogHeader
-        countLabel={`${planos?.length ?? 0} ${(planos?.length ?? 0) === 1 ? "plano" : "planos"}`}
-        search={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Buscar plano"
-        searchLabel="Buscar plano"
-      />
       {plansLoading ? (
         <ListSkeleton label="Carregando planos" />
       ) : plansError || schemaError ? (
@@ -651,8 +673,6 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
           title="Nenhum plano ainda"
           message="Crie o primeiro plano para oferecer assinaturas ou pacotes."
         />
-      ) : visiblePlans.length === 0 ? (
-        <CatalogNoResults search={search} onClear={() => setSearch("")} />
       ) : (
         <div className="grid min-w-0 grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-2 lg:gap-5">
           {visiblePlans.map((item, i) => (
@@ -660,13 +680,12 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
               eager={i < 6}
               key={item.id}
               item={item}
+              icon={CalendarSync}
+              index={i}
               readOnly={planReadOnly}
               togglePending={save.isPending}
               onToggleActive={() => togglePlanActive(item)}
               onEdit={() => editPlan(item)}
-              onDelete={() => {
-                if (confirm("Excluir este plano?")) remove.mutate(item.id);
-              }}
             />
           ))}
         </div>
@@ -680,6 +699,20 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
             onSubmit={(v) => save.mutate(v)}
             saving={save.isPending}
           />
+          {editing.id && !planReadOnly && (
+            <button
+              type="button"
+              onClick={() => {
+                if (confirm("Excluir este plano?")) {
+                  remove.mutate(editing.id!);
+                  setEditing(null);
+                }
+              }}
+              className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-1.5 text-sm font-semibold text-destructive hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Trash2 className="h-4 w-4" /> Excluir
+            </button>
+          )}
         </Modal>
       )}
     </div>
@@ -696,7 +729,6 @@ function stockMeta(p: Produto): string[] {
 function ProdutosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
   const qc = useQueryClient();
   const [editing, setEditing] = useState<Partial<Produto> | null>(null);
-  const [search, setSearch] = useState("");
 
   const {
     data: produtos,
@@ -846,19 +878,12 @@ function ProdutosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const visible = (produtos ?? []).filter((p) => matchesSearch(p, search));
+  const visible = produtos ?? [];
 
   return (
     <div className="flex min-w-0 flex-col gap-4 pb-4 lg:pb-0">
       {readOnly && <ReadOnlyNotice />}
       <CatalogCreateCta label="Novo produto" readOnly={readOnly} onCreate={() => setEditing({})} />
-      <CatalogHeader
-        countLabel={`${produtos?.length ?? 0} ${(produtos?.length ?? 0) === 1 ? "produto" : "produtos"}`}
-        search={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Buscar produto"
-        searchLabel="Buscar produto"
-      />
       {isLoading ? (
         <ListSkeleton label="Carregando produtos" />
       ) : isError ? (
@@ -869,8 +894,6 @@ function ProdutosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
           title="Nenhum produto ainda"
           message="Cadastre itens para vender no seu estabelecimento."
         />
-      ) : visible.length === 0 ? (
-        <CatalogNoResults search={search} onClear={() => setSearch("")} />
       ) : (
         <div className="grid min-w-0 grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-2 lg:gap-5">
           {visible.map((item, i) => (
@@ -878,13 +901,12 @@ function ProdutosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
               eager={i < 6}
               key={item.id}
               item={{ ...item, meta: stockMeta(item) }}
+              icon={Package}
+              index={i}
               readOnly={readOnly}
               togglePending={toggleActive.isPending}
               onToggleActive={() => toggleActive.mutate(item)}
               onEdit={() => setEditing(item)}
-              onDelete={() => {
-                if (confirm("Excluir este produto?")) remove.mutate(item.id);
-              }}
             />
           ))}
         </div>
@@ -893,6 +915,20 @@ function ProdutosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
       {editing && (
         <Modal onClose={() => setEditing(null)}>
           <ProdutoForm initial={editing} onSubmit={(v) => save.mutate(v)} saving={save.isPending} />
+          {editing.id && !readOnly && (
+            <button
+              type="button"
+              onClick={() => {
+                if (confirm("Excluir este produto?")) {
+                  remove.mutate(editing.id!);
+                  setEditing(null);
+                }
+              }}
+              className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-1.5 text-sm font-semibold text-destructive hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Trash2 className="h-4 w-4" /> Excluir
+            </button>
+          )}
         </Modal>
       )}
     </div>
@@ -936,40 +972,11 @@ function CatalogCreateCta({
       onClick={onCreate}
       className={cn(
         solidPillCls,
-        "order-last min-h-[52px] w-full lg:order-first lg:min-h-[44px] lg:w-auto lg:self-end",
+        "order-last min-h-[56px] w-full text-base lg:absolute lg:-top-[90px] lg:right-0 lg:z-10 lg:min-h-[44px] lg:w-auto lg:px-5 lg:text-[15px]",
       )}
     >
       <Plus className="h-4 w-4 shrink-0" /> {label}
     </button>
-  );
-}
-
-function CatalogHeader({
-  countLabel,
-  search,
-  onSearchChange,
-  searchPlaceholder,
-  searchLabel,
-}: {
-  countLabel: string;
-  search: string;
-  onSearchChange: (value: string) => void;
-  searchPlaceholder: string;
-  searchLabel: string;
-}) {
-  return (
-    <div className="flex min-w-0 items-center gap-2">
-      <SearchPill
-        value={search}
-        onChange={onSearchChange}
-        placeholder={searchPlaceholder}
-        label={searchLabel}
-        className="min-w-0 flex-1 sm:max-w-xs lg:max-w-sm"
-      />
-      <span className="shrink-0 whitespace-nowrap rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold tabular-nums text-medal">
-        {countLabel}
-      </span>
-    </div>
   );
 }
 
@@ -984,22 +991,6 @@ function CatalogEmpty({
 }) {
   return (
     <EmptyState icon={icon} title={title} description={message} className="!rounded-[18px] py-12" />
-  );
-}
-
-function CatalogNoResults({ search, onClear }: { search: string; onClear: () => void }) {
-  return (
-    <EmptyState
-      icon={SearchX}
-      title="Nada encontrado"
-      description={`Nenhum item corresponde a "${search.trim()}".`}
-      className="!rounded-[18px] py-12"
-      action={
-        <button type="button" onClick={onClear} className={outlinePillCls}>
-          Limpar busca
-        </button>
-      }
-    />
   );
 }
 
@@ -1023,7 +1014,7 @@ function CatalogError({ message, onRetry }: { message: string; onRetry: () => vo
 function PriceText({ item, className }: { item: CatalogItem; className?: string }) {
   return (
     <span className={cn("inline-flex min-w-0 items-baseline gap-1 tabular-nums", className)}>
-      <span className="truncate text-base font-bold text-medal sm:text-xl lg:text-2xl">
+      <span className="truncate text-base font-bold text-medal lg:text-2xl lg:text-foreground">
         {formatBRL(Math.round(item.price_cents))}
       </span>
       {item.priceSuffix && (
@@ -1036,8 +1027,13 @@ function PriceText({ item, className }: { item: CatalogItem; className?: string 
 }
 
 function metaLine(item: CatalogItem) {
+  const d = item.duration_minutes;
   return [
-    item.duration_minutes != null ? `${item.duration_minutes} min` : null,
+    d != null
+      ? d >= 60
+        ? `${Math.floor(d / 60)}h${d % 60 ? String(d % 60).padStart(2, "0") : ""}`
+        : `${d} min`
+      : null,
     ...(item.meta ?? []),
   ]
     .filter(Boolean)
@@ -1047,7 +1043,7 @@ function metaLine(item: CatalogItem) {
 function ItemBody({ item }: { item: CatalogItem }) {
   if (!item.detail && !item.description) return null;
   return (
-    <div className="space-y-2 border-t border-border/70 pt-2.5">
+    <div className="space-y-2">
       {item.detail && (
         <p className="line-clamp-2 text-xs leading-relaxed text-foreground/90 lg:line-clamp-3 lg:text-sm">
           {item.detail.replace(/^Inclui:\s*/, "Inclui: ")}
@@ -1062,115 +1058,139 @@ function ItemBody({ item }: { item: CatalogItem }) {
   );
 }
 
-function ItemActions({
-  item,
-  onEdit,
-  onDelete,
-}: {
-  item: CatalogItem;
-  onEdit: () => void;
-  onDelete: () => void;
-}) {
+function ItemActions({ item, onEdit }: { item: CatalogItem; onEdit: () => void }) {
   return (
-    <div className="flex gap-2 border-t border-border/70 pt-2.5 lg:pt-3">
+    <div className="hidden justify-end lg:flex">
       <button
         type="button"
         onClick={onEdit}
-        className={cn(outlinePillCls, "min-w-0 flex-1 px-2 lg:flex-none lg:px-8")}
+        className={cn(outlinePillCls, "min-h-[40px] px-6")}
+        aria-label={`Editar ${item.name}`}
       >
-        <Pencil className="h-4 w-4 shrink-0" />{" "}
-        <span className="hidden min-[380px]:inline">Editar</span>
-      </button>
-      <button
-        type="button"
-        onClick={onDelete}
-        aria-label={`Excluir ${item.name}`}
-        className={cn(
-          outlinePillCls,
-          "min-w-[44px] shrink-0 px-0 text-destructive hover:bg-destructive/10",
-        )}
-      >
-        <Trash2 className="h-4 w-4" />
+        Editar
       </button>
     </div>
   );
 }
 
+const catalogIconTones = [
+  "bg-medal/10 text-medal",
+  "bg-success/15 text-success",
+  "bg-warning/20 text-warning",
+  "bg-secondary text-medal",
+];
+
+/*
+ * Mobile (referência): foto no topo, nome, preço vinho + toggle, duração.
+ * Toque na foto/nome edita; excluir fica dentro do modal de edição.
+ * Desktop (referência): sem foto — ícone em círculo colorido, preço
+ * grande à direita, nome, duração, descrição, toggle + Editar outline.
+ */
 function CatalogCard({
   item,
+  icon: Icon,
+  index = 0,
   onEdit,
-  onDelete,
   onToggleActive,
   togglePending,
   readOnly,
   eager = false,
 }: {
   item: CatalogItem;
+  icon: typeof Sparkles;
+  index?: number;
   onEdit: () => void;
-  onDelete: () => void;
   onToggleActive?: () => void;
   togglePending?: boolean;
   readOnly?: boolean;
   eager?: boolean;
 }) {
   const meta = metaLine(item);
+  const toggle =
+    !readOnly && onToggleActive ? (
+      <span className="flex min-h-[44px] shrink-0 items-center">
+        <Switch
+          checked={item.is_active}
+          disabled={togglePending}
+          onCheckedChange={onToggleActive}
+          aria-label={`${item.is_active ? "Desativar" : "Ativar"} ${item.name}`}
+          className="data-[state=checked]:bg-medal"
+        />
+      </span>
+    ) : (
+      <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-semibold text-medal">
+        {item.is_active ? "Ativo" : "Inativo"}
+      </span>
+    );
   return (
     <div
       className={cn(
         surfaceCls,
-        "flex min-w-0 flex-col overflow-hidden rounded-[18px] lg:flex-row",
+        "flex min-w-0 flex-col overflow-hidden rounded-[18px]",
         !item.is_active && "opacity-70",
       )}
     >
-      {item.image_url ? (
-        <img
-          src={optimizedImageUrl(item.image_url, 800) ?? item.image_url}
-          alt={item.name}
-          loading={eager ? "eager" : "lazy"}
-          decoding="async"
-          className="aspect-[4/3] w-full bg-muted object-cover sm:aspect-[16/10] lg:aspect-auto lg:w-44 lg:shrink-0 lg:self-stretch xl:w-52"
-        />
-      ) : (
-        <InitialBadge
-          name={item.name}
-          className="aspect-[4/3] w-full border-0 bg-secondary text-medal sm:aspect-[16/10] lg:aspect-auto lg:w-44 lg:shrink-0 lg:self-stretch xl:w-52"
-          textClassName="text-4xl"
-        />
-      )}
-      <div className="flex min-w-0 flex-1 flex-col gap-2 p-3 sm:gap-2.5 sm:p-4 lg:gap-3 lg:p-5">
-        <p
-          className="line-clamp-1 min-w-0 text-[15px] font-semibold leading-snug text-foreground lg:line-clamp-2 lg:text-lg"
-          title={item.name}
-        >
-          {item.name}
-        </p>
-        <div className="flex min-w-0 items-center justify-between gap-2">
-          <PriceText item={item} className="min-w-0" />
-          {!readOnly && onToggleActive ? (
-            <span className="flex min-h-[44px] shrink-0 items-center">
-              <Switch
-                checked={item.is_active}
-                disabled={togglePending}
-                onCheckedChange={onToggleActive}
-                aria-label={`${item.is_active ? "Desativar" : "Ativar"} ${item.name}`}
-                className="data-[state=checked]:bg-medal"
-              />
-            </span>
-          ) : (
-            <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-semibold text-medal">
-              {item.is_active ? "Ativo" : "Inativo"}
-            </span>
-          )}
-        </div>
-        {meta && (
-          <p className="truncate text-xs text-muted-foreground lg:w-fit lg:rounded-full lg:bg-secondary lg:px-2.5 lg:py-1 lg:font-semibold lg:text-medal">
-            {meta}
-          </p>
+      <button
+        type="button"
+        onClick={onEdit}
+        disabled={readOnly}
+        aria-label={`Editar ${item.name}`}
+        className="block w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:hidden"
+      >
+        {item.image_url ? (
+          <img
+            src={optimizedImageUrl(item.image_url, 800) ?? item.image_url}
+            alt=""
+            loading={eager ? "eager" : "lazy"}
+            decoding="async"
+            className="aspect-[16/10] w-full bg-muted object-cover"
+          />
+        ) : (
+          <InitialBadge
+            name={item.name}
+            className="aspect-[16/10] w-full border-0 bg-secondary text-medal"
+            textClassName="text-4xl"
+          />
         )}
-        <ItemBody item={item} />
+      </button>
+      <div className="flex min-w-0 flex-1 flex-col gap-1 p-3.5 lg:gap-1.5 lg:p-5">
+        <div className="hidden items-start justify-between gap-3 lg:flex">
+          <span
+            aria-hidden
+            className={cn(
+              "grid h-11 w-11 shrink-0 place-items-center rounded-full",
+              catalogIconTones[index % catalogIconTones.length],
+            )}
+          >
+            <Icon className="h-5 w-5" strokeWidth={2} />
+          </span>
+          <PriceText item={item} className="min-w-0" />
+        </div>
+        <div className="flex min-w-0 items-center justify-between gap-2 lg:mt-2">
+          <button
+            type="button"
+            onClick={onEdit}
+            disabled={readOnly}
+            className="min-w-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            title={item.name}
+          >
+            <span className="line-clamp-1 text-[15px] font-semibold leading-snug text-foreground lg:line-clamp-2 lg:text-[17px]">
+              {item.name}
+            </span>
+          </button>
+          <span className="hidden shrink-0 lg:block">{toggle}</span>
+        </div>
+        <div className="flex min-w-0 items-center justify-between gap-2 lg:hidden">
+          <PriceText item={item} className="min-w-0" />
+          {toggle}
+        </div>
+        {meta && <p className="truncate text-[13px] text-muted-foreground lg:text-sm">{meta}</p>}
+        <div className="hidden lg:mt-1 lg:block">
+          <ItemBody item={item} />
+        </div>
         {!readOnly && (
-          <div className="mt-auto">
-            <ItemActions item={item} onEdit={onEdit} onDelete={onDelete} />
+          <div className="mt-auto hidden pt-3 lg:block">
+            <ItemActions item={item} onEdit={onEdit} />
           </div>
         )}
       </div>

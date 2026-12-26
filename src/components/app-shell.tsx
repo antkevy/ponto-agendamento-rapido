@@ -17,7 +17,6 @@ import {
   Calendar,
   CalendarCheck2,
   CalendarClock,
-  ChevronDown,
   ChevronRight,
   Home,
   LayoutGrid,
@@ -90,11 +89,14 @@ export function AppShell({
   children,
   title,
   description,
+  descriptionAside,
   actions,
 }: {
   children: ReactNode;
   title?: string;
   description?: string;
+  /** Elemento na mesma linha do subtítulo (ex.: pill "página no ar"). */
+  descriptionAside?: ReactNode;
   actions?: ReactNode;
 }) {
   const { user, loading } = useAuth();
@@ -102,7 +104,6 @@ export function AppShell({
   const { theme, toggle } = useTheme();
   const isMobile = useIsMobile();
   const [open, setOpen] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   useEffect(() => {
     if (!accountOpen) return;
@@ -272,16 +273,20 @@ export function AppShell({
   );
 
   const businessName = pro?.business_name?.trim() || "Sua loja";
-  const initials = businessName.trim().slice(0, 2).toUpperCase() || "SL";
+  const initials =
+    businessName
+      .replace(/([a-zà-ÿ])([A-ZÀ-Þ])/g, "$1 $2")
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w.charAt(0))
+      .join("")
+      .toUpperCase() || "SL";
   const planLabel =
     saas?.subscription.status === "trialing" || saas?.access.state === "trial"
       ? "Teste grátis"
       : saas?.subscription.planName
         ? `Plano ${saas.subscription.planName}`
         : "Plano do Zodyn";
-  const crumb =
-    allLinks.find((l) => (l.exact ? pathname === l.to : pathname.startsWith(l.to)))?.label ??
-    (pathname.startsWith("/admin") ? "Admin da plataforma" : "Início");
   const onConfig = pathname.startsWith("/app/configuracoes");
   const maisActive = !mobileLinks.some((l) =>
     l.exact ? pathname === l.to : pathname.startsWith(l.to),
@@ -370,28 +375,11 @@ export function AppShell({
                     </div>
                   ))}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setMoreOpen(!moreOpen)}
-                  aria-expanded={moreOpen}
-                  className="mt-1 hidden min-h-[52px] w-full items-center gap-3.5 rounded-xl px-4 py-2.5 text-[15px] font-medium text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent/70 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring lg:flex"
-                >
-                  <MoreHorizontal className="h-5 w-5 shrink-0" strokeWidth={2} />
-                  Mais
-                  {(newOrders ?? 0) > 0 && !moreOpen && (
-                    <span className="ml-auto inline-flex min-h-[22px] min-w-[22px] items-center justify-center rounded-full bg-medal px-1.5 text-[11px] font-bold tabular-nums text-medal-foreground">
-                      {newOrders}
-                    </span>
-                  )}
-                  <ChevronDown
-                    className={`h-4 w-4 shrink-0 transition-transform duration-150 ${moreOpen ? "rotate-180" : ""} ${(newOrders ?? 0) > 0 && !moreOpen ? "" : "ml-auto"}`}
-                  />
-                </button>
-                <div className="space-y-1 lg:pl-3">
+                {/* Desktop: sidebar só com as 6 áreas da referência.
+                    As demais telas ficam no "Mais" do mobile. */}
+                <div className="space-y-1 lg:hidden">
                   {moreLinks.map((l) => (
-                    <div key={l.to} className={moreOpen ? "" : "lg:hidden"}>
-                      {renderLink(l)}
-                    </div>
+                    <div key={l.to}>{renderLink(l)}</div>
                   ))}
                 </div>
               </>
@@ -473,31 +461,24 @@ export function AppShell({
         </aside>
 
         <main className="min-w-0 flex-1">
-          {/* Desktop: breadcrumb + sino + conta, como na referência de
-              Configurações. */}
-          <div className="sticky top-0 z-30 hidden h-[68px] items-center gap-4 border-b border-border bg-background/95 px-10 backdrop-blur lg:flex">
-            <p className="min-w-0 flex-1 truncate text-[15px] text-muted-foreground">
-              Painel{" "}
-              <span aria-hidden className="mx-1.5">
-                ›
-              </span>
-              <span className="font-semibold text-foreground">{crumb}</span>
-            </p>
-            {!adminOnly && bell}
-          </div>
           <div className="mx-auto w-full min-w-0 max-w-[1440px] px-5 pb-32 pt-5 sm:px-6 lg:px-10 lg:py-9 lg:pb-12">
             {(title || actions) && (
               <div className="mb-5 flex flex-wrap items-start justify-between gap-3 lg:mb-7">
                 <div className="min-w-0">
                   {title && (
-                    <h1 className="text-[32px] font-bold leading-[1.12] tracking-tight text-foreground lg:text-[38px]">
+                    <h1 className="text-[34px] font-bold leading-[1.1] tracking-tight text-foreground lg:text-[34px]">
                       {title}
                     </h1>
                   )}
-                  {description && (
-                    <p className="mt-1.5 text-[15px] leading-relaxed text-muted-foreground">
-                      {description}
-                    </p>
+                  {(description || descriptionAside) && (
+                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                      {description && (
+                        <p className="min-w-0 text-sm leading-relaxed text-muted-foreground lg:text-[15px]">
+                          {description}
+                        </p>
+                      )}
+                      {descriptionAside}
+                    </div>
                   )}
                 </div>
                 {actions && (
@@ -507,7 +488,7 @@ export function AppShell({
                 )}
               </div>
             )}
-            {(saasBlocked || saasWarning) && (
+            {(saasBlocked || (saasWarning && pathname !== "/app")) && (
               <div
                 role="alert"
                 className={`mb-5 flex flex-wrap items-center gap-3 rounded-2xl border p-4 text-sm ${
@@ -565,7 +546,6 @@ export function AppShell({
           <button
             type="button"
             onClick={() => {
-              setMoreOpen(true);
               setOpen(true);
             }}
             aria-label="Mais opções do painel"
