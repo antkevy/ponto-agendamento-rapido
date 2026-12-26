@@ -3,7 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Reveal } from "@/components/reveal";
 import { cn } from "@/lib/utils";
-import { ZodymMascoteD } from "@/components/zodym-mascots";
+import { ZodymMascoteD, ZodymMascoteDBranco } from "@/components/zodym-mascots";
 import {
   ArrowRight,
   Check,
@@ -193,7 +193,7 @@ function BookingPreview() {
   return (
     <div
       aria-hidden="true"
-      className="relative select-none overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#B3123F] via-[#881337] to-[#5C0A24] px-6 pt-10 pb-8 sm:px-10 sm:pt-14 sm:pb-10 shadow-2xl"
+      className="relative select-none overflow-hidden rounded-[2rem] lg:rounded-none bg-gradient-to-br from-[#B3123F] via-[#881337] to-[#5C0A24] px-6 pt-10 pb-8 sm:px-10 sm:pt-14 sm:pb-10 lg:py-16 shadow-2xl lg:shadow-none lg:flex lg:flex-col lg:justify-center"
     >
       <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-white/10" />
       <div className="absolute -left-28 -bottom-32 h-80 w-80 rounded-full bg-black/20" />
@@ -203,9 +203,10 @@ function BookingPreview() {
         ))}
       </div>
       <div className="relative flex justify-center">
-        <ZodymMascoteD className="w-56 sm:w-72 lg:w-80 rounded-[2.5rem] bg-white object-contain shadow-2xl motion-safe:animate-float" />
+        <ZodymMascoteD className="w-56 sm:w-72 lg:hidden rounded-[2.5rem] bg-white object-contain shadow-2xl motion-safe:animate-float" />
+        <ZodymMascoteDBranco className="hidden lg:block w-[24rem] xl:w-[27rem] object-contain drop-shadow-2xl motion-safe:animate-float" />
       </div>
-      <div className="relative mx-auto mt-6 flex max-w-sm items-center gap-3 rounded-2xl bg-white px-4 py-3.5 shadow-xl">
+      <div className="relative mx-auto mt-6 lg:-mt-4 flex w-full max-w-sm items-center gap-3 rounded-2xl bg-white px-4 py-3.5 shadow-xl">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#881337]/10 text-sm font-bold text-[#881337]">
           M
         </span>
@@ -228,39 +229,50 @@ function Landing() {
   return (
     <div className="min-h-screen bg-background overflow-x-clip">
       {/* Header */}
-      <header className="sticky top-0 z-50 border-b border-border/60 bg-background">
-        <div className="max-w-6xl mx-auto px-5 sm:px-8 h-16 sm:h-20 flex items-center justify-between">
+      <header className="sticky top-0 z-50 border-b border-border/60 bg-background lg:border-b-0 lg:bg-[linear-gradient(90deg,#FAF7F5_55%,#A8113B_55%)]">
+        <div className="max-w-6xl lg:max-w-none mx-auto px-5 sm:px-8 lg:px-12 xl:px-16 h-16 sm:h-20 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2.5">
             <ZodymMascoteD className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white object-contain shadow-md ring-1 ring-black/5" />
-            <span className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+            <span className="text-xl sm:text-2xl font-bold tracking-tight text-foreground lg:text-neutral-900">
               Zodym
             </span>
           </Link>
-          <nav className="hidden md:flex items-center gap-8 text-sm text-muted-foreground">
-            <a href="#recursos" className="hover:text-foreground transition-colors">
+          <nav className="hidden md:flex items-center gap-8 text-sm text-muted-foreground lg:text-white/85 lg:ml-auto lg:mr-8">
+            <a
+              href="#recursos"
+              className="hover:text-foreground lg:hover:text-white transition-colors"
+            >
               Recursos
             </a>
-            <a href="#como-funciona" className="hover:text-foreground transition-colors">
+            <a
+              href="#como-funciona"
+              className="hover:text-foreground lg:hover:text-white transition-colors"
+            >
               Como funciona
             </a>
-            <a href="#planos" className="hover:text-foreground transition-colors">
+            <a
+              href="#planos"
+              className="hover:text-foreground lg:hover:text-white transition-colors"
+            >
               Planos
             </a>
-            <a href="#faq" className="hover:text-foreground transition-colors">
+            <a href="#faq" className="hover:text-foreground lg:hover:text-white transition-colors">
               Perguntas
             </a>
           </nav>
           <div className="flex items-center gap-2">
             <Link
               to="/entrar"
-              className="text-sm text-muted-foreground hover:text-foreground px-3 py-2 hidden sm:inline-flex"
+              className="text-sm text-muted-foreground hover:text-foreground px-3 py-2 hidden sm:inline-flex lg:order-2 lg:rounded-full lg:border lg:border-white/60 lg:px-6 lg:py-2.5 lg:text-white lg:hover:bg-white/10"
             >
               Entrar
             </Link>
-            <ThemeToggle />
+            <span className="lg:order-1 lg:text-white [&_button]:lg:text-white">
+              <ThemeToggle />
+            </span>
             <Link
               to="/cadastrar"
-              className="btn-pill-solid hidden sm:inline-flex items-center text-sm"
+              className="btn-pill-solid hidden sm:inline-flex lg:hidden items-center text-sm"
             >
               Começar grátis
             </Link>
@@ -333,20 +345,20 @@ function Landing() {
       </header>
 
       {/* Hero */}
-      <section className="relative bg-page-gradient">
-        <div className="max-w-6xl mx-auto px-5 sm:px-8 pt-10 pb-12 sm:pt-20 sm:pb-24 grid gap-10 sm:gap-12 lg:gap-16 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
-          <div className="text-left">
-            <p className="animate-fade-in-up text-xs font-bold uppercase tracking-[0.22em] text-accent">
+      <section className="relative bg-page-gradient lg:bg-none">
+        <div className="max-w-6xl lg:max-w-none mx-auto px-5 sm:px-8 lg:px-0 pt-10 pb-12 sm:pt-20 sm:pb-24 lg:py-0 grid gap-10 sm:gap-12 lg:gap-0 lg:grid-cols-[55%_45%] lg:items-stretch">
+          <div className="text-left lg:bg-[#FAF7F5] lg:flex lg:flex-col lg:justify-center lg:px-12 xl:px-16 lg:py-24">
+            <p className="animate-fade-in-up text-xs font-bold uppercase tracking-[0.22em] text-accent lg:text-[#881337]">
               Agendamento para o Brasil
             </p>
 
-            <h1 className="mt-8 text-[2.6rem] leading-[1.05] sm:text-6xl font-sans font-black tracking-tight text-foreground">
+            <h1 className="mt-8 lg:mt-6 text-[2.6rem] leading-[1.05] sm:text-6xl xl:text-7xl font-sans font-black tracking-tight text-foreground lg:text-neutral-900">
               Sua agenda,
               <br />
               sem complicação.
             </h1>
 
-            <p className="mt-6 sm:mt-8 text-lg sm:text-xl text-muted-foreground leading-relaxed max-w-xl">
+            <p className="mt-6 sm:mt-8 text-lg sm:text-xl text-muted-foreground lg:text-neutral-600 leading-relaxed max-w-xl">
               Agende, confirme e lembre seus clientes automaticamente. Mais tempo para o que
               importa.
             </p>
@@ -361,13 +373,13 @@ function Landing() {
               </Link>
               <a
                 href="#como-funciona"
-                className="btn-pill-outline inline-flex items-center w-full sm:w-auto justify-center"
+                className="btn-pill-outline inline-flex items-center w-full sm:w-auto justify-center lg:border-neutral-300 lg:text-neutral-800 lg:bg-transparent"
               >
                 Ver demonstração
               </a>
             </div>
 
-            <ul className="mt-8 sm:mt-10 flex flex-col sm:flex-row sm:flex-wrap items-start justify-start gap-x-6 gap-y-2 sm:gap-y-3 text-sm text-muted-foreground">
+            <ul className="mt-8 sm:mt-10 flex flex-col sm:flex-row sm:flex-wrap items-start justify-start gap-x-6 gap-y-2 sm:gap-y-3 text-sm text-muted-foreground lg:text-neutral-600">
               {["Grátis por 14 dias", "Sem cartão", "Suporte em português"].map((item) => (
                 <li key={item} className="inline-flex items-center gap-2">
                   <Check
