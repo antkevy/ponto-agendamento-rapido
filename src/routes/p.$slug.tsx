@@ -103,6 +103,9 @@ import {
   Phone,
   Users,
   Share2,
+  Sunrise,
+  Sun,
+  MoonStar,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -3041,7 +3044,7 @@ function WhenStep({
                     className="rounded-[1.75rem] py-8"
                   />
                 ) : (
-                  <div className={dayView === "lista" ? "space-y-2.5" : "space-y-5"}>
+                  <div className="space-y-5">
                     {initialWhen &&
                       initialDay &&
                       selectedDay &&
@@ -3063,27 +3066,39 @@ function WhenStep({
                         </p>
                       ))}
                     {[
-                      { label: "Manhã", from: 6, to: 12 },
-                      { label: "Tarde", from: 12, to: 18 },
-                      { label: "Noite", from: 18, to: 24 },
-                    ].map(({ label, from, to }) => {
+                      { label: "Manhã", range: "até 12h", from: 0, to: 12, Icon: Sunrise },
+                      { label: "Tarde", range: "12h às 18h", from: 12, to: 18, Icon: Sun },
+                      {
+                        label: "Noite",
+                        range: "a partir das 18h",
+                        from: 18,
+                        to: 24,
+                        Icon: MoonStar,
+                      },
+                    ].map(({ label, range, from, to, Icon }) => {
                       const periodSlots = slots.filter((s) => {
                         const h = hourInTimeZone(s, pro.timezone);
                         return h >= from && h < to;
                       });
                       if (periodSlots.length === 0) return null;
                       return (
-                        <div key={label}>
-                          <div
-                            className={
-                              dayView === "lista" ? "sr-only" : "flex items-center gap-2 mb-2"
-                            }
-                          >
-                            <span className="h-px w-4 bg-border" />
-                            <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                              {label}
-                            </h4>
-                            <span className="h-px flex-1 bg-border" />
+                        <section
+                          key={label}
+                          aria-label={`Horários da ${label.toLowerCase()}`}
+                          className="border-t border-border/70 pt-4 first:border-t-0 first:pt-0"
+                        >
+                          <div className="mb-3 flex items-center gap-2.5">
+                            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+                              <Icon className="h-4 w-4" aria-hidden />
+                            </span>
+                            <h4 className="text-sm font-bold text-foreground">{label}</h4>
+                            <span className="hidden text-xs font-medium text-muted-foreground min-[420px]:inline">
+                              {range}
+                            </span>
+                            <span className="ml-auto rounded-full bg-muted px-2.5 py-1 text-[11px] font-bold tabular-nums text-muted-foreground">
+                              {periodSlots.length}{" "}
+                              {periodSlots.length === 1 ? "horário" : "horários"}
+                            </span>
                           </div>
                           <div
                             className={
@@ -3116,7 +3131,7 @@ function WhenStep({
                               );
                             })}
                           </div>
-                        </div>
+                        </section>
                       );
                     })}
                   </div>

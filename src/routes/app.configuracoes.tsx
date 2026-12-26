@@ -34,7 +34,7 @@ import { ProductOrderSettings } from "@/components/product-order-settings";
 import { SaasPlanSettings } from "@/components/saas-plan-settings";
 import { TemplateTextarea } from "@/components/template-textarea";
 import { DepositHelp } from "@/components/deposit-help";
-import { LojaChecklist, PagamentosSimples, PublicPagePreview } from "@/components/loja-simples";
+import { LojaChecklist, PagamentosSimples } from "@/components/loja-simples";
 import { LocationMapPicker, type LatLng } from "@/components/location-map-picker";
 import type { ProfessionalTheme } from "@/lib/appearance";
 
@@ -663,10 +663,9 @@ function Page() {
               </TabsContent>
 
               <TabsContent value="pagamentos" className={tabContentCls}>
-                {/* Simples primeiro (interruptores que salvam sozinhos),
-                  prévia da página pública ao lado no desktop e os
+                {/* Simples primeiro (interruptores que salvam sozinhos) e os
                   detalhes de sempre logo abaixo, sem perder nada. */}
-                <div className="grid min-w-0 items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_340px]">
+                <div className="min-w-0 max-w-3xl">
                   <div className="min-w-0 space-y-4 sm:space-y-6">
                     <PagamentosSimples />
                     <details className="group">
@@ -681,9 +680,6 @@ function Page() {
                         <DepositHelp />
                       </div>
                     </details>
-                  </div>
-                  <div className="min-w-0 lg:sticky lg:top-6">
-                    <PublicPagePreview />
                   </div>
                 </div>
               </TabsContent>

@@ -11,11 +11,8 @@ import {
   CreditCard,
   FileClock,
   ExternalLink,
-  Eye,
   Loader2,
-  Share2,
   ShieldCheck,
-  Store,
   ShoppingBag,
   Tag,
   Users,
@@ -23,7 +20,6 @@ import {
 } from "lucide-react";
 import { db } from "@/lib/db-tables";
 import { untypedFrom } from "@/lib/untyped-db";
-import { formatBRL } from "@/lib/booking";
 import { parseDepositConfig } from "@/lib/deposit";
 import { parseProductSaleConfig } from "@/lib/product-orders";
 import { parseCashbackConfig } from "@/lib/cashback";
@@ -746,122 +742,5 @@ export function PagamentosSimples() {
         </p>
       </div>
     </section>
-  );
-}
-
-/** Prévia fiel da página pública (dados reais), ao lado no desktop. */
-export function PublicPagePreview() {
-  const { data: pro } = useMyProfessional();
-  const row = (pro ?? {}) as unknown as ProRow;
-  const slug = row.slug ?? "";
-  const name = row.business_name || "Sua loja";
-  const { data: services } = useQuery({
-    queryKey: ["loja-preview-servicos", pro?.id],
-    enabled: !!pro?.id,
-    staleTime: 60_000,
-    retry: false,
-    queryFn: async () => {
-      const { data, error } = await untypedFrom<
-        Array<{ id: string; name: string; price_cents: number; duration_minutes?: number | null }>
-      >("servicos")
-        .select("id,name,price_cents,duration_minutes")
-        .eq("professional_id", pro!.id)
-        .eq("is_active", true)
-        .order("name")
-        .limit(3);
-      if (error) return [];
-      return data ?? [];
-    },
-  });
-
-  return (
-    <aside aria-label="Pré-visualização da página pública" className="min-w-0">
-      <div className="rounded-[18px] bg-muted/60 p-4 sm:p-5">
-        <p className="inline-flex items-center gap-2 font-semibold">
-          <Eye className="h-4 w-4 text-muted-foreground" /> Pré-visualização
-        </p>
-        <p className="mt-0.5 text-xs text-muted-foreground">Página pública</p>
-        <div className="mt-4 overflow-hidden rounded-[18px] border border-border bg-card shadow-[var(--shadow-card)]">
-          <div className="flex items-center gap-3 border-b border-border p-4">
-            <span
-              aria-hidden
-              className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-medal text-medal-foreground"
-            >
-              <Store className="h-5 w-5" />
-            </span>
-            <div className="min-w-0">
-              <p className="truncate font-bold leading-tight">{name}</p>
-              <p className="truncate text-xs text-muted-foreground">
-                Agende online em poucos toques
-              </p>
-            </div>
-            {slug && (
-              <button
-                type="button"
-                aria-label="Compartilhar minha página"
-                onClick={() => {
-                  const url = `${window.location.origin}/p/${slug}`;
-                  if (navigator.share)
-                    void navigator.share({ title: name, url }).catch(() => undefined);
-                  else
-                    void navigator.clipboard
-                      .writeText(url)
-                      .then(() => toast.success("Link copiado."))
-                      .catch(() => undefined);
-                }}
-                className="ml-auto grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <Share2 className="h-[18px] w-[18px]" />
-              </button>
-            )}
-          </div>
-          <div className="space-y-3 p-4">
-            <p className="text-sm font-semibold">Serviços</p>
-            {(services ?? []).length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Seus serviços ativos aparecem aqui para o cliente agendar.
-              </p>
-            ) : (
-              <ul className="space-y-2.5">
-                {services!.map((s) => (
-                  <li key={s.id} className="flex min-w-0 items-baseline justify-between gap-3">
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium">{s.name}</span>
-                      {s.duration_minutes ? (
-                        <span className="text-xs text-muted-foreground">
-                          {s.duration_minutes} min
-                        </span>
-                      ) : null}
-                    </span>
-                    <span className="shrink-0 text-sm font-semibold tabular-nums">
-                      {formatBRL(s.price_cents)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {slug ? (
-              <>
-                <a
-                  href={`/p/${slug}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="panel-btn flex min-h-[52px] w-full items-center justify-center bg-medal px-5 text-[16px] font-semibold text-medal-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  Agendar
-                </a>
-                <p className="text-center text-xs text-muted-foreground">
-                  zodyn.lovable.app/p/{slug}
-                </p>
-              </>
-            ) : (
-              <p className="panel-btn bg-muted px-5 py-3.5 text-center text-sm font-semibold text-muted-foreground">
-                Agendar
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
-    </aside>
   );
 }
