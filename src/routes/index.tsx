@@ -496,9 +496,9 @@ function Landing() {
           <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-14 xl:px-20 h-[4.5rem] lg:h-20 flex items-center justify-between gap-2">
             <Link to="/" className="shrink-0" aria-label="Zodyn">
               <img
-                src="/zodyn-logo-pronta.svg?v=pronta"
+                src="/zodyn-logo-pronta.svg?v=pb"
                 alt="Zodyn"
-                className="h-9 w-auto rounded-lg object-contain sm:h-11 lg:h-12"
+                className="h-7 w-auto object-contain invert sm:h-8 lg:h-9 lg:invert-0 lg:dark:invert"
               />
             </Link>
 
@@ -593,7 +593,7 @@ function Landing() {
           {/* Coluna esquerda: texto e CTAs */}
           <div className="relative text-left lg:pr-8">
             <img
-              src="/raposa-hero-pronta.svg?v=pronta"
+              src="/raposa-hero-pronta.svg?v=pb2"
               alt=""
               aria-hidden="true"
               className="pointer-events-none absolute -right-1 top-10 w-[5.25rem] select-none drop-shadow-[0_18px_24px_rgba(32,3,12,0.45)] min-[430px]:w-[7rem] sm:-right-1 sm:top-2 sm:w-[9rem] lg:hidden"
@@ -653,7 +653,7 @@ function Landing() {
           >
             <div className="relative w-full max-w-[30rem] flex flex-col items-center">
               <img
-                src="/raposa-hero-pronta.svg?v=pronta"
+                src="/raposa-hero-pronta.svg?v=pb2"
                 alt="Raposa mascote do Zodyn acenando"
                 className="h-[25rem] xl:h-[28rem] w-auto select-none drop-shadow-[0_30px_35px_rgba(32,3,12,0.45)]"
               />
@@ -921,7 +921,7 @@ function Landing() {
                   className="absolute -inset-8 rounded-full bg-[#F3D9E0]/70 dark:bg-[#7F0D2D]/25 blur-2xl"
                 />
                 <img
-                  src="/raposa-como-funciona-pronta.svg?v=pronta"
+                  src="/raposa-como-funciona-pronta.svg?v=pb2"
                   alt="Raposa mascote do Zodyn mostrando o agendamento no celular"
                   loading="lazy"
                   className="relative z-10 mx-auto -mb-3 h-36 w-auto sm:-mb-5 select-none drop-shadow-[0_22px_26px_rgba(110,11,40,0.35)] sm:h-52"
@@ -1182,7 +1182,7 @@ function Landing() {
                 >
                   <div className="absolute inset-6 rounded-full bg-[#F2A7BB]/25 blur-xl" />
                   <img
-                    src="/raposa-cta-pronta.svg?v=pronta"
+                    src="/raposa-cta-pronta.svg?v=pb2"
                     alt="Raposa mascote do Zodyn comemorando"
                     loading="lazy"
                     className="relative mx-auto h-56 w-auto sm:h-72 select-none drop-shadow-[0_26px_30px_rgba(32,3,12,0.5)] lg:h-80"
@@ -1198,9 +1198,9 @@ function Landing() {
         <div className="max-w-6xl mx-auto px-5 sm:px-8 py-10 flex flex-col items-center gap-4 text-center text-sm text-[#6C5F63] dark:text-white/60 sm:flex-row sm:justify-between sm:text-left">
           <span className="flex flex-col items-center gap-1.5 sm:items-start">
             <img
-              src="/zodyn-logo-pronta.svg?v=pronta"
+              src="/zodyn-logo-pronta.svg?v=pb"
               alt="Zodyn"
-              className="h-11 w-auto rounded-lg object-contain"
+              className="h-8 w-auto object-contain dark:invert"
             />
             <span className="text-xs">Agendamento para o Brasil, sem complicação.</span>
           </span>

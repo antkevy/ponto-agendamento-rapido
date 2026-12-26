@@ -9,13 +9,13 @@ export function BrandLogo({
   size?: "sm" | "md" | "lg";
   className?: string;
 }) {
-  const dim = size === "lg" ? "h-12" : size === "sm" ? "h-8" : "h-10";
+  const dim = size === "lg" ? "h-10" : size === "sm" ? "h-7" : "h-8";
   return (
     <Link to={to} className={`inline-flex shrink-0 ${className}`} aria-label="Zodyn">
       <img
-        src="/zodyn-logo-pronta.svg?v=pronta"
+        src="/zodyn-logo-pronta.svg?v=pb"
         alt="Zodyn"
-        className={`${dim} w-auto rounded-lg object-contain`}
+        className={`${dim} w-auto object-contain dark:invert`}
       />
     </Link>
   );

@@ -552,9 +552,9 @@ export function AuthLayout({
         />
         <div className="relative z-10 h-full flex flex-col justify-between gap-10 p-10 xl:p-14">
           <img
-            src="/zodyn-logo-pronta.svg?v=pronta"
+            src="/zodyn-logo-pronta.svg?v=pb"
             alt="Zodyn"
-            className="h-14 w-auto rounded-xl object-contain"
+            className="h-10 w-auto object-contain invert"
           />
 
           <div className="space-y-8">
