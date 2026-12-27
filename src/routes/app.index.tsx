@@ -194,9 +194,14 @@ function Dashboard() {
 
       const daysInMonth = new Date(currentMonth.year, currentMonth.month, 0).getDate();
       const pad = (n: number) => String(n).padStart(2, "0");
+      const prevDailyRevenue: Record<string, number> = {};
+      activePrevious.forEach((a) => {
+        const day = zonedDateKey(new Date(a.starts_at), timeZone).slice(8);
+        prevDailyRevenue[day] = (prevDailyRevenue[day] ?? 0) + a.service_snapshot_price_cents;
+      });
       const dailyData = Array.from({ length: daysInMonth }, (_, i) => {
         const key = `${currentMonth.year}-${pad(currentMonth.month)}-${pad(i + 1)}`;
-        return { day: i + 1, receita: dailyRevenue[key] ?? 0 };
+        return { day: i + 1, receita: dailyRevenue[key] ?? 0, anterior: prevDailyRevenue[pad(i + 1)] ?? 0 };
       });
 
       const serviceRevenue: Record<string, { receita: number; count: number }> = {};
@@ -800,7 +805,7 @@ function Dashboard() {
                           Receita diária
                         </h2>
                         <p className="text-xs text-muted-foreground">
-                          Barras sólidas: realizado · hachuradas: previsto nos próximos dias
+                          Área: este mês · linha tracejada: mês anterior
                         </p>
                       </div>
                       <p className="shrink-0 whitespace-nowrap text-sm font-bold tabular-nums">
@@ -1015,89 +1020,42 @@ function DailyRevenueChart({
   data,
   todayDay,
 }: {
-  data: { day: number; receita: number }[];
+  data: { day: number; receita: number; anterior?: number }[];
   todayDay: number | null;
 }) {
-  const max = Math.max(...data.map((d) => d.receita), 0);
+  const max = Math.max(...data.map((d) => Math.max(d.receita, d.anterior ?? 0)), 1);
   const [selected, setSelected] = useState<number | null>(null);
-  // ~6 rótulos no mês longo (1, 7, 13, 19, 25, 31): o último não
-  // encosta no anterior nem é cortado.
-  const step = Math.max(1, Math.ceil(data.length / (data.length > 28 ? 6 : 8)));
+  const step = Math.max(1, Math.ceil(data.length / 6));
+  const x = (i: number) => (data.length > 1 ? (i / (data.length - 1)) * 100 : 50);
+  const y = (v: number) => 38 - (v / max) * 34;
+  const line = data.map((d, i) => `${i === 0 ? "M" : "L"}${x(i)},${y(d.receita)}`).join(" ");
+  const prevLine = data.map((d, i) => `${i === 0 ? "M" : "L"}${x(i)},${y(d.anterior ?? 0)}`).join(" ");
+  const active = data.find((d) => d.day === selected);
   return (
-    <div className="w-full min-w-0 max-w-full overflow-x-clip">
-      {/* Sem largura mínima por dia: 31 barras dividem a largura do card
-          (antes eram 24px x 31 dias = ~750px, esticando a página no
-          mobile). No desktop, gap entre as barras-pílula e padding
-          superior maior para o balão de valor não sobrepor nem cortar. */}
-      <div className="flex h-32 w-full min-w-0 items-end gap-px pt-7 sm:h-48 sm:pt-8 lg:h-44 lg:gap-1 lg:pt-10">
-        {data.map((d, i) => {
-          const isZero = d.receita === 0;
-          const height = isZero ? 3 : Math.max((d.receita / max) * 100, 8);
-          const isPeak = !isZero && d.receita === max;
-          const isSelected = selected === d.day;
-          const isForecast = todayDay !== null && d.day > todayDay;
-          return (
-            <button
-              key={d.day}
-              type="button"
-              onClick={() => setSelected(isSelected ? null : d.day)}
-              aria-label={`Dia ${d.day} — ${formatBRL(d.receita)}${isForecast ? " (previsto)" : ""}`}
-              className="group/bar relative flex h-full min-h-[24px] min-w-0 flex-1 items-end"
-            >
-              <div
-                className={`mx-auto w-full max-w-3.5 rounded-full transition-colors lg:max-w-5 ${
-                  isZero
-                    ? "bg-muted-foreground/15"
-                    : isForecast
-                      ? ""
-                      : isPeak
-                        ? "bg-accent"
-                        : "bg-accent/55 group-hover/bar:bg-accent/85 group-active/bar:bg-accent/85"
-                }`}
-                style={{
-                  height: `${height}%`,
-                  ...(isForecast && !isZero
-                    ? {
-                        backgroundImage:
-                          "repeating-linear-gradient(45deg, color-mix(in oklab, var(--accent) 55%, transparent) 0 3px, color-mix(in oklab, var(--accent) 15%, transparent) 3px 6px)",
-                      }
-                    : {}),
-                }}
-              />
-              <div
-                className={`pointer-events-none absolute -top-1.5 z-20 -translate-y-full whitespace-nowrap rounded-md border border-border bg-background px-2.5 py-1 text-[11px] font-semibold tabular-nums shadow-lg transition-opacity ${
-                  i === 0
-                    ? "left-0"
-                    : i === data.length - 1
-                      ? "left-auto right-0"
-                      : "left-1/2 -translate-x-1/2"
-                } ${
-                  isSelected
-                    ? "opacity-100"
-                    : "opacity-0 group-hover/bar:opacity-100 group-focus-visible/bar:opacity-100 group-active/bar:opacity-100"
-                }`}
-              >
-                {formatBRL(d.receita)}
-              </div>
-            </button>
-          );
-        })}
+    <div className="w-full min-w-0">
+      <div className="mb-1 flex h-6 items-center justify-between text-xs text-muted-foreground">
+        <span>{active ? `Dia ${active.day}` : "Toque num ponto"}</span>
+        {active && <span className="font-bold tabular-nums text-foreground">{formatBRL(active.receita)} <span className="font-normal text-muted-foreground">· anterior {formatBRL(active.anterior ?? 0)}</span></span>}
       </div>
-      <div className="mt-2 flex w-full min-w-0 gap-px lg:gap-1" aria-hidden>
-        {data.map((d) => {
-          const show = (d.day - 1) % step === 0 || d.day === data.length;
-          const isSelected = selected === d.day;
-          return (
-            <span
-              key={d.day}
-              className={`min-w-0 flex-1 truncate text-center text-[10px] font-semibold tabular-nums leading-none transition-colors sm:text-[11px] lg:overflow-visible lg:text-clip ${
-                isSelected ? "text-accent" : "text-muted-foreground"
-              }`}
-            >
-              {show ? d.day : ""}
-            </span>
-          );
-        })}
+      <div className="relative h-36 w-full sm:h-48 lg:h-44">
+        <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="h-full w-full" aria-hidden>
+          <defs><linearGradient id="revFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--accent)" stopOpacity="0.35" /><stop offset="100%" stopColor="var(--accent)" stopOpacity="0.02" /></linearGradient></defs>
+          {[8, 18, 28, 38].map((gy) => <line key={gy} x1="0" x2="100" y1={gy} y2={gy} stroke="currentColor" strokeOpacity="0.08" strokeWidth="0.3" className="text-foreground" />)}
+          <path d={`${line} L100,40 L0,40 Z`} fill="url(#revFill)" />
+          <path d={prevLine} fill="none" stroke="currentColor" strokeOpacity="0.35" strokeWidth="0.7" strokeDasharray="2 1.5" vectorEffect="non-scaling-stroke" className="text-muted-foreground" />
+          <path d={line} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          {todayDay !== null && todayDay <= data.length && <line x1={x(todayDay - 1)} x2={x(todayDay - 1)} y1="2" y2="38" stroke="var(--accent)" strokeOpacity="0.35" strokeWidth="0.5" strokeDasharray="1.5 1.5" />}
+        </svg>
+        <div className="absolute inset-0 flex">
+          {data.map((d) => (
+            <button key={d.day} type="button" aria-label={`Dia ${d.day} — ${formatBRL(d.receita)}`} aria-pressed={selected === d.day} onClick={() => setSelected(selected === d.day ? null : d.day)} className="relative h-full min-w-0 flex-1">
+              {selected === d.day && <span aria-hidden className="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background bg-accent shadow" style={{ left: "50%", top: `${(y(d.receita) / 40) * 100}%` }} />}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="mt-2 flex w-full" aria-hidden>
+        {data.map((d) => <span key={d.day} className={`min-w-0 flex-1 text-center text-[10px] font-semibold tabular-nums ${selected === d.day ? "text-accent" : "text-muted-foreground"}`}>{(d.day - 1) % step === 0 || d.day === data.length ? d.day : ""}</span>)}
       </div>
     </div>
   );
