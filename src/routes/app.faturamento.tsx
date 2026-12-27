@@ -42,6 +42,7 @@ import { RevenueMedals } from "@/components/faturamento/overview";
 import { useFaturamentoOverview } from "@/hooks/use-faturamento-overview";
 import { preparedRpc, untypedFrom } from "@/lib/untyped-db";
 import { parseDepositReceipts, type DepositReceiptRow } from "@/lib/deposit-receipts";
+import { displayServiceName } from "@/lib/display-name";
 import { OwnerPushSettings } from "@/components/owner-push-settings";
 
 // Import estático: o calendário tem só ~7 KB de fonte; o lazy() economizava
@@ -337,11 +338,18 @@ function Page() {
     () => periodBounds(selectedKey, period, from, to, timeZone),
     [selectedKey, period, from, to, timeZone],
   );
-  // Período anterior equivalente: mesma duração, imediatamente antes.
+  // Período anterior de CALENDÁRIO (mês anterior, ano anterior, semana
+  // anterior): deslocar pela duração fazia dezembro (31 dias) começar
+  // em 31 de outubro e o selo anunciava "-100% em relação a outubro"
+  // comparando na prática com novembro. Só o personalizado, sem mês
+  // civil, usa a mesma duração imediatamente antes.
   const prevBounds = useMemo(() => {
-    const duration = bounds.end.getTime() - bounds.start.getTime();
-    return { start: new Date(bounds.start.getTime() - duration), end: bounds.start };
-  }, [bounds]);
+    if (period === "custom") {
+      const duration = bounds.end.getTime() - bounds.start.getTime();
+      return { start: new Date(bounds.start.getTime() - duration), end: bounds.start };
+    }
+    return periodBounds(anchorKey(todayKey, period, offset - 1), period, from, to, timeZone);
+  }, [bounds, period, todayKey, offset, from, to, timeZone]);
 
   const {
     data: raw,
@@ -589,8 +597,8 @@ function Page() {
         id: a.id,
         // Nome real do cliente; serviço vai no detalhe. Sem forma de
         // pagamento: ela não existe nesta base, então não é exibida.
-        clientName: a.client_name?.trim() || a.service_snapshot_name,
-        name: a.service_snapshot_name,
+        clientName: a.client_name?.trim() || displayServiceName(a.service_snapshot_name),
+        name: displayServiceName(a.service_snapshot_name),
         startsAt: a.starts_at,
         value: a.service_snapshot_price_cents,
       }));
@@ -654,6 +662,13 @@ function Page() {
     // (mês em curso não compara metade com mês cheio).
     const duration = bounds.end.getTime() - bounds.start.getTime();
     const elapsed = Math.min(Math.max(now - bounds.start.getTime(), 0), duration);
+    // Período em curso: anterior só até o mesmo tempo decorrido (mês
+    // pela metade não compara com mês cheio). Período já encerrado:
+    // anterior inteiro, mesmo se ele for mais longo (outubro x novembro).
+    const prevCutoff =
+      bounds.end.getTime() <= now
+        ? prevBounds.end.getTime()
+        : Math.min(prevBounds.start.getTime() + elapsed, prevBounds.end.getTime());
     const prevRecebido =
       raw.prevAppts === null || bounds.start.getTime() > now
         ? null
@@ -662,7 +677,7 @@ function Page() {
               (a) =>
                 a.status !== "cancelled" &&
                 (a.billing_source ?? "single") !== "subscription" &&
-                Date.parse(a.starts_at) < prevBounds.start.getTime() + elapsed,
+                Date.parse(a.starts_at) < prevCutoff,
             )
             .reduce((sum, a) => sum + a.service_snapshot_price_cents, 0);
     return {
@@ -930,6 +945,12 @@ function Page() {
               </span>
               <p className="min-w-0 text-sm text-muted-foreground">
                 {PERIODS.find((item) => item.key === period)?.recebido}
+                <span className="block text-xs">
+                  {periodLabel} · {summary.recebidoCount}{" "}
+                  {summary.recebidoCount === 1
+                    ? "atendimento já passado"
+                    : "atendimentos já passados"}
+                </span>
               </p>
               <div className="mt-1 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
                 <p className="min-w-0 text-[32px] font-bold leading-tight tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-4xl">
@@ -948,6 +969,11 @@ function Page() {
                   </span>
                 )}
               </div>
+              {/* Mobile também diz contra o que compara (antes só a
+                  pill "-100%" sem referência nenhuma). */}
+              {deltaPct !== null && (
+                <p className="mt-1.5 text-xs text-muted-foreground lg:hidden">{deltaLabel}</p>
+              )}
               {/* Desktop: delta como linha verde abaixo do valor. */}
               {deltaPct !== null && (
                 <p
@@ -970,7 +996,9 @@ function Page() {
                 >
                   <Banknote className="h-[18px] w-[18px] lg:h-5 lg:w-5" strokeWidth={2} />
                 </span>
-                <p className="order-1 min-w-0 text-sm text-muted-foreground lg:order-2">Hoje</p>
+                <p className="order-1 min-w-0 text-sm text-muted-foreground lg:order-2">
+                  Hoje (concluídos)
+                </p>
               </div>
               {overviewError ? (
                 <>
@@ -992,7 +1020,7 @@ function Page() {
                   </p>
                   <p className="mt-1 text-sm leading-snug text-muted-foreground">
                     {overview.todayCount}{" "}
-                    {overview.todayCount === 1 ? "atendimento" : "atendimentos"} hoje
+                    {overview.todayCount === 1 ? "agendamento" : "agendamentos"} hoje no total
                   </p>
                 </>
               )}
@@ -1077,7 +1105,7 @@ function Page() {
                       </span>
                     </p>
                     <p className="break-words text-xs leading-snug tabular-nums text-muted-foreground">
-                      {receipt.serviceName}
+                      {displayServiceName(receipt.serviceName)}
                       {receipt.startsAt
                         ? ` · atendimento ${entryWhen(receipt.startsAt, todayKey, timeZone)}`
                         : ""}
@@ -1489,7 +1517,15 @@ function Page() {
             ) : (
               <>
                 <dl className="mt-5 space-y-3.5">
-                  <LedgerRow label="Entrou no período" value={formatBRL(summary.gross)} />
+                  <LedgerRow
+                    label="Já passou no período (recebido)"
+                    value={formatBRL(summary.recebido)}
+                  />
+                  <LedgerRow
+                    label="Ainda vai acontecer (a receber)"
+                    value={formatBRL(summary.aReceber)}
+                  />
+                  <LedgerRow label="Total agendado no período" value={formatBRL(summary.gross)} />
                   <LedgerRow
                     label="Comissão da equipe"
                     value={`− ${formatBRL(summary.commissions)}`}
@@ -1508,7 +1544,7 @@ function Page() {
                 <div className="mt-5">
                   <div className="mb-2 flex justify-between gap-3 text-xs font-medium">
                     <span className="min-w-0 break-words text-muted-foreground">
-                      Comissão sobre o que entrou
+                      Comissão sobre o total agendado
                     </span>
                     <span className="shrink-0 font-semibold tabular-nums text-foreground">
                       {formatPercent(commissionRate, 1)}
@@ -1567,7 +1603,7 @@ function Page() {
                 <li className="flex min-w-0 items-baseline justify-between gap-4 py-3 first:pt-0">
                   <span className="min-w-0 text-sm text-muted-foreground">
                     Esta semana
-                    <span className="block text-xs">últimos 7 dias</span>
+                    <span className="block text-xs">últimos 7 dias · concluídos</span>
                   </span>
                   {overview ? (
                     <span className="min-w-0 shrink text-right text-base font-bold tabular-nums [overflow-wrap:anywhere]">
@@ -1635,9 +1671,11 @@ function Page() {
         <div className="px-4 pb-4 sm:px-5 sm:pb-5">
           <div className="grid gap-4 text-sm leading-relaxed text-muted-foreground sm:grid-cols-2">
             <p>
-              <span className="font-semibold text-foreground">O que entrou:</span> soma dos
-              agendamentos confirmados e concluídos no período, no horário da sua loja. Atendimento
-              coberto por plano não entra nessa soma.
+              <span className="font-semibold text-foreground">Recebido:</span> soma dos agendamentos
+              não cancelados do período cujo horário já passou, no horário da sua loja. Agendamento
+              futuro entra em "a receber", não no recebido — os dois somam o total agendado do
+              período. Atendimento coberto por plano não entra nessa soma; os cards de
+              hoje/semana/histórico contam só atendimentos concluídos.
             </p>
             <p>
               <span className="font-semibold text-foreground">Comissão:</span> o percentual de cada

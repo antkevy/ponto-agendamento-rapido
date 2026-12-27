@@ -280,7 +280,10 @@ function Page() {
       <div className="min-w-0 space-y-3 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-0 sm:space-y-4">
         {loadingProfessional || (pro && query.isPending) ? (
           <div role="status" aria-label="Carregando cupons" className="space-y-3">
-            <div className="skeleton h-11 w-full !rounded-full sm:w-96" aria-hidden />
+            <div
+              className="skeleton h-11 w-full !rounded-full lg:w-[calc(50%-0.375rem)]"
+              aria-hidden
+            />
             <div className="skeleton h-44 !rounded-[18px]" aria-hidden />
           </div>
         ) : !pro ? (
@@ -307,7 +310,7 @@ function Page() {
               <button
                 type="button"
                 onClick={() => openForm({ ...EMPTY_FORM })}
-                className="btn-brand sticky top-[76px] z-20 lg:top-2 flex shadow-[var(--shadow-card)] min-h-[52px] w-full items-center justify-center gap-2 panel-btn px-5 text-base font-bold"
+                className="btn-brand sticky top-[76px] z-20 lg:top-2 flex shadow-[var(--shadow-card)] min-h-[52px] w-full items-center justify-center gap-2 panel-btn px-5 text-base font-bold lg:w-[calc(50%-0.375rem)]"
               >
                 <Plus className="h-5 w-5" /> Criar cupom
               </button>
@@ -542,7 +545,7 @@ function Page() {
                     <article
                       key={coupon.id}
                       className={cn(
-                        "min-w-0 space-y-3 rounded-3xl border border-dashed bg-card p-4 text-card-foreground shadow-[var(--shadow-card)] sm:p-5",
+                        "flex h-full min-w-0 flex-col gap-3 rounded-3xl border border-dashed bg-card p-4 text-card-foreground shadow-[var(--shadow-card)] sm:p-5",
                         active ? "border-medal/60" : "border-border saturate-50",
                       )}
                     >
@@ -594,7 +597,7 @@ function Page() {
                           ))}
                         </ul>
                       )}
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="mt-auto flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           onClick={() => {

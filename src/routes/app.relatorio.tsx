@@ -21,6 +21,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
 import { formatBRL, zonedDateKey, zonedDayBounds, zonedTodayKey } from "@/lib/booking";
 import { optimizedImageUrl } from "@/lib/image";
+import { displayServiceName } from "@/lib/display-name";
 
 export const Route = createFileRoute("/app/relatorio")({
   head: () =>
@@ -232,13 +233,16 @@ function Page() {
     const map = new Map<string, ServiceSummary>();
     const active = raw.appts.filter((a) => a.status !== "cancelled");
     for (const a of active) {
-      const existing = map.get(a.service_snapshot_name);
+      // Agrupa pela grafia exibida: snapshot antigo "Sombrancelha" e
+      // cadastro novo "Sobrancelha" são o mesmo serviço no ranking.
+      const serviceName = displayServiceName(a.service_snapshot_name);
+      const existing = map.get(serviceName);
       if (existing) {
         existing.qtd += 1;
         existing.receita += a.service_snapshot_price_cents;
       } else {
-        map.set(a.service_snapshot_name, {
-          name: a.service_snapshot_name,
+        map.set(serviceName, {
+          name: serviceName,
           qtd: 1,
           receita: a.service_snapshot_price_cents,
         });
@@ -261,10 +265,8 @@ function Page() {
       const e = empMap.get(eid)!;
       e.servicos += 1;
       e.receita += a.service_snapshot_price_cents;
-      e.servicoCount.set(
-        a.service_snapshot_name,
-        (e.servicoCount.get(a.service_snapshot_name) ?? 0) + 1,
-      );
+      const serviceName = displayServiceName(a.service_snapshot_name);
+      e.servicoCount.set(serviceName, (e.servicoCount.get(serviceName) ?? 0) + 1);
     }
 
     const serviceNames = new Map(raw.services.map((s) => [s.id, s.name]));
@@ -272,7 +274,7 @@ function Page() {
     for (const es of raw.empServices) {
       if (!empSpecMap.has(es.employee_id)) {
         const sName = serviceNames.get(es.service_id);
-        if (sName) empSpecMap.set(es.employee_id, sName);
+        if (sName) empSpecMap.set(es.employee_id, displayServiceName(sName));
       }
     }
 

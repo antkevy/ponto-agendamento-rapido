@@ -78,8 +78,13 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
   // Resumo real de serviços por pessoa para o subtítulo do card
   // (conceito: "Barbeiro · Degradê, Barba" — sem papel inventado,
   // mostramos só os serviços vinculados de verdade).
-  const { data: linkedServices } = useQuery({
-    queryKey: ["employee-services-summary", pro.id],
+  const employeeIds = (employees ?? []).map((e) => e.id);
+  const {
+    data: linkedServices,
+    isPending: linkedServicesPending,
+    isError: linkedServicesError,
+  } = useQuery({
+    queryKey: ["employee-services-summary", pro.id, employeeIds.join(",")],
     enabled: !!pro.id && (employees ?? []).length > 0,
     queryFn: async () => {
       const ids = (employees ?? []).map((e) => e.id);
@@ -94,8 +99,11 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
           .eq("professional_id", pro.id)
           .eq("is_active", true),
       ]);
+      // Erro não é "sem serviços": propagar para a UI não afirmar o
+      // contrário do editor (ex.: 9 vinculados) quando a consulta falha.
+      if (linksRes.error) throw linksRes.error;
+      if (servicesRes.error) throw servicesRes.error;
       const byEmployee = new Map<string, string[]>();
-      if (linksRes.error || servicesRes.error) return byEmployee;
       const names = new Map((servicesRes.data ?? []).map((svc) => [svc.id, svc.name]));
       for (const link of linksRes.data ?? []) {
         const name = names.get(link.service_id);
@@ -226,13 +234,14 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
           <div className="grid gap-3 lg:grid-cols-2">
             {visible.map((e, i) => {
               const services = linkedServices?.get(e.id) ?? [];
-              const subtitle = !e.is_active
-                ? services.length > 0
-                  ? `Inativo · ${services.join(", ")}`
-                  : "Inativo"
-                : services.length > 0
-                  ? services.join(", ")
-                  : "Sem serviços vinculados";
+              const servicesLabel = linkedServicesPending
+                ? "Carregando serviços…"
+                : linkedServicesError
+                  ? "Serviços não carregados"
+                  : services.length > 0
+                    ? services.join(", ")
+                    : "Sem serviços vinculados";
+              const subtitle = !e.is_active ? `Inativo · ${servicesLabel}` : servicesLabel;
               return (
                 <div
                   key={e.id}

@@ -225,7 +225,7 @@ export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean })
   const groups = agruparDiasIdenticos(rows ?? []);
   const groupLabel = (days: number[]) => rotuloGrupoDias(days, WEEKDAYS_PT);
 
-  const renderDay = (wd: number) => {
+  const renderDay = (wd: number, className?: string) => {
     const label = WEEKDAYS_PT[wd];
     const dayRows = ordenarFaixas((rows ?? []).filter((r) => r.weekday === wd));
     const pausas = pausasDoDia(dayRows);
@@ -259,7 +259,7 @@ export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean })
       );
     };
     return (
-      <section key={wd} className={cn(surfaceCls, "p-4 sm:px-5")}>
+      <section key={wd} className={cn(surfaceCls, "p-4 sm:px-5", className)}>
         <div className="flex min-w-0 items-center gap-3">
           <div className="min-w-0 flex-1">
             <h3 className="truncate text-base font-bold tracking-tight text-foreground">{label}</h3>
@@ -409,12 +409,29 @@ export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean })
     );
   };
 
+  /* Desktop em 2 colunas: grupo ocupa a fileira toda; dia único que
+     ficaria sozinho na fileira (ex.: domingo fechado depois do grupo
+     seg–sáb, ou último dia ímpar) também ocupa a largura toda, sem
+     meia largura torta com vazio ao lado. */
+  const fullWidthDays = new Set<number>();
+  let column = 0;
+  groups.forEach((days, i) => {
+    if (days.length > 1) {
+      column = 0;
+      return;
+    }
+    const next = groups[i + 1];
+    if (column === 0 && (!next || next.length > 1)) fullWidthDays.add(days[0]);
+    column = column === 0 ? 1 : 0;
+  });
+
   return (
     <div className="space-y-3">
       {readOnly && <ReadOnlyNotice />}
       <div className="grid gap-2.5 lg:grid-cols-2">
         {groups.map((days) => {
-          if (days.length === 1) return renderDay(days[0]);
+          if (days.length === 1)
+            return renderDay(days[0], fullWidthDays.has(days[0]) ? "lg:col-span-2" : undefined);
           const key = days[0];
           const expanded =
             expandedGroups.has(key) ||
@@ -466,7 +483,12 @@ export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean })
               </div>
               {expanded && (
                 <div className="mt-3 grid gap-2.5 border-t border-border pt-3 lg:grid-cols-2">
-                  {days.map((wd) => renderDay(wd))}
+                  {days.map((wd, i) =>
+                    renderDay(
+                      wd,
+                      days.length % 2 === 1 && i === days.length - 1 ? "lg:col-span-2" : undefined,
+                    ),
+                  )}
                 </div>
               )}
             </section>
@@ -606,8 +628,17 @@ export function BloqueiosTab({
         />
       ) : (blocks ?? []).length > 0 ? (
         <ul className="grid gap-2.5 lg:grid-cols-2">
-          {(blocks ?? []).map((b) => (
-            <li key={b.id} className={cn(surfaceCls, "flex items-center gap-3 p-4 sm:px-5")}>
+          {(blocks ?? []).map((b, i) => (
+            <li
+              key={b.id}
+              className={cn(
+                surfaceCls,
+                "flex items-center gap-3 p-4 sm:px-5",
+                (blocks ?? []).length % 2 === 1 &&
+                  i === (blocks ?? []).length - 1 &&
+                  "lg:col-span-2",
+              )}
+            >
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
                 <CalendarOff aria-hidden className="h-5 w-5" />
               </span>

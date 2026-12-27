@@ -100,7 +100,7 @@ const allLinks: NavLink[] = [...primaryLinks, ...moreLinks];
 let prefetchedMenuRoutes = false;
 
 const navItemClass =
-  "group relative flex min-h-[52px] items-center gap-3.5 rounded-xl px-4 py-2.5 text-[15px] font-medium text-sidebar-foreground/75 transition-colors duration-150 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-medal";
+  "group relative flex min-h-[52px] items-center gap-3.5 rounded-xl px-4 py-2.5 text-[15px] font-medium text-sidebar-foreground/75 transition-colors duration-150 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-accent-foreground";
 
 export function AppShell({
   children,
@@ -471,11 +471,6 @@ export function AppShell({
     >
       <l.icon className="h-5 w-5 shrink-0" strokeWidth={2} />
       <span className="min-w-0 flex-1 truncate">{l.label}</span>
-      {isCurrentLink(l) && (
-        <span className="ml-auto shrink-0 rounded-full bg-medal px-2 py-0.5 text-[11px] font-bold text-medal-foreground">
-          Atual
-        </span>
-      )}
       {l.to === "/app/pedidos" && (newOrders ?? 0) > 0 && (
         <span className="inline-flex min-h-[22px] min-w-[22px] shrink-0 items-center justify-center rounded-full bg-medal px-1.5 text-[11px] font-bold tabular-nums text-medal-foreground">
           {newOrders}
@@ -639,7 +634,7 @@ export function AppShell({
         <aside
           id="sidebar-mobile"
           inert={isMobile && !open}
-          className={`fixed left-0 top-[68px] z-30 flex h-[calc(100dvh-68px)] w-[292px] max-w-[86vw] flex-col overflow-y-auto overscroll-contain border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xl transition-transform duration-200 ease-out lg:sticky lg:inset-auto lg:top-0 lg:h-dvh lg:w-[292px] lg:shrink-0 lg:translate-x-0 lg:shadow-none ${open ? "translate-x-0" : "pointer-events-none -translate-x-full lg:pointer-events-auto"}`}
+          className={`fixed left-0 top-[68px] z-30 flex h-[calc(100dvh-68px)] w-[292px] max-w-[86vw] flex-col overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xl transition-transform duration-200 ease-out lg:sticky lg:inset-auto lg:top-0 lg:h-dvh lg:w-[292px] lg:shrink-0 lg:translate-x-0 lg:shadow-none ${open ? "translate-x-0" : "pointer-events-none -translate-x-full lg:pointer-events-auto"}`}
         >
           <div className="flex items-start justify-between px-6 pb-0 pt-3 lg:pb-2 lg:pt-8">
             <div className="hidden lg:block">
@@ -656,7 +651,14 @@ export function AppShell({
             </button>
           </div>
 
-          <nav aria-label="Menu do painel" className="min-h-0 flex-1 px-4 py-4">
+          {/* Só o nav rola (min-h-0 + overflow próprio): antes o aside
+              rolava com rodapé sticky e nav flex-1 encolhido, então os
+              12 itens vazavam por cima do rodapé e o último (Relatório)
+              ficava cortado/sobreposto em telas baixas. */}
+          <nav
+            aria-label="Menu do painel"
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4"
+          >
             {adminOnly ? (
               <div className="mb-5">
                 <p className="px-4 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-sidebar-foreground/45">
@@ -687,7 +689,7 @@ export function AppShell({
             )}
           </nav>
 
-          <div className="sticky bottom-0 z-10 space-y-3 bg-sidebar px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 lg:pb-6">
+          <div className="z-10 shrink-0 space-y-3 bg-sidebar px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 lg:pb-6">
             {!adminOnly && pro?.slug && (
               <a
                 href={`/p/${pro.slug}`}
@@ -700,11 +702,12 @@ export function AppShell({
                   <span className="block text-sm font-semibold leading-tight text-sidebar-foreground">
                     {saasBlocked ? "Sua página está pausada" : "Sua página está ativa"}
                   </span>
-                  {/* URL longa quebra em até 2 linhas em vez de cortar
-                      com reticências (desktop e drawer). */}
+                  {/* URL em 1 linha truncada: quebrar com
+                      overflow-wrap:anywhere partia o slug no meio da
+                      palavra e empurrava o rodapé. Inteira no title. */}
                   <span
                     title={`zodyn.lovable.app/p/${pro.slug}`}
-                    className="mt-0.5 block break-words text-xs leading-snug text-sidebar-foreground/60 [overflow-wrap:anywhere] line-clamp-2"
+                    className="mt-0.5 block truncate text-xs leading-snug text-sidebar-foreground/60"
                   >
                     zodyn.lovable.app/p/{pro.slug}
                   </span>
@@ -755,14 +758,12 @@ export function AppShell({
                   {initials}
                 </span>
                 <span className="min-w-0 flex-1">
-                  {/* Nome longo quebra em até 2 linhas, sem corte. */}
-                  <span
-                    title={businessName}
-                    className="block break-words font-semibold leading-tight [overflow-wrap:anywhere] line-clamp-2"
-                  >
+                  {/* Nome em 1 linha truncada (inteiro no title):
+                      quebrar anywhere partia o nome e desalinhava a conta. */}
+                  <span title={businessName} className="block truncate font-semibold leading-tight">
                     {businessName}
                   </span>
-                  <span className="mt-0.5 block break-words text-[13px] leading-snug text-sidebar-foreground/55 line-clamp-2">
+                  <span className="mt-0.5 block truncate text-[13px] leading-snug text-sidebar-foreground/55">
                     {adminOnly ? "Admin da plataforma" : planLabel}
                   </span>
                 </span>
@@ -851,7 +852,7 @@ export function AppShell({
             preload="intent"
             activeOptions={{ exact: l.exact }}
             activeProps={{ "data-active": "true" } as never}
-            className="relative flex min-h-[68px] min-w-0 flex-col items-center justify-center gap-1 px-1 text-[13px] font-medium text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[active=true]:font-semibold data-[active=true]:text-medal after:absolute after:bottom-1.5 after:h-[3px] after:w-9 after:rounded-full after:bg-medal after:opacity-0 data-[active=true]:after:opacity-100"
+            className="relative flex min-h-[68px] min-w-0 flex-col items-center justify-center gap-1 px-1 text-[13px] font-medium text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[active=true]:font-semibold data-[active=true]:text-medal dark:data-[active=true]:text-foreground after:absolute after:bottom-1.5 after:h-[3px] after:w-9 after:rounded-full after:bg-medal after:opacity-0 data-[active=true]:after:opacity-100"
           >
             <l.icon className="h-6 w-6 shrink-0" strokeWidth={2} />
             <span className="max-w-full truncate">{l.label}</span>
@@ -870,7 +871,7 @@ export function AppShell({
             }
             aria-current={maisActive ? "page" : undefined}
             data-active={maisActive || undefined}
-            className="relative flex min-h-[68px] min-w-0 flex-col items-center justify-center gap-1 px-1 text-[13px] font-medium text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[active=true]:font-semibold data-[active=true]:text-medal after:absolute after:bottom-1.5 after:h-[3px] after:w-9 after:rounded-full after:bg-medal after:opacity-0 data-[active=true]:after:opacity-100"
+            className="relative flex min-h-[68px] min-w-0 flex-col items-center justify-center gap-1 px-1 text-[13px] font-medium text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[active=true]:font-semibold data-[active=true]:text-medal dark:data-[active=true]:text-foreground after:absolute after:bottom-1.5 after:h-[3px] after:w-9 after:rounded-full after:bg-medal after:opacity-0 data-[active=true]:after:opacity-100"
           >
             <MoreHorizontal className="h-6 w-6 shrink-0" strokeWidth={2} />
             <span className="max-w-full truncate">{maisCurrent ? maisCurrent.label : "Mais"}</span>

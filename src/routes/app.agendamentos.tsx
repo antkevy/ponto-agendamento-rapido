@@ -891,7 +891,7 @@ function Page() {
                   : search || activeFilters > 0
                     ? "Nenhum resultado para a busca e os filtros atuais. Ajuste os filtros para ver mais."
                     : selectedDayKey
-                      ? "Nenhum agendamento neste dia. Toque em outro dia ou crie um novo agendamento."
+                      ? "Nenhum agendamento neste dia. Selecione outro dia ou crie um novo agendamento."
                       : "Você ainda não tem agendamentos neste período."
               }
               variant={isError ? "error" : "default"}
@@ -1219,7 +1219,7 @@ function ApptsList({
 
 function freeWindowLabel(w: FreeWindow, timeZone?: string | null): string {
   const minutes = Math.round((w.end.getTime() - w.start.getTime()) / 60000);
-  return `Horário livre das ${formatTime(w.start, timeZone)} às ${formatTime(w.end, timeZone)}, ${minutesLabel(minutes)}. Toque para agendar.`;
+  return `Horário livre das ${formatTime(w.start, timeZone)} às ${formatTime(w.end, timeZone)}, ${minutesLabel(minutes)}. Selecione para agendar.`;
 }
 
 /** Slot livre tracejado rosa tocável (referência mobile): hora +
@@ -1251,7 +1251,8 @@ function FreeSlotRow({
         </span>
       </span>
       <span className="min-w-0 flex-1 text-center text-sm font-semibold text-medal">
-        Livre — toque para agendar
+        Livre — <span className="lg:hidden">toque</span>
+        <span className="hidden lg:inline">clique</span> para agendar
       </span>
       <span
         aria-hidden="true"
@@ -1288,7 +1289,8 @@ function FreeSlotCard({
         {formatTime(w.start, timeZone)}–{formatTime(w.end, timeZone)}
       </span>
       <span className="truncate text-xs text-muted-foreground">
-        {minutesLabel(minutes)} disponíveis · toque para agendar
+        {minutesLabel(minutes)} disponíveis · <span className="lg:hidden">toque</span>
+        <span className="hidden lg:inline">clique</span> para agendar
       </span>
     </button>
   );

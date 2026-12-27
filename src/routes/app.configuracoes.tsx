@@ -380,7 +380,7 @@ function Page() {
                     className={`flex min-h-[52px] w-full items-center gap-3.5 rounded-xl px-4 text-left text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                       activeTab === item.tab
                         ? "bg-medal font-semibold text-medal-foreground hover:bg-medal hover:text-medal-foreground"
-                        : "font-medium text-foreground/75 hover:bg-muted hover:text-foreground"
+                        : "font-medium text-foreground hover:bg-muted"
                     }`}
                   >
                     <item.icon className="h-5 w-5 shrink-0" /> {item.label}
@@ -405,7 +405,7 @@ function Page() {
                   className={`flex min-h-[52px] w-full items-center gap-3.5 rounded-xl px-4 text-left text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                     activeTab === item.tab
                       ? "bg-medal font-semibold text-medal-foreground hover:bg-medal hover:text-medal-foreground"
-                      : "font-medium text-foreground/75 hover:bg-muted hover:text-foreground"
+                      : "font-medium text-foreground hover:bg-muted"
                   }`}
                 >
                   <item.icon className="h-5 w-5 shrink-0" /> {item.label}
@@ -909,7 +909,7 @@ function Page() {
 const pillListCls =
   "relative h-auto w-full min-w-0 snap-x justify-start gap-1 overflow-x-auto scroll-px-2 rounded-2xl border border-border bg-card p-1.5 pr-12 shadow-[var(--shadow-card)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 const pillTriggerCls =
-  "min-h-[44px] shrink-0 snap-start whitespace-nowrap rounded-xl px-3.5 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4 data-[state=active]:bg-medal/10 data-[state=active]:text-medal data-[state=active]:shadow-none data-[state=active]:hover:text-medal";
+  "min-h-[44px] shrink-0 snap-start whitespace-nowrap rounded-xl px-3.5 text-sm font-semibold text-foreground/85 transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4 data-[state=active]:bg-medal data-[state=active]:text-medal-foreground data-[state=active]:shadow-none data-[state=active]:hover:bg-medal data-[state=active]:hover:text-medal-foreground";
 
 /* Largura única para todas as abas (max-w-3xl, xl:max-w-5xl no desktop):
    o conteúdo não pula ao trocar de aba nem deixa vazio à direita no 1920. */

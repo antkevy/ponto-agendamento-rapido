@@ -280,6 +280,13 @@ function Page() {
                         <SubscriptionActions
                           subscription={sub}
                           accessCode={accessCodes.data?.get(sub.client_phone) ?? null}
+                          accessCodeState={
+                            accessCodes.isPending
+                              ? "loading"
+                              : accessCodes.isError
+                                ? "error"
+                                : "ready"
+                          }
                           cancelPending={cancel.isPending}
                           onCancel={() => {
                             if (
@@ -330,19 +337,30 @@ function Page() {
 function SubscriptionActions({
   subscription,
   accessCode,
+  accessCodeState,
   cancelPending,
   onCancel,
 }: {
   subscription: SubscriptionView;
   accessCode: string | null;
+  accessCodeState: "loading" | "error" | "ready";
   cancelPending: boolean;
   onCancel: () => void;
 }) {
   const digits = subscription.client_phone.replace(/\D/g, "");
   const waPhone = digits.startsWith("55") ? digits : `55${digits}`;
-  const message = `Olá ${subscription.client_name}! Seu código de acesso da Zodyn é ${
-    accessCode ?? "(sem código)"
-  }. Use ele com seu WhatsApp para ver seus benefícios e agendamentos.`;
+  const message = `Olá ${subscription.client_name}! Seu código de acesso da Zodyn é ${accessCode}. Use ele com seu WhatsApp para ver seus benefícios e agendamentos.`;
+  // Dado real: client_phone da RPC é clientes.phone da mesma linha, e o
+  // trigger trg_client_access_code gera código em INSERT/UPDATE OF
+  // access_code — linha legada pode seguir NULL. Sem código confirmado,
+  // não afirmar "não cadastrado" nem enviar WhatsApp com código inventado.
+  const codeLabel =
+    accessCode ??
+    (accessCodeState === "loading"
+      ? "carregando…"
+      : accessCodeState === "error"
+        ? "não foi possível consultar"
+        : "não cadastrado");
   const alreadyScheduled = !!subscription.cancel_at || subscription.status === "canceled";
 
   return (
@@ -350,23 +368,33 @@ function SubscriptionActions({
       <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         Código de acesso do cliente
         <strong className="rounded-full bg-muted px-2.5 py-1 font-mono font-semibold tracking-widest text-foreground">
-          {accessCode ?? "não cadastrado"}
+          {codeLabel}
         </strong>
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button
-          asChild
-          variant="outline"
-          className="min-h-11 rounded-full px-4 disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0"
-        >
-          <a
-            href={`https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`}
-            target="_blank"
-            rel="noreferrer"
+        {accessCode ? (
+          <Button
+            asChild
+            variant="outline"
+            className="min-h-11 rounded-full px-4 disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0"
+          >
+            <a
+              href={`https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <MessageCircle className="h-4 w-4" /> Enviar código no WhatsApp
+            </a>
+          </Button>
+        ) : (
+          <Button
+            variant="outline"
+            disabled
+            className="min-h-11 rounded-full px-4 disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0"
           >
             <MessageCircle className="h-4 w-4" /> Enviar código no WhatsApp
-          </a>
-        </Button>
+          </Button>
+        )}
         <Button
           variant="outline"
           className="min-h-11 rounded-full px-4 text-destructive disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0"

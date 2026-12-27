@@ -1930,8 +1930,12 @@ function BookingPage() {
                       <span className="text-lg font-bold tabular-nums tracking-tight text-foreground">
                         {formatBRL(
                           selectedServices.reduce((a, s) => a + s.price_cents, 0) +
-                            selectedProducts.reduce((a, p) => a + p.price_cents, 0) +
-                            (selectedPlan?.price_cents ?? 0),
+                            selectedProducts.reduce((a, p) => a + p.price_cents, 0),
+                        )}
+                        {selectedPlan && (
+                          <span className="block text-right text-xs font-semibold text-muted-foreground">
+                            + {formatBRL(selectedPlan.price_cents)}/mês do plano, à parte
+                          </span>
                         )}
                       </span>
                     </div>
@@ -3844,16 +3848,21 @@ function DoneStep({
     () => selectedServices.map((s) => displayName(s.name)).join(" + "),
     [selectedServices],
   );
+  // Só o agendamento: o plano é assinatura cobrada à parte no Stripe
+  // e não pode inflar o valor mostrado como deste agendamento.
   const combinedPrice = useMemo(
     () =>
       selectedServices.reduce((a, s) => a + (usedBenefitName ? 0 : s.price_cents), 0) +
-      selectedProducts.reduce((a, p) => a + p.price_cents, 0) +
-      (selectedPlan?.price_cents ?? 0),
-    [selectedServices, selectedProducts, selectedPlan, usedBenefitName],
+      selectedProducts.reduce((a, p) => a + p.price_cents, 0),
+    [selectedServices, selectedProducts, usedBenefitName],
   );
   const extras = [
     ...selectedProducts.map((p) => `Produto: ${displayName(p.name)}`),
-    ...(selectedPlan ? [`Plano mensal: ${displayName(selectedPlan.name)}`] : []),
+    ...(selectedPlan
+      ? [
+          `Plano mensal: ${displayName(selectedPlan.name)} (${formatBRL(selectedPlan.price_cents)}/mês, cobrado à parte)`,
+        ]
+      : []),
     ...(usedBenefitName ? [`Benefício usado: ${usedBenefitName}`] : []),
   ];
   return (
@@ -4004,10 +4013,13 @@ function OrderSummary({
   address?: string | null;
   timeZone?: string | null;
 }) {
+  // Total do AGENDAMENTO (serviços + produtos), igual ao sinal/total
+  // antecipado: o plano é assinatura cobrada à parte no Stripe. Somar
+  // os dois fazia um plano promo de R$ 5 virar resumo de R$ 15 junto
+  // de um serviço de R$ 10, sem o cliente dever R$ 15 neste pedido.
   const totalPrice =
     services.reduce((a, s) => a + (s.id === benefitServiceId ? 0 : s.price_cents), 0) +
-    (products ?? []).reduce((a, p) => a + p.price_cents, 0) +
-    (plan?.price_cents ?? 0);
+    (products ?? []).reduce((a, p) => a + p.price_cents, 0);
   const totalDuration = services.reduce((a, s) => a + s.duration_minutes, 0);
   const catalogItems = (products ?? []).map((p) => ({
     id: p.id,
@@ -4073,12 +4085,18 @@ function OrderSummary({
                 <p className="text-xs text-muted-foreground">
                   {item.meta}
                   {plan && plan.id === item.id && (
-                    <span className="font-semibold text-foreground"> · renovação mensal</span>
+                    <span className="font-semibold text-foreground">
+                      {" "}
+                      · cobrado à parte, fora do total
+                    </span>
                   )}
                 </p>
               </div>
               <span className="shrink-0 text-sm font-bold tabular-nums text-foreground">
                 {formatBRL(item.price)}
+                {plan && plan.id === item.id && (
+                  <span className="text-xs font-semibold text-muted-foreground">/mês</span>
+                )}
               </span>
             </li>
           ))}
@@ -4107,7 +4125,9 @@ function OrderSummary({
             <span className="font-semibold text-foreground">{totalDuration} min</span>
           </div>
           <div className="flex items-baseline justify-between gap-2">
-            <span className="text-sm font-semibold text-muted-foreground">Total</span>
+            <span className="text-sm font-semibold text-muted-foreground">
+              Total do agendamento
+            </span>
             <span className="text-2xl font-bold tabular-nums tracking-tight text-foreground">
               {formatBRL(totalPrice)}
             </span>

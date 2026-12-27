@@ -54,7 +54,7 @@ export function SubscriptionCard({
       ? `${sub.cancel_at ? "Encerra" : sub.status === "canceled" ? "Último período até" : "Renova"} dia ${String(renewDate.getDate()).padStart(2, "0")}/${String(renewDate.getMonth() + 1).padStart(2, "0")} · ${sub.plan_periodicity === "annually" ? "Anual" : "Mensal"}`
       : null;
   return (
-    <article className="min-w-0 space-y-3 rounded-[18px] border border-border bg-card p-4 text-card-foreground shadow-[var(--shadow-card)]">
+    <article className="flex h-full min-w-0 flex-col gap-3 rounded-[18px] border border-border bg-card p-4 text-card-foreground shadow-[var(--shadow-card)]">
       {/* Cabeçalho compacto: iniciais duplas, nome, plano/telefone,
           renova dia e status numa linha só de metadados. Detalhes
           (benefícios, pagamentos, histórico, ações) seguem abaixo. */}
@@ -174,7 +174,7 @@ export function SubscriptionCard({
           </ul>
         </details>
       )}
-      {action}
+      {action && <div className="mt-auto">{action}</div>}
     </article>
   );
 }

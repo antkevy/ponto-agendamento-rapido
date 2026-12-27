@@ -10,6 +10,7 @@ import { useUserRole } from "@/hooks/use-user-role";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
 import { formatBRL } from "@/lib/booking";
+import { displayServiceName } from "@/lib/display-name";
 import { publishStripePlans } from "@/lib/stripe-api";
 import { Button } from "@/components/ui/button";
 import { isMissingSchemaError, preparedRpc, untypedFrom } from "@/lib/untyped-db";
@@ -141,7 +142,7 @@ function Page() {
   return (
     <AppShell title="Catálogo">
       {isLoading ? (
-        <div className="mx-auto w-full max-w-[480px] space-y-4">
+        <div className="mx-auto w-full max-w-[480px] space-y-4 lg:max-w-none">
           <div className="skeleton h-[52px] w-full !rounded-2xl" aria-hidden />
           <ListSkeleton label="Carregando catálogo" />
         </div>
@@ -157,13 +158,13 @@ function Page() {
               replace: true,
             })
           }
-          className="relative mx-auto w-full max-w-[480px]"
+          className="relative mx-auto w-full max-w-[480px] lg:max-w-none"
         >
           <TabsList
             className={cn(
               pillTabsListCls,
               // Segmented igual no mobile e no desktop (sem abas com sublinhado).
-              "scrollbar-none grid w-full max-w-full grid-cols-3 gap-0.5 overflow-x-clip rounded-2xl border-transparent bg-secondary sm:w-full sm:gap-0.5",
+              "scrollbar-none grid w-full max-w-full grid-cols-3 gap-0.5 overflow-x-clip rounded-2xl border-transparent bg-secondary sm:w-full sm:gap-0.5 lg:w-[560px] lg:max-w-full",
             )}
           >
             <TabsTrigger
@@ -198,7 +199,7 @@ function Page() {
         </Tabs>
       )}
       {pro && !isLoading && (
-        <p className="mx-auto mt-4 flex w-full max-w-[480px] items-center justify-center gap-1.5 text-center text-[13px] text-muted-foreground">
+        <p className="mx-auto mt-4 flex w-full max-w-[480px] items-center justify-center gap-1.5 text-center text-[13px] text-muted-foreground lg:max-w-none lg:justify-start lg:text-left">
           <Info className="h-4 w-4 shrink-0" aria-hidden /> {tabNote}
         </p>
       )}
@@ -359,7 +360,7 @@ function ServicosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
           message="Crie o primeiro serviço para começar a receber agendamentos."
         />
       ) : (
-        <div className="grid min-w-0 grid-cols-2 items-start gap-3">
+        <div className="grid min-w-0 grid-cols-2 items-start gap-3 lg:grid-cols-3 lg:gap-4 xl:grid-cols-4">
           {visible.map((item, i) => (
             <CatalogCard
               eager={i < 6}
@@ -660,7 +661,7 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
           message="Crie o primeiro plano para oferecer assinaturas ou pacotes."
         />
       ) : (
-        <div className="grid min-w-0 grid-cols-2 items-start gap-3">
+        <div className="grid min-w-0 grid-cols-2 items-start gap-3 lg:grid-cols-3 lg:gap-4 xl:grid-cols-4">
           {visiblePlans.map((item, i) => (
             <CatalogCard
               eager={i < 6}
@@ -879,7 +880,7 @@ function ProdutosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
           message="Cadastre itens para vender no seu estabelecimento."
         />
       ) : (
-        <div className="grid min-w-0 grid-cols-2 items-start gap-3">
+        <div className="grid min-w-0 grid-cols-2 items-start gap-3 lg:grid-cols-3 lg:gap-4 xl:grid-cols-4">
           {visible.map((item, i) => (
             <CatalogCard
               eager={i < 6}
@@ -954,7 +955,7 @@ function CatalogCreateCta({
       onClick={onCreate}
       className={cn(
         solidPillCls,
-        "sticky top-[76px] z-20 min-h-[56px] w-full text-base shadow-[var(--shadow-card)] lg:top-4",
+        "sticky top-[76px] z-20 min-h-[56px] w-full text-base shadow-[var(--shadow-card)] lg:top-4 lg:w-auto lg:self-start lg:px-8",
       )}
     >
       <Plus className="h-4 w-4 shrink-0" /> {label}
@@ -1033,12 +1034,12 @@ function ItemBody({ item }: { item: CatalogItem }) {
     <div className="space-y-2">
       {item.detail && (
         <p className="line-clamp-2 text-xs leading-relaxed text-foreground/90">
-          {item.detail.replace(/^Inclui:\s*/, "Inclui: ")}
+          {displayServiceName(item.detail.replace(/^Inclui:\s*/, "Inclui: "))}
         </p>
       )}
       {item.description && (
         <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-          {item.description}
+          {displayServiceName(item.description)}
         </p>
       )}
     </div>
@@ -1073,7 +1074,7 @@ function CatalogCard({
           checked={item.is_active}
           disabled={togglePending}
           onCheckedChange={onToggleActive}
-          aria-label={`${item.is_active ? "Desativar" : "Ativar"} ${item.name}`}
+          aria-label={`${item.is_active ? "Desativar" : "Ativar"} ${displayServiceName(item.name)}`}
           className="shrink-0 data-[state=checked]:bg-medal disabled:cursor-not-allowed disabled:opacity-40 disabled:saturate-0"
         />
       </span>
@@ -1099,7 +1100,7 @@ function CatalogCard({
         type="button"
         onClick={onEdit}
         disabled={readOnly}
-        aria-label={`Editar ${item.name}`}
+        aria-label={`Editar ${displayServiceName(item.name)}`}
         className="block w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
         {item.image_url ? (
@@ -1112,7 +1113,7 @@ function CatalogCard({
           />
         ) : (
           <InitialBadge
-            name={item.name}
+            name={displayServiceName(item.name)}
             className="aspect-[16/10] w-full border-0 bg-secondary text-medal"
             textClassName="text-4xl"
           />
@@ -1125,10 +1126,10 @@ function CatalogCard({
             onClick={onEdit}
             disabled={readOnly}
             className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
-            title={item.name}
+            title={displayServiceName(item.name)}
           >
             <span className="line-clamp-2 break-words text-[15px] font-semibold leading-snug text-foreground">
-              {item.name}
+              {displayServiceName(item.name)}
             </span>
           </button>
         </div>
@@ -1549,7 +1550,7 @@ function PlanoForm({
                     className="h-5 w-5 shrink-0 accent-medal"
                   />
                   <span className="break-words">
-                    {service.name}
+                    {displayServiceName(service.name)}
                     {!service.is_active && " (inativo)"}
                   </span>
                 </label>
@@ -1559,7 +1560,7 @@ function PlanoForm({
                     min={1}
                     max={10000}
                     step={1}
-                    aria-label={`Quantidade de ${service.name}`}
+                    aria-label={`Quantidade de ${displayServiceName(service.name)}`}
                     value={item.quantidade}
                     onChange={(e) =>
                       setIncluded(
