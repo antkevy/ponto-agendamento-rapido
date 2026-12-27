@@ -12,13 +12,17 @@
 
 import Stripe from "stripe";
 import { supabaseAdmin } from "../integrations/supabase/client.server";
+import { fetchUsableCashbackBalanceCents } from "./cashback.server";
 import { normalizeBRNumber } from "./phone";
 import { canRevealNewClientAccessCode } from "./subscription-model";
 import { assertAal2IfMfaEnabled } from "./mfa-aal.server";
 import {
   DEPOSIT_DISABLED,
   depositAmountCents,
+  MAX_DEPOSIT_ITEMS,
+  MAX_DEPOSIT_TOTAL_CENTS,
   parseDepositConfig,
+  validateDepositWindow,
   type DepositConfig,
 } from "./deposit";
 import {
@@ -381,9 +385,11 @@ async function authenticatedProfessional(
   const { data, error } = await supabaseAdmin.auth.getUser(token);
   if (error || !data.user) throw new StripeBillingError(401, "Sessão inválida. Entre novamente.");
 
-  // Só leitura sensível pede AAL2 (connect/status). Checkout, portal,
-  // publicar planos e cancelar seguem sem esta barreira para não travar
-  // ação/regularização do dono já autenticado em AAL1.
+  // AAL2 (quando há MFA) para leitura sensível E ações financeiras do
+  // dono no Worker: connect/start, publicar planos e cancelar
+  // assinatura de cliente. Senha roubada em AAL1 não movimenta
+  // dinheiro nem troca a conta de recebimento. Quem não tem MFA não
+  // é bloqueado (mesma regra de session_is_compliant no banco).
   if (options.requireAal2IfMfa) {
     await assertAal2IfMfaEnabled({
       token,
@@ -556,7 +562,7 @@ async function createConnectAccount(
 
 export async function handleStripeConnectStart(request: Request): Promise<Response> {
   if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
-  const pro = await authenticatedProfessional(request);
+  const pro = await authenticatedProfessional(request, { requireAal2IfMfa: true });
   const stripe = await getStripe();
   let account = await getAccountForPro(pro.id);
   const body = await readJson(request).catch((): Record<string, unknown> => ({}));
@@ -740,7 +746,7 @@ async function configurePortal(
 
 export async function handleStripePublishPlans(request: Request): Promise<Response> {
   if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
-  const pro = await authenticatedProfessional(request);
+  const pro = await authenticatedProfessional(request, { requireAal2IfMfa: true });
   // Publicar planos altera public.planos: exige o mesmo perfil admin/editor dos triggers RBAC.
   const security = await restOne<{ role: string }>("user_security", {
     select: "role",
@@ -844,6 +850,10 @@ export async function handleStripePortalSession(request: Request): Promise<Respo
     throw new StripeBillingError(400, "Assinatura inválida.");
   }
   if (!/^[0-9]{6}$/.test(code)) throw new StripeBillingError(400, "Código de acesso inválido.");
+  // Código de 6 dígitos + portal que cancela/troca cartão: captcha na
+  // mesma requisição (rate limit específico em server.ts) contra força
+  // bruta do código, mesmo padrão do booking/checkout públicos.
+  await assertCaptcha(request, body.captchaToken);
 
   const subscription = await restOne<SubscriptionRow>("customer_subscriptions", {
     select: SUBSCRIPTION_SELECT,
@@ -947,7 +957,7 @@ async function claimCheckoutNonce(
 export async function handleStripeSubscriptionCancel(request: Request): Promise<Response> {
   if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
   assertSameOrigin(request);
-  const pro = await authenticatedProfessional(request);
+  const pro = await authenticatedProfessional(request, { requireAal2IfMfa: true });
   const account = requireAccountForPro(await getAccountForPro(pro.id));
   const body = await readJson(request);
   const subscriptionId = body.subscription_id;
@@ -1014,6 +1024,10 @@ export async function handleStripeCheckout(request: Request): Promise<Response> 
   if (!pro) throw new StripeBillingError(404, "Estabelecimento não encontrado.");
   // Página pausada não vende plano novo pela API direta (a UI já esconde).
   await assertSaasPublicPageActive(pro.id);
+  // Captcha na mesma requisição, como booking/sinal/produto: sem ele,
+  // script criava cliente+assinatura+Checkout em loop (rate limit por
+  // IP sozinho não basta com IPs rotativos).
+  await assertCaptcha(request, body.captchaToken);
 
   let client = await restOne<ClientRow>("clientes", {
     select: "id,access_code,name,phone",
@@ -1614,16 +1628,19 @@ export async function handleDepositCheckout(request: Request): Promise<Response>
   const notes = typeof body.notes === "string" ? body.notes.trim().slice(0, 500) : "";
 
   if (!slug) throw new StripeBillingError(400, "Estabelecimento inválido.");
-  if (serviceIds.length === 0)
-    throw new StripeBillingError(400, "Selecione pelo menos um serviço.");
   if (
-    !startsAt ||
-    !endsAt ||
-    Number.isNaN(startsAt.getTime()) ||
-    Number.isNaN(endsAt.getTime()) ||
-    endsAt <= startsAt
+    serviceIds.length === 0 ||
+    serviceIds.length > MAX_DEPOSIT_ITEMS ||
+    productIds.length > MAX_DEPOSIT_ITEMS
   ) {
-    throw new StripeBillingError(400, "Horário inválido.");
+    throw new StripeBillingError(400, "Selecione pelo menos um serviço.");
+  }
+  // Futuro + teto de antecedência/duração (mesma janela do booking
+  // público): sem isto a API direta abria checkout de sinal para
+  // horário passado ou anos à frente.
+  const windowError = validateDepositWindow(startsAt, endsAt);
+  if (windowError || !startsAt || !endsAt) {
+    throw new StripeBillingError(400, windowError ?? "Horário inválido.");
   }
   if (clientName.length < 2 || clientName.length > 120) {
     throw new StripeBillingError(400, "Informe seu nome.");
@@ -1709,18 +1726,19 @@ export async function handleDepositCheckout(request: Request): Promise<Response>
   const totalCents =
     orderedServices.reduce((a, s) => a + s.price_cents, 0) +
     products.reduce((a, p) => a + p.price_cents, 0);
+  if (
+    !Number.isSafeInteger(totalCents) ||
+    totalCents <= 0 ||
+    totalCents > MAX_DEPOSIT_TOTAL_CENTS
+  ) {
+    throw new StripeBillingError(409, "Valor do agendamento fora do limite para pagamento online.");
+  }
   let cashbackUsedCents = 0;
   if (payFull && body.use_cashback === true) {
-    const movements = await restList<{ tipo: string; valor_cents: number }>("cashback_movimentos", {
-      select: "tipo,valor_cents",
-      professional_id: `eq.${pro.id}`,
-      cliente_telefone: `eq.${clientPhone}`,
-      limit: "1000",
-    }).catch(() => []);
-    const balance = movements.reduce(
-      (acc, m) => acc + (m.tipo === "credito" ? m.valor_cents : -m.valor_cents),
-      0,
-    );
+    const balance = await fetchUsableCashbackBalanceCents({
+      professionalId: pro.id,
+      phone: clientPhone,
+    }).catch(() => 0);
     cashbackUsedCents = Math.max(0, Math.min(balance, Math.max(0, totalCents - 50)));
   }
   const depositCents = payFull
@@ -2535,16 +2553,10 @@ export async function handleProductOrderCheckout(request: Request): Promise<Resp
   // no pagamento confirmado (trigger); aqui o servidor confere o saldo.
   let cashbackUsedCents = 0;
   if (body.use_cashback === true) {
-    const movements = await restList<{ tipo: string; valor_cents: number }>("cashback_movimentos", {
-      select: "tipo,valor_cents",
-      professional_id: `eq.${pro.id}`,
-      cliente_telefone: `eq.${clientPhone}`,
-      limit: "1000",
-    }).catch(() => []);
-    const balance = movements.reduce(
-      (acc, m) => acc + (m.tipo === "credito" ? m.valor_cents : -m.valor_cents),
-      0,
-    );
+    const balance = await fetchUsableCashbackBalanceCents({
+      professionalId: pro.id,
+      phone: clientPhone,
+    }).catch(() => 0);
     cashbackUsedCents = Math.max(
       0,
       Math.min(balance, breakdown.totalCents - totals.deliveryFeeCents - MIN_ORDER_TOTAL_CENTS),

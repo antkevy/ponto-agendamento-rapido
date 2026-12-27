@@ -155,16 +155,31 @@ export async function handleTeamInvite(request: Request): Promise<Response> {
     });
   }
 
-  await rest(
-    "team_members",
-    {},
-    {
-      method: "POST",
-      body: { professional_id: professional.id, user_id: invited.id },
-      prefer: "return=minimal,resolution=ignore-duplicates",
-    },
-  );
-  // Não sobrescreve papel existente (pode ser admin de outro negócio).
+  try {
+    // Role por tenant (migração RBAC tenant): o papel vale só neste
+    // estabelecimento. Sem a coluna ainda, cai para o vínculo simples.
+    await rest(
+      "team_members",
+      {},
+      {
+        method: "POST",
+        body: { professional_id: professional.id, user_id: invited.id, role },
+        prefer: "return=minimal,resolution=ignore-duplicates",
+      },
+    );
+  } catch {
+    await rest(
+      "team_members",
+      {},
+      {
+        method: "POST",
+        body: { professional_id: professional.id, user_id: invited.id },
+        prefer: "return=minimal,resolution=ignore-duplicates",
+      },
+    );
+  }
+  // Não sobrescreve papel global existente (pode ser admin de outro
+  // negócio); ele deixa de mandar no tenant após a migração.
   await rest(
     "user_security",
     {},

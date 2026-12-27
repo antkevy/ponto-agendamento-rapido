@@ -37,6 +37,7 @@ import {
   type PaymentChoice,
   type ProductSaleConfig,
 } from "@/lib/product-orders";
+import { cashbackCheckoutUseCents } from "@/lib/cashback";
 import { computeDiscounts, normalizeCouponCode, trimPercent, type Coupon } from "@/lib/discounts";
 import { cn } from "@/lib/utils";
 
@@ -193,6 +194,22 @@ export function ProductCheckoutModal({
   const breakdown = breakdownFor(paymentChoice);
   const pixBreakdown = breakdownFor("pix");
   const otherBreakdown = breakdownFor("outros");
+  // Total exibido já abatido do cashback (mesmo teto do servidor:
+  // saldo, fora a entrega, piso R$ 0,50). Antes a tela mostrava o
+  // total cheio e o Stripe cobrava menos — divergência visível.
+  const cashbackUseFor = (totalCents: number) =>
+    useCashback && cashback?.enabled
+      ? cashbackCheckoutUseCents({
+          balanceCents: cashback.balanceCents,
+          totalCents,
+          deliveryFeeCents: totals.deliveryFeeCents,
+        })
+      : 0;
+  const cashbackUsedCents = cashbackUseFor(breakdown.totalCents);
+  const displayTotalCents = breakdown.totalCents - cashbackUsedCents;
+  const pixDisplayTotalCents = pixBreakdown.totalCents - cashbackUseFor(pixBreakdown.totalCents);
+  const otherDisplayTotalCents =
+    otherBreakdown.totalCents - cashbackUseFor(otherBreakdown.totalCents);
 
   async function applyCoupon() {
     const code = normalizeCouponCode(couponText);
@@ -586,7 +603,7 @@ export function ProductCheckoutModal({
                 <QrCode className="mb-1 h-4 w-4" />
                 Pix · {trimPercent(config.discounts.pixPercent)}% OFF
                 <span className="block text-base font-bold tabular-nums">
-                  {formatBRL(pixBreakdown.totalCents)}
+                  {formatBRL(pixDisplayTotalCents)}
                 </span>
               </button>
               <button
@@ -603,7 +620,7 @@ export function ProductCheckoutModal({
                 <CreditCard className="mb-1 h-4 w-4" />
                 Outros métodos
                 <span className="block text-base font-bold tabular-nums">
-                  {formatBRL(otherBreakdown.totalCents)}
+                  {formatBRL(otherDisplayTotalCents)}
                 </span>
               </button>
             </div>
@@ -670,6 +687,12 @@ export function ProductCheckoutModal({
               <span className="tabular-nums">−{formatBRL(breakdown.pixDiscountCents)}</span>
             </p>
           )}
+          {cashbackUsedCents > 0 && (
+            <p className="flex items-center justify-between gap-3">
+              <span className="text-muted-foreground">Cashback</span>
+              <span className="tabular-nums">−{formatBRL(cashbackUsedCents)}</span>
+            </p>
+          )}
           {method === "entrega" && (
             <p className="flex items-center justify-between gap-3">
               <span className="text-muted-foreground">Entrega</span>
@@ -680,7 +703,7 @@ export function ProductCheckoutModal({
           )}
           <p className="flex items-center justify-between gap-3 border-t border-border pt-2 text-base font-bold">
             <span>Total</span>
-            <span className="tabular-nums">{formatBRL(breakdown.totalCents)}</span>
+            <span className="tabular-nums">{formatBRL(displayTotalCents)}</span>
           </p>
         </div>
 
@@ -705,9 +728,9 @@ export function ProductCheckoutModal({
             ? "Abrindo pagamento..."
             : pixDiscountActive
               ? paymentChoice === "pix"
-                ? `Pagar ${formatBRL(breakdown.totalCents)} no Pix`
-                : `Pagar ${formatBRL(breakdown.totalCents)}`
-              : `Pagar ${formatBRL(breakdown.totalCents)} com Pix ou cartão`}
+                ? `Pagar ${formatBRL(displayTotalCents)} no Pix`
+                : `Pagar ${formatBRL(displayTotalCents)}`
+              : `Pagar ${formatBRL(displayTotalCents)} com Pix ou cartão`}
         </UIButton>
         <button
           type="button"

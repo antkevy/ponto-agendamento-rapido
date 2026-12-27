@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Coins, Loader2 } from "lucide-react";
 import { useMyProfessional } from "@/hooks/use-my-professional";
-import { untypedFrom } from "@/lib/untyped-db";
+import { assertRowsAffected, untypedFrom } from "@/lib/untyped-db";
 import { cashbackBalanceCents, cashbackInstalled, parseCashbackConfig } from "@/lib/cashback";
 import { formatBRL } from "@/lib/booking";
 import { Switch } from "@/components/ui/switch";
@@ -122,16 +122,25 @@ export function CashbackSettings({
       }
     }
     setSaving(true);
-    const { error } = await untypedFrom("profissionais")
-      .update({ cashback_enabled: forceEnabled || enabled, cashback_percent: percent })
-      .eq("id", pro.id);
-    if (!error) {
+    let error: unknown = null;
+    try {
+      assertRowsAffected(
+        await untypedFrom("profissionais")
+          .update({ cashback_enabled: forceEnabled || enabled, cashback_percent: percent })
+          .eq("id", pro.id)
+          .select("id"),
+      );
       for (const s of services) {
         const t = (serviceTexts[s.id] ?? "").trim();
-        await untypedFrom("servicos")
-          .update({ cashback_percent: t === "" ? null : parsePercent(t) })
-          .eq("id", s.id);
+        assertRowsAffected(
+          await untypedFrom("servicos")
+            .update({ cashback_percent: t === "" ? null : parsePercent(t) })
+            .eq("id", s.id)
+            .select("id"),
+        );
       }
+    } catch (e) {
+      error = e;
     }
     setSaving(false);
     if (error) toast.error("Não foi possível salvar o cashback. Tente de novo.");

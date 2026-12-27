@@ -15,7 +15,7 @@ para o bundle do browser).
 | `STRIPE_SECRET_KEY` + signing secrets | Stripe Connect e webhooks (test/live separados)                | Pagamentos/webhooks falham                        |
 | `TURNSTILE_SECRET_KEY`                | Verificação anti-bot server-side                               | Verificação falha fechada                         |
 
-Confira presença (só booleanos, nunca valores) em `/api/diagnostics`.
+Confira presença nos painéis do Lovable/Supabase. `/api/diagnostics` foi fechado ao público (404) na auditoria de 2026-12-27: mesmo só com booleanos, mapeava quais secrets existem no Worker.
 
 ## CSP
 
@@ -38,7 +38,7 @@ em vazamento confirmado (revogue primeiro, rotacione depois e revise logs).
 - **`STRIPE_SECRET_KEY`**: gere nova chave restrita no Dashboard, atualize,
   publique, valide um checkout de teste, revogue a antiga.
 - **`SUPABASE_SERVICE_ROLE_KEY`**: rotacione em Supabase → Settings → API,
-  atualize no Lovable, publique e valide `/api/diagnostics` + uma rota
+  atualize no Lovable, publique e valide uma rota
   server. Atenção: rotacionar invalida a antiga na hora.
 - **`TURNSTILE_SECRET_KEY`**: gere novo par no Cloudflare Turnstile,
   atualize site key e secret juntos, publique e teste o agendamento público.
@@ -70,3 +70,20 @@ Cloudflare/Lovable e não vivem no repositório. Revise periodicamente:
 SSL Full (Strict), Bot Fight Mode ligado com cuidado para não barrar
 webhooks da Stripe (crie exceção para `/api/public/stripe/*` se necessário)
 e regras de rate limit para `/api/*`.
+
+## Auditoria alto/seguro 2026-12-27
+
+Correções no código/Worker: onboarding de horários (crash + substituição),
+cashback com saldo exato via RPC e teto no servidor, captcha + rate limit
+no portal/checkout de plano, AAL2 nas ações financeiras do Worker,
+`/api/diagnostics` fechado, sinal só futuro com teto, total do checkout
+com cashback abatido, WhatsApp DDD 55 e updates de dinheiro/config com
+RETURNING.
+
+**Pendente de aplicação manual no Supabase:**
+`supabase/migrations/20261228000000_rbac_tenant_cashback_atomico.sql`
+(RBAC por tenant em `team_members.role` + débito/reserva de cashback
+atômicos com lock). O app funciona sem ela; com ela, o vazamento de
+role entre tenants e a corrida de débito fecham no banco. Aplicar o
+arquivo inteiro de uma vez no SQL Editor e rodar as conferências do
+rodapé da migração.

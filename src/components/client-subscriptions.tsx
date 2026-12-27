@@ -4,7 +4,10 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { SubscriptionCard } from "@/components/subscription-card";
 import type { SubscriptionView } from "@/lib/subscription-model";
+import { CaptchaField } from "@/components/captcha-field";
+import { requireCaptchaTokenProd } from "@/lib/captcha-client";
 import { openCustomerPortal } from "@/lib/stripe-api";
+import { useState } from "react";
 
 /** Contact + access code validated by the existing rate-limited lookup in SQL. */
 export function ClientSubscriptions({ contact, code }: { contact: string; code: string }) {
@@ -28,13 +31,21 @@ export function ClientSubscriptions({ contact, code }: { contact: string; code: 
     },
     retry: false,
   });
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaKey, setCaptchaKey] = useState(0);
   const portal = useMutation({
-    mutationFn: (subscriptionId: string) =>
-      openCustomerPortal({ subscription_id: subscriptionId, code }),
+    mutationFn: (subscriptionId: string) => {
+      requireCaptchaTokenProd(captchaToken);
+      return openCustomerPortal({ subscription_id: subscriptionId, code, captchaToken });
+    },
     onSuccess: ({ url }) => {
       window.location.href = url;
     },
-    onError: (error: Error) => toast.error(error.message),
+    onError: (error: Error) => {
+      toast.error(error.message);
+      setCaptchaToken(null);
+      setCaptchaKey((key) => key + 1);
+    },
   });
   if (!contact || !/^\d{6}$/.test(code)) return null;
   if (query.data && !query.data.missing && query.data.items.length === 0) return null;
@@ -58,27 +69,30 @@ export function ClientSubscriptions({ contact, code }: { contact: string; code: 
           A consulta de assinaturas ainda não está disponível.
         </p>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:gap-4">
-          {(query.data?.items ?? []).map((sub) => (
-            <SubscriptionCard
-              key={sub.id}
-              subscription={sub}
-              customer
-              action={
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full min-h-11"
-                  onClick={() => portal.mutate(sub.id)}
-                  disabled={portal.isPending}
-                >
-                  {portal.isPending ? <Loader2 className="animate-spin" /> : <ExternalLink />}
-                  Gerenciar assinatura
-                </Button>
-              }
-            />
-          ))}
-        </div>
+        <>
+          <CaptchaField onToken={setCaptchaToken} resetKey={captchaKey} />
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
+            {(query.data?.items ?? []).map((sub) => (
+              <SubscriptionCard
+                key={sub.id}
+                subscription={sub}
+                customer
+                action={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full min-h-11"
+                    onClick={() => portal.mutate(sub.id)}
+                    disabled={portal.isPending}
+                  >
+                    {portal.isPending ? <Loader2 className="animate-spin" /> : <ExternalLink />}
+                    Gerenciar assinatura
+                  </Button>
+                }
+              />
+            ))}
+          </div>
+        </>
       )}
     </section>
   );

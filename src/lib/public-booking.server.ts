@@ -31,6 +31,7 @@
  * Turnstile. A site key (pública) continua vindo de /api/site-config.
  */
 
+import { fetchUsableCashbackBalanceCents } from "./cashback.server";
 import { normalizeBRNumber } from "./phone";
 import { saasAccess } from "./saas-entitlement";
 import { verifyTurnstile } from "./turnstile";
@@ -549,16 +550,11 @@ export async function handlePublicBooking(request: Request): Promise<Response> {
   // Cashback: servidor confere saldo; trigger debita e valida de novo.
   let cashbackUsedCents = 0;
   if (body.use_cashback === true) {
-    const movements = await restList<{ tipo: string; valor_cents: number }>("cashback_movimentos", {
-      select: "tipo,valor_cents",
-      professional_id: `eq.${pro.id}`,
-      cliente_telefone: `eq.${clientPhone}`,
-      limit: "1000",
-    }).catch(() => []);
-    const balance = movements.reduce(
-      (acc, m) => acc + (m.tipo === "credito" ? m.valor_cents : -m.valor_cents),
-      0,
-    );
+    // Saldo exato (RPC), só com cashback ligado, teto = total.
+    const balance = await fetchUsableCashbackBalanceCents({
+      professionalId: pro.id,
+      phone: clientPhone,
+    }).catch(() => 0);
     cashbackUsedCents = Math.max(0, Math.min(balance, totalCents));
   }
 

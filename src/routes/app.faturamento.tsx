@@ -525,12 +525,16 @@ function Page() {
 
   const saveCommission = useMutation({
     mutationFn: async ({ id, percent }: { id: string; percent: number }) => {
-      const { error } = await supabase
+      const { data: updatedRows, error } = await supabase
         .from(db.funcionarios)
         .update({ commission_percent: percent })
         .eq("id", id)
-        .eq("professional_id", pro!.id);
+        .eq("professional_id", pro!.id)
+        .select("id");
       if (error) throw error;
+      if (!updatedRows || updatedRows.length !== 1) {
+        throw new Error("comissão não aplicada");
+      }
     },
     onSuccess: () => {
       setEditing(null);

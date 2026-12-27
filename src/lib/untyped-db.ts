@@ -1,5 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 
+export { assertRowsAffected } from "./update-result";
+
 /**
  * Acesso às tabelas de assinatura (plano_servicos, customer_subscriptions,
  * subscription_periods, subscription_usage, payment_transactions) que ainda não

@@ -1,10 +1,9 @@
 import { formatBRL } from "@/lib/booking";
+import { whatsappUrlBR } from "@/lib/phone";
 import type { Appt } from "./types";
 
 export function whatsAppUrl(phone: string) {
-  const digits = phone.replace(/\D/g, "");
-  const full = digits.startsWith("55") ? digits : `55${digits}`;
-  return `https://wa.me/${full}`;
+  return whatsappUrlBR(phone);
 }
 
 export function whatsAppMsg(

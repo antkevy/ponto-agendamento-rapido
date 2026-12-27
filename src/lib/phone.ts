@@ -58,6 +58,23 @@ export function normalizeBRNumber(v: string): string {
 }
 
 /**
+ * Dígitos para wa.me (sempre com DDI 55). Número nacional de 10/11
+ * dígitos ganha o 55 mesmo quando o DDD é 55 — antes, `startsWith("55")`
+ * tratava DDD 55 como se já tivesse DDI e o link apontava para outro
+ * número. Entrada já com DDI (12/13 dígitos começando em 55) fica igual.
+ */
+export function whatsappDigitsBR(v: string): string {
+  const d = onlyDigits(v);
+  if ((d.length === 12 || d.length === 13) && d.startsWith("55")) return d;
+  if (d.length === 10 || d.length === 11) return `55${d}`;
+  return d;
+}
+
+export function whatsappUrlBR(v: string): string {
+  return `https://wa.me/${whatsappDigitsBR(v)}`;
+}
+
+/**
  * Format a stored phone value for display. Returns the original value if it
  * doesn't look like a valid BR number, so legacy rows don't render as "()".
  */

@@ -22,6 +22,7 @@ import { isMissingSchemaError, preparedRpc } from "@/lib/untyped-db";
 import type { SubscriptionDashboard, SubscriptionView } from "@/lib/subscription-model";
 import { cancelPlanSubscription } from "@/lib/stripe-api";
 import { formatBRL } from "@/lib/booking";
+import { whatsappDigitsBR } from "@/lib/phone";
 
 export const Route = createFileRoute("/app/assinantes")({
   head: () => ({
@@ -347,8 +348,7 @@ function SubscriptionActions({
   cancelPending: boolean;
   onCancel: () => void;
 }) {
-  const digits = subscription.client_phone.replace(/\D/g, "");
-  const waPhone = digits.startsWith("55") ? digits : `55${digits}`;
+  const waPhone = whatsappDigitsBR(subscription.client_phone);
   const message = `Olá ${subscription.client_name}! Seu código de acesso da Zodyn é ${accessCode}. Use ele com seu WhatsApp para ver seus benefícios e agendamentos.`;
   // Dado real: client_phone da RPC é clientes.phone da mesma linha, e o
   // trigger trg_client_access_code gera código em INSERT/UPDATE OF

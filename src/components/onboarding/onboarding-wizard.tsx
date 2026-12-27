@@ -30,6 +30,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
 import { formatBRL, slugify, WEEKDAYS_PT } from "@/lib/booking";
 import { parsePriceBRL as parsePriceBR } from "@/lib/deposit";
+import {
+  DEFAULT_DAY,
+  initialDays,
+  planScheduleReplacement,
+  type DayDraft,
+} from "@/lib/onboarding-schedule";
 import { isValidPhoneBR } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 
@@ -1005,47 +1011,6 @@ function ProductsStep({
   );
 }
 
-type DayDraft = {
-  enabled: boolean;
-  start: string;
-  end: string;
-  breakEnabled: boolean;
-  breakStart: string;
-  breakEnd: string;
-};
-
-const DEFAULT_DAY: DayDraft = {
-  enabled: false,
-  start: "09:00",
-  end: "18:00",
-  breakEnabled: false,
-  breakStart: "12:00",
-  breakEnd: "13:00",
-};
-
-function initialDays(
-  existing: Array<{ weekday: number; start_time: string; end_time: string }>,
-): DayDraft[] {
-  const days: DayDraft[] = Array.from({ length: 7 }, () => ({ ...DEFAULT_DAY }));
-  for (let weekday = 0; weekday < 7; weekday += 1) {
-    const rows = existing
-      .filter((r) => r.weekday === weekday)
-      .sort((a, b) => a.start_time.localeCompare(b.start_time));
-    if (rows.length === 0) continue;
-    const first = rows[0];
-    const last = rows[rows.length - 1];
-    days[weekday] = {
-      enabled: true,
-      start: first.start_time.slice(0, 5),
-      end: last.end_time.slice(0, 5),
-      breakEnabled: rows.length > 1,
-      breakStart: rows[0].end_time.slice(0, 5),
-      breakEnd: rows[1].start_time.slice(0, 5),
-    };
-  }
-  return days;
-}
-
 function ScheduleStep({
   profileId,
   onBack,
@@ -1118,24 +1083,48 @@ function ScheduleStep({
         });
       }
     }
-    const already = new Set(
-      (existing ?? []).map(
-        (r) => `${r.weekday}-${r.start_time.slice(0, 5)}-${r.end_time.slice(0, 5)}`,
-      ),
-    );
-    const fresh = toInsert.filter(
-      (r) => !already.has(`${r.weekday}-${r.start_time.slice(0, 5)}-${r.end_time.slice(0, 5)}`),
-    );
-    if (fresh.length === 0) {
+    // Substituir, não só inserir: dia desativado ou horário alterado
+    // precisa sair do banco, senão a página pública continua oferecendo
+    // o horário antigo. Plano mínimo (reaproveita linha com UPDATE).
+    const plan = planScheduleReplacement(existing ?? [], toInsert);
+    if (plan.insert.length === 0 && plan.update.length === 0 && plan.removeIds.length === 0) {
       onNext();
       return;
     }
     setSaving(true);
     try {
-      const { error } = await supabase
-        .from(db.horarios)
-        .insert(fresh.map((r) => ({ professional_id: profileId, ...r })));
-      if (error) throw error;
+      // Inserir/atualizar antes de apagar: se algo falhar no meio, o
+      // estabelecimento nunca fica sem horário nenhum e repetir o
+      // salvamento converge para o mesmo plano.
+      if (plan.insert.length > 0) {
+        const { data, error } = await supabase
+          .from(db.horarios)
+          .insert(plan.insert.map((r) => ({ professional_id: profileId, ...r })))
+          .select("id");
+        if (error || !data || data.length !== plan.insert.length) {
+          throw error ?? new Error("insert_not_applied");
+        }
+      }
+      for (const { id, range } of plan.update) {
+        const { data, error } = await supabase
+          .from(db.horarios)
+          .update(range)
+          .eq("id", id)
+          .eq("professional_id", profileId)
+          .select("id");
+        if (error || !data || data.length !== 1) throw error ?? new Error("update_not_applied");
+      }
+      if (plan.removeIds.length > 0) {
+        const { data, error } = await supabase
+          .from(db.horarios)
+          .delete()
+          .in("id", plan.removeIds)
+          .eq("professional_id", profileId)
+          .select("id");
+        if (error || !data || data.length !== plan.removeIds.length) {
+          throw error ?? new Error("delete_not_applied");
+        }
+      }
       await qc.invalidateQueries({ queryKey: ["availability"] });
       onNext();
     } catch {

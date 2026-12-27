@@ -141,7 +141,7 @@ export function ProductOrderSettings({
     }
     setSaving(true);
     try {
-      const { error } = await untypedFrom("profissionais")
+      const { data: updatedRows, error } = await untypedFrom("profissionais")
         .update({
           product_sales_enabled: config.enabled,
           delivery_enabled: config.enabled && config.deliveryEnabled,
@@ -160,9 +160,13 @@ export function ProductOrderSettings({
               }
             : {}),
         })
-        .eq("id", pro.id);
+        .eq("id", pro.id)
+        .select("id");
       if (error) throw error;
-      // UPDATE sem RETURNING pode afetar 0 linhas em silêncio (RLS):
+      if (!Array.isArray(updatedRows) || updatedRows.length !== 1) {
+        throw new Error("save_not_applied");
+      }
+      // RETURNING + relê pelo RPC e confirma que a chave gravou:
       // relê pelo RPC e confirma que a chave gravou de verdade.
       const savedRow = await readMyProfessionalRow();
       if (

@@ -58,6 +58,40 @@ export function depositAmountCents(config: DepositConfig, totalCents: number): n
   return Math.min(totalCents, Math.max(0, Math.round(config.value)));
 }
 
+/** Janela máxima de antecedência do sinal (mesma do agendamento público). */
+export const MAX_DEPOSIT_ADVANCE_MS = 120 * 24 * 60 * 60 * 1000;
+export const MAX_DEPOSIT_DURATION_MS = 24 * 60 * 60 * 1000;
+export const MAX_DEPOSIT_ITEMS = 20;
+/** Teto do total do agendamento com sinal (R$ 100.000,00). */
+export const MAX_DEPOSIT_TOTAL_CENTS = 100_000_00;
+
+/**
+ * Valida a janela do sinal no servidor: futuro, antecedência máxima e
+ * duração máxima. Sem isto, a API direta criava checkout para horário
+ * passado ou anos à frente. Retorna a mensagem de erro ou null.
+ */
+export function validateDepositWindow(
+  startsAt: Date | null,
+  endsAt: Date | null,
+  nowMs: number = Date.now(),
+): string | null {
+  if (
+    !startsAt ||
+    !endsAt ||
+    Number.isNaN(startsAt.getTime()) ||
+    Number.isNaN(endsAt.getTime()) ||
+    endsAt <= startsAt ||
+    endsAt.getTime() - startsAt.getTime() > MAX_DEPOSIT_DURATION_MS
+  ) {
+    return "Horário inválido.";
+  }
+  if (startsAt.getTime() <= nowMs) return "Escolha um horário futuro para o agendamento.";
+  if (startsAt.getTime() > nowMs + MAX_DEPOSIT_ADVANCE_MS) {
+    return "Escolha um horário dentro dos próximos 120 dias.";
+  }
+  return null;
+}
+
 /** Texto curto da regra configurada ("30% do valor", "R$ 20,00 fixo", ...). */
 export function depositRuleLabel(config: DepositConfig): string {
   if (config.type === "full") return "valor total do atendimento";

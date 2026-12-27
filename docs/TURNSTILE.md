@@ -37,7 +37,7 @@ Regras da Cloudflare:
 
 Você **não precisa editar `.env`**. O app aceita a site key e as configurações do Supabase vindas de secrets do servidor (injetadas no HTML pelo SSR). Isso evita o erro `Esta página não carregou` quando o build não recebe variáveis `VITE_*`.
 
-Se o deploy estiver com erro 500 em **todas** as páginas, abra `/api/diagnostics`: ele mostra apenas `true/false` (nunca valores). `worker.SUPABASE_URL` e `worker.SUPABASE_PUBLISHABLE_KEY` precisam estar `true`. Se estiverem `false`, adicione esses dois secrets abaixo e faça novo deploy.
+Se o deploy estiver com erro 500 em **todas** as páginas, confira no painel do Lovable se `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` existem nos secrets do Worker (`/api/diagnostics` foi fechado ao público). Se faltarem, adicione os dois secrets abaixo e faça novo deploy.
 
 ### 3.1 Todas as variáveis em **Secrets**
 
@@ -51,7 +51,7 @@ TURNSTILE_SECRET_KEY=0x_SECRET_KEY
 APP_SITE_URL=https://zodyn.lovable.app
 ```
 
-No Lovable Cloud, `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` normalmente já são injetados automaticamente; só adicione manualmente se `/api/diagnostics` mostrar `false`. A chave publicável do Supabase é pública por design (proteção via RLS). Nunca use `SUPABASE_SERVICE_ROLE_KEY` aqui.
+No Lovable Cloud, `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` normalmente já são injetados automaticamente; só adicione manualmente se faltarem no painel. A chave publicável do Supabase é pública por design (proteção via RLS). Nunca use `SUPABASE_SERVICE_ROLE_KEY` aqui.
 
 - `TURNSTILE_SITE_KEY`: pública, servida pelo endpoint `/api/site-config` e pelo HTML (não é sensível).
 - `TURNSTILE_SECRET_KEY`: privada, usada apenas no servidor para validar o token.

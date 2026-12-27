@@ -19,7 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { db } from "@/lib/db-tables";
-import { untypedFrom } from "@/lib/untyped-db";
+import { assertRowsAffected, untypedFrom } from "@/lib/untyped-db";
 import { parseDepositConfig } from "@/lib/deposit";
 import { parseProductSaleConfig } from "@/lib/product-orders";
 import { parseCashbackConfig } from "@/lib/cashback";
@@ -236,10 +236,12 @@ export function LojaChecklist() {
     if (!pro?.id) return;
     setSavingProducts(true);
     try {
-      const { error } = await untypedFrom("profissionais")
-        .update({ product_sales_enabled: next })
-        .eq("id", pro.id);
-      if (error) throw error;
+      assertRowsAffected(
+        await untypedFrom("profissionais")
+          .update({ product_sales_enabled: next })
+          .eq("id", pro.id)
+          .select("id"),
+      );
       await qc.invalidateQueries({ queryKey: ["my-professional"] });
       await qc.invalidateQueries({ queryKey: ["public-store-config"] });
       toast.success(next ? "Venda de produtos ativada." : "Venda de produtos desativada.");
@@ -562,8 +564,9 @@ export function PagamentosSimples() {
     if (!pro?.id) return false;
     setSaving(key);
     try {
-      const { error } = await untypedFrom("profissionais").update(patch).eq("id", pro.id);
-      if (error) throw error;
+      assertRowsAffected(
+        await untypedFrom("profissionais").update(patch).eq("id", pro.id).select("id"),
+      );
       await qc.invalidateQueries({ queryKey: ["my-professional"] });
       await qc.invalidateQueries({ queryKey: ["public-store-config"] });
       setSavedAt(new Date());

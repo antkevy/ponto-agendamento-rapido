@@ -235,7 +235,7 @@ function Page() {
       if (snapshot.phone && !isValidPhoneBR(snapshot.phone))
         throw new Error("Telefone incompleto. Use (XX) XXXXX-XXXX.");
       const slug = slugify(snapshot.slug) || slugify(snapshot.business_name);
-      const { error } = await supabase
+      const { data: updatedRows, error } = await supabase
         .from(db.profissionais)
         .update({
           business_name: snapshot.business_name.trim(),
@@ -249,8 +249,12 @@ function Page() {
           msg_confirmed: snapshot.msg_confirmed.trim() || null,
           msg_cancelled: snapshot.msg_cancelled.trim() || null,
         })
-        .eq("id", pro!.id);
+        .eq("id", pro!.id)
+        .select("id");
       if (error) throw error;
+      if (!updatedRows || updatedRows.length !== 1) {
+        throw new Error("Não foi possível salvar. Tente novamente.");
+      }
       // Como ficou gravado, para a barra sumir sem esperar o refetch e o
       // slug exibido ser o normalizado, não o digitado.
       return {

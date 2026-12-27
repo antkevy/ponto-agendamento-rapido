@@ -21,7 +21,6 @@ import {
   handleStripePublishPlans,
   handleStripeSubscriptionCancel,
   handleStripeWebhook,
-  stripeConfigStatus,
   StripeBillingError,
 } from "./lib/stripe-billing.server";
 import {
@@ -320,9 +319,20 @@ const CREATION_LIMITS: Record<string, { scope: string; limit: number; windowMs: 
   "/api/store/checkout": { scope: "store-checkout", limit: 20, windowMs: 5 * 60_000 },
   "/api/store/coupon/validate": { scope: "coupon-validate", limit: 30, windowMs: 5 * 60_000 },
   "/api/stripe/checkout": { scope: "plan-checkout", limit: 20, windowMs: 5 * 60_000 },
+  // Portal do assinante valida código de 6 dígitos: limite apertado
+  // contra força bruta (captcha também é exigido no handler).
+  "/api/stripe/portal": { scope: "plan-portal", limit: 10, windowMs: 5 * 60_000 },
+  "/api/saas/checkout": { scope: "saas-checkout", limit: 10, windowMs: 5 * 60_000 },
+  "/api/saas/portal": { scope: "saas-portal", limit: 10, windowMs: 5 * 60_000 },
+  "/api/subscriptions/mine": { scope: "subscriptions-mine", limit: 20, windowMs: 5 * 60_000 },
+  "/api/subscriptions/benefits": {
+    scope: "subscription-benefits",
+    limit: 20,
+    windowMs: 5 * 60_000,
+  },
   "/api/push/subscribe": { scope: "push-subscribe", limit: 20, windowMs: 5 * 60_000 },
   "/api/push/owner-subscribe": { scope: "push-owner-subscribe", limit: 20, windowMs: 5 * 60_000 },
-  "/api/cashback/balance": { scope: "cashback-balance", limit: 30, windowMs: 5 * 60_000 },
+  "/api/cashback/balance": { scope: "cashback-balance", limit: 15, windowMs: 5 * 60_000 },
 };
 
 function creationRateLimitResponse(request: Request, pathname: string): Response | null {
@@ -414,30 +424,11 @@ export default {
         );
       }
 
-      // Diagnóstico sem valores: ajuda a confirmar quais configurações chegaram.
+      // Diagnóstico fechado ao público: mesmo só com booleanos, ele
+      // mapeava quais secrets existem no Worker para qualquer visitante.
+      // Conferência de configuração é pelo painel do Lovable/Supabase.
       if (url.pathname === "/api/diagnostics") {
-        return withSecurityHeaders(
-          jsonResponse({
-            ok: true,
-            build: {
-              VITE_SUPABASE_URL: Boolean(import.meta.env.VITE_SUPABASE_URL),
-              VITE_SUPABASE_PUBLISHABLE_KEY: Boolean(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY),
-            },
-            worker: {
-              SUPABASE_URL: Boolean(process.env.SUPABASE_URL),
-              SUPABASE_PUBLISHABLE_KEY: Boolean(process.env.SUPABASE_PUBLISHABLE_KEY),
-              TURNSTILE_SITE_KEY: Boolean(process.env.TURNSTILE_SITE_KEY),
-              TURNSTILE_SECRET_KEY: Boolean(process.env.TURNSTILE_SECRET_KEY),
-              APP_SITE_URL: Boolean(process.env.APP_SITE_URL),
-              APP_ENABLE_CSP: process.env.APP_ENABLE_CSP ?? "report",
-              APP_DATA_ENCRYPTION_KEY: Boolean(process.env.APP_DATA_ENCRYPTION_KEY),
-              VAPID_PRIVATE_KEY: Boolean(process.env.VAPID_PRIVATE_KEY),
-              PUSH_CRON_SECRET: Boolean(process.env.PUSH_CRON_SECRET),
-              LOGTAIL_SOURCE_TOKEN: Boolean(process.env.LOGTAIL_SOURCE_TOKEN),
-              ...stripeConfigStatus(),
-            },
-          }),
-        );
+        return withSecurityHeaders(jsonResponse({ error: "not_found" }, 404));
       }
 
       const creationLimited = creationRateLimitResponse(request, url.pathname);

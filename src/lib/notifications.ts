@@ -158,8 +158,9 @@ export function unseenNotificationCount(
   now: Date = new Date(),
 ): number {
   const lastSeen = validIso(lastSeenIso);
-  const since = lastSeen ? Date.parse(lastSeen) : 0;
-  void now;
+  // Sem marca local (primeiro acesso), só as últimas 24h contam como
+  // não lidas — senão o badge nasce com todo o histórico do painel.
+  const since = lastSeen ? Date.parse(lastSeen) : now.getTime() - 24 * 60 * 60 * 1000;
   return notifications.filter((n) => Date.parse(n.at) > since).length;
 }
 

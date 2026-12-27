@@ -57,6 +57,7 @@ export function startPlanCheckout(body: {
   email?: string;
   /** Obrigatório quando o WhatsApp já pertence a um cliente do estabelecimento. */
   code?: string;
+  captchaToken?: string | null;
 }): Promise<{ url: string; sessionId: string }> {
   return post("/api/stripe/checkout", body);
 }
@@ -64,6 +65,7 @@ export function startPlanCheckout(body: {
 export function openCustomerPortal(body: {
   subscription_id: string;
   code: string;
+  captchaToken?: string | null;
 }): Promise<{ url: string }> {
   return post("/api/stripe/portal", body);
 }

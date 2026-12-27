@@ -432,9 +432,9 @@ export async function handleSaasStatus(request: Request): Promise<Response> {
   if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
   const { pro, isPlatformAdmin, token, userId } = await authenticatedPro(request);
   // Leitura sensível do dono (plano, datas, flag de admin): quem tem MFA
-  // só lê com sessão AAL2. Checkout/portal NÃO passam por esta barreira
-  // (ação do dono já autenticado; portal tem autenticação própria na
-  // Stripe) para não travar regularização de pagamento em AAL1.
+  // só lê com sessão AAL2. Checkout/portal do plano passam pela mesma
+  // barreira (ação financeira): senha roubada em AAL1 não assina, troca
+  // de plano nem abre o portal que cancela/troca cartão.
   await assertAal2IfMfaEnabled({
     token,
     userId,
@@ -620,7 +620,12 @@ const CHECKOUT_BLOCKED_MESSAGES: Record<string, string> = {
 export async function handleSaasCheckout(request: Request): Promise<Response> {
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   assertSameOrigin(request);
-  const { pro, email, isPlatformAdmin } = await authenticatedPro(request);
+  const { pro, email, isPlatformAdmin, token, userId } = await authenticatedPro(request);
+  await assertAal2IfMfaEnabled({
+    token,
+    userId,
+    makeError: (status, message) => new SaasBillingError(status, message),
+  });
   const body = (await request.json().catch(() => ({}))) as { planSlug?: string };
   const slug = body.planSlug as SaasPlanSlug | undefined;
   if (slug !== "essencial" && slug !== "profissional") {
@@ -746,7 +751,12 @@ export async function handleSaasCheckout(request: Request): Promise<Response> {
 export async function handleSaasPortal(request: Request): Promise<Response> {
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   assertSameOrigin(request);
-  const { pro, isPlatformAdmin } = await authenticatedPro(request);
+  const { pro, isPlatformAdmin, token, userId } = await authenticatedPro(request);
+  await assertAal2IfMfaEnabled({
+    token,
+    userId,
+    makeError: (status, message) => new SaasBillingError(status, message),
+  });
   const plans = await ensurePlans();
   const sub = await ensureTrial(pro, plans);
   if (!sub.stripe_customer_id) {

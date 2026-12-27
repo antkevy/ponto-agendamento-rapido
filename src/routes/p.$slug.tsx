@@ -33,6 +33,8 @@ import {
 } from "@/lib/booking";
 import { PhoneInput } from "@/components/phone-input";
 import { Modal } from "@/components/modal";
+import { CaptchaField } from "@/components/captcha-field";
+import { requireCaptchaTokenProd } from "@/lib/captcha-client";
 import { Turnstile } from "@/components/turnstile";
 import { publicRuntimeEnv } from "@/lib/runtime-env";
 import { copyText } from "@/lib/clipboard";
@@ -42,7 +44,7 @@ import { createPublicBooking } from "@/lib/booking-api";
 import { clearDraft } from "@/lib/draft";
 import { clearBenefitAccess, loadBenefitAccess, saveBenefitAccess } from "@/lib/benefit-access";
 import { useDraft } from "@/hooks/use-draft";
-import { isValidPhoneBR } from "@/lib/phone";
+import { isValidPhoneBR, whatsappDigitsBR } from "@/lib/phone";
 import {
   bookWithSubscription,
   getCheckoutStatus,
@@ -813,16 +815,25 @@ function BookingPage() {
   }, [benefits.length, benefitPhone, benefitCode]);
 
   // Autoatendimento do assinante: portal do Stripe (cancelar, trocar cartão...).
+  const [portalCaptchaToken, setPortalCaptchaToken] = useState<string | null>(null);
+  const [portalCaptchaKey, setPortalCaptchaKey] = useState(0);
   const benefitPortal = useMutation({
-    mutationFn: (subscriptionId: string) =>
-      openCustomerPortal({
+    mutationFn: (subscriptionId: string) => {
+      requireCaptchaTokenProd(portalCaptchaToken);
+      return openCustomerPortal({
         subscription_id: subscriptionId,
         code: benefitCode,
-      }),
+        captchaToken: portalCaptchaToken,
+      });
+    },
     onSuccess: ({ url }) => {
       window.location.href = url;
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => {
+      toast.error(e.message);
+      setPortalCaptchaToken(null);
+      setPortalCaptchaKey((key) => key + 1);
+    },
   });
 
   function forgetBenefitAccess() {
@@ -1525,6 +1536,9 @@ function BookingPage() {
                       <strong>{displayName(selectedBenefit.serviceName)}</strong>, sem cobrar o
                       serviço novamente.
                     </UINotice>
+                  )}
+                  {benefits.length > 0 && (
+                    <CaptchaField onToken={setPortalCaptchaToken} resetKey={portalCaptchaKey} />
                   )}
                   {[...new Map(benefits.map((b) => [b.subscriptionId, b.planName])).entries()].map(
                     ([subscriptionId, planName]) => (
@@ -2370,6 +2384,8 @@ function PlanCheckoutModal({
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [fieldErrors, setFieldErrors] = useState<ContactFieldErrors>({});
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaKey, setCaptchaKey] = useState(0);
 
   const checkout = useMutation({
     mutationFn: async () => {
@@ -2380,15 +2396,21 @@ function PlanCheckoutModal({
         throw new Error(firstError);
       }
       setFieldErrors({});
+      requireCaptchaTokenProd(captchaToken);
       const result = await startPlanCheckout({
         plan_id: plan.id,
         name: name.trim(),
         phone,
         email: email.trim() || undefined,
+        captchaToken,
       });
       window.location.href = result.url;
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => {
+      toast.error(e.message);
+      setCaptchaToken(null);
+      setCaptchaKey((key) => key + 1);
+    },
   });
 
   return (
@@ -2478,6 +2500,7 @@ function PlanCheckoutModal({
           }}
           placeholder="seu@email.com"
         />
+        <CaptchaField onToken={setCaptchaToken} resetKey={captchaKey} />
         <UIButton
           type="button"
           size="lg"
@@ -2501,8 +2524,7 @@ function PlanCheckoutModal({
 }
 
 function WhatsAppFloat({ phone, raised }: { phone: string; raised?: boolean }) {
-  const digits = phone.replace(/\D/g, "");
-  const full = digits.startsWith("55") ? digits : `55${digits}`;
+  const full = whatsappDigitsBR(phone);
   return (
     <a
       href={`https://wa.me/${full}`}
@@ -3434,6 +3456,7 @@ function FormStep({
         throw new Error(firstError);
       }
       setFieldErrors({});
+      requireCaptchaToken();
       const result = await startPlanCheckout({
         plan_id: selectedPlan.id,
         name: name.trim(),
@@ -3442,10 +3465,15 @@ function FormStep({
         // Código informado na etapa de serviços (identificação do assinante):
         // evita duplicar cliente quando o WhatsApp já existe no estabelecimento.
         code: benefitCode || undefined,
+        captchaToken: captchaToken ?? undefined,
       });
       window.location.href = result.url;
     },
     onError: (e: Error) => toast.error(e.message),
+    onSettled: () => {
+      setCaptchaToken(null);
+      setCaptchaKey((k) => k + 1);
+    },
   });
 
   // Sinal via Pix: cria a sessão de pagamento no servidor e redireciona.

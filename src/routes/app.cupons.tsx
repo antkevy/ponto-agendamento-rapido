@@ -231,12 +231,15 @@ function Page() {
         is_active: form.isActive,
       };
       const result = form.id
-        ? await untypedFrom("cupons").update(row).eq("id", form.id)
-        : await untypedFrom("cupons").insert(row);
+        ? await untypedFrom("cupons").update(row).eq("id", form.id).select("id")
+        : await untypedFrom("cupons").insert(row).select("id");
       if (result.error) {
         if (/duplicate|23505|unique/i.test(result.error.message ?? "")) {
           throw new Error(`Já existe um cupom com o código ${code}.`);
         }
+        throw new Error("Não foi possível salvar o cupom. Tente novamente.");
+      }
+      if (!Array.isArray(result.data) || result.data.length !== 1) {
         throw new Error("Não foi possível salvar o cupom. Tente novamente.");
       }
     },
@@ -250,10 +253,13 @@ function Page() {
 
   const toggleActive = useMutation({
     mutationFn: async (coupon: Coupon) => {
-      const { error } = await untypedFrom("cupons")
+      const result = await untypedFrom("cupons")
         .update({ is_active: !coupon.isActive })
-        .eq("id", coupon.id);
-      if (error) throw new Error("Não foi possível atualizar o cupom.");
+        .eq("id", coupon.id)
+        .select("id");
+      if (result.error || !Array.isArray(result.data) || result.data.length !== 1) {
+        throw new Error("Não foi possível atualizar o cupom.");
+      }
     },
     onSuccess: invalidate,
     onError: (e: Error) => toast.error(e.message),

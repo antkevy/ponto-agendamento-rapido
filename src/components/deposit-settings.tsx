@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2, Wallet } from "lucide-react";
 import { useMyProfessional } from "@/hooks/use-my-professional";
-import { untypedFrom } from "@/lib/untyped-db";
+import { assertRowsAffected, isMissingSchemaError, untypedFrom } from "@/lib/untyped-db";
 import {
   DEPOSIT_DISABLED,
   depositAmountCents,
@@ -119,17 +119,21 @@ export function DepositSettings({ hidePrepayToggle = false }: { hidePrepayToggle
         deposit_value: value,
         deposit_cancel_hours: Math.min(720, Math.max(0, Math.round(config.cancelHours))),
       };
-      let { error } = await untypedFrom("profissionais")
+      const first = await untypedFrom("profissionais")
         .update({ ...base, prepay_enabled: config.prepayEnabled })
-        .eq("id", pro.id);
-      if (error) {
+        .eq("id", pro.id)
+        .select("id");
+      if (first.error && isMissingSchemaError(first.error)) {
         // Coluna nova ainda não instalada: salva o sinal sem o pagamento antecipado.
-        ({ error } = await untypedFrom("profissionais").update(base).eq("id", pro.id));
-        if (!error && config.prepayEnabled) {
+        assertRowsAffected(
+          await untypedFrom("profissionais").update(base).eq("id", pro.id).select("id"),
+        );
+        if (config.prepayEnabled) {
           toast.error("Pagamento antecipado indisponível no momento. Sinal salvo.");
         }
+      } else {
+        assertRowsAffected(first);
       }
-      if (error) throw error;
       await qc.invalidateQueries({ queryKey: ["my-professional"] });
       await qc.invalidateQueries({ queryKey: ["public-store-config"] });
       setConfig({ ...config, value });

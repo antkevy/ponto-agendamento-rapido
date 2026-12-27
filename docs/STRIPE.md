@@ -45,7 +45,7 @@ verificação falhar (400) — isso é intencional e impede misturar escopos.
 
 Opcional: `APP_SITE_URL=https://zodyn.lovable.app` para URLs canônicas de
 retorno. `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` já são necessários.
-`/api/diagnostics` mostra apenas `true/false` para cada secret.
+Confira os secrets no painel do Lovable (`/api/diagnostics` foi fechado ao público).
 
 ## 3. Webhooks — UM ENDPOINT POR ESCOPO
 

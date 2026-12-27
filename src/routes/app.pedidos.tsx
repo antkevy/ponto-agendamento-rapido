@@ -25,6 +25,7 @@ import {
   type OrderStatus,
 } from "@/lib/product-orders";
 import { cn } from "@/lib/utils";
+import { whatsappDigitsBR } from "@/lib/phone";
 
 export const Route = createFileRoute("/app/pedidos")({
   head: () => ({
@@ -127,8 +128,7 @@ const FILTERS = [
 ] as const;
 
 function whatsappUrl(phone: string, text: string): string {
-  const digits = phone.replace(/\D/g, "");
-  const full = digits.startsWith("55") ? digits : `55${digits}`;
+  const full = whatsappDigitsBR(phone);
   return `https://wa.me/${full}?text=${encodeURIComponent(text)}`;
 }
 

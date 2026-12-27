@@ -46,6 +46,24 @@ export function cashbackCreditCents(baseCents: number, percent: number): number 
 export function cashbackUseCents(balanceCents: number, capCents: number): number {
   return Math.max(0, Math.min(Math.floor(balanceCents), Math.floor(capCents)));
 }
+/**
+ * Uso exibido no checkout de produtos: mesmo teto do servidor
+ * (saldo, fora a entrega, piso mínimo pagável). A tela mostra o total
+ * já abatido; o servidor recalcula e é a fonte da verdade.
+ */
+export function cashbackCheckoutUseCents(input: {
+  balanceCents: number;
+  totalCents: number;
+  deliveryFeeCents?: number;
+  minTotalCents?: number;
+}): number {
+  const cap =
+    Math.floor(input.totalCents) -
+    Math.floor(input.deliveryFeeCents ?? 0) -
+    Math.floor(input.minTotalCents ?? 50);
+  return cashbackUseCents(input.balanceCents, cap);
+}
+
 export type CashbackMovement = { tipo: string; valor_cents: number };
 export function cashbackBalanceCents(movements: CashbackMovement[]): number {
   return movements.reduce(
