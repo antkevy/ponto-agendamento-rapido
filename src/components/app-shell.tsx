@@ -1,5 +1,6 @@
 import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchIsPlatformAdmin } from "@/lib/platform-admin-api";
@@ -521,7 +522,7 @@ export function AppShell({
         : kind === "pagamento"
           ? Banknote
           : ShoppingBag;
-  const renderBell = (variant: "mobile" | "desktop") => (
+  const renderBell = () => (
     <div data-notifications className="relative shrink-0">
       <button
         type="button"
@@ -539,68 +540,70 @@ export function AppShell({
           </span>
         )}
       </button>
-      {notifOpen && (
-        <div
-          role="menu"
-          aria-label="Notificações recentes"
-          className={
-            variant === "desktop"
-              ? "fixed left-[308px] top-6 z-50 max-h-[min(70dvh,520px)] w-[360px] overflow-y-auto rounded-2xl border border-border bg-popover p-2 shadow-[var(--shadow-overlay)]"
-              : "absolute right-0 top-full z-50 mt-2 max-h-[min(70dvh,520px)] w-[min(92vw,360px)] overflow-y-auto rounded-2xl border border-border bg-popover p-2 shadow-[var(--shadow-overlay)]"
-          }
-        >
-          <p className="px-3 pb-1 pt-2 text-sm font-bold text-foreground">Notificações</p>
-          {(notifications ?? []).length === 0 ? (
-            <p className="px-3 py-4 text-sm text-muted-foreground">
-              Nada por aqui ainda. Novo agendamento, cancelamento e pagamento aparecem aqui na hora.
-            </p>
-          ) : (
-            (notifications ?? []).map((notification) => {
-              const Icon = notificationIcon(notification.kind);
-              const isNew = unseenNotificationCount([notification], notifSeenAt) > 0;
-              return (
-                <Link
-                  key={notification.key}
-                  to={notification.to as never}
-                  onClick={() => setNotifOpen(false)}
-                  className="flex min-h-[52px] items-start gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-sidebar-accent text-medal">
-                    <Icon className="h-4 w-4" strokeWidth={2} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-2 text-sm font-semibold leading-snug text-foreground">
-                      <span className="min-w-0 flex-1">{notification.title}</span>
-                      {isNew && (
-                        <span
-                          aria-label="Nova"
-                          className="h-2 w-2 shrink-0 rounded-full bg-medal"
-                        />
-                      )}
-                    </span>
-                    <span className="mt-0.5 block break-words text-[13px] leading-snug text-muted-foreground">
-                      {notification.body}
-                    </span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground/80">
-                      {new Date(notification.at).toLocaleString("pt-BR", {
-                        day: "2-digit",
-                        month: "2-digit",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </span>
-                  </span>
-                </Link>
-              );
-            })
-          )}
-        </div>
-      )}
     </div>
   );
 
   return (
     <div className="zodyn-panel min-h-screen overflow-x-clip">
+      {notifOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            data-notifications
+            role="menu"
+            aria-label="Notificações recentes"
+            className="zodyn-panel fixed inset-x-4 top-[76px] z-[100] max-h-[min(70dvh,520px)] overflow-y-auto rounded-2xl border border-border bg-card p-2 text-foreground shadow-2xl lg:inset-x-auto lg:left-[308px] lg:top-6 lg:w-[360px]"
+          >
+            <p className="px-3 pb-1 pt-2 text-sm font-bold text-foreground">Notificações</p>
+            {(notifications ?? []).length === 0 ? (
+              <p className="px-3 py-4 text-sm text-muted-foreground">
+                Nada por aqui ainda. Novo agendamento, cancelamento e pagamento aparecem aqui na
+                hora.
+              </p>
+            ) : (
+              (notifications ?? []).map((notification) => {
+                const Icon = notificationIcon(notification.kind);
+                const isNew = unseenNotificationCount([notification], notifSeenAt) > 0;
+                return (
+                  <Link
+                    key={notification.key}
+                    to={notification.to as never}
+                    onClick={() => setNotifOpen(false)}
+                    className="flex min-h-[52px] items-start gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-sidebar-accent text-medal">
+                      <Icon className="h-4 w-4" strokeWidth={2} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2 text-sm font-semibold leading-snug text-foreground">
+                        <span className="min-w-0 flex-1">{notification.title}</span>
+                        {isNew && (
+                          <span
+                            aria-label="Nova"
+                            className="h-2 w-2 shrink-0 rounded-full bg-medal"
+                          />
+                        )}
+                      </span>
+                      <span className="mt-0.5 block break-words text-[13px] leading-snug text-muted-foreground">
+                        {notification.body}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-muted-foreground/80">
+                        {new Date(notification.at).toLocaleString("pt-BR", {
+                          day: "2-digit",
+                          month: "2-digit",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </span>
+                    </span>
+                  </Link>
+                );
+              })
+            )}
+          </div>,
+          document.body,
+        )}
+
       {/* Mobile: logo + sino (engrenagem em Configurações), como nas
           referências. O menu completo abre pelo "Mais" inferior. */}
       <header className="sticky top-0 z-40 flex h-[68px] items-center justify-between gap-3 bg-background/95 px-5 backdrop-blur lg:hidden">
@@ -609,7 +612,7 @@ export function AppShell({
           themeButton
         ) : (
           <div className="flex shrink-0 items-center gap-2">
-            {renderBell("mobile")}
+            {renderBell()}
             {onConfig && (
               <Link
                 to="/app/configuracoes"
@@ -642,7 +645,7 @@ export function AppShell({
             <div className="hidden lg:block">
               <BrandLogo to={adminOnly ? "/admin" : "/app"} size="lg" />
             </div>
-            {!adminOnly && <div className="ml-auto hidden lg:block">{renderBell("desktop")}</div>}
+            {!adminOnly && <div className="ml-auto hidden lg:block">{renderBell()}</div>}
             <button
               type="button"
               onClick={() => setOpen(false)}
