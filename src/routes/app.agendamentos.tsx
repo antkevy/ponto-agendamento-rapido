@@ -186,8 +186,8 @@ function Page() {
   // inteira (lista + calendário) a cada tecla.
   const deferredSearch = useDeferredValue(search);
   // Visualização única mobile = desktop (Lista/Grade/Semana),
-  // mesmo padrão (lista) nos dois.
-  const [view, setView] = useState<ViewMode>("list");
+  // mesmo padrão (grade) nos dois.
+  const [view, setView] = useState<ViewMode>("grid");
   const effectiveView: ViewMode = view;
   const [employeeFilter, setEmployeeFilter] = useState("all");
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -513,7 +513,7 @@ function Page() {
         const monthEnd = new Date(start.getTime() + 30 * 86400000);
         if (created >= start && created < monthEnd) setRange("month");
         else setRange("all");
-        setView("list");
+        setView("grid");
       }
       if (status !== "all") setStatus("all");
       const createdKey = zonedDateKey(created, timeZone);
