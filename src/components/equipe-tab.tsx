@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
 import { preparedRpc } from "@/lib/untyped-db";
 import { WEEKDAYS_PT } from "@/lib/booking";
+import { displayServiceName } from "@/lib/display-name";
 import { agruparDiasIdenticos, ordenarFaixas, pausasDoDia, rotuloGrupoDias } from "@/lib/pausa";
 import { HorarioForm, type EditandoHorario } from "@/components/disponibilidade-tabs";
 import { optimizedImageUrl } from "@/lib/image";
@@ -104,7 +105,9 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
       if (linksRes.error) throw linksRes.error;
       if (servicesRes.error) throw servicesRes.error;
       const byEmployee = new Map<string, string[]>();
-      const names = new Map((servicesRes.data ?? []).map((svc) => [svc.id, svc.name]));
+      const names = new Map(
+        (servicesRes.data ?? []).map((svc) => [svc.id, displayServiceName(svc.name)]),
+      );
       for (const link of linksRes.data ?? []) {
         const name = names.get(link.service_id);
         if (!name) continue;

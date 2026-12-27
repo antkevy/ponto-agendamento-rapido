@@ -11,6 +11,7 @@
  */
 
 import { parseDepositReceipts, type DepositReceiptRow } from "./deposit-receipts.ts";
+import { displayServiceName } from "./display-name.ts";
 
 export type NotificationKind =
   "agendamento_novo" | "agendamento_cancelado" | "pagamento" | "pedido_pago";
@@ -80,7 +81,7 @@ export function buildPanelNotifications(input: {
 
   for (const row of input.appointments ?? []) {
     const client = row.client_name?.trim() || "Cliente";
-    const service = row.service_snapshot_name?.trim() || "Atendimento";
+    const service = displayServiceName(row.service_snapshot_name?.trim() || "Atendimento");
     const createdAt = validIso(row.created_at);
     const updatedAt = validIso(row.updated_at);
     if (row.status === "cancelled") {
@@ -112,7 +113,7 @@ export function buildPanelNotifications(input: {
       key: `pagamento:${receipt.id}`,
       kind: "pagamento",
       title: receipt.paidFull ? "Pagamento antecipado recebido" : "Sinal recebido",
-      body: `${receipt.clientName} · ${receipt.serviceName} · ${brl(receipt.amountCents)}`,
+      body: `${receipt.clientName} · ${displayServiceName(receipt.serviceName)} · ${brl(receipt.amountCents)}`,
       at: receipt.finalizedAt,
       to: "/app/faturamento",
     });
@@ -148,7 +149,8 @@ export function notificationsSeenKey(professionalId: string): string {
 
 /**
  * Não lidas: eventos depois da marca local. Sem marca (primeira vez),
- * conta só as últimas 24h para o sino não nascer cheio de evento antigo.
+ * conta todas as listadas: badge precisa aparecer; abrir o sino marca
+ * como vistas e zera.
  */
 export function unseenNotificationCount(
   notifications: readonly PanelNotification[],
@@ -156,7 +158,8 @@ export function unseenNotificationCount(
   now: Date = new Date(),
 ): number {
   const lastSeen = validIso(lastSeenIso);
-  const since = lastSeen ? Date.parse(lastSeen) : now.getTime() - 24 * 60 * 60 * 1000;
+  const since = lastSeen ? Date.parse(lastSeen) : 0;
+  void now;
   return notifications.filter((n) => Date.parse(n.at) > since).length;
 }
 

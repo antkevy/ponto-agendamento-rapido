@@ -549,7 +549,28 @@ export function AppShell({
             aria-label="Notificações recentes"
             className="zodyn-panel fixed inset-x-4 top-[76px] z-[100] max-h-[min(70dvh,520px)] overflow-y-auto rounded-2xl border border-border bg-card p-2 text-foreground shadow-2xl lg:inset-x-auto lg:left-[308px] lg:top-6 lg:w-[360px]"
           >
-            <p className="px-3 pb-1 pt-2 text-sm font-bold text-foreground">Notificações</p>
+            <div className="flex items-center justify-between gap-2 px-3 pb-1 pt-2">
+              <p className="text-sm font-bold text-foreground">Notificações</p>
+              {unseenNotifications > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const now = new Date().toISOString();
+                    if (pro?.id) {
+                      try {
+                        window.localStorage.setItem(notificationsSeenKey(pro.id), now);
+                      } catch {
+                        // Sem storage o badge só não zera neste aparelho.
+                      }
+                    }
+                    setNotifSeenAt(now);
+                  }}
+                  className="min-h-[36px] shrink-0 rounded-full px-2 text-xs font-semibold text-medal hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Marcar todas como lidas
+                </button>
+              )}
+            </div>
             {(notifications ?? []).length === 0 ? (
               <p className="px-3 py-4 text-sm text-muted-foreground">
                 Nada por aqui ainda. Novo agendamento, cancelamento e pagamento aparecem aqui na

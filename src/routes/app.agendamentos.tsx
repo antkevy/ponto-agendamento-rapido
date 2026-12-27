@@ -690,7 +690,7 @@ function Page() {
                   atualizar. No mobile é uma linha só com scroll
                   horizontal (nada cortado, alvos de 44px); no desktop
                   quebra ao lado da busca como na referência. */}
-              <div className="scrollbar-none -mx-1 flex min-w-0 items-center gap-2 overflow-x-auto px-1 py-1 lg:mx-0 lg:ml-auto lg:flex-wrap lg:justify-end lg:gap-2.5 lg:overflow-visible lg:px-0 lg:py-0">
+              <div className="flex min-w-0 flex-wrap items-center gap-2 lg:ml-auto lg:justify-end lg:gap-2.5">
                 <button
                   type="button"
                   onClick={() => setFiltersOpen(true)}
@@ -707,7 +707,7 @@ function Page() {
                 <span
                   role="group"
                   aria-label="Visualização"
-                  className="flex shrink-0 items-center gap-1 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)]"
+                  className="flex min-w-0 flex-1 items-center gap-1 rounded-full border border-border bg-card p-1 shadow-[var(--shadow-card)] lg:flex-none"
                 >
                   {(
                     [
@@ -724,7 +724,7 @@ function Page() {
                       aria-label={`Visualizar em ${label}`}
                       title={label}
                       data-selected={view === key || undefined}
-                      className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-semibold text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[selected]:bg-medal data-[selected]:text-medal-foreground data-[selected]:hover:text-medal-foreground"
+                      className="inline-flex min-h-[44px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-2 text-sm font-semibold lg:flex-none lg:px-3 text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[selected]:bg-medal data-[selected]:text-medal-foreground data-[selected]:hover:text-medal-foreground"
                     >
                       <Icon className="h-4 w-4 shrink-0" />
                       {label}
