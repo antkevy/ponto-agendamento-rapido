@@ -622,7 +622,7 @@ export function AppShell({
 
       {/* Mobile: logo + sino (engrenagem em Configurações), como nas
           referências. O menu completo abre pelo "Mais" inferior. */}
-      <header className="sticky top-0 z-40 flex h-[68px] items-center justify-between gap-3 bg-background/95 px-5 backdrop-blur lg:hidden">
+      <header className="sticky top-0 z-[47] flex h-[68px] items-center justify-between gap-3 bg-background/95 px-5 backdrop-blur lg:hidden">
         <BrandLogo to={adminOnly ? "/admin" : "/app"} size="md" className="shrink-0" />
         {adminOnly ? (
           themeButton
@@ -648,14 +648,14 @@ export function AppShell({
           <div
             onClick={() => setOpen(false)}
             aria-hidden="true"
-            className="fixed inset-0 z-20 animate-in bg-black/40 duration-200 fade-in-0 lg:hidden"
+            className="fixed inset-0 z-[45] animate-in bg-black/40 duration-200 fade-in-0 lg:hidden"
           />
         )}
 
         <aside
           id="sidebar-mobile"
           inert={isMobile && !open}
-          className={`fixed left-0 top-[68px] z-30 flex h-[calc(100dvh-68px)] w-[292px] max-w-[86vw] flex-col overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xl transition-transform duration-200 ease-out lg:sticky lg:inset-auto lg:top-0 lg:h-dvh lg:w-[292px] lg:shrink-0 lg:translate-x-0 lg:shadow-none ${open ? "translate-x-0" : "pointer-events-none -translate-x-full lg:pointer-events-auto"}`}
+          className={`fixed left-0 top-[68px] z-[46] flex h-[calc(100dvh-68px)] w-[292px] max-w-[86vw] flex-col overflow-hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xl transition-transform duration-200 ease-out lg:sticky lg:inset-auto lg:top-0 lg:h-dvh lg:w-[292px] lg:shrink-0 lg:translate-x-0 lg:shadow-none ${open ? "translate-x-0" : "pointer-events-none -translate-x-full lg:pointer-events-auto"}`}
         >
           <div className="flex items-start justify-between px-6 pb-0 pt-3 lg:pb-2 lg:pt-8">
             <div className="hidden lg:block">
