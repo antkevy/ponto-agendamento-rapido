@@ -201,7 +201,11 @@ function Dashboard() {
       });
       const dailyData = Array.from({ length: daysInMonth }, (_, i) => {
         const key = `${currentMonth.year}-${pad(currentMonth.month)}-${pad(i + 1)}`;
-        return { day: i + 1, receita: dailyRevenue[key] ?? 0, anterior: prevDailyRevenue[pad(i + 1)] ?? 0 };
+        return {
+          day: i + 1,
+          receita: dailyRevenue[key] ?? 0,
+          anterior: prevDailyRevenue[pad(i + 1)] ?? 0,
+        };
       });
 
       const serviceRevenue: Record<string, { receita: number; count: number }> = {};
@@ -1029,33 +1033,107 @@ function DailyRevenueChart({
   const x = (i: number) => (data.length > 1 ? (i / (data.length - 1)) * 100 : 50);
   const y = (v: number) => 38 - (v / max) * 34;
   const line = data.map((d, i) => `${i === 0 ? "M" : "L"}${x(i)},${y(d.receita)}`).join(" ");
-  const prevLine = data.map((d, i) => `${i === 0 ? "M" : "L"}${x(i)},${y(d.anterior ?? 0)}`).join(" ");
+  const prevLine = data
+    .map((d, i) => `${i === 0 ? "M" : "L"}${x(i)},${y(d.anterior ?? 0)}`)
+    .join(" ");
   const active = data.find((d) => d.day === selected);
   return (
     <div className="w-full min-w-0">
       <div className="mb-1 flex h-6 items-center justify-between text-xs text-muted-foreground">
         <span>{active ? `Dia ${active.day}` : "Toque num ponto"}</span>
-        {active && <span className="font-bold tabular-nums text-foreground">{formatBRL(active.receita)} <span className="font-normal text-muted-foreground">· anterior {formatBRL(active.anterior ?? 0)}</span></span>}
+        {active && (
+          <span className="font-bold tabular-nums text-foreground">
+            {formatBRL(active.receita)}{" "}
+            <span className="font-normal text-muted-foreground">
+              · anterior {formatBRL(active.anterior ?? 0)}
+            </span>
+          </span>
+        )}
       </div>
       <div className="relative h-36 w-full sm:h-48 lg:h-44">
         <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="h-full w-full" aria-hidden>
-          <defs><linearGradient id="revFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--accent)" stopOpacity="0.35" /><stop offset="100%" stopColor="var(--accent)" stopOpacity="0.02" /></linearGradient></defs>
-          {[8, 18, 28, 38].map((gy) => <line key={gy} x1="0" x2="100" y1={gy} y2={gy} stroke="currentColor" strokeOpacity="0.08" strokeWidth="0.3" className="text-foreground" />)}
+          <defs>
+            <linearGradient id="revFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.35" />
+              <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.02" />
+            </linearGradient>
+          </defs>
+          {[8, 18, 28, 38].map((gy) => (
+            <line
+              key={gy}
+              x1="0"
+              x2="100"
+              y1={gy}
+              y2={gy}
+              stroke="currentColor"
+              strokeOpacity="0.08"
+              strokeWidth="0.3"
+              className="text-foreground"
+            />
+          ))}
           <path d={`${line} L100,40 L0,40 Z`} fill="url(#revFill)" />
-          <path d={prevLine} fill="none" stroke="currentColor" strokeOpacity="0.35" strokeWidth="0.7" strokeDasharray="2 1.5" vectorEffect="non-scaling-stroke" className="text-muted-foreground" />
-          <path d={line} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-          {todayDay !== null && todayDay <= data.length && <line x1={x(todayDay - 1)} x2={x(todayDay - 1)} y1="2" y2="38" stroke="var(--accent)" strokeOpacity="0.35" strokeWidth="0.5" strokeDasharray="1.5 1.5" />}
+          <path
+            d={prevLine}
+            fill="none"
+            stroke="currentColor"
+            strokeOpacity="0.35"
+            strokeWidth="0.7"
+            strokeDasharray="2 1.5"
+            vectorEffect="non-scaling-stroke"
+            className="text-muted-foreground"
+          />
+          <path
+            d={line}
+            fill="none"
+            stroke="var(--accent)"
+            strokeWidth="2"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            vectorEffect="non-scaling-stroke"
+          />
+          {todayDay !== null && todayDay <= data.length && (
+            <line
+              x1={x(todayDay - 1)}
+              x2={x(todayDay - 1)}
+              y1="2"
+              y2="38"
+              stroke="var(--accent)"
+              strokeOpacity="0.35"
+              strokeWidth="0.5"
+              strokeDasharray="1.5 1.5"
+            />
+          )}
         </svg>
         <div className="absolute inset-0 flex">
           {data.map((d) => (
-            <button key={d.day} type="button" aria-label={`Dia ${d.day} — ${formatBRL(d.receita)}`} aria-pressed={selected === d.day} onClick={() => setSelected(selected === d.day ? null : d.day)} className="relative h-full min-w-0 flex-1">
-              {selected === d.day && <span aria-hidden className="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background bg-accent shadow" style={{ left: "50%", top: `${(y(d.receita) / 40) * 100}%` }} />}
+            <button
+              key={d.day}
+              type="button"
+              aria-label={`Dia ${d.day} — ${formatBRL(d.receita)}`}
+              aria-pressed={selected === d.day}
+              onClick={() => setSelected(selected === d.day ? null : d.day)}
+              className="relative h-full min-w-0 flex-1"
+            >
+              {selected === d.day && (
+                <span
+                  aria-hidden
+                  className="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background bg-accent shadow"
+                  style={{ left: "50%", top: `${(y(d.receita) / 40) * 100}%` }}
+                />
+              )}
             </button>
           ))}
         </div>
       </div>
       <div className="mt-2 flex w-full" aria-hidden>
-        {data.map((d) => <span key={d.day} className={`min-w-0 flex-1 text-center text-[10px] font-semibold tabular-nums ${selected === d.day ? "text-accent" : "text-muted-foreground"}`}>{(d.day - 1) % step === 0 || d.day === data.length ? d.day : ""}</span>)}
+        {data.map((d) => (
+          <span
+            key={d.day}
+            className={`min-w-0 flex-1 text-center text-[10px] font-semibold tabular-nums ${selected === d.day ? "text-accent" : "text-muted-foreground"}`}
+          >
+            {(d.day - 1) % step === 0 || d.day === data.length ? d.day : ""}
+          </span>
+        ))}
       </div>
     </div>
   );

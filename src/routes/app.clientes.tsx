@@ -157,14 +157,15 @@ function Page() {
     },
   });
 
-
   const { data: history, isPending: historyPending } = useQuery({
     queryKey: ["cliente-historico", pro?.id, selected?.id],
     enabled: !!pro?.id && !!selected,
     queryFn: async () => {
       const { data, error } = await supabase
         .from(db.agendamentos)
-        .select("id, starts_at, client_phone, service_snapshot_name, service_snapshot_price_cents, status")
+        .select(
+          "id, starts_at, client_phone, service_snapshot_name, service_snapshot_price_cents, status",
+        )
         .eq("professional_id", pro!.id)
         .order("starts_at", { ascending: false })
         .limit(1000);
@@ -172,7 +173,13 @@ function Page() {
       const key = phoneKey(selected!.phone);
       return (data ?? []).filter((r: { client_phone: string | null }) =>
         key ? phoneKey(r.client_phone) === key : false,
-      ) as { id: string; starts_at: string; service_snapshot_name: string; service_snapshot_price_cents: number; status: string }[];
+      ) as {
+        id: string;
+        starts_at: string;
+        service_snapshot_name: string;
+        service_snapshot_price_cents: number;
+        status: string;
+      }[];
     },
   });
 
@@ -444,97 +451,97 @@ function Page() {
                       onClick={() => setSelected(c)}
                       className="flex w-full min-w-0 items-center gap-3.5 rounded-[18px] border border-border bg-card p-4 text-left shadow-[var(--shadow-card)] transition hover:border-medal/50 lg:gap-5 lg:p-5"
                     >
-                    <span
-                      aria-hidden
-                      className={`grid h-[52px] w-[52px] shrink-0 place-items-center rounded-full text-base font-bold lg:h-16 lg:w-16 lg:text-xl ${avatarColor(c)}`}
-                    >
-                      {initials(c.name)}
-                    </span>
-
-                    {/* Mobile: nome + veio N vezes • último há N dias, ou a
-                        pill verde de nova cliente; chevron à direita. */}
-                    <div className="min-w-0 flex-1 lg:hidden">
-                      <p
-                        className="line-clamp-2 break-words font-semibold leading-tight"
-                        title={c.name}
+                      <span
+                        aria-hidden
+                        className={`grid h-[52px] w-[52px] shrink-0 place-items-center rounded-full text-base font-bold lg:h-16 lg:w-16 lg:text-xl ${avatarColor(c)}`}
                       >
-                        {c.name}
-                      </p>
-                      {visit ? (
-                        <p className="mt-1 break-words text-sm leading-snug text-muted-foreground">
-                          veio {visit.count} {visit.count === 1 ? "vez" : "vezes"} •{" "}
-                          {lastVisitLabel(visit.lastAt)}
-                        </p>
-                      ) : nova ? (
-                        <p className="mt-1.5">
-                          <span className="inline-flex rounded-full bg-success/15 px-2.5 py-0.5 text-xs font-semibold text-success">
-                            nova cliente
-                          </span>
-                        </p>
-                      ) : (
-                        <p className="mt-1 break-words text-sm leading-snug text-muted-foreground">
-                          {c.phone ? displayPhoneBR(c.phone) : c.email || "Sem contato"}
-                        </p>
-                      )}
-                      {/* Paridade de informação com o desktop:
-                          contato e total/desde também no mobile. */}
-                      <p className="mt-1 break-words text-sm leading-snug text-muted-foreground">
-                        {visit
-                          ? `${c.phone ? displayPhoneBR(c.phone) : c.email || "Sem contato"} • ${formatBRL(visit.totalCents)} total`
-                          : since
-                            ? `Ainda sem atendimento • cliente desde ${since}`
-                            : "Ainda sem atendimento"}
-                      </p>
-                    </div>
-                    <ChevronRight
-                      aria-hidden
-                      className="h-5 w-5 shrink-0 text-muted-foreground lg:hidden"
-                    />
+                        {initials(c.name)}
+                      </span>
 
-                    {/* Desktop: nome, telefone • pill de visitas, último/total
-                        e pill Cliente fiel/Nova à direita. */}
-                    <div className="hidden min-w-0 flex-1 lg:block">
-                      <p className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-                        <span
-                          className="line-clamp-2 min-w-0 break-words text-lg font-bold leading-tight"
+                      {/* Mobile: nome + veio N vezes • último há N dias, ou a
+                        pill verde de nova cliente; chevron à direita. */}
+                      <div className="min-w-0 flex-1 lg:hidden">
+                        <p
+                          className="line-clamp-2 break-words font-semibold leading-tight"
                           title={c.name}
                         >
                           {c.name}
-                        </span>
-                        {(nova || fiel) && (
-                          <span
-                            className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
-                              nova ? "bg-success/15 text-success" : "bg-secondary text-medal"
-                            }`}
-                          >
-                            {nova ? "Nova" : "Cliente fiel"}
-                          </span>
-                        )}
-                      </p>
-                      <p className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-                        <span className="inline-flex min-w-0 items-center gap-1.5">
-                          <User aria-hidden className="h-4 w-4 shrink-0" />
-                          <span className="break-all tabular-nums">
-                            {c.phone ? displayPhoneBR(c.phone) : c.email || "Sem contato"}
-                          </span>
-                        </span>
-                        {visit && (
-                          <>
-                            <span aria-hidden>•</span>
-                            <span className="shrink-0 rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-medal">
-                              {visit.count} {visit.count === 1 ? "visita" : "visitas"}
+                        </p>
+                        {visit ? (
+                          <p className="mt-1 break-words text-sm leading-snug text-muted-foreground">
+                            veio {visit.count} {visit.count === 1 ? "vez" : "vezes"} •{" "}
+                            {lastVisitLabel(visit.lastAt)}
+                          </p>
+                        ) : nova ? (
+                          <p className="mt-1.5">
+                            <span className="inline-flex rounded-full bg-success/15 px-2.5 py-0.5 text-xs font-semibold text-success">
+                              nova cliente
                             </span>
-                          </>
+                          </p>
+                        ) : (
+                          <p className="mt-1 break-words text-sm leading-snug text-muted-foreground">
+                            {c.phone ? displayPhoneBR(c.phone) : c.email || "Sem contato"}
+                          </p>
                         )}
-                      </p>
-                      <p className="mt-1.5 break-words text-sm leading-snug text-muted-foreground">
-                        {visit
-                          ? `${lastVisitLabel(visit.lastAt, true)} • ${formatBRL(visit.totalCents)} total`
-                          : since
-                            ? `Ainda sem atendimento • cliente desde ${since}`
-                            : "Ainda sem atendimento"}
-                      </p>
-                    </div>
+                        {/* Paridade de informação com o desktop:
+                          contato e total/desde também no mobile. */}
+                        <p className="mt-1 break-words text-sm leading-snug text-muted-foreground">
+                          {visit
+                            ? `${c.phone ? displayPhoneBR(c.phone) : c.email || "Sem contato"} • ${formatBRL(visit.totalCents)} total`
+                            : since
+                              ? `Ainda sem atendimento • cliente desde ${since}`
+                              : "Ainda sem atendimento"}
+                        </p>
+                      </div>
+                      <ChevronRight
+                        aria-hidden
+                        className="h-5 w-5 shrink-0 text-muted-foreground lg:hidden"
+                      />
+
+                      {/* Desktop: nome, telefone • pill de visitas, último/total
+                        e pill Cliente fiel/Nova à direita. */}
+                      <div className="hidden min-w-0 flex-1 lg:block">
+                        <p className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+                          <span
+                            className="line-clamp-2 min-w-0 break-words text-lg font-bold leading-tight"
+                            title={c.name}
+                          >
+                            {c.name}
+                          </span>
+                          {(nova || fiel) && (
+                            <span
+                              className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
+                                nova ? "bg-success/15 text-success" : "bg-secondary text-medal"
+                              }`}
+                            >
+                              {nova ? "Nova" : "Cliente fiel"}
+                            </span>
+                          )}
+                        </p>
+                        <p className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+                          <span className="inline-flex min-w-0 items-center gap-1.5">
+                            <User aria-hidden className="h-4 w-4 shrink-0" />
+                            <span className="break-all tabular-nums">
+                              {c.phone ? displayPhoneBR(c.phone) : c.email || "Sem contato"}
+                            </span>
+                          </span>
+                          {visit && (
+                            <>
+                              <span aria-hidden>•</span>
+                              <span className="shrink-0 rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-medal">
+                                {visit.count} {visit.count === 1 ? "visita" : "visitas"}
+                              </span>
+                            </>
+                          )}
+                        </p>
+                        <p className="mt-1.5 break-words text-sm leading-snug text-muted-foreground">
+                          {visit
+                            ? `${lastVisitLabel(visit.lastAt, true)} • ${formatBRL(visit.totalCents)} total`
+                            : since
+                              ? `Ainda sem atendimento • cliente desde ${since}`
+                              : "Ainda sem atendimento"}
+                        </p>
+                      </div>
                     </button>
                   </li>
                 );
@@ -545,24 +552,74 @@ function Page() {
       )}
 
       {selected && (
-        <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={`Detalhe de ${selected.name}`} onClick={() => setSelected(null)}>
-          <div className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-card p-5 text-foreground shadow-2xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Detalhe de ${selected.name}`}
+          onClick={() => setSelected(null)}
+        >
+          <div
+            className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-card p-5 text-foreground shadow-2xl sm:rounded-3xl"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="break-words text-xl font-bold">{selected.name}</h2>
-                <p className="mt-1 break-all text-sm text-muted-foreground">{selected.phone ? displayPhoneBR(selected.phone) : selected.email || "Sem contato"}</p>
-                {selected.email && selected.phone && <p className="break-all text-sm text-muted-foreground">{selected.email}</p>}
+                <p className="mt-1 break-all text-sm text-muted-foreground">
+                  {selected.phone
+                    ? displayPhoneBR(selected.phone)
+                    : selected.email || "Sem contato"}
+                </p>
+                {selected.email && selected.phone && (
+                  <p className="break-all text-sm text-muted-foreground">{selected.email}</p>
+                )}
               </div>
-              <button type="button" aria-label="Fechar" onClick={() => setSelected(null)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-muted"><X className="h-5 w-5" /></button>
+              <button
+                type="button"
+                aria-label="Fechar"
+                onClick={() => setSelected(null)}
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-muted"
+              >
+                <X className="h-5 w-5" />
+              </button>
             </div>
-            {(() => { const v = visits?.get(phoneKey(selected.phone)); return v ? <p className="mt-3 text-sm font-semibold">{v.count} {v.count===1?"visita":"visitas"} • {formatBRL(v.totalCents)} total • {lastVisitLabel(v.lastAt)}</p> : <p className="mt-3 text-sm text-muted-foreground">Ainda sem atendimento concluído</p>; })()}
+            {(() => {
+              const v = visits?.get(phoneKey(selected.phone));
+              return v ? (
+                <p className="mt-3 text-sm font-semibold">
+                  {v.count} {v.count === 1 ? "visita" : "visitas"} • {formatBRL(v.totalCents)} total
+                  • {lastVisitLabel(v.lastAt)}
+                </p>
+              ) : (
+                <p className="mt-3 text-sm text-muted-foreground">
+                  Ainda sem atendimento concluído
+                </p>
+              );
+            })()}
             <h3 className="mt-5 font-bold">Histórico</h3>
-            {historyPending ? <p className="mt-2 text-sm text-muted-foreground">Carregando…</p> : !history?.length ? <p className="mt-2 text-sm text-muted-foreground">Nenhum agendamento encontrado.</p> : (
+            {historyPending ? (
+              <p className="mt-2 text-sm text-muted-foreground">Carregando…</p>
+            ) : !history?.length ? (
+              <p className="mt-2 text-sm text-muted-foreground">Nenhum agendamento encontrado.</p>
+            ) : (
               <ul className="mt-2 divide-y divide-border">
                 {history.map((h) => (
                   <li key={h.id} className="flex items-center justify-between gap-3 py-3">
-                    <div className="min-w-0"><p className="break-words font-semibold">{h.service_snapshot_name}</p><p className="text-sm text-muted-foreground">{new Date(h.starts_at).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short",timeZone:pro?.timezone??undefined})} • {h.status}</p></div>
-                    <span className="shrink-0 font-semibold">{formatBRL(h.service_snapshot_price_cents ?? 0)}</span>
+                    <div className="min-w-0">
+                      <p className="break-words font-semibold">{h.service_snapshot_name}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {new Date(h.starts_at).toLocaleString("pt-BR", {
+                          dateStyle: "short",
+                          timeStyle: "short",
+                          timeZone: pro?.timezone ?? undefined,
+                        })}{" "}
+                        • {h.status}
+                      </p>
+                    </div>
+                    <span className="shrink-0 font-semibold">
+                      {formatBRL(h.service_snapshot_price_cents ?? 0)}
+                    </span>
                   </li>
                 ))}
               </ul>
