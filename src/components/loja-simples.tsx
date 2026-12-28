@@ -23,6 +23,7 @@ import { assertRowsAffected, untypedFrom } from "@/lib/untyped-db";
 import { parseDepositConfig } from "@/lib/deposit";
 import { parseProductSaleConfig } from "@/lib/product-orders";
 import { parseCashbackConfig } from "@/lib/cashback";
+import { zonedDayBounds, zonedTodayKey } from "@/lib/booking";
 import { getStripeConnectStatus, startStripeOnboarding } from "@/lib/stripe-api";
 import { useMyProfessional } from "@/hooks/use-my-professional";
 import { Switch } from "@/components/ui/switch";
@@ -76,10 +77,13 @@ export function useLojaChecklist() {
     staleTime: 60_000,
     retry: false,
     queryFn: async () => {
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      const tomorrowEnd = new Date(tomorrow);
-      tomorrowEnd.setDate(tomorrowEnd.getDate() + 1);
+      // Dia civil de amanhã no fuso do negócio, [00:00, 00:00). Antes a
+      // janela começava na hora atual de amanhã e ia até a mesma hora do
+      // dia seguinte: contava agendamento de depois de amanhã como
+      // "amanhã" e perdia os de amanhã mais cedo que a hora atual.
+      const timeZone = (pro as { timezone?: string | null } | null)?.timezone ?? null;
+      const [year, month, day] = zonedTodayKey(timeZone).split("-").map(Number);
+      const { start: tomorrow, end: tomorrowEnd } = zonedDayBounds(year, month, day + 1, timeZone);
       const [horariosRes, servicos, equipe, produtosRes, amanhaRes] = await Promise.all([
         untypedFrom<Array<{ weekday: number; end_time: string | null }>>(db.horarios)
           .select("weekday,end_time")
