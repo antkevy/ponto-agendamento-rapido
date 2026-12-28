@@ -78,6 +78,54 @@ describe("buildPanelNotifications", () => {
     assert.equal(unseenNotificationCount(list, null, new Date("2026-12-28T23:40:00Z")), 0);
   });
 
+  test("cobrança: trial acabando, carência e pausado entram no sino; ativo não", () => {
+    const now = new Date("2026-12-28T12:00:00");
+    const trial = buildPanelNotifications(
+      { billing: { state: "trial", allowed: true, daysLeft: 2, message: "faltam 2 dias" } },
+      now,
+    );
+    assert.equal(trial[0].kind, "cobranca");
+    assert.deepEqual(trial[0].search, { tab: "plano" });
+    const grace = buildPanelNotifications(
+      {
+        billing: {
+          state: "atraso_carencia",
+          allowed: true,
+          daysLeft: 5,
+          message: "5 dias de carência",
+        },
+      },
+      now,
+    );
+    assert.match(grace[0].title, /atraso/);
+    const blocked = buildPanelNotifications(
+      {
+        billing: {
+          state: "atraso_bloqueado",
+          allowed: false,
+          daysLeft: 0,
+          message: "além da carência",
+        },
+      },
+      now,
+    );
+    assert.match(blocked[0].title, /pausado/);
+    assert.equal(
+      buildPanelNotifications(
+        { billing: { state: "ativo", allowed: true, daysLeft: 20, message: "ok" } },
+        now,
+      ).length,
+      0,
+    );
+    assert.equal(
+      buildPanelNotifications(
+        { billing: { state: "trial", allowed: true, daysLeft: 10, message: "ok" } },
+        now,
+      ).length,
+      0,
+    );
+  });
+
   test("toast só para evento depois da abertura e ainda não mostrado", () => {
     const list = buildPanelNotifications({ appointments: [appt()] });
     const baseline = Date.parse("2026-12-26T22:59:00Z");

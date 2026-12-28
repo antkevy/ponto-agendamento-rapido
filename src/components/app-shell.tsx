@@ -246,7 +246,7 @@ export function AppShell({
   const notifBaselineRef = useRef<number>(Date.now());
   const toastedRef = useRef<Set<string>>(new Set());
   const { data: notifications } = useQuery({
-    queryKey: ["notificacoes", pro?.id],
+    queryKey: ["notificacoes", pro?.id, saas?.access.state, saas?.access.daysLeft],
     enabled: !!pro?.id && !adminOnly,
     staleTime: 10_000,
     refetchInterval: 15_000,
@@ -277,6 +277,15 @@ export function AppShell({
         appointments: appointments.error ? [] : (appointments.data ?? []),
         deposits: deposits.error ? [] : (deposits.data ?? []),
         orders: orders.error ? [] : (orders.data ?? []),
+        billing:
+          saas && isPlatformAdmin !== true
+            ? {
+                state: saas.access.state,
+                allowed: saas.access.allowed,
+                daysLeft: saas.access.daysLeft,
+                message: saas.access.message,
+              }
+            : null,
       });
     },
   });
@@ -301,7 +310,11 @@ export function AppShell({
         description: notification.body,
         action: {
           label: "Ver",
-          onClick: () => router.navigate({ to: notification.to as never }),
+          onClick: () =>
+            router.navigate({
+              to: notification.to as never,
+              search: notification.search as never,
+            }),
         },
       });
     }
@@ -514,7 +527,7 @@ export function AppShell({
       ? CalendarCheck2
       : kind === "agendamento_cancelado"
         ? X
-        : kind === "pagamento"
+        : kind === "pagamento" || kind === "cobranca"
           ? Banknote
           : ShoppingBag;
   const renderBell = () => (
@@ -584,6 +597,7 @@ export function AppShell({
                   <Link
                     key={notification.key}
                     to={notification.to as never}
+                    search={notification.search as never}
                     onClick={() => setNotifOpen(false)}
                     className="flex min-h-[52px] items-start gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >

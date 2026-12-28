@@ -14,7 +14,7 @@ import { parseDepositReceipts, type DepositReceiptRow } from "./deposit-receipts
 import { displayServiceName } from "./display-name.ts";
 
 export type NotificationKind =
-  "agendamento_novo" | "agendamento_cancelado" | "pagamento" | "pedido_pago";
+  "agendamento_novo" | "agendamento_cancelado" | "pagamento" | "pedido_pago" | "cobranca";
 
 export type PanelNotification = {
   /** Chave estável de deduplicação: `tipo:id-da-linha`. */
@@ -26,6 +26,15 @@ export type PanelNotification = {
   at: string;
   /** Rota do painel que o toque abre. */
   to: string;
+  /** Busca da rota (ex.: aba Plano em Configurações), quando houver. */
+  search?: Record<string, string>;
+};
+
+export type BillingNotificationInput = {
+  state: string;
+  allowed: boolean;
+  daysLeft: number | null;
+  message: string;
 };
 
 export type AppointmentNotificationRow = {
@@ -68,12 +77,16 @@ function whenLabel(iso: string | null): string {
  * duplicar chave). Cancelamento usa updated_at; se o agendamento já
  * nasceu cancelado, só o cancelamento aparece (não "novo" + "cancelado").
  */
-export function buildPanelNotifications(input: {
-  appointments?: readonly AppointmentNotificationRow[] | null;
-  deposits?: readonly DepositReceiptRow[] | null;
-  orders?: readonly OrderNotificationRow[] | null;
-  limit?: number;
-}): PanelNotification[] {
+export function buildPanelNotifications(
+  input: {
+    appointments?: readonly AppointmentNotificationRow[] | null;
+    deposits?: readonly DepositReceiptRow[] | null;
+    orders?: readonly OrderNotificationRow[] | null;
+    billing?: BillingNotificationInput | null;
+    limit?: number;
+  },
+  now: Date = new Date(),
+): PanelNotification[] {
   const byKey = new Map<string, PanelNotification>();
   const add = (notification: PanelNotification) => {
     if (!byKey.has(notification.key)) byKey.set(notification.key, notification);
@@ -134,6 +147,33 @@ export function buildPanelNotifications(input: {
       body: `${client}${total}`,
       at,
       to: "/app/pedidos",
+    });
+  }
+
+  // Cobrança do plano da Zodyn no sino: trial acabando (<=3 dias),
+  // atraso na carência e acesso pausado. Chave por estado+dias e data
+  // do dia (meia-noite local): badge volta a acender no dia seguinte
+  // enquanto não regularizar, sem duplicar a cada poll de 15s.
+  const billing = input.billing;
+  if (
+    billing &&
+    (!billing.allowed ||
+      billing.state === "atraso_carencia" ||
+      (billing.state === "trial" && billing.daysLeft !== null && billing.daysLeft <= 3))
+  ) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    add({
+      key: `cobranca:${billing.state}:${billing.daysLeft ?? "x"}:${day.toISOString().slice(0, 10)}`,
+      kind: "cobranca",
+      title: !billing.allowed
+        ? "Plano pausado — regularize o pagamento"
+        : billing.state === "atraso_carencia"
+          ? "Pagamento do plano em atraso"
+          : "Período grátis acabando",
+      body: billing.message,
+      at: day.toISOString(),
+      to: "/app/configuracoes",
+      search: { tab: "plano" },
     });
   }
 
