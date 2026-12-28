@@ -129,13 +129,26 @@ function withSecurityHeaders(response: Response, pathname?: string): Response {
   // até haver nonce.
   const cspMode = process.env.APP_ENABLE_CSP;
   if (cspMode !== "0") {
+    // Dev/E2E: Supabase local (mock do Playwright em 127.0.0.1:54321)
+    // precisa entrar no connect-src, senão o CSP enforcing bloqueia o
+    // fetch antes do mock responder. Em produção SUPABASE_URL é
+    // *.supabase.co (já liberado) e nada muda.
+    let localSupabase = "";
+    try {
+      const supabaseUrl = new URL(process.env.SUPABASE_URL ?? "");
+      if (["localhost", "127.0.0.1", "::1"].includes(supabaseUrl.hostname)) {
+        localSupabase = ` ${supabaseUrl.origin}`;
+      }
+    } catch {
+      // SUPABASE_URL ausente/inválida: CSP segue só com as origens fixas.
+    }
     const csp = [
       "default-src 'self'",
       "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
       "style-src 'self' 'unsafe-inline'",
       "font-src 'self' data:",
       "img-src 'self' data: blob: https://*.supabase.co https://tile.openstreetmap.org https://server.arcgisonline.com",
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org",
+      `connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org${localSupabase}`,
       "frame-src https://challenges.cloudflare.com https://*.stripe.com",
       "worker-src 'self' blob:",
       "manifest-src 'self'",

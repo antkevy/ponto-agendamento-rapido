@@ -718,12 +718,14 @@ INSERT INTO public.user_security (user_id, role, mfa_enabled) VALUES
   ('00000000-0000-0000-0000-000000000011', 'editor', false),
   ('00000000-0000-0000-0000-000000000012', 'admin', false)
 ON CONFLICT (user_id) DO UPDATE SET role = EXCLUDED.role, mfa_enabled = false;
-INSERT INTO public.team_members (professional_id, user_id) VALUES
-  ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001'),
-  ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000010'),
-  ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000011'),
-  ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000012')
-ON CONFLICT DO NOTHING;
+-- Role por tenant (20261228000000): can_write_tenant_data lê
+-- team_members.role, não mais a role global de user_security.
+INSERT INTO public.team_members (professional_id, user_id, role) VALUES
+  ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001', 'admin'),
+  ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000010', 'user'),
+  ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000011', 'editor'),
+  ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000012', 'admin')
+ON CONFLICT (professional_id, user_id) DO UPDATE SET role = EXCLUDED.role;
 -- Linhas descartáveis do §15 (cliente/agendamento próprios, sem FK de
 -- assinatura, para os DELETEs de admin/dono/service_role).
 INSERT INTO public.clientes (id, professional_id, name, phone, access_code) VALUES
