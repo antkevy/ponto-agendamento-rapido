@@ -51,6 +51,7 @@ import {
   List,
 } from "lucide-react";
 import { displayPhoneBR, isValidPhoneBR } from "@/lib/phone";
+import { displayServiceName } from "@/lib/display-name";
 import type { ViewMode } from "@/lib/view-modes";
 import {
   ApptDetailModal,
@@ -2005,7 +2006,7 @@ function NewAppointmentForm({
     [selectedServices],
   );
   const combinedName = useMemo(
-    () => selectedServices.map((s) => s.name).join(" + "),
+    () => selectedServices.map((s) => displayServiceName(s.name)).join(" + "),
     [selectedServices],
   );
   const selectedClient =
@@ -2028,7 +2029,7 @@ function NewAppointmentForm({
               icon={Tag}
               sub={`${formatBRL(s.price_cents)} · ${s.duration_minutes} min`}
             >
-              {s.name}
+              {displayServiceName(s.name)}
             </UISummaryRow>
           ))}
         </div>
@@ -2099,7 +2100,7 @@ function NewAppointmentForm({
           itens_snapshot: selectedServices.slice(1).map((s) => ({
             tipo: "servico",
             id: s.id,
-            nome: s.name,
+            nome: displayServiceName(s.name),
             preco_cents: s.price_cents,
           })),
           starts_at: start.toISOString(),
@@ -2110,7 +2111,7 @@ function NewAppointmentForm({
           notes: notes.trim() || null,
         });
       }}
-      className="flex w-full min-w-0 flex-col min-h-full -m-5 p-5 sm:-m-6 sm:p-6 lg:m-0 lg:p-0 lg:h-full"
+      className="flex w-full min-w-0 flex-col min-h-full lg:h-full"
     >
       <header className="flex items-center justify-between gap-3 mb-5 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
@@ -2169,7 +2170,9 @@ function NewAppointmentForm({
                     )}
                   >
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-semibold">{s.name}</span>
+                      <span className="block truncate text-sm font-semibold">
+                        {displayServiceName(s.name)}
+                      </span>
                       <span className="block text-xs text-muted-foreground">
                         {formatBRL(s.price_cents)} · {s.duration_minutes} min
                       </span>
@@ -2380,19 +2383,19 @@ function NewAppointmentForm({
 
       {summaryCard && <div className="mt-5 lg:hidden shrink-0">{summaryCard}</div>}
 
-      <footer className="mt-5 sticky bottom-0 -mx-5 sm:-mx-6 px-5 sm:px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-background border-t border-border shrink-0">
-        <div className="flex gap-3">
+      <footer className="sticky bottom-0 z-10 mt-5 w-full shrink-0 border-t border-border bg-background pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="grid w-full grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-stretch gap-3">
           <UIButton
             type="button"
             variant="outline"
-            className="flex-1 !rounded-full"
+            className="min-h-[52px] w-full !rounded-full"
             onClick={onClose}
           >
             Cancelar
           </UIButton>
           <UIButton
             type="submit"
-            className="flex-[1.6] !rounded-full disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-[52px] w-full !rounded-full disabled:cursor-not-allowed disabled:opacity-50"
             icon={CalendarPlus}
             disabled={saving}
           >
