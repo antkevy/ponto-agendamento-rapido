@@ -87,3 +87,40 @@ atômicos com lock). O app funciona sem ela; com ela, o vazamento de
 role entre tenants e a corrida de débito fecham no banco. Aplicar o
 arquivo inteiro de uma vez no SQL Editor e rodar as conferências do
 rodapé da migração.
+
+## Auditoria médio/baixo 2026-12-27 (frente restante)
+
+- **Webhook claim concorrente**: reprocessamento com CAS no estado exato
+  (status+created_at+attempts) — antes dois concorrentes que liam
+  `failed` reivindicavam o mesmo evento; `finishEvent` com fencing por
+  attempts; entrega "busy" responde 409 (Stripe reentrega) em vez de 200,
+  para evento não se perder se quem reivindicou morrer no meio.
+- **Push anti-SSRF**: endpoint de subscription só nos push services reais
+  (FCM, Mozilla autopush, Apple, WNS), sem credencial/porta/fragmento;
+  envio confere de novo e apaga linha antiga fora da allowlist.
+- **Rate-limit distribuído sem infra nova**: bucket atômico no Postgres
+  (RPC `rate_limit_hit`, chave = SHA-256 de escopo+IP) para as rotas de
+  criação/convite; sem a migração, fallback local por isolate com
+  circuit-breaker. Limiter global segue local (latência).
+- **CSP enforcing por padrão**: diretivas conferidas contra o que o app
+  carrega (fontes self-hosted, Storage, tiles OSM/ArcGIS, Turnstile,
+  Stripe frame). `APP_ENABLE_CSP=report` volta a Report-Only; `=0` é o
+  kill-switch. Se algo externo novo entrar, ajuste `src/server.ts` antes.
+- **MFA tabelas novas**: restrictive `session_is_compliant()` em
+  `push_subscriptions` (select+delete) e `cashback_movimentos`, que
+  ficaram fora da varredura de 2026-12-22.
+- **Convite de equipe com consentimento**: convidar não cria conta, senha
+  nem acesso; gera link de uso único (7 dias, só hash no banco) e o
+  vínculo nasce no aceite autenticado com o mesmo e-mail
+  (`/convite-equipe`). Sem a migração, convite responde 503.
+- **Robots**: `Disallow: /app, /admin, /api/` + `X-Robots-Tag: noindex`
+  nessas respostas.
+- **`.env.example`**: placeholders de push (`VAPID_PRIVATE_KEY`,
+  `VAPID_SUBJECT`, `PUSH_CRON_SECRET`) sem valores reais.
+
+**Pendente de aplicação manual no Supabase:**
+`supabase/migrations/20261228020000_seguranca_medio_baixo.sql`
+(rate-limit distribuído + `team_invites` + MFA tabelas novas). Aplicar o
+arquivo inteiro de uma vez no SQL Editor, de preferência antes de
+publicar: sem ela o rate-limit fica só local e o convite de equipe
+responde 503 (nenhum acesso é concedido sem consentimento).

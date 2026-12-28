@@ -20,6 +20,22 @@ type SaasPlanForPrice = {
   monthly_price_cents: number;
 };
 
+/**
+ * Preço cobrável do período, fail-closed: anual sem preço definido
+ * (null/0) ou qualquer valor <= 0 lança em vez de criar Price de
+ * R$ 0 na Stripe. Quem ligar o anual define o preço antes.
+ */
+export function saasPriceCentsForPeriod(
+  plan: { monthlyPriceCents: number; annualPriceCents: number | null },
+  period: "monthly" | "annual",
+): number {
+  const cents = period === "annual" ? plan.annualPriceCents : plan.monthlyPriceCents;
+  if (cents === null || !Number.isInteger(cents) || cents <= 0) {
+    throw new Error(`Preço ${period === "annual" ? "anual" : "mensal"} do plano não definido.`);
+  }
+  return cents;
+}
+
 /** Um Price existente só é reusado se valor/moeda/intervalo conferem. */
 export function isUsableSaasPrice(
   price: Stripe.Price | undefined,
@@ -28,6 +44,7 @@ export function isUsableSaasPrice(
   return Boolean(
     price &&
     price.active &&
+    plan.monthly_price_cents > 0 &&
     price.unit_amount === plan.monthly_price_cents &&
     price.currency === "brl" &&
     price.recurring?.interval === "month",
@@ -43,7 +60,10 @@ export function buildSaasPriceCreateParams(input: {
   return {
     product: input.productId,
     currency: "brl",
-    unit_amount: input.plan.monthly_price_cents,
+    unit_amount: saasPriceCentsForPeriod(
+      { monthlyPriceCents: input.plan.monthly_price_cents, annualPriceCents: null },
+      "monthly",
+    ),
     recurring: { interval: "month" },
     lookup_key: saasPriceLookupKey(input.plan.slug),
     transfer_lookup_key: input.transferLookupKey,

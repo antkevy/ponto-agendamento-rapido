@@ -22,6 +22,7 @@ import {
   bytesToBase64Url,
   confirmationPayload,
   encryptPushPayload,
+  isAllowedPushEndpoint,
   ownerDepositPayload,
   parsePushSubscription,
   pushGate,
@@ -247,6 +248,12 @@ export async function sendPush(
   payload: PushPayload,
   options: { ttlSeconds?: number; urgency?: "normal" | "high" } = {},
 ): Promise<SendPushResult> {
+  // Defesa em profundidade: linha gravada antes da allowlist (ou inserida
+  // por outra via) nunca vira POST do Worker para host arbitrário.
+  // gone=true faz o chamador apagar a subscription inválida.
+  if (!isAllowedPushEndpoint(subscription.endpoint)) {
+    return { ok: false, status: 0, gone: true };
+  }
   const body = await encryptPushPayload(subscription, JSON.stringify(payload));
   const response = await fetch(subscription.endpoint, {
     method: "POST",
@@ -335,23 +342,13 @@ export async function handlePushSubscribe(request: Request): Promise<Response> {
     throw new PushError(403, "Agendamento não encontrado para ativar as notificações.");
   }
 
-  const upsert = await restRaw(
-    "push_subscriptions",
-    { on_conflict: "endpoint" },
-    {
-      method: "POST",
-      prefer: "resolution=merge-duplicates,return=minimal",
-      body: {
-        professional_id: pro.id,
-        agendamento_id: appointment.id,
-        endpoint: subscription.endpoint,
-        p256dh: subscription.keys.p256dh,
-        auth: subscription.keys.auth,
-        reminder_sent_at: null,
-        updated_at: new Date().toISOString(),
-      },
-    },
-  );
+  const upsert = await upsertPushSubscription({
+    professional_id: pro.id,
+    agendamento_id: appointment.id,
+    endpoint: subscription.endpoint,
+    p256dh: subscription.keys.p256dh,
+    auth: subscription.keys.auth,
+  });
   if (!upsert.ok) {
     // Migração ainda não aplicada ou erro transitório: booking já está
     // confirmado; só a notificação fica para depois.
@@ -380,6 +377,36 @@ export async function handlePushSubscribe(request: Request): Promise<Response> {
   return jsonResponse({ ok: true, confirmationSent });
 }
 
+/**
+ * Upsert da subscription sem roubar a linha de outro papel: o mesmo
+ * aparelho (endpoint) pode ser dono de um estabelecimento E cliente
+ * com agendamento (neste ou em outro). A chave é
+ * (endpoint, professional_id, agendamento_id) — índice único
+ * NULLS NOT DISTINCT da migração 20261228010000. Antes dela, o único
+ * índice é (endpoint): o fallback mantém o comportamento antigo até
+ * a migração ser aplicada, em vez de quebrar o subscribe.
+ */
+async function upsertPushSubscription(row: {
+  professional_id: string;
+  agendamento_id: string | null;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}): Promise<{ ok: boolean; status: number; text: string }> {
+  const body = { ...row, reminder_sent_at: null, updated_at: new Date().toISOString() };
+  const scoped = await restRaw(
+    "push_subscriptions",
+    { on_conflict: "endpoint,professional_id,agendamento_id" },
+    { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body },
+  );
+  if (scoped.ok) return scoped;
+  return restRaw(
+    "push_subscriptions",
+    { on_conflict: "endpoint" },
+    { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body },
+  );
+}
+
 async function deleteSubscription(endpoint: string): Promise<void> {
   await restRaw(
     "push_subscriptions",
@@ -395,8 +422,11 @@ async function deleteSubscription(endpoint: string): Promise<void> {
 // Sem tabela nova: a subscription do aparelho do dono mora na mesma
 // push_subscriptions, com agendamento_id NULL — cliente sempre tem
 // agendamento_id, então os lembretes nunca alcançam a linha do dono e o
-// aviso de pagamento nunca alcança cliente. Mesmo gate do lembrete
-// (Profissional/trial, interruptor do dono): nenhuma regra de plano nova.
+// aviso de pagamento nunca alcança cliente. A chave única é
+// (endpoint, professional_id, agendamento_id): o mesmo aparelho pode
+// ser dono e cliente sem um subscribe apagar o outro. Mesmo gate do
+// lembrete (Profissional/trial, interruptor do dono): nenhuma regra
+// de plano nova.
 
 /**
  * POST /api/push/owner-subscribe — dono logado ativa neste aparelho o
@@ -441,23 +471,13 @@ export async function handleOwnerPushSubscribe(request: Request): Promise<Respon
   const subscription = parsePushSubscription(body.subscription);
   if (!subscription) throw new PushError(400, "Não foi possível ativar as notificações.");
 
-  const upsert = await restRaw(
-    "push_subscriptions",
-    { on_conflict: "endpoint" },
-    {
-      method: "POST",
-      prefer: "resolution=merge-duplicates,return=minimal",
-      body: {
-        professional_id: pro.id,
-        agendamento_id: null,
-        endpoint: subscription.endpoint,
-        p256dh: subscription.keys.p256dh,
-        auth: subscription.keys.auth,
-        reminder_sent_at: null,
-        updated_at: new Date().toISOString(),
-      },
-    },
-  );
+  const upsert = await upsertPushSubscription({
+    professional_id: pro.id,
+    agendamento_id: null,
+    endpoint: subscription.endpoint,
+    p256dh: subscription.keys.p256dh,
+    auth: subscription.keys.auth,
+  });
   if (!upsert.ok) {
     throw new PushError(503, "Notificações ainda não estão disponíveis. Tente mais tarde.");
   }

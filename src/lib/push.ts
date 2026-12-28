@@ -182,18 +182,47 @@ export type PushSubscriptionInput = {
   keys: { p256dh: string; auth: string };
 };
 
-/** Valida formato da subscription (endpoint https + chaves nos tamanhos certos). */
+/**
+ * Allowlist de serviços de push (anti-SSRF): o endpoint vem do cliente e o
+ * Worker faz POST nele com payload cifrado + JWT VAPID. Aceitar qualquer
+ * https transformaria o Worker em cliente HTTP para URL arbitrária
+ * (incl. serviços internos alcançáveis do edge). Só os push services
+ * reais dos navegadores: FCM (Chrome/Android), Mozilla autopush
+ * (Firefox), Apple (Safari) e WNS (Edge/Windows).
+ */
+const PUSH_ENDPOINT_HOSTS: readonly { exact?: string; suffix?: string }[] = [
+  { exact: "fcm.googleapis.com" },
+  { exact: "push.services.mozilla.com" },
+  { suffix: ".push.services.mozilla.com" },
+  { exact: "web.push.apple.com" },
+  { suffix: ".push.apple.com" },
+  { suffix: ".notify.windows.com" },
+];
+
+export function isAllowedPushEndpoint(endpoint: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:") return false;
+  // Sem credenciais embutidas, sem porta fora da 443, sem fragmento:
+  // endpoint legítimo de PushManager nunca traz nenhum dos três.
+  if (url.username || url.password || url.hash) return false;
+  if (url.port && url.port !== "443") return false;
+  const host = url.hostname.toLowerCase();
+  return PUSH_ENDPOINT_HOSTS.some((rule) =>
+    rule.exact ? host === rule.exact : host.endsWith(rule.suffix ?? "\0"),
+  );
+}
+
+/** Valida formato da subscription (endpoint allowlisted + chaves nos tamanhos certos). */
 export function parsePushSubscription(value: unknown): PushSubscriptionInput | null {
   if (!value || typeof value !== "object") return null;
   const sub = value as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } };
   if (typeof sub.endpoint !== "string" || sub.endpoint.length > 2048) return null;
-  let url: URL;
-  try {
-    url = new URL(sub.endpoint);
-  } catch {
-    return null;
-  }
-  if (url.protocol !== "https:") return null;
+  if (!isAllowedPushEndpoint(sub.endpoint)) return null;
   const p256dh = sub.keys?.p256dh;
   const auth = sub.keys?.auth;
   if (typeof p256dh !== "string" || typeof auth !== "string") return null;

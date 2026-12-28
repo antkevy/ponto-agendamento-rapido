@@ -1002,6 +1002,7 @@ function Page() {
               businessName={pro.business_name}
               msgConfirmed={pro.msg_confirmed}
               msgCancelled={pro.msg_cancelled}
+              timeZone={pro.timezone}
               onClose={() => setDetail(null)}
               onUpdate={(st) => {
                 update.mutate({ id: detail.id, status: st });
@@ -1590,12 +1591,14 @@ function ApptQuickActions({
   businessName,
   msgConfirmed,
   msgCancelled,
+  timeZone,
   onUpdate,
 }: {
   a: Appt;
   businessName: string;
   msgConfirmed: string | null;
   msgCancelled: string | null;
+  timeZone?: string | null;
   onUpdate: (s: Appt["status"]) => void;
 }) {
   const starts = new Date(a.starts_at).getTime();
@@ -1607,7 +1610,7 @@ function ApptQuickActions({
       <button
         type="button"
         onClick={() => {
-          const msg = whatsAppMsg(a, businessName, a.status, msgConfirmed, msgCancelled);
+          const msg = whatsAppMsg(a, businessName, a.status, msgConfirmed, msgCancelled, timeZone);
           window.open(
             `${whatsAppUrl(a.client_phone)}${msg ? `?text=${encodeURIComponent(msg)}` : ""}`,
             "_blank",
@@ -1829,6 +1832,7 @@ function ApptCard({
           businessName={businessName}
           msgConfirmed={msgConfirmed}
           msgCancelled={msgCancelled}
+          timeZone={timeZone}
           onUpdate={onUpdate}
         />
       </div>

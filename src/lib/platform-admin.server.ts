@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "../integrations/supabase/client.server";
+import { zonedDateKey, zonedMonthBounds } from "./booking";
 import { assertAal2IfMfaEnabled } from "./mfa-aal.server";
 import {
   clientIpFromHeaders,
@@ -277,7 +278,11 @@ async function loadAll() {
 
 function summarize(data: Awaited<ReturnType<typeof loadAll>>, revealContacts = false) {
   const now = new Date();
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  // Mês civil brasileiro: no Worker (UTC) getFullYear/getMonth viram o
+  // mês 3h antes da meia-noite de Brasília e o "mês atual" do admin
+  // contava agendamentos do mês seguinte na virada.
+  const [monthYear, month] = zonedDateKey(now, "America/Sao_Paulo").split("-").map(Number);
+  const monthStart = zonedMonthBounds(monthYear, month, "America/Sao_Paulo").start.getTime();
   const thirtyDaysAgo = now.getTime() - 30 * 24 * 60 * 60 * 1000;
   const in7Days = now.getTime() + 7 * 24 * 60 * 60 * 1000;
 

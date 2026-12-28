@@ -1,4 +1,4 @@
-import { formatBRL } from "@/lib/booking";
+import { formatBRL, formatLongDate, formatTime } from "@/lib/booking";
 import { whatsappUrlBR } from "@/lib/phone";
 import type { Appt } from "./types";
 
@@ -12,10 +12,15 @@ export function whatsAppMsg(
   status: Appt["status"],
   customConfirmed: string | null,
   customCancelled: string | null,
+  // Fuso do estabelecimento: a mensagem vai pro cliente com o horário
+  // da loja, não o do aparelho de quem envia (viagem/fuso errado no
+  // celular mudava data/hora da mensagem).
+  timeZone?: string | null,
 ) {
   if (status === "completed") return "";
-  const date = new Date(a.starts_at).toLocaleDateString("pt-BR", { dateStyle: "full" });
-  const time = new Date(a.starts_at).toLocaleTimeString("pt-BR", { timeStyle: "short" });
+  const startsAt = new Date(a.starts_at);
+  const date = formatLongDate(startsAt, timeZone);
+  const time = formatTime(startsAt, timeZone);
   const vars: Record<string, string> = {
     "{nome}": a.client_name,
     "{negocio}": businessName,

@@ -3,7 +3,13 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { accessLog, auditLog } from "./lib/audit";
-import { buildTooManyResponse, clientIp, GLOBAL_LIMIT, rateLimitRequest } from "./lib/rate-limit";
+import {
+  buildTooManyResponse,
+  clientIp,
+  GLOBAL_LIMIT,
+  rateLimitRequest,
+  rateLimitRequestDistributed,
+} from "./lib/rate-limit";
 import { setPublicRuntimeEnv } from "./lib/runtime-env";
 import {
   handleDepositCheckout,
@@ -28,7 +34,7 @@ import {
   handleSubscriptionBenefits,
   handleSubscriptionBooking,
 } from "./lib/subscription-booking.server";
-import { handleTeamInvite, TeamError } from "./lib/team.server";
+import { handleTeamAccept, handleTeamInvite, TeamError } from "./lib/team.server";
 import { handlePublicBooking, PublicBookingError } from "./lib/public-booking.server";
 import { handlePlatformAdmin, PlatformAdminError } from "./lib/platform-admin.server";
 import { describeStripeError, handleSaas, SaasBillingError } from "./lib/saas-billing.server";
@@ -84,7 +90,7 @@ function isH3SwallowedErrorBody(body: string): boolean {
  * entrega HTTPS de ponta a ponta (SSL automático); o HSTS garante que o
  * navegador só use HTTPS daqui em diante.
  */
-function withSecurityHeaders(response: Response): Response {
+function withSecurityHeaders(response: Response, pathname?: string): Response {
   const headers = new Headers(response.headers);
   headers.set("strict-transport-security", "max-age=31536000; includeSubDomains; preload");
   headers.set("x-content-type-options", "nosniff");
@@ -101,10 +107,26 @@ function withSecurityHeaders(response: Response): Response {
   if (contentType.includes("text/html") && !headers.has("cache-control")) {
     headers.set("cache-control", "private, no-store");
   }
-  // CSP: APP_ENABLE_CSP=1 força (enforcing); =0 desliga (kill-switch);
-  // ausente/"report" = Report-Only por padrão, para coletar violações em
-  // produção antes de forçar. 'unsafe-inline' em script cobre o bootstrap
-  // inline do TanStack/Vite até haver nonce; Turnstile precisa de script+frame.
+  // Área logada/admin/API nunca indexável (robots.txt é só pedido; o
+  // header vale mesmo se a URL vazar para um buscador).
+  if (
+    pathname &&
+    (pathname === "/app" ||
+      pathname.startsWith("/app/") ||
+      pathname === "/admin" ||
+      pathname.startsWith("/admin/") ||
+      pathname.startsWith("/api/"))
+  ) {
+    headers.set("x-robots-tag", "noindex, nofollow");
+  }
+  // CSP enforcing por padrão (auditoria 2026-12-27): diretivas conferidas
+  // contra tudo que o app carrega — fontes self-hosted (@fontsource),
+  // imagens só do Storage (signed URLs) + tiles OSM/ArcGIS do seletor de
+  // localização, Turnstile script+frame, Stripe só frame (checkout é
+  // redirect). APP_ENABLE_CSP=report volta a Report-Only; =0 é o
+  // kill-switch imediato se algo quebrar em produção.
+  // 'unsafe-inline' em script cobre o bootstrap inline do TanStack/Vite
+  // até haver nonce.
   const cspMode = process.env.APP_ENABLE_CSP;
   if (cspMode !== "0") {
     const csp = [
@@ -112,10 +134,12 @@ function withSecurityHeaders(response: Response): Response {
       "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
       "style-src 'self' 'unsafe-inline'",
       "font-src 'self' data:",
-      "img-src 'self' data: blob: https://*.supabase.co https://tile.openstreetmap.org",
+      "img-src 'self' data: blob: https://*.supabase.co https://tile.openstreetmap.org https://server.arcgisonline.com",
       "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org",
       "frame-src https://challenges.cloudflare.com https://*.stripe.com",
       "worker-src 'self' blob:",
+      "manifest-src 'self'",
+      "media-src 'self' blob:",
       "object-src 'none'",
       "frame-ancestors 'none'",
       "base-uri 'self'",
@@ -123,7 +147,7 @@ function withSecurityHeaders(response: Response): Response {
       "upgrade-insecure-requests",
     ].join("; ");
     headers.set(
-      cspMode === "1" ? "content-security-policy" : "content-security-policy-report-only",
+      cspMode === "report" ? "content-security-policy-report-only" : "content-security-policy",
       csp,
     );
   }
@@ -225,6 +249,8 @@ async function dispatchTeamRoute(request: Request, pathname: string): Promise<Re
     switch (pathname) {
       case "/api/team/invite":
         return await handleTeamInvite(request);
+      case "/api/team/accept":
+        return await handleTeamAccept(request);
       default:
         return jsonResponse({ error: "not_found" }, 404);
     }
@@ -310,7 +336,8 @@ async function dispatchStripeRoute(request: Request, pathname: string): Promise<
  * Rate limit específico dos caminhos públicos de criação (agendamento
  * avulso/com benefício, sinal, assinatura de plano): captcha é a barreira
  * principal; isto corta loop automatizado por IP antes de qualquer escrita
- * ou chamada ao Stripe. Por isolate, como o limiter global.
+ * ou chamada ao Stripe. Teto distribuído no Postgres com fallback
+ * local por isolate (ver rate-limit.ts).
  */
 const CREATION_LIMITS: Record<string, { scope: string; limit: number; windowMs: number }> = {
   "/api/booking/create": { scope: "booking-create", limit: 20, windowMs: 5 * 60_000 },
@@ -333,19 +360,27 @@ const CREATION_LIMITS: Record<string, { scope: string; limit: number; windowMs: 
   "/api/push/subscribe": { scope: "push-subscribe", limit: 20, windowMs: 5 * 60_000 },
   "/api/push/owner-subscribe": { scope: "push-owner-subscribe", limit: 20, windowMs: 5 * 60_000 },
   "/api/cashback/balance": { scope: "cashback-balance", limit: 15, windowMs: 5 * 60_000 },
+  "/api/team/invite": { scope: "team-invite", limit: 20, windowMs: 5 * 60_000 },
+  // Token de convite: limite apertado contra força bruta.
+  "/api/team/accept": { scope: "team-accept", limit: 10, windowMs: 5 * 60_000 },
 };
 
-function creationRateLimitResponse(request: Request, pathname: string): Response | null {
+async function creationRateLimitResponse(
+  request: Request,
+  pathname: string,
+): Promise<Response | null> {
   const limit = CREATION_LIMITS[pathname];
   if (!limit) return null;
-  const result = rateLimitRequest(request, limit);
+  // Teto distribuído no Postgres (fallback local sem a migração): o
+  // limiter por isolate sozinho multiplica o limite entre PoPs.
+  const result = await rateLimitRequestDistributed(request, limit);
   if (result.ok) return null;
   const response = jsonResponse(
     { error: "Muitas tentativas. Aguarde alguns minutos e tente novamente." },
     429,
   );
   response.headers.set("retry-after", String(Math.ceil(result.retryAfterMs / 1000)));
-  return withSecurityHeaders(response);
+  return withSecurityHeaders(response, pathname);
 }
 
 async function dispatchBookingRoute(request: Request, pathname: string): Promise<Response> {
@@ -397,12 +432,15 @@ export default {
         url.pathname === "/api/stripe/webhook" ||
         url.pathname === "/api/stripe/platform-webhook"
       ) {
-        return withSecurityHeaders(await dispatchStripeRoute(request, url.pathname));
+        return withSecurityHeaders(await dispatchStripeRoute(request, url.pathname), url.pathname);
       }
 
       const limited = rateLimitRequest(request, GLOBAL_LIMIT);
       if (!limited.ok) {
-        const response = withSecurityHeaders(buildTooManyResponse(limited.retryAfterMs));
+        const response = withSecurityHeaders(
+          buildTooManyResponse(limited.retryAfterMs),
+          url.pathname,
+        );
         waitUntil(
           ctx,
           auditLog("http.rate_limited", "warn", {
@@ -421,6 +459,7 @@ export default {
           jsonResponse({
             turnstileSiteKey: process.env.TURNSTILE_SITE_KEY ?? null,
           }),
+          url.pathname,
         );
       }
 
@@ -428,14 +467,14 @@ export default {
       // mapeava quais secrets existem no Worker para qualquer visitante.
       // Conferência de configuração é pelo painel do Lovable/Supabase.
       if (url.pathname === "/api/diagnostics") {
-        return withSecurityHeaders(jsonResponse({ error: "not_found" }, 404));
+        return withSecurityHeaders(jsonResponse({ error: "not_found" }, 404), url.pathname);
       }
 
-      const creationLimited = creationRateLimitResponse(request, url.pathname);
+      const creationLimited = await creationRateLimitResponse(request, url.pathname);
       if (creationLimited) return creationLimited;
 
       if (url.pathname.startsWith("/api/booking/")) {
-        return withSecurityHeaders(await dispatchBookingRoute(request, url.pathname));
+        return withSecurityHeaders(await dispatchBookingRoute(request, url.pathname), url.pathname);
       }
 
       if (
@@ -446,12 +485,12 @@ export default {
         url.pathname.startsWith("/api/deposit/") ||
         url.pathname.startsWith("/api/store/")
       ) {
-        return withSecurityHeaders(await dispatchStripeRoute(request, url.pathname));
+        return withSecurityHeaders(await dispatchStripeRoute(request, url.pathname), url.pathname);
       }
 
       if (url.pathname.startsWith("/api/saas/")) {
         try {
-          return withSecurityHeaders(await handleSaas(request, url.pathname));
+          return withSecurityHeaders(await handleSaas(request, url.pathname), url.pathname);
         } catch (error) {
           const known = error instanceof SaasBillingError;
           const status = known ? error.status : 500;
@@ -474,17 +513,21 @@ export default {
               },
               status,
             ),
+            url.pathname,
           );
         }
       }
 
       if (url.pathname.startsWith("/api/team/")) {
-        return withSecurityHeaders(await dispatchTeamRoute(request, url.pathname));
+        return withSecurityHeaders(await dispatchTeamRoute(request, url.pathname), url.pathname);
       }
 
       if (url.pathname.startsWith("/api/platform-admin/")) {
         try {
-          return withSecurityHeaders(await handlePlatformAdmin(request, url.pathname));
+          return withSecurityHeaders(
+            await handlePlatformAdmin(request, url.pathname),
+            url.pathname,
+          );
         } catch (error) {
           const known = error instanceof PlatformAdminError;
           const status = known ? error.status : 500;
@@ -499,17 +542,18 @@ export default {
               },
               status,
             ),
+            url.pathname,
           );
         }
       }
 
       if (url.pathname === "/api/cashback/balance") {
-        return withSecurityHeaders(await handleCashbackBalance(request));
+        return withSecurityHeaders(await handleCashbackBalance(request), url.pathname);
       }
 
       if (url.pathname.startsWith("/api/push/")) {
         try {
-          return withSecurityHeaders(await handlePushRoute(request, url.pathname));
+          return withSecurityHeaders(await handlePushRoute(request, url.pathname), url.pathname);
         } catch (error) {
           const known = error instanceof PushError;
           const status = known ? error.status : 500;
@@ -523,13 +567,14 @@ export default {
               },
               status,
             ),
+            url.pathname,
           );
         }
       }
 
       // k-anonymity: recebe só 5 chars do SHA-1 e devolve os sufixos da faixa.
       if (url.pathname === "/api/password-check") {
-        return withSecurityHeaders(await handlePasswordCheck(request));
+        return withSecurityHeaders(await handlePasswordCheck(request), url.pathname);
       }
 
       // Lembrete push oportunista (best-effort, throttle interno de
@@ -543,7 +588,7 @@ export default {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       const normalized = await normalizeCatastrophicSsrResponse(response);
-      const final = withSecurityHeaders(normalized);
+      const final = withSecurityHeaders(normalized, url.pathname);
 
       waitUntil(
         ctx,

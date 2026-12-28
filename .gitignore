@@ -37,3 +37,7 @@ playwright-report/
 
 # Snapshot legado do banco (cadeia oficial: supabase/migrations/)
 migration_completa.sql
+
+# Arquivos temporários de edição (styles.css.tmp/.new legados removidos)
+*.tmp
+*.css.new

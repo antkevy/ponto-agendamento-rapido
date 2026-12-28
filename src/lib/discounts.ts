@@ -16,6 +16,29 @@
 
 export const MIN_ORDER_TOTAL_CENTS = 50;
 
+/**
+ * Impressão do contexto em que a prévia do cupom foi validada
+ * (carrinho + identidade do cliente, que entram no subtotal mínimo e
+ * no limite por cliente). Se qualquer parte muda depois de aplicar,
+ * a prévia está obsoleta: a tela não pode seguir mostrando o desconto
+ * nem mandar o código no checkout sem revalidar — o servidor
+ * revalida e recusaria, com total diferente do exibido.
+ */
+export function couponPreviewFingerprint(input: {
+  items: { productId: string; quantity: number }[];
+  clientPhone?: string | null;
+  clientEmail?: string | null;
+}): string {
+  const items = [...input.items]
+    .filter((item) => item.quantity > 0)
+    .sort((a, b) => a.productId.localeCompare(b.productId))
+    .map((item) => `${item.productId}x${item.quantity}`)
+    .join(",");
+  const phone = (input.clientPhone ?? "").replace(/\D/g, "");
+  const email = (input.clientEmail ?? "").trim().toLowerCase();
+  return `${items}|${phone}|${email}`;
+}
+
 export type DiscountType = "percent" | "fixed";
 export type CouponScope = "produtos" | "servicos" | "tudo";
 export type PaymentChoice = "pix" | "outros";

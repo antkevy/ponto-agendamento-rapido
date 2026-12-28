@@ -62,6 +62,7 @@ export function ApptDetailModal({
   businessName,
   msgConfirmed,
   msgCancelled,
+  timeZone,
   onClose,
   onUpdate,
   onSaveNotes,
@@ -70,6 +71,8 @@ export function ApptDetailModal({
   businessName: string;
   msgConfirmed: string | null;
   msgCancelled: string | null;
+  /** Fuso do estabelecimento (data/hora e mensagem no horário da loja). */
+  timeZone?: string | null;
   onClose: () => void;
   onUpdate: (s: Appt["status"]) => void;
   onSaveNotes: (notes: string | null) => void;
@@ -160,11 +163,11 @@ export function ApptDetailModal({
                   href={`mailto:${a.client_email}`}
                 />
               )}
-              <InfoRow icon={CalendarClock} label="Data" value={formatLongDate(start)} />
+              <InfoRow icon={CalendarClock} label="Data" value={formatLongDate(start, timeZone)} />
               <InfoRow
                 icon={Clock}
                 label="Horário"
-                value={`${formatTime(start)} – ${formatTime(end)} · ${duration} min`}
+                value={`${formatTime(start, timeZone)} – ${formatTime(end, timeZone)} · ${duration} min`}
               />
             </div>
           </div>
@@ -199,7 +202,14 @@ export function ApptDetailModal({
         <div className="space-y-2 pt-1">
           <button
             onClick={() => {
-              const msg = whatsAppMsg(a, businessName, a.status, msgConfirmed, msgCancelled);
+              const msg = whatsAppMsg(
+                a,
+                businessName,
+                a.status,
+                msgConfirmed,
+                msgCancelled,
+                timeZone,
+              );
               window.open(
                 `${whatsAppUrl(a.client_phone)}${msg ? `?text=${encodeURIComponent(msg)}` : ""}`,
                 "_blank",

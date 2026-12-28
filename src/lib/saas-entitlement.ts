@@ -15,7 +15,9 @@ export const SAAS_PLANS = [
     name: "Essencial",
     description: "Agendamento online, página pública e equipe ilimitada para o seu negócio.",
     monthlyPriceCents: 2790,
-    annualPriceCents: 0,
+    // null = plano anual NÃO oferecido. Nunca 0: um checkout anual
+    // futuro lendo 0 cobraria R$ 0 por um ano (latente removido).
+    annualPriceCents: null as number | null,
     trialDays: 14,
     maxEmployees: null as number | null,
     features: [
@@ -32,7 +34,7 @@ export const SAAS_PLANS = [
     name: "Profissional",
     description: "Tudo do Essencial, com lembrete automático pro cliente.",
     monthlyPriceCents: 5990,
-    annualPriceCents: 0,
+    annualPriceCents: null as number | null,
     trialDays: 14,
     maxEmployees: null as number | null,
     features: [

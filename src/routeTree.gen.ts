@@ -12,12 +12,13 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as CadastrarRouteImport } from './routes/cadastrar'
+import { Route as ConviteEquipeRouteImport } from './routes/convite-equipe'
 import { Route as EntrarRouteImport } from './routes/entrar'
 import { Route as MeusAgendamentosRouteImport } from './routes/meus-agendamentos'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
-import { Route as TermosRouteImport } from './routes/termos'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as TermosRouteImport } from './routes/termos'
 import { Route as AppIndexRouteImport } from './routes/app.index'
 import { Route as AppAgendamentosRouteImport } from './routes/app.agendamentos'
 import { Route as AppAssinantesRouteImport } from './routes/app.assinantes'
@@ -49,6 +50,11 @@ const CadastrarRoute = CadastrarRouteImport.update({
   path: '/cadastrar',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConviteEquipeRoute = ConviteEquipeRouteImport.update({
+  id: '/convite-equipe',
+  path: '/convite-equipe',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EntrarRoute = EntrarRouteImport.update({
   id: '/entrar',
   path: '/entrar',
@@ -69,14 +75,14 @@ const PrivacidadeRoute = PrivacidadeRouteImport.update({
   path: '/privacidade',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TermosRoute = TermosRouteImport.update({
-  id: '/termos',
-  path: '/termos',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermosRoute = TermosRouteImport.update({
+  id: '/termos',
+  path: '/termos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppIndexRoute = AppIndexRouteImport.update({
@@ -160,12 +166,13 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/cadastrar': typeof CadastrarRoute
+  '/convite-equipe': typeof ConviteEquipeRoute
   '/entrar': typeof EntrarRoute
   '/meus-agendamentos': typeof MeusAgendamentosRoute
   '/onboarding': typeof OnboardingRoute
   '/privacidade': typeof PrivacidadeRoute
-  '/termos': typeof TermosRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/termos': typeof TermosRoute
   '/app/agendamentos': typeof AppAgendamentosRoute
   '/app/assinantes': typeof AppAssinantesRoute
   '/app/clientes': typeof AppClientesRoute
@@ -186,12 +193,13 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/cadastrar': typeof CadastrarRoute
+  '/convite-equipe': typeof ConviteEquipeRoute
   '/entrar': typeof EntrarRoute
   '/meus-agendamentos': typeof MeusAgendamentosRoute
   '/onboarding': typeof OnboardingRoute
   '/privacidade': typeof PrivacidadeRoute
-  '/termos': typeof TermosRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/termos': typeof TermosRoute
   '/app/agendamentos': typeof AppAgendamentosRoute
   '/app/assinantes': typeof AppAssinantesRoute
   '/app/clientes': typeof AppClientesRoute
@@ -213,12 +221,13 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/cadastrar': typeof CadastrarRoute
+  '/convite-equipe': typeof ConviteEquipeRoute
   '/entrar': typeof EntrarRoute
   '/meus-agendamentos': typeof MeusAgendamentosRoute
   '/onboarding': typeof OnboardingRoute
   '/privacidade': typeof PrivacidadeRoute
-  '/termos': typeof TermosRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/termos': typeof TermosRoute
   '/app/agendamentos': typeof AppAgendamentosRoute
   '/app/assinantes': typeof AppAssinantesRoute
   '/app/clientes': typeof AppClientesRoute
@@ -241,12 +250,13 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/cadastrar'
+    | '/convite-equipe'
     | '/entrar'
     | '/meus-agendamentos'
     | '/onboarding'
     | '/privacidade'
-    | '/termos'
     | '/sitemap.xml'
+    | '/termos'
     | '/app/agendamentos'
     | '/app/assinantes'
     | '/app/clientes'
@@ -267,12 +277,13 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/cadastrar'
+    | '/convite-equipe'
     | '/entrar'
     | '/meus-agendamentos'
     | '/onboarding'
     | '/privacidade'
-    | '/termos'
     | '/sitemap.xml'
+    | '/termos'
     | '/app/agendamentos'
     | '/app/assinantes'
     | '/app/clientes'
@@ -293,12 +304,13 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/cadastrar'
+    | '/convite-equipe'
     | '/entrar'
     | '/meus-agendamentos'
     | '/onboarding'
     | '/privacidade'
-    | '/termos'
     | '/sitemap.xml'
+    | '/termos'
     | '/app/agendamentos'
     | '/app/assinantes'
     | '/app/clientes'
@@ -320,12 +332,13 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
   CadastrarRoute: typeof CadastrarRoute
+  ConviteEquipeRoute: typeof ConviteEquipeRoute
   EntrarRoute: typeof EntrarRoute
   MeusAgendamentosRoute: typeof MeusAgendamentosRoute
   OnboardingRoute: typeof OnboardingRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
-  TermosRoute: typeof TermosRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  TermosRoute: typeof TermosRoute
   AppAgendamentosRoute: typeof AppAgendamentosRoute
   AppAssinantesRoute: typeof AppAssinantesRoute
   AppClientesRoute: typeof AppClientesRoute
@@ -366,6 +379,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CadastrarRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/convite-equipe': {
+      id: '/convite-equipe'
+      path: '/convite-equipe'
+      fullPath: '/convite-equipe'
+      preLoaderRoute: typeof ConviteEquipeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/entrar': {
       id: '/entrar'
       path: '/entrar'
@@ -394,18 +414,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrivacidadeRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/termos': {
-      id: '/termos'
-      path: '/termos'
-      fullPath: '/termos'
-      preLoaderRoute: typeof TermosRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/sitemap.xml': {
       id: '/sitemap.xml'
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/termos': {
+      id: '/termos'
+      path: '/termos'
+      fullPath: '/termos'
+      preLoaderRoute: typeof TermosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app/': {
@@ -520,12 +540,13 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
   CadastrarRoute: CadastrarRoute,
+  ConviteEquipeRoute: ConviteEquipeRoute,
   EntrarRoute: EntrarRoute,
   MeusAgendamentosRoute: MeusAgendamentosRoute,
   OnboardingRoute: OnboardingRoute,
   PrivacidadeRoute: PrivacidadeRoute,
-  TermosRoute: TermosRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  TermosRoute: TermosRoute,
   AppAgendamentosRoute: AppAgendamentosRoute,
   AppAssinantesRoute: AppAssinantesRoute,
   AppClientesRoute: AppClientesRoute,

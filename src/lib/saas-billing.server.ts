@@ -239,7 +239,9 @@ async function ensurePlans(): Promise<PlanRow[]> {
               name: def.name,
               description: def.description,
               monthly_price_cents: def.monthlyPriceCents,
-              annual_price_cents: def.annualPriceCents,
+              // annual_price_cents fora do PATCH: a definição em código
+              // não oferece anual (null) e não pode apagar um preço
+              // anual gravado no banco, nem gravar 0 como preço.
               trial_days: def.trialDays,
               is_active: true,
               features,
@@ -261,7 +263,9 @@ async function ensurePlans(): Promise<PlanRow[]> {
           name: def.name,
           description: def.description,
           monthly_price_cents: def.monthlyPriceCents,
-          annual_price_cents: def.annualPriceCents,
+          // Coluna NOT NULL: 0 no banco = anual não oferecido; o
+          // checkout nunca lê esse valor sem o guard de preço > 0.
+          annual_price_cents: def.annualPriceCents ?? 0,
           trial_days: def.trialDays,
           is_active: true,
           features: { max_employees: def.maxEmployees, items: [...def.features] },

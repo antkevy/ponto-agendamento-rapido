@@ -88,7 +88,8 @@ export function TeamRoles() {
           <div>
             <p className="text-sm font-semibold">Convidar funcionário</p>
             <p className="text-xs text-muted-foreground">
-              Ele acessa a mesma agenda com e-mail e senha temporária.
+              Ele recebe um link e só entra na equipe depois de aceitar o convite com o próprio
+              e-mail.
             </p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
@@ -130,39 +131,36 @@ export function TeamRoles() {
               ) : (
                 <>
                   <p>
-                    Acesso de <strong className="break-all">{inviteResult.email}</strong> criado
-                    como{" "}
+                    Convite para <strong className="break-all">{inviteResult.email}</strong> como{" "}
                     {ROLE_LABEL[inviteResult.role as keyof typeof ROLE_LABEL] ?? inviteResult.role}.
+                    O acesso só é liberado quando ele aceitar.
                   </p>
-                  {inviteResult.tempPassword ? (
+                  {inviteResult.acceptPath ? (
                     <>
                       <p className="flex flex-wrap items-center gap-2">
-                        Senha temporária:{" "}
-                        <code className="rounded bg-background px-2 py-1 font-mono text-xs">
-                          {inviteResult.tempPassword}
+                        <code className="min-w-0 flex-1 break-all rounded bg-background px-2 py-1 font-mono text-xs">
+                          {`${window.location.origin}${inviteResult.acceptPath}`}
                         </code>
                         <button
                           type="button"
                           onClick={async () => {
-                            const ok = await copyText(inviteResult.tempPassword ?? "");
-                            if (ok) toast.success("Senha copiada.");
+                            const ok = await copyText(
+                              `${window.location.origin}${inviteResult.acceptPath}`,
+                            );
+                            if (ok) toast.success("Link copiado.");
                             else toast.error("Não foi possível copiar.");
                           }}
                           className="min-h-[36px] rounded-lg border border-border px-2 text-xs font-semibold"
                         >
-                          Copiar
+                          Copiar link
                         </button>
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        Compartilhe com o funcionário. Ele entra em /entrar e pode trocar a senha
-                        depois.
+                        Compartilhe com o funcionário. O link vale por 7 dias, é de uso único e só
+                        funciona entrando com o e-mail convidado.
                       </p>
                     </>
-                  ) : (
-                    <p className="text-xs text-muted-foreground">
-                      Este e-mail já tinha conta: use a senha existente dele.
-                    </p>
-                  )}
+                  ) : null}
                 </>
               )}
             </div>

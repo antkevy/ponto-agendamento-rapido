@@ -124,11 +124,11 @@ CREATE OR REPLACE FUNCTION public.can_write_tenant_data(
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public
 AS $$
-  SELECT CASE _action
+  SELECT COALESCE(CASE _action
     WHEN 'update' THEN public.tenant_role(_professional_id) IN ('admin', 'editor')
     WHEN 'delete' THEN public.tenant_role(_professional_id) = 'admin'
     ELSE false
-  END;
+  END, false);
 $$;
 REVOKE ALL ON FUNCTION public.can_write_tenant_data(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.can_write_tenant_data(uuid, text) TO authenticated;
@@ -260,7 +260,7 @@ BEGIN
   IF auth.uid() IS NULL THEN
     RETURN NEW;
   END IF;
-  IF public.tenant_role(NEW.professional_id) NOT IN ('admin', 'editor') THEN
+  IF COALESCE(public.tenant_role(NEW.professional_id) NOT IN ('admin', 'editor'), true) THEN
     RAISE EXCEPTION 'Permissão negada: esta ação exige perfil de editor ou administrador neste estabelecimento.';
   END IF;
   RETURN NEW;

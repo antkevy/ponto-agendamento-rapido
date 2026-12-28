@@ -1,3 +1,7 @@
+// Sincronizado manualmente com supabase/migrations em 2026-12-28
+// (tabelas/colunas de pedidos, cupons, push, cashback, platform_* e
+// stripe_* faltavam desde ~2026-12-21). Regenerar pelo Supabase/Lovable
+// quando possível — a regeneração substitui este arquivo inteiro.
 export type Json =
   | string
   | number
@@ -18,6 +22,7 @@ export type Database = {
         Row: {
           access_code: string | null
           billing_source: string
+          cashback_used_cents: number
           client_email: string | null
           client_id: string | null
           client_name: string
@@ -43,6 +48,7 @@ export type Database = {
         Insert: {
           access_code?: string | null
           billing_source?: string
+          cashback_used_cents?: number
           client_email?: string | null
           client_id?: string | null
           client_name: string
@@ -67,6 +73,7 @@ export type Database = {
         Update: {
           access_code?: string | null
           billing_source?: string
+          cashback_used_cents?: number
           client_email?: string | null
           client_id?: string | null
           client_name?: string
@@ -220,6 +227,46 @@ export type Database = {
           },
         ]
       }
+      cashback_movimentos: {
+        Row: {
+          agendamento_id: string | null
+          cliente_nome: string | null
+          cliente_telefone: string
+          created_at: string
+          descricao: string | null
+          id: string
+          pedido_id: string | null
+          professional_id: string
+          tipo: string
+          valor_cents: number
+        }
+        ComputedFields: never
+        Insert: {
+          agendamento_id?: string | null
+          cliente_nome?: string | null
+          cliente_telefone: string
+          created_at?: string
+          descricao?: string | null
+          id?: string
+          pedido_id?: string | null
+          professional_id: string
+          tipo: string
+          valor_cents: number
+        }
+        Update: {
+          agendamento_id?: string | null
+          cliente_nome?: string | null
+          cliente_telefone?: string
+          created_at?: string
+          descricao?: string | null
+          id?: string
+          pedido_id?: string | null
+          professional_id?: string
+          tipo?: string
+          valor_cents?: number
+        }
+        Relationships: []
+      }
       clientes: {
         Row: {
           access_code: string | null
@@ -231,6 +278,7 @@ export type Database = {
           notes: string | null
           phone: string
           professional_id: string
+          stripe_customer_id: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -244,6 +292,7 @@ export type Database = {
           notes?: string | null
           phone: string
           professional_id: string
+          stripe_customer_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -256,6 +305,7 @@ export type Database = {
           notes?: string | null
           phone?: string
           professional_id?: string
+          stripe_customer_id?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -267,6 +317,92 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      cupom_usos: {
+        Row: {
+          client_email: string | null
+          client_phone: string | null
+          coupon_id: string
+          created_at: string
+          discount_cents: number
+          id: string
+          pedido_id: string
+          professional_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_email?: string | null
+          client_phone?: string | null
+          coupon_id: string
+          created_at?: string
+          discount_cents?: number
+          id?: string
+          pedido_id: string
+          professional_id: string
+        }
+        Update: {
+          client_email?: string | null
+          client_phone?: string | null
+          coupon_id?: string
+          created_at?: string
+          discount_cents?: number
+          id?: string
+          pedido_id?: string
+          professional_id?: string
+        }
+        Relationships: []
+      }
+      cupons: {
+        Row: {
+          code: string
+          created_at: string
+          discount_type: string
+          discount_value: number
+          ends_at: string | null
+          id: string
+          is_active: boolean
+          min_subtotal_cents: number
+          per_client_limit: number | null
+          professional_id: string
+          scope: string
+          starts_at: string | null
+          updated_at: string
+          usage_limit: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          discount_type?: string
+          discount_value: number
+          ends_at?: string | null
+          id?: string
+          is_active?: boolean
+          min_subtotal_cents?: number
+          per_client_limit?: number | null
+          professional_id: string
+          scope?: string
+          starts_at?: string | null
+          updated_at?: string
+          usage_limit?: number | null
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          discount_type?: string
+          discount_value?: number
+          ends_at?: string | null
+          id?: string
+          is_active?: boolean
+          min_subtotal_cents?: number
+          per_client_limit?: number | null
+          professional_id?: string
+          scope?: string
+          starts_at?: string | null
+          updated_at?: string
+          usage_limit?: number | null
+        }
+        Relationships: []
       }
       customer_subscriptions: {
         Row: {
@@ -285,6 +421,7 @@ export type Database = {
           status: string
           stripe_checkout_session_id: string | null
           stripe_customer_account_id: string | null
+          stripe_customer_id: string | null
           stripe_subscription_id: string | null
           updated_at: string
           usage_allowed: boolean
@@ -306,6 +443,7 @@ export type Database = {
           status?: string
           stripe_checkout_session_id?: string | null
           stripe_customer_account_id?: string | null
+          stripe_customer_id?: string | null
           stripe_subscription_id?: string | null
           updated_at?: string
           usage_allowed?: boolean
@@ -326,6 +464,7 @@ export type Database = {
           status?: string
           stripe_checkout_session_id?: string | null
           stripe_customer_account_id?: string | null
+          stripe_customer_id?: string | null
           stripe_subscription_id?: string | null
           updated_at?: string
           usage_allowed?: boolean
@@ -657,6 +796,155 @@ export type Database = {
           },
         ]
       }
+      pedido_itens: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          pedido_id: string
+          price_cents: number
+          product_id: string | null
+          quantity: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          pedido_id: string
+          price_cents: number
+          product_id?: string | null
+          quantity: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          pedido_id?: string
+          price_cents?: number
+          product_id?: string | null
+          quantity?: number
+        }
+        Relationships: []
+      }
+      pedidos: {
+        Row: {
+          address_city: string | null
+          address_complement: string | null
+          address_neighborhood: string | null
+          address_number: string | null
+          address_reference: string | null
+          address_state: string | null
+          address_street: string | null
+          cashback_used_cents: number
+          client_email: string | null
+          client_name: string
+          client_phone: string
+          coupon_attention: boolean
+          coupon_attention_reason: string | null
+          coupon_code: string | null
+          coupon_discount_cents: number
+          coupon_id: string | null
+          created_at: string
+          delivery_fee_cents: number
+          discount_total_cents: number
+          id: string
+          method: string
+          paid_at: string | null
+          payment_choice: string | null
+          payment_status: string
+          pix_discount_cents: number
+          professional_id: string
+          qty_discount_cents: number
+          status: string
+          stock_attention: boolean
+          stock_attention_reason: string | null
+          stock_decremented_at: string | null
+          stripe_checkout_session_id: string | null
+          stripe_payment_intent_id: string | null
+          subtotal_cents: number
+          total_cents: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          address_city?: string | null
+          address_complement?: string | null
+          address_neighborhood?: string | null
+          address_number?: string | null
+          address_reference?: string | null
+          address_state?: string | null
+          address_street?: string | null
+          cashback_used_cents?: number
+          client_email?: string | null
+          client_name: string
+          client_phone: string
+          coupon_attention?: boolean
+          coupon_attention_reason?: string | null
+          coupon_code?: string | null
+          coupon_discount_cents?: number
+          coupon_id?: string | null
+          created_at?: string
+          delivery_fee_cents?: number
+          discount_total_cents?: number
+          id?: string
+          method?: string
+          paid_at?: string | null
+          payment_choice?: string | null
+          payment_status?: string
+          pix_discount_cents?: number
+          professional_id: string
+          qty_discount_cents?: number
+          status?: string
+          stock_attention?: boolean
+          stock_attention_reason?: string | null
+          stock_decremented_at?: string | null
+          stripe_checkout_session_id?: string | null
+          stripe_payment_intent_id?: string | null
+          subtotal_cents: number
+          total_cents: number
+          updated_at?: string
+        }
+        Update: {
+          address_city?: string | null
+          address_complement?: string | null
+          address_neighborhood?: string | null
+          address_number?: string | null
+          address_reference?: string | null
+          address_state?: string | null
+          address_street?: string | null
+          cashback_used_cents?: number
+          client_email?: string | null
+          client_name?: string
+          client_phone?: string
+          coupon_attention?: boolean
+          coupon_attention_reason?: string | null
+          coupon_code?: string | null
+          coupon_discount_cents?: number
+          coupon_id?: string | null
+          created_at?: string
+          delivery_fee_cents?: number
+          discount_total_cents?: number
+          id?: string
+          method?: string
+          paid_at?: string | null
+          payment_choice?: string | null
+          payment_status?: string
+          pix_discount_cents?: number
+          professional_id?: string
+          qty_discount_cents?: number
+          status?: string
+          stock_attention?: boolean
+          stock_attention_reason?: string | null
+          stock_decremented_at?: string | null
+          stripe_checkout_session_id?: string | null
+          stripe_payment_intent_id?: string | null
+          subtotal_cents?: number
+          total_cents?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       plano_servicos: {
         Row: {
           created_at: string
@@ -757,6 +1045,56 @@ export type Database = {
           },
         ]
       }
+      platform_admins: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          email: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          email?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          email?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      platform_audit_log: {
+        Row: {
+          action: string
+          admin_user_id: string
+          created_at: string
+          details: NonNullable<Json>
+          id: string
+          professional_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          admin_user_id: string
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: string
+          professional_id?: string | null
+        }
+        Update: {
+          action?: string
+          admin_user_id?: string
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: string
+          professional_id?: string | null
+        }
+        Relationships: []
+      }
       produtos: {
         Row: {
           created_at: string
@@ -767,6 +1105,7 @@ export type Database = {
           name: string
           price_cents: number
           professional_id: string
+          stock_quantity: number
           updated_at: string
         }
         ComputedFields: never
@@ -779,6 +1118,7 @@ export type Database = {
           name: string
           price_cents?: number
           professional_id: string
+          stock_quantity?: number
           updated_at?: string
         }
         Update: {
@@ -790,6 +1130,7 @@ export type Database = {
           name?: string
           price_cents?: number
           professional_id?: string
+          stock_quantity?: number
           updated_at?: string
         }
         Relationships: [
@@ -809,10 +1150,17 @@ export type Database = {
           brand_color: string
           business_name: string
           button_style: string
+          cashback_enabled: boolean
+          cashback_percent: number
           category: string | null
           city: string | null
           corner_radius: string
           created_at: string
+          delivery_area_text: string
+          delivery_enabled: boolean
+          delivery_eta_text: string
+          delivery_fee_cents: number
+          delivery_free_above_cents: number | null
           description: string | null
           differentials: string | null
           email: string | null
@@ -829,7 +1177,16 @@ export type Database = {
           opening_hours_display: string | null
           owner_name: string | null
           phone: string | null
+          pix_discount_enabled: boolean
+          pix_discount_percent: number
+          prepay_enabled: boolean
           privacy_policy: string | null
+          product_sales_enabled: boolean
+          push_reminders_enabled: boolean
+          qty_discount_enabled: boolean
+          qty_discount_min_quantity: number
+          qty_discount_type: string
+          qty_discount_value: number
           secondary_color: string | null
           show_employees: boolean
           slug: string
@@ -855,10 +1212,17 @@ export type Database = {
           brand_color?: string
           business_name: string
           button_style?: string
+          cashback_enabled?: boolean
+          cashback_percent?: number
           category?: string | null
           city?: string | null
           corner_radius?: string
           created_at?: string
+          delivery_area_text?: string
+          delivery_enabled?: boolean
+          delivery_eta_text?: string
+          delivery_fee_cents?: number
+          delivery_free_above_cents?: number | null
           description?: string | null
           differentials?: string | null
           email?: string | null
@@ -875,7 +1239,16 @@ export type Database = {
           opening_hours_display?: string | null
           owner_name?: string | null
           phone?: string | null
+          pix_discount_enabled?: boolean
+          pix_discount_percent?: number
+          prepay_enabled?: boolean
           privacy_policy?: string | null
+          product_sales_enabled?: boolean
+          push_reminders_enabled?: boolean
+          qty_discount_enabled?: boolean
+          qty_discount_min_quantity?: number
+          qty_discount_type?: string
+          qty_discount_value?: number
           secondary_color?: string | null
           show_employees?: boolean
           slug: string
@@ -900,10 +1273,17 @@ export type Database = {
           brand_color?: string
           business_name?: string
           button_style?: string
+          cashback_enabled?: boolean
+          cashback_percent?: number
           category?: string | null
           city?: string | null
           corner_radius?: string
           created_at?: string
+          delivery_area_text?: string
+          delivery_enabled?: boolean
+          delivery_eta_text?: string
+          delivery_fee_cents?: number
+          delivery_free_above_cents?: number | null
           description?: string | null
           differentials?: string | null
           email?: string | null
@@ -920,7 +1300,16 @@ export type Database = {
           opening_hours_display?: string | null
           owner_name?: string | null
           phone?: string | null
+          pix_discount_enabled?: boolean
+          pix_discount_percent?: number
+          prepay_enabled?: boolean
           privacy_policy?: string | null
+          product_sales_enabled?: boolean
+          push_reminders_enabled?: boolean
+          qty_discount_enabled?: boolean
+          qty_discount_min_quantity?: number
+          qty_discount_type?: string
+          qty_discount_value?: number
           secondary_color?: string | null
           show_employees?: boolean
           slug?: string
@@ -963,6 +1352,62 @@ export type Database = {
         }
         Relationships: []
       }
+      push_subscriptions: {
+        Row: {
+          agendamento_id: string | null
+          auth: string
+          created_at: string
+          endpoint: string
+          id: string
+          p256dh: string
+          professional_id: string
+          reminder_sent_at: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          agendamento_id?: string | null
+          auth: string
+          created_at?: string
+          endpoint: string
+          id?: string
+          p256dh: string
+          professional_id: string
+          reminder_sent_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          agendamento_id?: string | null
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          id?: string
+          p256dh?: string
+          professional_id?: string
+          reminder_sent_at?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      rate_limit_buckets: {
+        Row: {
+          hits: number
+          key: string
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          hits?: number
+          key: string
+          window_start?: string
+        }
+        Update: {
+          hits?: number
+          key?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
       saas_payments: {
         Row: {
           amount_cents: number
@@ -975,6 +1420,7 @@ export type Database = {
           metadata: NonNullable<Json>
           paid_at: string | null
           status: string
+          stripe_invoice_id: string | null
           subscription_id: string
         }
         ComputedFields: never
@@ -989,6 +1435,7 @@ export type Database = {
           metadata?: NonNullable<Json>
           paid_at?: string | null
           status?: string
+          stripe_invoice_id?: string | null
           subscription_id: string
         }
         Update: {
@@ -1002,6 +1449,7 @@ export type Database = {
           metadata?: NonNullable<Json>
           paid_at?: string | null
           status?: string
+          stripe_invoice_id?: string | null
           subscription_id?: string
         }
         Relationships: [
@@ -1025,6 +1473,8 @@ export type Database = {
           monthly_price_cents: number
           name: string
           slug: string
+          stripe_price_id: string | null
+          stripe_product_id: string | null
           trial_days: number
           updated_at: string
         }
@@ -1039,6 +1489,8 @@ export type Database = {
           monthly_price_cents?: number
           name: string
           slug: string
+          stripe_price_id?: string | null
+          stripe_product_id?: string | null
           trial_days?: number
           updated_at?: string
         }
@@ -1052,6 +1504,8 @@ export type Database = {
           monthly_price_cents?: number
           name?: string
           slug?: string
+          stripe_price_id?: string | null
+          stripe_product_id?: string | null
           trial_days?: number
           updated_at?: string
         }
@@ -1068,9 +1522,12 @@ export type Database = {
           current_period_start: string | null
           failure_count: number
           id: string
+          past_due_since: string | null
           professional_id: string
           saas_plan_id: string
           status: string
+          stripe_customer_id: string | null
+          stripe_subscription_id: string | null
           trial_ends_at: string | null
           updated_at: string
         }
@@ -1085,9 +1542,12 @@ export type Database = {
           current_period_start?: string | null
           failure_count?: number
           id?: string
+          past_due_since?: string | null
           professional_id: string
           saas_plan_id: string
           status?: string
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
           trial_ends_at?: string | null
           updated_at?: string
         }
@@ -1101,9 +1561,12 @@ export type Database = {
           current_period_start?: string | null
           failure_count?: number
           id?: string
+          past_due_since?: string | null
           professional_id?: string
           saas_plan_id?: string
           status?: string
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
           trial_ends_at?: string | null
           updated_at?: string
         }
@@ -1126,6 +1589,7 @@ export type Database = {
       }
       servicos: {
         Row: {
+          cashback_percent: number | null
           category: string | null
           created_at: string
           description: string | null
@@ -1140,6 +1604,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          cashback_percent?: number | null
           category?: string | null
           created_at?: string
           description?: string | null
@@ -1153,6 +1618,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          cashback_percent?: number | null
           category?: string | null
           created_at?: string
           description?: string | null
@@ -1378,21 +1844,64 @@ export type Database = {
           },
         ]
       }
+      team_invites: {
+        Row: {
+          accepted_at: string | null
+          accepted_by: string | null
+          created_at: string
+          email: string
+          expires_at: string
+          id: string
+          invited_by: string | null
+          professional_id: string
+          role: string
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string
+          email: string
+          expires_at: string
+          id?: string
+          invited_by?: string | null
+          professional_id: string
+          role?: string
+          token_hash: string
+        }
+        Update: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string
+          email?: string
+          expires_at?: string
+          id?: string
+          invited_by?: string | null
+          professional_id?: string
+          role?: string
+          token_hash?: string
+        }
+        Relationships: []
+      }
       team_members: {
         Row: {
           created_at: string
           professional_id: string
+          role: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
           created_at?: string
           professional_id: string
+          role?: string
           user_id: string
         }
         Update: {
           created_at?: string
           professional_id?: string
+          role?: string
           user_id?: string
         }
         Relationships: [

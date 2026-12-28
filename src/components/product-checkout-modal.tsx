@@ -38,7 +38,13 @@ import {
   type ProductSaleConfig,
 } from "@/lib/product-orders";
 import { cashbackCheckoutUseCents } from "@/lib/cashback";
-import { computeDiscounts, normalizeCouponCode, trimPercent, type Coupon } from "@/lib/discounts";
+import {
+  computeDiscounts,
+  couponPreviewFingerprint,
+  normalizeCouponCode,
+  trimPercent,
+  type Coupon,
+} from "@/lib/discounts";
 import { cn } from "@/lib/utils";
 
 export type CheckoutProduct = {
@@ -84,6 +90,8 @@ export function ProductCheckoutModal({
   );
   const [couponText, setCouponText] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<CouponPreviewResult | null>(null);
+  // Contexto (carrinho + telefone/e-mail) em que a prévia foi validada.
+  const [appliedCouponFingerprint, setAppliedCouponFingerprint] = useState<string | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
   const [applyingCoupon, setApplyingCoupon] = useState(false);
   const [name, setName] = useState("");
@@ -164,14 +172,26 @@ export function ProductCheckoutModal({
       quantity: item.quantity,
     })),
   );
+  // Cupom obsoleto: mudou carrinho/telefone/e-mail depois de aplicar,
+  // a prévia não vale mais (subtotal mínimo/limite por cliente podem
+  // ter mudado). Sai da conta e do checkout até reaplicar; o servidor
+  // revalidaria e recusaria com total diferente do exibido.
+  const currentCouponFingerprint = couponPreviewFingerprint({
+    items: cartItems.map((item) => ({ productId: item.product.id, quantity: item.quantity })),
+    clientPhone: phone,
+    clientEmail: email,
+  });
+  const couponStale =
+    appliedCoupon !== null && appliedCouponFingerprint !== currentCouponFingerprint;
+  const effectiveCoupon = couponStale ? null : appliedCoupon;
   // Prévia dos descontos na ordem quantidade → cupom → Pix (o servidor
   // recalcula e revalida o cupom no checkout).
-  const couponForMath: Coupon | null = appliedCoupon
+  const couponForMath: Coupon | null = effectiveCoupon
     ? {
         id: "",
-        code: appliedCoupon.code,
-        type: appliedCoupon.type,
-        value: appliedCoupon.value,
+        code: effectiveCoupon.code,
+        type: effectiveCoupon.type,
+        value: effectiveCoupon.value,
         startsAt: null,
         endsAt: null,
         usageLimit: null,
@@ -235,10 +255,21 @@ export function ProductCheckoutModal({
         client_email: email.trim() || undefined,
       });
       setAppliedCoupon(result);
+      setAppliedCouponFingerprint(
+        couponPreviewFingerprint({
+          items: cartItems.map((item) => ({
+            productId: item.product.id,
+            quantity: item.quantity,
+          })),
+          clientPhone: phone,
+          clientEmail: email,
+        }),
+      );
       setCouponText(result.code);
       toast.success(`Cupom ${result.code} aplicado.`);
     } catch (error) {
       setAppliedCoupon(null);
+      setAppliedCouponFingerprint(null);
       setCouponError(error instanceof Error ? error.message : "Cupom inválido.");
     } finally {
       setApplyingCoupon(false);
@@ -301,7 +332,7 @@ export function ProductCheckoutModal({
         // Sem desconto Pix configurado, mantém o fluxo antigo (métodos
         // da conta, sem restrição).
         payment_method: pixDiscountActive ? paymentChoice : undefined,
-        coupon_code: appliedCoupon?.code,
+        coupon_code: effectiveCoupon?.code,
         use_cashback: useCashback && (cashback?.balanceCents ?? 0) > 0,
       });
       window.location.href = result.url;
@@ -533,12 +564,12 @@ export function ProductCheckoutModal({
           <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
             <Ticket className="h-4 w-4" /> Cupom de desconto
           </p>
-          {appliedCoupon ? (
+          {effectiveCoupon ? (
             <div className="flex min-h-[52px] items-center gap-2 rounded-2xl border border-foreground px-3 py-2">
               <span className="min-w-0 flex-1 truncate text-sm font-bold">
-                {appliedCoupon.code}
+                {effectiveCoupon.code}
                 <span className="ml-2 font-semibold text-muted-foreground">
-                  {appliedCoupon.label}
+                  {effectiveCoupon.label}
                 </span>
               </span>
               <span className="shrink-0 text-sm font-bold tabular-nums">
@@ -549,6 +580,7 @@ export function ProductCheckoutModal({
                 aria-label="Remover cupom"
                 onClick={() => {
                   setAppliedCoupon(null);
+                  setAppliedCouponFingerprint(null);
                   setCouponText("");
                   setCouponError(null);
                 }}
@@ -577,6 +609,11 @@ export function ProductCheckoutModal({
                 {applyingCoupon ? "Conferindo..." : "Aplicar"}
               </button>
             </div>
+          )}
+          {couponStale && !couponError && (
+            <p className="text-sm font-semibold text-muted-foreground">
+              O carrinho ou seus dados mudaram: aplique o cupom de novo para conferir o desconto.
+            </p>
           )}
           {couponError && (
             <p role="alert" className="text-sm font-semibold text-destructive">
@@ -673,9 +710,9 @@ export function ProductCheckoutModal({
               <span className="tabular-nums">−{formatBRL(breakdown.qtyDiscountCents)}</span>
             </p>
           )}
-          {breakdown.couponDiscountCents > 0 && appliedCoupon && (
+          {breakdown.couponDiscountCents > 0 && effectiveCoupon && (
             <p className="flex items-center justify-between gap-3">
-              <span className="text-muted-foreground">Cupom {appliedCoupon.code}</span>
+              <span className="text-muted-foreground">Cupom {effectiveCoupon.code}</span>
               <span className="tabular-nums">−{formatBRL(breakdown.couponDiscountCents)}</span>
             </p>
           )}

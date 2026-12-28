@@ -1236,7 +1236,11 @@ async function claimEvent(
   id: string,
   type: string,
   payload: Record<string, unknown>,
-): Promise<"claimed" | "duplicate" | "busy"> {
+): Promise<
+  | { result: "claimed"; attempts: number }
+  | { result: "duplicate"; attempts: null }
+  | { result: "busy"; attempts: null }
+> {
   const now = new Date().toISOString();
   const staleBefore = new Date(Date.now() - WEBHOOK_CLAIM_STALE_MS).toISOString();
 
@@ -1255,7 +1259,7 @@ async function claimEvent(
       },
       "provider,event_id",
     );
-    if (inserted) return "claimed";
+    if (inserted) return { result: "claimed", attempts: 1 };
 
     const existing = await restOne<WebhookRow>("webhook_events", {
       select: "id,status,created_at,attempts",
@@ -1264,22 +1268,27 @@ async function claimEvent(
     });
     // A linha pode ter sido excluída entre o INSERT e o SELECT.
     if (!existing) continue;
-    if (existing.status === "processed") return "duplicate";
+    if (existing.status === "processed") return { result: "duplicate", attempts: null };
     if (
       existing.status === "processing" &&
       Date.parse(existing.created_at) > Date.parse(staleBefore)
     ) {
-      return "busy";
+      return { result: "busy", attempts: null };
     }
 
     // 2) Reprocessamento: transição condicional. Somente quem altera o status
     //    (failed/received/processing antigo) é dono da execução.
+    // CAS no estado exato lido (status + created_at + attempts): quem
+    // vence muda os três, então o perdedor não casa mais nenhuma linha.
+    // A lista antiga `status in (failed,processing,...)` deixava dois
+    // concorrentes que leram "failed" reivindicarem o mesmo evento.
     const claimed = await rest<unknown[]>(
       "webhook_events",
       {
         id: `eq.${existing.id}`,
-        status: "in.(failed,processing,received,reprocessed)",
-        ...(existing.status === "processing" ? { created_at: `lt.${staleBefore}` } : {}),
+        status: `eq.${existing.status}`,
+        created_at: `eq.${existing.created_at}`,
+        attempts: `eq.${Number(existing.attempts ?? 0)}`,
       },
       {
         method: "PATCH",
@@ -1292,7 +1301,9 @@ async function claimEvent(
         },
       },
     );
-    if (Array.isArray(claimed) && claimed.length > 0) return "claimed";
+    if (Array.isArray(claimed) && claimed.length > 0) {
+      return { result: "claimed", attempts: Number(existing.attempts ?? 0) + 1 };
+    }
 
     // Outra execução venceu a transição enquanto líamos a linha.
     const after = await restOne<WebhookRow>("webhook_events", {
@@ -1300,16 +1311,26 @@ async function claimEvent(
       provider: "eq.stripe",
       event_id: `eq.${id}`,
     });
-    return after?.status === "processed" ? "duplicate" : "busy";
+    return {
+      result: after?.status === "processed" ? "duplicate" : "busy",
+      attempts: null,
+    };
   }
   throw new StripeBillingError(500, "Não foi possível reivindicar o evento Stripe.");
 }
 
-async function finishEvent(id: string, status: "processed" | "failed", error?: string) {
-  // attempts já foi incrementado no claim; aqui só fechamos o ciclo.
+async function finishEvent(
+  id: string,
+  status: "processed" | "failed",
+  claimAttempts: number,
+  error?: string,
+) {
+  // Fencing: só fecha quem ainda é dono do claim (attempts igual ao do
+  // claim). Execução lenta tomada como stale por outra entrega não
+  // sobrescreve o estado de quem assumiu depois.
   await rest(
     "webhook_events",
-    { provider: "eq.stripe", event_id: `eq.${id}` },
+    { provider: "eq.stripe", event_id: `eq.${id}`, attempts: `eq.${claimAttempts}` },
     {
       method: "PATCH",
       prefer: "return=minimal",
@@ -3557,11 +3578,14 @@ async function handleWebhook(request: Request, scope: WebhookScope): Promise<Res
     payload = { object_id: object?.id ?? null, account: snapshot.account ?? null };
   }
 
-  const claimed = await claimEvent(eventId, type, payload);
-  if (claimed === "duplicate") return jsonResponse({ received: true, duplicate: true });
-  // 200 para "em processamento": outra entrega já está cuidando do evento e
-  // um 500 aqui geraria retries desnecessários.
-  if (claimed === "busy") return jsonResponse({ received: true, busy: true });
+  const claim = await claimEvent(eventId, type, payload);
+  if (claim.result === "duplicate") return jsonResponse({ received: true, duplicate: true });
+  // 409 (não 200) para "em processamento": se quem reivindicou morrer
+  // antes de fechar, o 200 encerraria a entrega e o evento se perderia
+  // (ninguém reentrega). Com 409 a Stripe reentrega com backoff; aí ou
+  // já está processed (duplicate) ou o claim ficou stale e é assumido.
+  if (claim.result === "busy") return jsonResponse({ received: false, busy: true }, 409);
+  const claimAttempts = claim.attempts;
 
   try {
     if (scope === "connected" && snapshot) await processStripeEvent(stripe, snapshot);
@@ -3571,11 +3595,11 @@ async function handleWebhook(request: Request, scope: WebhookScope): Promise<Res
       const { processSaasPlatformEvent } = await import("./saas-billing.server");
       await processSaasPlatformEvent(snapshot);
     }
-    await finishEvent(eventId, "processed");
+    await finishEvent(eventId, "processed", claimAttempts);
     return jsonResponse({ received: true });
   } catch (error) {
     const message = error instanceof Error ? error.message : "erro desconhecido";
-    await finishEvent(eventId, "failed", message);
+    await finishEvent(eventId, "failed", claimAttempts, message);
     console.error("[stripe webhook]", scope, type, error);
     return jsonResponse({ error: "webhook_processing_failed" }, 500);
   }
