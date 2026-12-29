@@ -64,6 +64,24 @@ export function cashbackCheckoutUseCents(input: {
   return cashbackUseCents(input.balanceCents, cap);
 }
 
+/**
+ * Decisão de revelar o saldo na página pública. Slug + telefone não
+ * provam posse do número: sem captcha, qualquer um enumerava saldos
+ * (rate-limit só desacelerava). Em produção, saldo só com Turnstile
+ * verificado na mesma requisição (fail-closed, mesmo padrão do
+ * booking); fora de produção, sem token segue o fluxo de dev do
+ * booking, mas token presente precisa verificar. A config pública
+ * (enabled/percent, sem saldo) não passa por aqui.
+ */
+export function cashbackBalanceReveal(input: {
+  production: boolean;
+  hasToken: boolean;
+  captchaVerified: boolean;
+}): boolean {
+  if (input.hasToken) return input.captchaVerified;
+  return !input.production;
+}
+
 export type CashbackMovement = { tipo: string; valor_cents: number };
 export function cashbackBalanceCents(movements: CashbackMovement[]): number {
   return movements.reduce(

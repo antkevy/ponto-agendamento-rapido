@@ -62,9 +62,15 @@ import {
 import {
   environmentMismatchMessage,
   isStripeAccountRetrieveMismatch,
+  isStripeLivemodeMismatch,
+  stripeErrorDetail,
   stripeKeyMode,
+  stripeModeLockActive,
+  STRIPE_TEST_MODE_IN_PRODUCTION_MESSAGE,
   stripeConnectErrorMessage,
+  type StripeRuntimeSignals,
 } from "./stripe-connect-environment";
+import { syncPlanStripeIds } from "./stripe-plan-sync";
 import {
   buildAccountLinkParams,
   buildConnectAccountParams,
@@ -218,6 +224,37 @@ function getStripe(): Promise<Stripe> {
     );
   }
   return stripePromise;
+}
+
+/** Sinais de runtime p/ a trava de modo (produção = live). */
+function stripeRuntimeSignals(request: Request): StripeRuntimeSignals {
+  let hostname: string | null = null;
+  try {
+    hostname = new URL(request.url).hostname;
+  } catch {
+    hostname = null;
+  }
+  return {
+    buildProd: import.meta.env.PROD,
+    nodeEnv: env("NODE_ENV"),
+    hostname,
+    appEnv: env("APP_ENV"),
+  };
+}
+
+/**
+ * Trava de modo: em produção, chave de teste (sk_test_/rk_test_) recusa
+ * operação de cobrança com erro claro, em vez de "funcionar" sem cobrar.
+ * Leitura/status/cancelamento não passam por aqui. Dev local (hostname
+ * local ou build dev) nunca é travado — ver stripe-connect-environment.
+ */
+function assertStripeChargeAllowed(request: Request): void {
+  if (stripeModeLockActive(env(STRIPE_API_KEY), stripeRuntimeSignals(request))) {
+    console.error("[stripe] charge blocked: test key in production", {
+      keyMode: stripeKeyMode(env(STRIPE_API_KEY)),
+    });
+    throw new StripeBillingError(503, STRIPE_TEST_MODE_IN_PRODUCTION_MESSAGE);
+  }
 }
 
 function baseUrl(): string {
@@ -758,6 +795,7 @@ export async function handleStripePublishPlans(request: Request): Promise<Respon
       "Permissão negada: esta ação exige perfil de editor ou administrador.",
     );
   }
+  assertStripeChargeAllowed(request);
   const account = requireAccountForPro(await getAccountForPro(pro.id));
   const stripe = await getStripe();
   const body = await readJson(request).catch((): Record<string, unknown> => ({}));
@@ -779,45 +817,47 @@ export async function handleStripePublishPlans(request: Request): Promise<Respon
     const periodicity = plan.periodicity ?? "monthly";
     const interval = intervalFor(periodicity);
 
-    let productId = plan.stripe_product_id;
-    if (!productId) {
-      const product = await stripe.products.create(
-        {
+    // Valida os IDs salvos na conta/modo atual: ID sandbox (ou de outra
+    // conta) é limpo e recriado; ID live válido mantém; erro transitório
+    // propaga sem gravar nada (falha fechado, ID válido preservado).
+    let synced;
+    try {
+      synced = await syncPlanStripeIds({
+        stripe,
+        stripeAccountId: account.stripe_account_id,
+        professionalId: pro.id,
+        plan: {
+          id: plan.id,
           name: plan.name,
-          description: undefined,
-          metadata: { professional_id: pro.id, plan_id: plan.id },
+          priceCents: plan.price_cents,
+          interval,
+          stripeProductId: plan.stripe_product_id,
+          stripePriceId: plan.stripe_price_id,
         },
-        { stripeAccount: account.stripe_account_id },
+        keyMode: stripeKeyMode(env(STRIPE_API_KEY)),
+      });
+    } catch (error) {
+      console.error("[stripe] publish plan sync failed", {
+        professionalId: pro.id,
+        planId: plan.id,
+        code: (error as { code?: string })?.code,
+        statusCode: (error as { statusCode?: number })?.statusCode,
+      });
+      throw new StripeBillingError(
+        502,
+        "Não foi possível sincronizar o plano com a Stripe agora. Nenhum ID foi alterado; toque em Publicar de novo em instantes." +
+          stripeErrorDetail(error),
       );
-      productId = product.id;
     }
-
-    let priceId = plan.stripe_price_id;
-    let needsNewPrice = !priceId;
-    if (priceId) {
-      try {
-        const price = await stripe.prices.retrieve(priceId, undefined, {
-          stripeAccount: account.stripe_account_id,
-        });
-        needsNewPrice =
-          price.unit_amount !== plan.price_cents || price.recurring?.interval !== interval;
-      } catch {
-        needsNewPrice = true;
-      }
-    }
-    if (needsNewPrice) {
-      const price = await stripe.prices.create(
-        {
-          product: productId,
-          unit_amount: plan.price_cents,
-          currency: "brl",
-          recurring: { interval },
-          metadata: { professional_id: pro.id, plan_id: plan.id },
-        },
-        { stripeAccount: account.stripe_account_id },
-      );
-      priceId = price.id;
-      created += 1;
+    const productId = synced.productId;
+    const priceId = synced.priceId;
+    if (synced.createdPrice) created += 1;
+    if (synced.clearedStaleIds) {
+      console.error("[stripe] plan stripe ids recreated (stale environment)", {
+        professionalId: pro.id,
+        planId: plan.id,
+        keyMode: stripeKeyMode(env(STRIPE_API_KEY)),
+      });
     }
 
     // Grava somente as colunas de integração via RPC service_role. O trigger
@@ -987,6 +1027,7 @@ export async function handleStripeSubscriptionCancel(request: Request): Promise<
 export async function handleStripeCheckout(request: Request): Promise<Response> {
   if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
   assertSameOrigin(request);
+  assertStripeChargeAllowed(request);
   const body = await readJson(request);
   const planId = body.plan_id;
   const name = typeof body.name === "string" ? body.name.trim() : "";
@@ -1618,6 +1659,7 @@ async function readDepositConfig(professionalId: string): Promise<DepositConfig>
 export async function handleDepositCheckout(request: Request): Promise<Response> {
   if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
   assertSameOrigin(request);
+  assertStripeChargeAllowed(request);
   const body = await readJson(request);
 
   const slug = typeof body.slug === "string" ? body.slug.trim() : "";
@@ -1894,6 +1936,8 @@ export async function handleDepositCheckout(request: Request): Promise<Response>
 /** Estado real do sinal no Stripe (a URL de retorno nunca é prova de pagamento). */
 export async function handleDepositStatus(request: Request): Promise<Response> {
   if (request.method !== "GET") return jsonResponse({ error: "method_not_allowed" }, 405);
+  // Status reconcilia e marca pago: mesma trava das criações de cobrança.
+  assertStripeChargeAllowed(request);
   const url = new URL(request.url);
   const sessionId = url.searchParams.get("session_id") ?? "";
   const slug = url.searchParams.get("slug") ?? "";
@@ -2450,6 +2494,7 @@ export async function handleCouponValidate(request: Request): Promise<Response> 
 export async function handleProductOrderCheckout(request: Request): Promise<Response> {
   if (request.method !== "POST") return jsonResponse({ error: "method_not_allowed" }, 405);
   assertSameOrigin(request);
+  assertStripeChargeAllowed(request);
   const body = await readJson(request);
 
   const slug = cleanText(body.slug, 120);
@@ -2950,6 +2995,8 @@ async function failProductOrderPayment(
 /** Estado real do pedido no Stripe (a URL de retorno nunca é prova). */
 export async function handleProductOrderStatus(request: Request): Promise<Response> {
   if (request.method !== "GET") return jsonResponse({ error: "method_not_allowed" }, 405);
+  // Status reconcilia e marca pago: mesma trava das criações de cobrança.
+  assertStripeChargeAllowed(request);
   const url = new URL(request.url);
   const sessionId = url.searchParams.get("session_id") ?? "";
   const slug = url.searchParams.get("slug") ?? "";
@@ -3378,6 +3425,8 @@ export async function reconcileProfessionalSubscriptions(professionalId: string)
 
 export async function handleStripeCheckoutStatus(request: Request): Promise<Response> {
   if (request.method !== "GET") return jsonResponse({ error: "method_not_allowed" }, 405);
+  // Status reconcilia e marca pago: mesma trava das criações de cobrança.
+  assertStripeChargeAllowed(request);
   const url = new URL(request.url);
   const sessionId = url.searchParams.get("session_id") ?? "";
   const slug = url.searchParams.get("slug") ?? "";
@@ -3476,6 +3525,27 @@ async function handleWebhook(request: Request, scope: WebhookScope): Promise<Res
   const stripe = await getStripe();
   const cryptoProvider = Stripe.createSubtleCryptoProvider();
 
+  // Trava de modo no webhook: evento assinado mas de outro modo (teste em
+  // produção, ou divergente da chave) é descartado SEM processar e SEM
+  // claim de idempotência. Responde 200 (mesmo padrão dos eventos fora de
+  // escopo/tipo abaixo): retry da Stripe reentregaria o mesmo payload
+  // divergente por dias e poderia desabilitar o endpoint — quem corrige é
+  // a configuração (secret/chave), e o evento pode ser reenviado pelo
+  // painel da Stripe depois do ajuste. 500 aqui não resolve nada.
+  const livemodeMismatch = (livemode: unknown, eventId: string, type: string): boolean => {
+    if (!isStripeLivemodeMismatch(livemode, env(STRIPE_API_KEY), stripeRuntimeSignals(request))) {
+      return false;
+    }
+    console.error("[stripe webhook] livemode_mismatch_ignored", {
+      scope,
+      type,
+      eventId,
+      livemode,
+      keyMode: stripeKeyMode(env(STRIPE_API_KEY)),
+    });
+    return true;
+  };
+
   // O parse inicial serve apenas para escolher o método de verificação;
   // id/tipo/idempotência vêm sempre do objeto verificado abaixo.
   // Payload thin (endpoint da plataforma): tipo prefixado v1./v2., sem
@@ -3521,6 +3591,15 @@ async function handleWebhook(request: Request, scope: WebhookScope): Promise<Res
     const notification = await verifySignature(() =>
       stripe.parseEventNotificationAsync(raw, signature, secret, undefined, cryptoProvider),
     );
+    if (
+      livemodeMismatch(
+        (notification as unknown as { livemode?: unknown }).livemode,
+        notification.id,
+        notification.type,
+      )
+    ) {
+      return jsonResponse({ received: true, ignored: true, reason: "livemode_mismatch" });
+    }
     eventId = notification.id;
     const thin = notification as unknown as ThinNotificationLike & {
       fetchEvent?: () => Promise<Stripe.Event>;
@@ -3565,6 +3644,9 @@ async function handleWebhook(request: Request, scope: WebhookScope): Promise<Res
     snapshot = await verifySignature(() =>
       stripe.webhooks.constructEventAsync(raw, signature, secret, undefined, cryptoProvider),
     );
+    if (livemodeMismatch(snapshot.livemode, snapshot.id, snapshot.type)) {
+      return jsonResponse({ received: true, ignored: true, reason: "livemode_mismatch" });
+    }
     eventId = snapshot.id;
     type = snapshot.type;
     // Nunca misturar: eventos v1 de direct charge só no endpoint conectado;

@@ -149,3 +149,109 @@ export function stripeConnectErrorMessage(error: unknown): string {
     stripeErrorDetail(error)
   );
 }
+
+// ---------------------------------------------------------------------------
+// Trava de modo (auditoria 18 brechas, item 10/prioridade 7): produção tem
+// que ser live. Chave de teste (sk_test_/rk_test_) em produção recusava nada
+// e rodava silenciosa — checkout "funcionava" sem cobrar de verdade.
+//
+// Como detecta produção (sinais que o código já tinha + hostname):
+// - o mesmo sinal do captcha (public-booking.server.ts): build de produção
+//   (import.meta.env.PROD) ou NODE_ENV=production;
+// - hostname local (localhost/127.0.0.1/::1/*.localhost/*.local) NUNCA é
+//   produção: dev local e preview local com chave sandbox seguem livres,
+//   mesmo com build PROD;
+// - APP_ENV explícito manda nos dois sentidos (production/prod/live liga;
+//   development/dev/test/sandbox/staging/preview desliga — ex.: preview
+//   público de sandbox), mas não vence hostname local.
+// Sem sinal nenhum (build dev fora de localhost, ex.: LAN) = não produção:
+// sandbox legítimo de desenvolvimento não quebra.
+// ---------------------------------------------------------------------------
+
+export type StripeRuntimeSignals = {
+  buildProd?: boolean;
+  nodeEnv?: string | undefined;
+  hostname?: string | null | undefined;
+  appEnv?: string | undefined;
+};
+
+export function isLocalHostname(hostname: string | null | undefined): boolean {
+  if (!hostname) return false;
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  return (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host === "::1" ||
+    /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host)
+  );
+}
+
+export function isProductionRuntime(signals: StripeRuntimeSignals): boolean {
+  if (isLocalHostname(signals.hostname)) return false;
+  const appEnv = (signals.appEnv ?? "").trim().toLowerCase();
+  if (["production", "prod", "live"].includes(appEnv)) return true;
+  if (["development", "dev", "test", "sandbox", "staging", "preview"].includes(appEnv)) {
+    return false;
+  }
+  return signals.buildProd === true || signals.nodeEnv === "production";
+}
+
+/** true = chave de teste rodando em produção: cobrança deve ser recusada. */
+export function stripeModeLockActive(
+  key: string | undefined,
+  signals: StripeRuntimeSignals,
+): boolean {
+  return stripeKeyMode(key) === "test" && isProductionRuntime(signals);
+}
+
+export const STRIPE_TEST_MODE_IN_PRODUCTION_MESSAGE =
+  "Pagamentos indisponíveis: a Stripe está configurada em modo de teste em produção, então nenhuma cobrança real seria feita. Troque STRIPE_SECRET_KEY pela chave live (sk_live_/rk_live_) nos secrets do Worker e tente de novo.";
+
+/**
+ * livemode esperado dos objetos/eventos neste runtime: produção sempre
+ * live (mesmo se a chave for de teste — é a trava), fora dela o modo da
+ * chave. Chave de formato desconhecido fora de produção = null (não dá
+ * para provar divergência; não descarta nada por palpite).
+ */
+export function expectedStripeLivemode(
+  key: string | undefined,
+  signals: StripeRuntimeSignals,
+): boolean | null {
+  if (isProductionRuntime(signals)) return true;
+  const mode = stripeKeyMode(key);
+  if (mode === "live") return true;
+  if (mode === "test") return false;
+  return null;
+}
+
+/** Só divergência provada (livemode booleano ≠ esperado conhecido). */
+export function isStripeLivemodeMismatch(
+  livemode: unknown,
+  key: string | undefined,
+  signals: StripeRuntimeSignals,
+): boolean {
+  const expected = expectedStripeLivemode(key, signals);
+  return expected !== null && typeof livemode === "boolean" && livemode !== expected;
+}
+
+/**
+ * Recurso não existe para a chave/conta atual (ex.: product/price criado
+ * no sandbox, chave agora live): code resource_missing da Stripe, ou 404
+ * "No such ...". Erro transitório (rede, 5xx, 429, 401/403) NÃO é isto —
+ * quem chama não pode limpar ID válido por causa dele.
+ */
+export function isStripeResourceMissing(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const err = error as StripeErrorLike;
+  const code = typeof err.code === "string" ? err.code : err.raw?.code;
+  if (code === "resource_missing") return true;
+  const message =
+    typeof err.message === "string"
+      ? err.message
+      : typeof err.raw?.message === "string"
+        ? err.raw.message
+        : "";
+  const status = typeof err.statusCode === "number" ? err.statusCode : err.status;
+  return status === 404 && /no such/i.test(message);
+}

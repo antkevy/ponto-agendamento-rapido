@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
 import { preparedRpc } from "@/lib/untyped-db";
+import { assertRowsAffected } from "@/lib/update-result";
 import { WEEKDAYS_PT } from "@/lib/booking";
 import { displayServiceName } from "@/lib/display-name";
 import { agruparDiasIdenticos, ordenarFaixas, pausasDoDia, rotuloGrupoDias } from "@/lib/pausa";
@@ -134,12 +135,16 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
 
   const toggle = useMutation({
     mutationFn: async (e: Employee) => {
-      const { error } = await supabase
-        .from(db.funcionarios)
-        .update({ is_active: !e.is_active })
-        .eq("id", e.id)
-        .eq("professional_id", pro.id);
-      if (error) throw error;
+      assertRowsAffected(
+        await supabase
+          .from(db.funcionarios)
+          .update({ is_active: !e.is_active })
+          .eq("id", e.id)
+          .eq("professional_id", pro.id)
+          .select("id"),
+        1,
+        "Não foi possível atualizar a pessoa. Recarregue a página.",
+      );
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["employees"] }),
     onError: (e: Error) => toast.error(e.message),
@@ -533,11 +538,15 @@ function DataTab({ employee, onSaved }: { employee: Employee; onSaved: () => voi
   const [photo, setPhoto] = useState(employee.photo_url ?? "");
   const save = useMutation({
     mutationFn: async () => {
-      const { error } = await supabase
-        .from(db.funcionarios)
-        .update({ name: name.trim(), photo_url: photo.trim() || null })
-        .eq("id", employee.id);
-      if (error) throw error;
+      assertRowsAffected(
+        await supabase
+          .from(db.funcionarios)
+          .update({ name: name.trim(), photo_url: photo.trim() || null })
+          .eq("id", employee.id)
+          .select("id"),
+        1,
+        "Não foi possível salvar. Recarregue a página.",
+      );
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["employees"] });
@@ -872,12 +881,16 @@ function EmployeeHoursTab({ employee }: { employee: Employee }) {
 
   const removePausa = useMutation({
     mutationFn: async (v: { antesId: string; depoisId: string; novoFim: string }) => {
-      const { error } = await supabase
-        .from(db.disponibilidadeFuncionario)
-        .update({ end_time: v.novoFim })
-        .eq("id", v.antesId)
-        .eq("employee_id", employee.id);
-      if (error) throw error;
+      assertRowsAffected(
+        await supabase
+          .from(db.disponibilidadeFuncionario)
+          .update({ end_time: v.novoFim })
+          .eq("id", v.antesId)
+          .eq("employee_id", employee.id)
+          .select("id"),
+        1,
+        "Não foi possível remover a pausa. Recarregue a página.",
+      );
       const { data: deleted, error: deleteError } = await supabase
         .from(db.disponibilidadeFuncionario)
         .delete()

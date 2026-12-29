@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { BellRing, Loader2 } from "lucide-react";
 import { useMyProfessional } from "@/hooks/use-my-professional";
 import { useSaasStatus } from "@/hooks/use-saas-status";
-import { untypedFrom } from "@/lib/untyped-db";
+import { assertRowsAffected, untypedFrom } from "@/lib/untyped-db";
 import { pushGate } from "@/lib/push";
 import { Switch } from "@/components/ui/switch";
 import { HelpLabel } from "@/components/help-tip";
@@ -88,10 +88,12 @@ export function PushReminderSettings({ hideToggle = false }: { hideToggle?: bool
     const previous = enabled;
     setEnabled(next);
     try {
-      const { error } = await untypedFrom("profissionais")
-        .update({ push_reminders_enabled: next })
-        .eq("id", pro.id);
-      if (error) throw error;
+      assertRowsAffected(
+        await untypedFrom("profissionais")
+          .update({ push_reminders_enabled: next })
+          .eq("id", pro.id)
+          .select("id"),
+      );
       await qc.invalidateQueries({ queryKey: ["my-professional"] });
       toast.success(next ? "Lembretes ativados." : "Lembretes desativados.");
     } catch {

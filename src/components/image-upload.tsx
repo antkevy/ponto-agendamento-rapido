@@ -2,7 +2,12 @@ import { useRef, useState } from "react";
 import { Upload, Link as LinkIcon, X, ImageIcon, RotateCw } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { IMAGE_ACCEPT, imageFileProblem, prepareImageForUpload } from "@/lib/image-file";
+import {
+  IMAGE_ACCEPT,
+  imageFileProblem,
+  imageMagicProblem,
+  prepareImageForUpload,
+} from "@/lib/image-file";
 import { optimizedImageUrl } from "@/lib/image";
 import { HelpTip } from "@/components/help-tip";
 
@@ -51,6 +56,9 @@ export function ImageUpload({
   async function handleFile(file: File) {
     const problem = imageFileProblem(file);
     if (problem) return toast.error(problem);
+    // Magic bytes: file.type pode ser forjado; a assinatura, não.
+    const magicProblem = await imageMagicProblem(file);
+    if (magicProblem) return toast.error(magicProblem);
     setUploading(true);
     setUploadStage("preparando");
     setFailedFile(null);

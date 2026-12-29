@@ -180,6 +180,7 @@ function mergeWorkerEnv(env: unknown) {
     "APP_DATA_ENCRYPTION_KEY",
     "APP_ENABLE_CSP",
     "APP_SITE_URL",
+    "APP_ENV",
     "SUPABASE_URL",
     "SUPABASE_PUBLISHABLE_KEY",
     "SUPABASE_SERVICE_ROLE_KEY",

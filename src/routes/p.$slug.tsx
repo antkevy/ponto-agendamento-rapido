@@ -36,6 +36,7 @@ import { Modal } from "@/components/modal";
 import { CaptchaField } from "@/components/captcha-field";
 import { requireCaptchaTokenProd } from "@/lib/captcha-client";
 import { Turnstile } from "@/components/turnstile";
+import { CashbackBalance, type CashbackBalanceInfo } from "@/components/cashback-balance";
 import { publicRuntimeEnv } from "@/lib/runtime-env";
 import { copyText } from "@/lib/clipboard";
 import { fetchPublicPagePaused } from "@/lib/saas-api";
@@ -3277,34 +3278,10 @@ function FormStep({
     bookingDraft.setValue((current) => ({ ...current, [key]: value }));
   }
   const [fieldErrors, setFieldErrors] = useState<ContactFieldErrors>({});
-  const [cashback, setCashback] = useState<{
-    enabled: boolean;
-    percent: number;
-    balanceCents: number;
-  } | null>(null);
+  // Saldo só após ação explícita + Turnstile dedicado (CashbackBalance,
+  // abaixo do WhatsApp): consultar ao digitar enumerava saldo alheio.
+  const [cashback, setCashback] = useState<CashbackBalanceInfo | null>(null);
   const [useCashback, setUseCashback] = useState(false);
-  useEffect(() => {
-    if (!isValidPhoneBR(phone)) {
-      setCashback(null);
-      setUseCashback(false);
-      return;
-    }
-    let active = true;
-    const t = setTimeout(() => {
-      fetch(
-        `/api/cashback/balance?slug=${encodeURIComponent(pro.slug)}&phone=${encodeURIComponent(phone)}`,
-      )
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => {
-          if (active) setCashback(d);
-        })
-        .catch(() => {});
-    }, 500);
-    return () => {
-      active = false;
-      clearTimeout(t);
-    };
-  }, [phone, pro.slug]);
   // Uma tentativa de agendamento mantém id e código entre retries: se a resposta
   // se perder (timeout/queda de rede), o INSERT repete a mesma PK e o conflito
   // prova que o agendamento já foi gravado, em vez de criar um duplicado.
@@ -3542,25 +3519,6 @@ function FormStep({
         <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
           Confirmar agendamento
         </h2>
-        {cashback?.enabled && cashback.balanceCents > 0 && (
-          <label className="mt-4 flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-2xl border border-border p-4 text-sm">
-            <span>
-              Usar meu cashback de <strong>{formatBRL(cashback.balanceCents)}</strong> neste
-              agendamento
-            </span>
-            <input
-              type="checkbox"
-              checked={useCashback}
-              onChange={(e) => setUseCashback(e.target.checked)}
-              className="h-5 w-5 shrink-0"
-            />
-          </label>
-        )}
-        {cashback?.enabled && cashback.percent > 0 && (
-          <p className="mt-2 text-xs text-muted-foreground">
-            Você ganha {cashback.percent}% de cashback neste atendimento.
-          </p>
-        )}
         <p className="mt-2 inline-flex items-center gap-1.5 text-sm text-muted-foreground">
           <ShieldCheck className="h-4 w-4 ui-icon-color" /> Ambiente seguro · dados usados só para o
           agendamento
@@ -3656,6 +3614,14 @@ function FormStep({
                   </span>
                 )}
               </label>
+              <CashbackBalance
+                slug={pro.slug}
+                phone={phone}
+                contextLabel="neste agendamento"
+                onBalance={setCashback}
+                useCashback={useCashback}
+                onUseCashbackChange={setUseCashback}
+              />
               <UIInput
                 label="E-mail (opcional)"
                 icon={Mail}

@@ -27,6 +27,12 @@ import {
   validateSaasCheckoutSession,
 } from "./saas-reconcile";
 import { assertAal2IfMfaEnabled } from "./mfa-aal.server";
+import {
+  stripeKeyMode,
+  stripeModeLockActive,
+  STRIPE_TEST_MODE_IN_PRODUCTION_MESSAGE,
+  type StripeRuntimeSignals,
+} from "./stripe-connect-environment";
 import { decidePublicPagePaused } from "./saas-public-status";
 import {
   buildSaasPlanChangeParams,
@@ -123,9 +129,38 @@ function getStripe(): Promise<Stripe> {
   return stripePromise;
 }
 
-/** true quando a chave configurada é de teste (sandbox). */
+/** true quando a chave configurada é de teste (sandbox), sk_test_ ou rk_test_. */
 export function stripeIsTestMode(): boolean {
-  return (env("STRIPE_SECRET_KEY") ?? "").startsWith("sk_test_");
+  return stripeKeyMode(env("STRIPE_SECRET_KEY")) === "test";
+}
+
+function stripeRuntimeSignals(request: Request): StripeRuntimeSignals {
+  let hostname: string | null = null;
+  try {
+    hostname = new URL(request.url).hostname;
+  } catch {
+    hostname = null;
+  }
+  return {
+    buildProd: import.meta.env.PROD,
+    nodeEnv: env("NODE_ENV"),
+    hostname,
+    appEnv: env("APP_ENV"),
+  };
+}
+
+/**
+ * Trava de modo: em produção, chave de teste recusa cobrança do SaaS com
+ * erro claro (checkout/troca de plano). Status/portal/cancelamento seguem
+ * abertos. Dev local nunca é travado — ver stripe-connect-environment.
+ */
+function assertStripeChargeAllowed(request: Request): void {
+  if (stripeModeLockActive(env("STRIPE_SECRET_KEY"), stripeRuntimeSignals(request))) {
+    console.error("[saas] charge blocked: test key in production", {
+      keyMode: stripeKeyMode(env("STRIPE_SECRET_KEY")),
+    });
+    throw new SaasBillingError(503, STRIPE_TEST_MODE_IN_PRODUCTION_MESSAGE, true);
+  }
 }
 
 // REST service_role enxuto (mesmo padrão de stripe-billing.server.ts).
@@ -392,7 +427,7 @@ function siteUrl(request: Request): string {
   return origin;
 }
 
-async function statusPayload(pro: ProRow, isPlatformAdmin: boolean) {
+async function statusPayload(pro: ProRow, isPlatformAdmin: boolean, request: Request) {
   const plans = await ensurePlans();
   let sub = await ensureTrial(pro, plans);
   sub = await reconcileStaleSubscription(sub);
@@ -402,6 +437,8 @@ async function statusPayload(pro: ProRow, isPlatformAdmin: boolean) {
     : saasAccess(sub);
   return {
     testMode: stripeIsTestMode(),
+    // Alerta visível ao dono/admin: teste em produção = cobrança bloqueada.
+    stripeModeLock: stripeModeLockActive(env("STRIPE_SECRET_KEY"), stripeRuntimeSignals(request)),
     isPlatformAdmin,
     plans: plans.map((p) => ({
       slug: p.slug,
@@ -444,7 +481,7 @@ export async function handleSaasStatus(request: Request): Promise<Response> {
     userId,
     makeError: (status, message) => new SaasBillingError(status, message),
   });
-  return json(await statusPayload(pro, isPlatformAdmin));
+  return json(await statusPayload(pro, isPlatformAdmin, request));
 }
 
 /**
@@ -630,6 +667,7 @@ export async function handleSaasCheckout(request: Request): Promise<Response> {
     userId,
     makeError: (status, message) => new SaasBillingError(status, message),
   });
+  assertStripeChargeAllowed(request);
   const body = (await request.json().catch(() => ({}))) as { planSlug?: string };
   const slug = body.planSlug as SaasPlanSlug | undefined;
   if (slug !== "essencial" && slug !== "profissional") {
@@ -1059,6 +1097,8 @@ export async function handleSaasReconcileCheckout(request: Request): Promise<Res
   if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   assertSameOrigin(request);
   const { pro, isPlatformAdmin } = await authenticatedPro(request);
+  // Reconciliação ativa plano pago: mesma trava do checkout.
+  assertStripeChargeAllowed(request);
   const body = (await request.json().catch(() => ({}))) as { sessionId?: unknown };
   const sessionId = typeof body.sessionId === "string" ? body.sessionId : "";
   if (sessionId && !/^cs_(test|live)_[A-Za-z0-9]+$/.test(sessionId)) {

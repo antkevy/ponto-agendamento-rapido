@@ -177,10 +177,20 @@ export function SaasPlanSettings() {
           </button>
         </div>
         <p className="mt-2 text-sm leading-relaxed text-foreground">{access.message}</p>
-        {data.testMode && (
-          <p className="mt-1 text-xs text-muted-foreground">
-            Ambiente de teste da Stripe: nenhuma cobrança real é feita nesta fase.
+        {data.stripeModeLock ? (
+          <p
+            role="alert"
+            className="mt-2 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm font-semibold text-foreground"
+          >
+            Stripe em modo de teste em produção: as cobranças estão bloqueadas até a chave live
+            (sk_live_/rk_live_) ser configurada nos secrets do Worker.
           </p>
+        ) : (
+          data.testMode && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              Ambiente de teste da Stripe: nenhuma cobrança real é feita nesta fase.
+            </p>
+          )
         )}
         {subscription.hasStripeSubscription && (
           <button

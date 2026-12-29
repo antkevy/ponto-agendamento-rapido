@@ -836,6 +836,18 @@ export function AppShell({
                 )}
               </div>
             )}
+            {saas?.stripeModeLock && !adminOnly && (
+              <div
+                role="alert"
+                className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-4 text-sm text-foreground"
+              >
+                <p className="min-w-0 flex-1 leading-relaxed">
+                  <strong>Stripe em modo de teste em produção. </strong>
+                  As cobranças estão bloqueadas até a chave live ser configurada nos secrets do
+                  Worker.
+                </p>
+              </div>
+            )}
             {(saasBlocked || (saasWarning && pathname !== "/app")) && (
               <div
                 role="alert"

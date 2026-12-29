@@ -6,9 +6,12 @@
 export function assertRowsAffected(
   result: { data: unknown; error: { message: string } | null },
   expected = 1,
+  // Mensagem honesta para o toast quando 0 linhas voltam; o padrão
+  // "save_not_applied" só serve onde o catch já mostra texto genérico.
+  message = "save_not_applied",
 ): void {
   if (result.error) throw result.error;
   if (!Array.isArray(result.data) || result.data.length < expected) {
-    throw new Error("save_not_applied");
+    throw new Error(message);
   }
 }

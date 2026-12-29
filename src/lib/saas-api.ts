@@ -13,6 +13,8 @@ export type SaasPlanInfo = {
 
 export type SaasStatus = {
   testMode: boolean;
+  /** Chave de teste em produção: cobrança bloqueada pela trava de modo. */
+  stripeModeLock?: boolean;
   isPlatformAdmin: boolean;
   plans: SaasPlanInfo[];
   subscription: {

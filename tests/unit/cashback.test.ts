@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   cashbackBalanceCents,
+  cashbackBalanceReveal,
   cashbackCreditCents,
   cashbackPercentForService,
   cashbackUseCents,
@@ -24,5 +25,30 @@ test("crédito, uso e saldo", () => {
       { tipo: "debito", valor_cents: 100 },
     ]),
     150,
+  );
+});
+
+test("saldo só revela com Turnstile verificado em produção", () => {
+  // Produção sem token ou com token inválido: nunca revela (enumeração).
+  assert.equal(
+    cashbackBalanceReveal({ production: true, hasToken: false, captchaVerified: false }),
+    false,
+  );
+  assert.equal(
+    cashbackBalanceReveal({ production: true, hasToken: true, captchaVerified: false }),
+    false,
+  );
+  assert.equal(
+    cashbackBalanceReveal({ production: true, hasToken: true, captchaVerified: true }),
+    true,
+  );
+  // Dev local segue o booking: sem token libera, com token exige verificar.
+  assert.equal(
+    cashbackBalanceReveal({ production: false, hasToken: false, captchaVerified: false }),
+    true,
+  );
+  assert.equal(
+    cashbackBalanceReveal({ production: false, hasToken: true, captchaVerified: false }),
+    false,
   );
 });

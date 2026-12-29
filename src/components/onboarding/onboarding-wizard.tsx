@@ -28,6 +28,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useMyProfessional } from "@/hooks/use-my-professional";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
+import { assertRowsAffected } from "@/lib/update-result";
 import { formatBRL, slugify, WEEKDAYS_PT } from "@/lib/booking";
 import { parsePriceBRL as parsePriceBR } from "@/lib/deposit";
 import {
@@ -398,16 +399,18 @@ function IdentityStep({ pro, onDone }: { pro: Pro | null; onDone: (profileId: st
     setSaving(true);
     try {
       if (pro) {
-        const { error } = await supabase
-          .from(db.profissionais)
-          .update({
-            business_name: name,
-            owner_name: ownerName.trim() || null,
-            category: category.trim() || null,
-            slug: finalSlug,
-          })
-          .eq("id", pro.id);
-        if (error) throw error;
+        assertRowsAffected(
+          await supabase
+            .from(db.profissionais)
+            .update({
+              business_name: name,
+              owner_name: ownerName.trim() || null,
+              category: category.trim() || null,
+              slug: finalSlug,
+            })
+            .eq("id", pro.id)
+            .select("id"),
+        );
         await qc.invalidateQueries({ queryKey: ["my-professional"] });
         onDone(pro.id);
       } else {
@@ -570,18 +573,20 @@ function ContactStep({
     }
     setSaving(true);
     try {
-      const { error } = await supabase
-        .from(db.profissionais)
-        .update({
-          logo_url: logoUrl.trim() || null,
-          phone: phone || null,
-          instagram: instagram.trim().replace(/^@/, "") || null,
-          address: address.trim() || null,
-          city: city.trim() || null,
-          description: description.trim() || null,
-        })
-        .eq("id", profileId);
-      if (error) throw error;
+      assertRowsAffected(
+        await supabase
+          .from(db.profissionais)
+          .update({
+            logo_url: logoUrl.trim() || null,
+            phone: phone || null,
+            instagram: instagram.trim().replace(/^@/, "") || null,
+            address: address.trim() || null,
+            city: city.trim() || null,
+            description: description.trim() || null,
+          })
+          .eq("id", profileId)
+          .select("id"),
+      );
       await qc.invalidateQueries({ queryKey: ["my-professional"] });
       onNext();
     } catch {

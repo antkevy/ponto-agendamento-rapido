@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
 import { preparedRpc } from "@/lib/untyped-db";
+import { assertRowsAffected } from "@/lib/update-result";
 import { WEEKDAYS_PT } from "@/lib/booking";
 import {
   agruparDiasIdenticos,
@@ -176,12 +177,16 @@ export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean })
   /* Remover a pausa funde as duas faixas vizinhas numa só. */
   const removePausa = useMutation({
     mutationFn: async (v: { antesId: string; depoisId: string; novoFim: string }) => {
-      const { error } = await supabase
-        .from(db.horarios)
-        .update({ end_time: v.novoFim })
-        .eq("id", v.antesId)
-        .eq("professional_id", pro.id);
-      if (error) throw error;
+      assertRowsAffected(
+        await supabase
+          .from(db.horarios)
+          .update({ end_time: v.novoFim })
+          .eq("id", v.antesId)
+          .eq("professional_id", pro.id)
+          .select("id"),
+        1,
+        "Não foi possível remover a pausa. Recarregue a página.",
+      );
       const { data: deleted, error: deleteError } = await supabase
         .from(db.horarios)
         .delete()

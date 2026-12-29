@@ -4,16 +4,21 @@
  *
  * Identificação do cliente é só o telefone (exigir o código de acesso
  * quebraria o fluxo atual: quem acumulou cashback nem sempre tem o
- * código em mãos). Compensações: rate limit por IP na rota de saldo,
- * débito sempre recalculado aqui (saldo real + teto do pedido, nunca
- * valor vindo do cliente) e débito atômico no banco via migração
+ * código em mãos). Slug + telefone não provam posse do número, então
+ * o saldo só é revelado após ação explícita do cliente com Turnstile
+ * verificado na mesma requisição (POST, fail-closed em produção,
+ * mesmo padrão do booking) + rate limit por IP na rota. O GET devolve
+ * só a config pública (enabled/percent), nunca saldo. Débito sempre
+ * recalculado aqui (saldo real + teto do pedido, nunca valor vindo
+ * do cliente) e débito atômico no banco via migração
  * 20261228000000_rbac_tenant_cashback_atomico.sql (lock + conferência
  * de saldo dentro da transação, inclusive pedido pago).
  *
  * Schema ausente = saldo 0 / cashback desligado, como antes.
  */
-import { cashbackBalanceCents, parseCashbackConfig } from "./cashback.ts";
+import { cashbackBalanceCents, cashbackBalanceReveal, parseCashbackConfig } from "./cashback.ts";
 import { normalizeBRNumber } from "./phone.ts";
+import { verifyTurnstile } from "./turnstile.ts";
 
 function env(name: string): string | undefined {
   return typeof process === "undefined" ? undefined : process.env[name];
@@ -109,28 +114,81 @@ export async function fetchUsableCashbackBalanceCents(input: {
   return fetchCashbackBalanceCents(input);
 }
 
-/** GET /api/cashback/balance?slug=&phone= */
-export async function handleCashbackBalance(request: Request): Promise<Response> {
-  if (request.method !== "GET") return json({ error: "method_not_allowed" }, 405);
-  const url = new URL(request.url);
-  const slug = (url.searchParams.get("slug") ?? "").trim().slice(0, 120);
-  const phone = normalizeBRNumber(url.searchParams.get("phone") ?? "");
-  if (!slug || !/^[0-9]{10,11}$/.test(phone)) {
-    return json({ enabled: false, percent: 0, balanceCents: 0 });
-  }
+async function cashbackConfigBySlug(slug: string) {
   const pros = await restList<Record<string, unknown>>("profissionais", {
     select: "id,cashback_enabled,cashback_percent",
     slug: `eq.${slug}`,
     limit: "1",
   });
   const pro = pros[0];
-  if (!pro || typeof pro.id !== "string")
+  if (!pro || typeof pro.id !== "string") return null;
+  return { professionalId: pro.id, config: parseCashbackConfig(pro) };
+}
+
+/**
+ * /api/cashback/balance
+ *   GET  ?slug=                  -> só config pública (enabled/percent);
+ *                                   balanceCents sempre 0, telefone ignorado.
+ *   POST { slug, phone, captchaToken } -> saldo, só com Turnstile
+ *                                   verificado (fail-closed em produção).
+ * Token vai no corpo, nunca na query (não vaza em log de URL). A
+ * verificação vem antes de qualquer consulta ao banco: sonda sem
+ * captcha recebe a mesma recusa exista ou não o slug/telefone.
+ * Não reusa assertCaptcha de public-booking.server.ts: aquele módulo
+ * importa este (fetchUsableCashbackBalanceCents) e viraria ciclo.
+ */
+export async function handleCashbackBalance(request: Request): Promise<Response> {
+  if (request.method === "GET") {
+    const slug = (new URL(request.url).searchParams.get("slug") ?? "").trim().slice(0, 120);
+    const found = slug ? await cashbackConfigBySlug(slug) : null;
+    if (!found?.config.enabled) return json({ enabled: false, percent: 0, balanceCents: 0 });
+    return json({ enabled: true, percent: found.config.percent, balanceCents: 0 });
+  }
+  if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  const slug = typeof body?.slug === "string" ? body.slug.trim().slice(0, 120) : "";
+  const phone = normalizeBRNumber(typeof body?.phone === "string" ? body.phone : "");
+  const token = typeof body?.captchaToken === "string" ? body.captchaToken : "";
+  const production = import.meta.env.PROD || env("NODE_ENV") === "production";
+
+  let captchaVerified = false;
+  let unconfigured = false;
+  if (token) {
+    // Mesmo critério de host do booking: APP_SITE_URL velho não derruba
+    // a verificação; vale o host que está servindo a página agora.
+    const url = new URL(request.url);
+    const configured = env("APP_SITE_URL");
+    const configuredHost = configured ? new URL(configured).hostname : null;
+    const expectedHost = configuredHost === url.hostname ? configuredHost : url.hostname;
+    const result = await verifyTurnstile(token, env("TURNSTILE_SECRET_KEY"), expectedHost);
+    captchaVerified = result.ok;
+    unconfigured = result.reason === "unconfigured";
+  }
+  if (!cashbackBalanceReveal({ production, hasToken: !!token, captchaVerified })) {
+    if (unconfigured || (production && !env("TURNSTILE_SECRET_KEY"))) {
+      return json(
+        { error: "Verificação de segurança indisponível. Contate o estabelecimento." },
+        503,
+      );
+    }
+    return json(
+      { error: "Conclua a verificação de segurança para ver seu saldo de cashback." },
+      400,
+    );
+  }
+
+  if (!slug || !/^[0-9]{10,11}$/.test(phone)) {
     return json({ enabled: false, percent: 0, balanceCents: 0 });
-  const config = parseCashbackConfig(pro);
-  if (!config.enabled) return json({ enabled: false, percent: 0, balanceCents: 0 });
+  }
+  const found = await cashbackConfigBySlug(slug);
+  if (!found?.config.enabled) return json({ enabled: false, percent: 0, balanceCents: 0 });
   return json({
     enabled: true,
-    percent: config.percent,
-    balanceCents: await fetchCashbackBalanceCents({ professionalId: pro.id, phone }),
+    percent: found.config.percent,
+    balanceCents: await fetchCashbackBalanceCents({
+      professionalId: found.professionalId,
+      phone,
+    }),
   });
 }

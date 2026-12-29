@@ -17,6 +17,7 @@ import { UIButton, UICard, UICardHeader } from "@/components/ui-kit";
 import { supabase } from "@/integrations/supabase/client";
 import { HelpLabel, HelpTip } from "@/components/help-tip";
 import { db } from "@/lib/db-tables";
+import { assertRowsAffected } from "@/lib/update-result";
 
 function notifyChange() {
   window.dispatchEvent(new Event("agendai-appearance-change"));
@@ -222,10 +223,18 @@ export function AppearanceSettings({
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(async () => {
       const theme: ProfessionalTheme = { light: nextLight, dark: nextDark };
-      const { error } = await supabase
-        .from(db.profissionais)
-        .update({ theme_colors: theme })
-        .eq("id", proId);
+      let error: { message: string } | null = null;
+      try {
+        assertRowsAffected(
+          await supabase
+            .from(db.profissionais)
+            .update({ theme_colors: theme })
+            .eq("id", proId)
+            .select("id"),
+        );
+      } catch (e) {
+        error = e as { message: string };
+      }
       if (error) {
         console.error("Falha ao salvar theme_colors:", error);
         toast.error("Não foi possível salvar as cores no servidor.");

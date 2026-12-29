@@ -116,3 +116,91 @@ test("mensagem original da Stripe aparece no detalhe", () => {
   assert.match(detail, /No such account/);
   assert.doesNotMatch(detail, /acct_secret123/);
 });
+
+describe("trava de modo produção=live (item 7)", () => {
+  test("rk_test_ é reconhecido como teste", async () => {
+    const { stripeKeyMode: mode } = await import("../../src/lib/stripe-connect-environment.ts");
+    assert.equal(mode("rk_test_x"), "test");
+    assert.equal(mode("rk_live_x"), "live");
+  });
+
+  test("produção detectada: build PROD/NODE_ENV fora de localhost; local nunca", async () => {
+    const { isProductionRuntime } = await import("../../src/lib/stripe-connect-environment.ts");
+    assert.equal(isProductionRuntime({ buildProd: true, hostname: "zodyn.lovable.app" }), true);
+    assert.equal(
+      isProductionRuntime({ nodeEnv: "production", hostname: "zodyn.lovable.app" }),
+      true,
+    );
+    // Dev local: build dev ou hostname local (mesmo com build PROD/preview).
+    assert.equal(isProductionRuntime({ buildProd: false, hostname: "localhost" }), false);
+    assert.equal(isProductionRuntime({ buildProd: true, hostname: "localhost" }), false);
+    assert.equal(isProductionRuntime({ buildProd: true, hostname: "127.0.0.1" }), false);
+    assert.equal(
+      isProductionRuntime({ buildProd: false, nodeEnv: "development", hostname: "192.168.0.10" }),
+      false,
+    );
+    // APP_ENV explícito manda nos dois sentidos, mas não vence localhost.
+    assert.equal(
+      isProductionRuntime({ buildProd: false, hostname: "exemplo.com", appEnv: "production" }),
+      true,
+    );
+    assert.equal(
+      isProductionRuntime({ buildProd: true, hostname: "preview.exemplo.com", appEnv: "staging" }),
+      false,
+    );
+    assert.equal(
+      isProductionRuntime({ buildProd: true, hostname: "localhost", appEnv: "production" }),
+      false,
+    );
+  });
+
+  test("trava só com chave de teste em produção; live e sandbox local livres", async () => {
+    const { stripeModeLockActive } = await import("../../src/lib/stripe-connect-environment.ts");
+    const prod = { buildProd: true, hostname: "zodyn.lovable.app" };
+    const local = { buildProd: false, hostname: "localhost" };
+    assert.equal(stripeModeLockActive("sk_test_x", prod), true);
+    assert.equal(stripeModeLockActive("rk_test_x", prod), true);
+    assert.equal(stripeModeLockActive("sk_live_x", prod), false);
+    assert.equal(stripeModeLockActive("rk_live_x", prod), false);
+    assert.equal(stripeModeLockActive("sk_test_x", local), false);
+    assert.equal(stripeModeLockActive(undefined, prod), false);
+  });
+
+  test("webhook: livemode divergente do esperado é mismatch provado", async () => {
+    const { isStripeLivemodeMismatch, expectedStripeLivemode } =
+      await import("../../src/lib/stripe-connect-environment.ts");
+    const prod = { buildProd: true, hostname: "zodyn.lovable.app" };
+    const local = { buildProd: false, hostname: "localhost" };
+    // Produção espera live mesmo com chave de teste (trava).
+    assert.equal(expectedStripeLivemode("rk_test_x", prod), true);
+    assert.equal(isStripeLivemodeMismatch(false, "rk_test_x", prod), true);
+    assert.equal(isStripeLivemodeMismatch(true, "rk_live_x", prod), false);
+    // Sandbox local: evento de teste com chave de teste processa normal.
+    assert.equal(isStripeLivemodeMismatch(false, "sk_test_x", local), false);
+    assert.equal(isStripeLivemodeMismatch(true, "sk_test_x", local), true);
+    // Sem livemode booleano ou chave desconhecida fora de produção: não prova.
+    assert.equal(isStripeLivemodeMismatch(undefined, "sk_live_x", prod), false);
+    assert.equal(isStripeLivemodeMismatch(false, "chave-estranha", local), false);
+  });
+
+  test("resource_missing é só recurso inexistente, não erro transitório", async () => {
+    const { isStripeResourceMissing } = await import("../../src/lib/stripe-connect-environment.ts");
+    assert.equal(
+      isStripeResourceMissing({
+        code: "resource_missing",
+        statusCode: 404,
+        message: "No such price",
+      }),
+      true,
+    );
+    assert.equal(
+      isStripeResourceMissing({ statusCode: 404, message: "No such product: 'x'" }),
+      true,
+    );
+    assert.equal(isStripeResourceMissing({ statusCode: 500, type: "api_error" }), false);
+    assert.equal(isStripeResourceMissing({ statusCode: 429, type: "rate_limit_error" }), false);
+    assert.equal(isStripeResourceMissing({ statusCode: 404, message: "Not Found" }), false);
+    assert.equal(isStripeResourceMissing(new Error("network down")), false);
+    assert.equal(isStripeResourceMissing(null), false);
+  });
+});

@@ -16,7 +16,7 @@ import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { EmptyState } from "@/components/empty-state";
 import { useMyProfessional } from "@/hooks/use-my-professional";
-import { isMissingSchemaError, untypedFrom } from "@/lib/untyped-db";
+import { assertRowsAffected, isMissingSchemaError, untypedFrom } from "@/lib/untyped-db";
 import { formatBRL } from "@/lib/booking";
 import {
   nextOrderStatuses,
@@ -216,8 +216,17 @@ function Page() {
 
   const advance = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: OrderStatus }) => {
-      const { error } = await untypedFrom("pedidos").update({ status }).eq("id", id);
-      if (error) throw new Error("Não foi possível atualizar o pedido.");
+      try {
+        assertRowsAffected(
+          await untypedFrom("pedidos")
+            .update({ status })
+            .eq("id", id)
+            .eq("professional_id", pro!.id)
+            .select("id"),
+        );
+      } catch {
+        throw new Error("Não foi possível atualizar o pedido.");
+      }
     },
     onSuccess: () => {
       toast.success("Pedido atualizado.");

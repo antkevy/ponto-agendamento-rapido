@@ -13,6 +13,41 @@ export function imageFileProblem(file: File): string | null {
 }
 
 /**
+ * Tipo real pelos magic bytes (primeiros 12 bytes), ou null se não é
+ * PNG/JPEG/WebP. file.type é metadata declarada pelo sistema e pode
+ * ser forjada (ex.: HTML renomeado para .png); a assinatura não.
+ */
+export function detectImageType(bytes: Uint8Array): (typeof ALLOWED_IMAGE_TYPES)[number] | null {
+  const startsWith = (sig: number[], offset = 0) => sig.every((b, i) => bytes[offset + i] === b);
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (startsWith([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return "image/png";
+  // JPEG: FF D8 FF
+  if (startsWith([0xff, 0xd8, 0xff])) return "image/jpeg";
+  // WebP: "RIFF" + tamanho (4 bytes) + "WEBP"
+  if (startsWith([0x52, 0x49, 0x46, 0x46]) && startsWith([0x57, 0x45, 0x42, 0x50], 8)) {
+    return "image/webp";
+  }
+  return null;
+}
+
+/**
+ * Confere a assinatura do arquivo contra o tipo declarado. Lê só os
+ * primeiros 12 bytes, antes de qualquer preparo/upload. Falha de
+ * leitura também recusa: sem provar que é imagem, não sobe.
+ */
+export async function imageMagicProblem(file: File): Promise<string | null> {
+  try {
+    const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+    if (detectImageType(head) !== file.type) {
+      return "O arquivo não é uma imagem PNG, JPG ou WEBP válida.";
+    }
+    return null;
+  } catch {
+    return "Não foi possível ler o arquivo. Tente outra imagem.";
+  }
+}
+
+/**
  * Reduz a imagem no navegador antes do upload. Sem isto, uma foto de até
  * 3 MB era servida integralmente até para miniaturas de 48px (a
  * transformação do Supabase é paga e está desligada), causando o delay

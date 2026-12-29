@@ -52,6 +52,8 @@ import {
 } from "lucide-react";
 import { displayPhoneBR, isValidPhoneBR } from "@/lib/phone";
 import { displayServiceName } from "@/lib/display-name";
+import { buildManualAppointmentSnapshot, type SnapshotItem } from "@/lib/appointment-snapshot";
+import { assertRowsAffected } from "@/lib/update-result";
 import type { ViewMode } from "@/lib/view-modes";
 import {
   ApptDetailModal,
@@ -462,12 +464,16 @@ function Page() {
       id,
       ...patch
     }: { id: string } & Partial<Pick<Appt, "status" | "notes">>) => {
-      const { error } = await supabase
-        .from(db.agendamentos)
-        .update(patch)
-        .eq("id", id)
-        .eq("professional_id", pro!.id);
-      if (error) throw error;
+      assertRowsAffected(
+        await supabase
+          .from(db.agendamentos)
+          .update(patch)
+          .eq("id", id)
+          .eq("professional_id", pro!.id)
+          .select("id"),
+        1,
+        "Não foi possível atualizar o agendamento. Recarregue a página.",
+      );
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["appointments"] });
@@ -494,6 +500,9 @@ function Page() {
           notes: v.notes,
           status: "confirmed",
           service_snapshot_name: v.service_name,
+          // Reserva pré-migração: o trigger
+          // agendamentos_snapshot_preco_trg recalcula do catálogo e
+          // ignora este valor (migração 20261229140000).
           service_snapshot_price_cents: v.service_price_cents,
         })
         .select("starts_at")
@@ -1855,13 +1864,6 @@ type ClientOption = {
   email: string | null;
 };
 
-type SnapshotItem = {
-  tipo: "servico" | "produto" | "plano";
-  id: string;
-  nome: string;
-  preco_cents: number;
-};
-
 type NewAppointmentPayload = {
   service_id: string;
   service_name: string;
@@ -2109,17 +2111,19 @@ function NewAppointmentForm({
         if (!slot) return;
         const start = slot;
         const ends = new Date(start.getTime() + totalDuration * 60000);
-        onSubmit({
-          service_id: selectedServices[0].id,
-          service_name: combinedName,
-          service_price_cents: totalPrice,
-          employee_id: employeeId,
-          itens_snapshot: selectedServices.slice(1).map((s) => ({
-            tipo: "servico",
+        const snapshot = buildManualAppointmentSnapshot(
+          selectedServices.map((s) => ({
             id: s.id,
-            nome: displayServiceName(s.name),
-            preco_cents: s.price_cents,
+            name: displayServiceName(s.name),
+            price_cents: s.price_cents,
           })),
+        );
+        onSubmit({
+          service_id: snapshot.service_id,
+          service_name: combinedName,
+          service_price_cents: snapshot.total_cents,
+          employee_id: employeeId,
+          itens_snapshot: snapshot.itens_snapshot,
           starts_at: start.toISOString(),
           ends_at: ends.toISOString(),
           client_name: finalName,
