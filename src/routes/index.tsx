@@ -846,7 +846,7 @@ function Landing() {
             </div>
           </Reveal>
 
-          <div className="mt-10 sm:mt-14 grid grid-cols-1 gap-10 lg:grid-cols-[1.15fr_1fr] lg:gap-14 lg:items-center">
+          <div className="mt-10 sm:mt-14 grid grid-cols-1 gap-10 lg:grid-cols-[1.15fr_1fr] lg:gap-14 lg:items-start">
             <div className="relative min-w-0 space-y-4 sm:space-y-5">
               <div
                 aria-hidden="true"
@@ -943,7 +943,7 @@ function Landing() {
                   src="/raposa-como-funciona-pronta.svg?v=pb2"
                   alt="Raposa mascote do Zodyn mostrando o agendamento no celular"
                   loading="lazy"
-                  className="relative z-10 mx-auto -mb-3 h-36 w-auto sm:-mb-5 select-none drop-shadow-[0_22px_26px_rgba(110,11,40,0.35)] sm:h-52"
+                  className="relative z-10 mx-auto -mb-3 h-36 w-auto sm:-mb-5 select-none drop-shadow-[0_22px_26px_rgba(110,11,40,0.35)] sm:h-52 lg:absolute lg:right-8 lg:top-0 lg:mx-0 lg:mb-0 lg:-translate-y-[88%]"
                 />
                 <div className="relative">
                   <BookingPreview />
