@@ -60,6 +60,20 @@ function SignIn() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [resetLoading, setResetLoading] = useState(false);
+  // Validação na hora: erro sob o campo depois de sair dele (ou tentar
+  // enviar), some ao corrigir. Toast continua só para erro do servidor.
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const touch = (field: string) => setTouched((t) => ({ ...t, [field]: true }));
+  const emailError = !email.trim()
+    ? "Informe seu e-mail."
+    : !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())
+      ? "Informe um e-mail válido."
+      : null;
+  const passwordError = !password ? "Informe sua senha." : null;
+  const mfaError = mfaCode.length !== 6 ? "Digite o código de 6 dígitos do autenticador." : null;
+  const newPasswordError = passwordStrengthHint(newPassword);
+  const confirmPasswordError =
+    confirmPassword && confirmPassword !== newPassword ? "As senhas não coincidem." : null;
 
   // Preferência salva de "lembrar de mim" (só no cliente, pós-hidratação).
   useEffect(() => {
@@ -115,11 +129,10 @@ function SignIn() {
 
   async function onResetPassword(e: React.FormEvent) {
     e.preventDefault();
-    if (!isStrongPassword(newPassword)) return toast.error(passwordStrengthHint(newPassword));
-    if (newPassword !== confirmPassword) {
-      toast.error("As senhas não coincidem.");
-      return;
-    }
+    touch("newPassword");
+    touch("confirmPassword");
+    if (!isStrongPassword(newPassword)) return;
+    if (newPassword !== confirmPassword) return;
     if (await isLeakedPassword(newPassword)) return toast.error(LEAKED_PASSWORD_MESSAGE);
 
     setResetLoading(true);
@@ -204,6 +217,8 @@ function SignIn() {
 
   async function onMfaSubmit(e: React.FormEvent) {
     e.preventDefault();
+    touch("mfaCode");
+    if (mfaError) return;
     setMfaLoading(true);
     const { data: challenge, error: chalErr } = await supabase.auth.mfa.challenge({
       factorId: mfaFactorId,
@@ -247,6 +262,9 @@ function SignIn() {
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    touch("email");
+    touch("password");
+    if (emailError || passwordError) return;
     if (authTurnstileSiteKey() && !captchaToken) return toast.error(CAPTCHA_MESSAGE);
     // Preferência antes do signIn: o storage da sessão lê daqui.
     saveRememberPreference(remember);
@@ -275,7 +293,8 @@ function SignIn() {
   }
 
   async function onForgot() {
-    if (!email) return toast.error("Digite seu email para receber o link de recuperação.");
+    touch("email");
+    if (emailError) return;
     if (authTurnstileSiteKey() && !captchaToken) return toast.error(CAPTCHA_MESSAGE);
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/entrar`,
@@ -296,7 +315,7 @@ function SignIn() {
       subtitle="Acesse seu painel para gerenciar agendamentos, serviços e horários."
     >
       {mode === "mfa" ? (
-        <form onSubmit={onMfaSubmit} className="space-y-3">
+        <form onSubmit={onMfaSubmit} noValidate className="space-y-3">
           <p className="text-sm text-muted-foreground leading-relaxed">
             Sua conta está protegida com autenticação em dois fatores. Digite o código de 6 dígitos
             gerado pelo seu app autenticador.
@@ -309,6 +328,8 @@ function SignIn() {
             autoComplete="one-time-code"
             value={mfaCode}
             onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+            onBlur={() => touch("mfaCode")}
+            error={touched.mfaCode ? mfaError : null}
             placeholder="000000"
           />
           <UIButton type="submit" size="lg" fullWidth disabled={mfaLoading}>
@@ -323,7 +344,7 @@ function SignIn() {
           </button>
         </form>
       ) : mode === "reset" ? (
-        <form onSubmit={onResetPassword} className="space-y-3">
+        <form onSubmit={onResetPassword} noValidate className="space-y-3">
           <p className="text-sm text-muted-foreground leading-relaxed">
             Defina uma nova senha forte para continuar.
           </p>
@@ -335,6 +356,10 @@ function SignIn() {
             autoComplete="new-password"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
+            onBlur={() => touch("newPassword")}
+            error={
+              newPassword ? newPasswordError : touched.newPassword ? "Informe a nova senha." : null
+            }
             placeholder="Mínimo de 8 caracteres, com letras e números"
           />
           <UIPasswordInput
@@ -345,6 +370,8 @@ function SignIn() {
             autoComplete="new-password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
+            onBlur={() => touch("confirmPassword")}
+            error={touched.confirmPassword ? confirmPasswordError : null}
             placeholder="Repita a nova senha"
           />
           <UIButton type="submit" size="lg" fullWidth disabled={resetLoading}>
@@ -362,7 +389,7 @@ function SignIn() {
         </form>
       ) : (
         <>
-          <form onSubmit={onSubmit} className="space-y-3">
+          <form onSubmit={onSubmit} noValidate className="space-y-3">
             <UIInput
               label="E-mail"
               icon={Mail}
@@ -372,6 +399,8 @@ function SignIn() {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              onBlur={() => touch("email")}
+              error={touched.email ? emailError : null}
               placeholder="seu@email.com"
             />
             <UIPasswordInput
@@ -381,6 +410,8 @@ function SignIn() {
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              onBlur={() => touch("password")}
+              error={touched.password ? passwordError : null}
               placeholder="Sua senha"
             />
 

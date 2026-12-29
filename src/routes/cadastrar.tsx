@@ -47,12 +47,33 @@ function SignUp() {
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  // Validação na hora: erro sob o campo ao sair dele, some ao corrigir.
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const touch = (field: string) => setTouched((t) => ({ ...t, [field]: true }));
+  const errors = {
+    businessName: !businessName.trim() ? "Informe o nome do seu negócio." : null,
+    ownerName: !ownerName.trim() ? "Informe seu nome." : null,
+    email: !email.trim()
+      ? "Informe seu e-mail."
+      : !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())
+        ? "Informe um e-mail válido."
+        : null,
+    password: !password ? "Informe uma senha." : passwordStrengthHint(password),
+  };
+  const fieldError = (field: keyof typeof errors) =>
+    touched[field] && errors[field] ? (
+      <span role="alert" className="mt-1 block text-xs font-medium text-destructive">
+        {errors[field]}
+      </span>
+    ) : null;
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setTouched({ businessName: true, ownerName: true, email: true, password: true });
+    if (errors.businessName || errors.ownerName || errors.email || errors.password) return;
     if (!acceptedTerms)
       return toast.error("Aceite os Termos de Uso e a Política de Privacidade para continuar.");
-    if (!isStrongPassword(password)) return toast.error(passwordStrengthHint(password));
+    if (!isStrongPassword(password)) return;
     if (await isLeakedPassword(password)) return toast.error(LEAKED_PASSWORD_MESSAGE);
     if (authTurnstileSiteKey() && !captchaToken) return toast.error(CAPTCHA_MESSAGE);
     setLoading(true);
@@ -143,24 +164,30 @@ function SignUp() {
       accent="Em 2 minutos."
       subtitle="Crie sua conta e receba agendamentos online sem precisar responder mensagem por mensagem."
     >
-      <form onSubmit={onSubmit} className="space-y-4">
+      <form onSubmit={onSubmit} noValidate className="space-y-4">
         <Field label="Nome do seu negócio">
           <input
             required
             value={businessName}
             onChange={(e) => setBusinessName(e.target.value)}
+            onBlur={() => touch("businessName")}
+            aria-invalid={touched.businessName && errors.businessName ? true : undefined}
             placeholder="Ex.: Barbearia do João"
             className={inputCls}
           />
+          {fieldError("businessName")}
         </Field>
         <Field label="Seu nome">
           <input
             required
             value={ownerName}
             onChange={(e) => setOwnerName(e.target.value)}
+            onBlur={() => touch("ownerName")}
+            aria-invalid={touched.ownerName && errors.ownerName ? true : undefined}
             placeholder="Seu nome completo"
             className={inputCls}
           />
+          {fieldError("ownerName")}
         </Field>
         <Field label="Email">
           <input
@@ -170,11 +197,14 @@ function SignUp() {
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            onBlur={() => touch("email")}
+            aria-invalid={touched.email && errors.email ? true : undefined}
             placeholder="seu@email.com"
             className={inputCls}
           />
+          {fieldError("email")}
         </Field>
-        <Field label="Senha (mínimo 8 caracteres, com letras e números)">
+        <Field label="Senha (8+ caracteres, maiúscula, minúscula, número e símbolo)">
           <input
             type="password"
             required
@@ -182,9 +212,20 @@ function SignUp() {
             autoComplete="new-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="Ex.: barbearia2026!"
+            onBlur={() => touch("password")}
+            aria-invalid={touched.password && errors.password ? true : undefined}
+            placeholder="Ex.: Barbearia2026!"
             className={inputCls}
           />
+          {fieldError("password")}
+          {!touched.password && password && errors.password && (
+            <span className="mt-1 block text-xs text-muted-foreground">{errors.password}</span>
+          )}
+          {password && !errors.password && (
+            <span className="mt-1 block text-xs font-medium text-emerald-600 dark:text-emerald-400">
+              Senha atende aos requisitos.
+            </span>
+          )}
         </Field>
         <label className="flex items-start gap-3 text-sm text-muted-foreground">
           <input

@@ -492,6 +492,11 @@
     cursor: pointer;
     transition: all 150ms ease;
   }
+  /* Reação imediata ao toque (regra 0,1s), igual ao botão base.
+     prefers-reduced-motion já zera transições globalmente abaixo. */
+  .chip:active:not(:disabled) {
+    transform: scale(0.97);
+  }
   .chip:hover:not(:disabled):not([data-selected="true"]) {
     border-color: var(--accent);
     color: var(--accent);

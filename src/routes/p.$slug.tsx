@@ -432,6 +432,34 @@ function subscriptionBenefitKey(item: SubscriptionBenefit): string {
   return `${item.subscriptionId}:${item.serviceId}`;
 }
 
+/**
+ * Espera com tempo real (regra 9): mostra há quantos segundos a
+ * confirmação está rodando. Sem countdown — o expires_at da sessão Pix
+ * não chega ao cliente hoje, e prazo inventado quebra confiança.
+ */
+function ConfirmingElapsed({ label }: { label: string }) {
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    const startedAt = Date.now();
+    const timer = window.setInterval(
+      () => setElapsed(Math.floor((Date.now() - startedAt) / 1000)),
+      1000,
+    );
+    return () => window.clearInterval(timer);
+  }, []);
+  return (
+    <span className="inline-flex items-center gap-2">
+      <Loader2 className="h-4 w-4 animate-spin" />
+      {label}
+      {elapsed >= 180
+        ? " A confirmação está demorando; se já pagou, consulte seus agendamentos."
+        : elapsed >= 3
+          ? ` (confirmando há ${elapsed}s)`
+          : ""}
+    </span>
+  );
+}
+
 function BookingPage() {
   const { pro } = Route.useLoaderData();
   // Página pausada quando o plano da Zodyn do estabelecimento bloqueia
@@ -1215,10 +1243,7 @@ function BookingPage() {
                 horário foi reservado.
               </span>
             ) : (
-              <span className="inline-flex items-center gap-2">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Confirmando seu pagamento Pix no Stripe...
-              </span>
+              <ConfirmingElapsed label="Confirmando seu pagamento Pix no Stripe..." />
             )}
           </div>
         )}
@@ -1260,10 +1285,7 @@ function BookingPage() {
                 cobrança foi feita.
               </span>
             ) : (
-              <span className="inline-flex items-center gap-2">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Confirmando o pagamento do pedido no Stripe...
-              </span>
+              <ConfirmingElapsed label="Confirmando o pagamento do pedido no Stripe..." />
             )}
           </div>
         )}
@@ -2850,7 +2872,7 @@ function WhenStep({
             type="button"
             aria-pressed={dayView === value}
             onClick={() => setDayView(value)}
-            className={`min-h-[40px] rounded-full px-4 text-sm font-bold transition-colors ${
+            className={`min-h-[40px] rounded-full px-4 text-sm font-bold transition active:scale-95 ${
               dayView === value
                 ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground hover:text-foreground"
@@ -2896,7 +2918,7 @@ function WhenStep({
                         setSelectedDay(d);
                         setMonthStart(new Date(d.getFullYear(), d.getMonth(), 1));
                       }}
-                      className={`flex h-[92px] shrink-0 basis-[calc((100%-1.5rem)/4.35)] sm:basis-[calc((100%-3rem)/7)] lg:w-full lg:basis-auto snap-start flex-col items-center justify-center gap-1 rounded-[1.75rem] border transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
+                      className={`flex h-[92px] shrink-0 basis-[calc((100%-1.5rem)/4.35)] sm:basis-[calc((100%-3rem)/7)] lg:w-full lg:basis-auto snap-start flex-col items-center justify-center gap-1 rounded-[1.75rem] border transition active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-35 ${
                         selected
                           ? "border-primary bg-primary text-primary-foreground shadow-lg shadow-primary/25"
                           : "border-border bg-background hover:bg-muted"
@@ -2983,7 +3005,7 @@ function WhenStep({
                       title={blocked ? "Dia indisponível" : undefined}
                       data-selected={selected || undefined}
                       data-today={isToday || undefined}
-                      className={`aspect-square w-full max-w-11 justify-self-center rounded-full text-sm font-semibold tabular-nums transition-colors disabled:cursor-not-allowed ${
+                      className={`aspect-square w-full max-w-11 justify-self-center rounded-full text-sm font-semibold tabular-nums transition active:scale-95 disabled:cursor-not-allowed ${
                         blocked && !past
                           ? "bg-muted text-muted-foreground line-through opacity-70"
                           : "disabled:opacity-30 hover:bg-muted"
@@ -3156,7 +3178,7 @@ function WhenStep({
                                   onClick={() => onPick(s)}
                                   aria-pressed={chosen}
                                   aria-label={`${formatTime(s, pro.timezone)}${chosen ? " — horário escolhido anteriormente" : ""}`}
-                                  className={`flex h-[52px] min-h-[52px] w-full items-center justify-center gap-1 self-start rounded-full border px-1 py-0 text-[15px] font-bold leading-none tabular-nums transition-colors sm:text-base ${
+                                  className={`flex h-[52px] min-h-[52px] w-full items-center justify-center gap-1 self-start rounded-full border px-1 py-0 text-[15px] font-bold leading-none tabular-nums transition active:scale-[0.96] sm:text-base ${
                                     chosen
                                       ? "border-primary bg-primary text-primary-foreground shadow-lg shadow-primary/25"
                                       : "border-border bg-background text-foreground hover:bg-muted"

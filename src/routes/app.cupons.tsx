@@ -22,6 +22,7 @@ import {
   type DiscountType,
 } from "@/lib/discounts";
 import { cn } from "@/lib/utils";
+import { formatPriceOnBlur, maskPercentInput, maskPriceInput } from "@/lib/money-input";
 
 export const Route = createFileRoute("/app/cupons")({
   head: () => ({
@@ -261,8 +262,27 @@ function Page() {
         throw new Error("Não foi possível atualizar o cupom.");
       }
     },
-    onSuccess: invalidate,
-    onError: (e: Error) => toast.error(e.message),
+    // Otimista seguro: selo Ativo/Inativo na hora, rollback + toast no erro.
+    onMutate: async (coupon: Coupon) => {
+      await qc.cancelQueries({ queryKey: ["cupons", pro?.id] });
+      const previous = qc.getQueryData(["cupons", pro?.id]);
+      qc.setQueryData(["cupons", pro?.id], (old: typeof query.data) =>
+        old
+          ? {
+              ...old,
+              coupons: old.coupons.map((x) =>
+                x.id === coupon.id ? { ...x, isActive: !coupon.isActive } : x,
+              ),
+            }
+          : old,
+      );
+      return { previous };
+    },
+    onError: (e: Error, _coupon, context) => {
+      if (context?.previous) qc.setQueryData(["cupons", pro?.id], context.previous);
+      toast.error(e.message);
+    },
+    onSettled: invalidate,
   });
 
   const remove = useMutation({
@@ -392,7 +412,15 @@ function Page() {
                       </span>
                       <input
                         value={form.valueText}
-                        onChange={(e) => setForm({ ...form, valueText: e.target.value })}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            valueText:
+                              form.type === "percent"
+                                ? maskPercentInput(e.target.value)
+                                : maskPriceInput(e.target.value),
+                          })
+                        }
                         inputMode="decimal"
                         placeholder={form.type === "percent" ? "10" : "15,00"}
                         className="ui-field-input"
@@ -452,7 +480,12 @@ function Page() {
                     </span>
                     <input
                       value={form.minSubtotalText}
-                      onChange={(e) => setForm({ ...form, minSubtotalText: e.target.value })}
+                      onChange={(e) =>
+                        setForm({ ...form, minSubtotalText: maskPriceInput(e.target.value) })
+                      }
+                      onBlur={(e) =>
+                        setForm({ ...form, minSubtotalText: formatPriceOnBlur(e.target.value) })
+                      }
                       inputMode="decimal"
                       placeholder="Sem mínimo"
                       className="ui-field-input"

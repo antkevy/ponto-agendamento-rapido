@@ -49,6 +49,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { formatPriceOnBlur, maskPriceInput } from "@/lib/money-input";
 
 const CATALOG_TABS = ["servicos", "planos", "produtos"] as const;
 type CatalogTab = (typeof CATALOG_TABS)[number];
@@ -335,8 +336,21 @@ function ServicosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
         throw new Error("Não foi possível atualizar o serviço. Recarregue a página.");
       }
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["services"] }),
-    onError: (e: Error) => toast.error(e.message),
+    // Otimista seguro: só o selo Ativo/Inativo muda na hora; erro volta
+    // ao estado anterior (rollback) e avisa. Nada de preço/estoque aqui.
+    onMutate: async (item: Service) => {
+      await qc.cancelQueries({ queryKey: ["services", pro.id] });
+      const previous = qc.getQueryData<Service[]>(["services", pro.id]);
+      qc.setQueryData<Service[]>(["services", pro.id], (old) =>
+        old?.map((x) => (x.id === item.id ? { ...x, is_active: !item.is_active } : x)),
+      );
+      return { previous };
+    },
+    onError: (e: Error, _item, context) => {
+      if (context?.previous) qc.setQueryData(["services", pro.id], context.previous);
+      toast.error(e.message);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["services"] }),
   });
 
   const visible = services ?? [];
@@ -859,8 +873,19 @@ function ProdutosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
         throw new Error("Não foi possível atualizar o produto. Recarregue a página.");
       }
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["produtos"] }),
-    onError: (e: Error) => toast.error(e.message),
+    onMutate: async (item: Produto) => {
+      await qc.cancelQueries({ queryKey: ["produtos", pro.id] });
+      const previous = qc.getQueryData<Produto[]>(["produtos", pro.id]);
+      qc.setQueryData<Produto[]>(["produtos", pro.id], (old) =>
+        old?.map((x) => (x.id === item.id ? { ...x, is_active: !item.is_active } : x)),
+      );
+      return { previous };
+    },
+    onError: (e: Error, _item, context) => {
+      if (context?.previous) qc.setQueryData(["produtos", pro.id], context.previous);
+      toast.error(e.message);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["produtos"] }),
   });
 
   const visible = produtos ?? [];
@@ -1282,7 +1307,8 @@ function ServiceForm({
           <input
             inputMode="decimal"
             value={priceReais}
-            onChange={(e) => setPriceReais(e.target.value)}
+            onChange={(e) => setPriceReais(maskPriceInput(e.target.value))}
+            onBlur={(e) => setPriceReais(formatPriceOnBlur(e.target.value))}
             placeholder="0,00"
             className={inputCls}
           />
@@ -1477,7 +1503,8 @@ function PlanoForm({
         <input
           inputMode="decimal"
           value={priceReais}
-          onChange={(e) => setPriceReais(e.target.value)}
+          onChange={(e) => setPriceReais(maskPriceInput(e.target.value))}
+          onBlur={(e) => setPriceReais(formatPriceOnBlur(e.target.value))}
           placeholder="0,00"
           className={inputCls}
         />
@@ -1713,7 +1740,8 @@ function ProdutoForm({
         <input
           inputMode="decimal"
           value={priceReais}
-          onChange={(e) => setPriceReais(e.target.value)}
+          onChange={(e) => setPriceReais(maskPriceInput(e.target.value))}
+          onBlur={(e) => setPriceReais(formatPriceOnBlur(e.target.value))}
           placeholder="0,00"
           className={inputCls}
         />

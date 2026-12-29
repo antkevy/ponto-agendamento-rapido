@@ -8,6 +8,7 @@ import { cashbackBalanceCents, cashbackInstalled, parseCashbackConfig } from "@/
 import { formatBRL } from "@/lib/booking";
 import { Switch } from "@/components/ui/switch";
 import { HelpLabel } from "@/components/help-tip";
+import { maskPercentInput } from "@/lib/money-input";
 
 type ServiceRow = { id: string; name: string; cashback_percent: number | null };
 
@@ -182,7 +183,7 @@ export function CashbackSettings({
             <input
               inputMode="decimal"
               value={percentText}
-              onChange={(e) => setPercentText(e.target.value)}
+              onChange={(e) => setPercentText(maskPercentInput(e.target.value))}
               placeholder="Ex.: 5"
               className="min-h-11 w-full min-w-0 rounded-xl border bg-background px-3 text-base tabular-nums"
             />
@@ -200,7 +201,9 @@ export function CashbackSettings({
                     inputMode="decimal"
                     aria-label={`Cashback de ${s.name} em %`}
                     value={serviceTexts[s.id] ?? ""}
-                    onChange={(e) => setServiceTexts({ ...serviceTexts, [s.id]: e.target.value })}
+                    onChange={(e) =>
+                      setServiceTexts({ ...serviceTexts, [s.id]: maskPercentInput(e.target.value) })
+                    }
                     placeholder="geral"
                     className="min-h-11 w-[7.5rem] shrink-0 rounded-xl border bg-background px-3 text-right text-base tabular-nums sm:w-32"
                   />

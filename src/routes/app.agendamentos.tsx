@@ -628,7 +628,7 @@ function Page() {
                     aria-pressed={selected}
                     aria-label={`${dayKeyLabel(key)}${count > 0 ? `, ${count} horários` : ""}`}
                     className={cn(
-                      "flex min-h-[64px] min-w-[44px] flex-1 snap-start flex-col items-center justify-center gap-1 rounded-[18px] border px-1 py-2 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-[76px] lg:min-w-0 lg:px-2 lg:py-2.5",
+                      "flex min-h-[64px] min-w-[44px] flex-1 snap-start flex-col items-center justify-center gap-1 rounded-[18px] border px-1 py-2 transition duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-[76px] lg:min-w-0 lg:px-2 lg:py-2.5",
                       selected
                         ? "border-medal bg-medal text-medal-foreground shadow-[var(--shadow-card)]"
                         : "border-border bg-card text-foreground hover:bg-muted",
@@ -725,7 +725,7 @@ function Page() {
                       aria-label={`Visualizar em ${label}`}
                       title={label}
                       data-selected={view === key || undefined}
-                      className="inline-flex min-h-[44px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-2 text-sm font-semibold lg:flex-none lg:px-3 text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[selected]:bg-medal data-[selected]:text-medal-foreground data-[selected]:hover:text-medal-foreground"
+                      className="inline-flex min-h-[44px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-2 text-sm font-semibold lg:flex-none lg:px-3 text-muted-foreground transition duration-150 active:scale-95 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[selected]:bg-medal data-[selected]:text-medal-foreground data-[selected]:hover:text-medal-foreground"
                     >
                       <Icon className="h-4 w-4 shrink-0" />
                       {label}
@@ -744,7 +744,7 @@ function Page() {
                       onClick={() => pickRange(r.key)}
                       aria-pressed={!selectedDayKey && range === r.key}
                       className={cn(
-                        "min-h-[44px] shrink-0 rounded-full border px-3.5 text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "min-h-[44px] shrink-0 rounded-full border px-3.5 text-sm font-semibold transition duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         !selectedDayKey && range === r.key
                           ? "border-medal bg-medal text-medal-foreground"
                           : "border-dashed border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -1242,7 +1242,7 @@ function FreeSlotRow({
       onClick={onPick}
       aria-label={freeWindowLabel(w, timeZone)}
       title={freeWindowLabel(w, timeZone)}
-      className="flex min-h-[72px] w-full min-w-0 items-center gap-3 rounded-[18px] border border-dashed border-medal/40 bg-secondary px-4 py-3 text-left transition-colors duration-150 hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex min-h-[72px] w-full min-w-0 items-center gap-3 rounded-[18px] border border-dashed border-medal/40 bg-secondary px-4 py-3 text-left transition duration-150 active:scale-[0.99] hover:bg-secondary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="w-[52px] shrink-0">
         <span className="block text-base font-bold leading-tight tabular-nums text-medal">
@@ -1281,7 +1281,7 @@ function FreeSlotCard({
       type="button"
       onClick={onPick}
       aria-label={freeWindowLabel(w, timeZone)}
-      className="flex min-h-[96px] min-w-0 flex-col justify-center gap-1 rounded-[18px] border border-dashed border-medal/50 bg-medal/[0.04] p-3 text-left transition-colors duration-150 hover:bg-medal/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-4"
+      className="flex min-h-[96px] min-w-0 flex-col justify-center gap-1 rounded-[18px] border border-dashed border-medal/50 bg-medal/[0.04] p-3 text-left transition duration-150 active:scale-[0.99] hover:bg-medal/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-4"
     >
       <span className="flex min-w-0 items-center gap-2">
         <Plus className="h-4 w-4 shrink-0 text-medal" />
@@ -1906,6 +1906,17 @@ function NewAppointmentForm({
   const [slot, setSlot] = useState<Date | null>(initialSlot);
   const [employeeId, setEmployeeId] = useState(initialEmployeeId);
   const [notes, setNotes] = useState("");
+  // Validação na hora: erro junto da seção/campo ao tentar confirmar
+  // (nome/WhatsApp/e-mail também ao sair do campo), some ao corrigir.
+  const [attempted, setAttempted] = useState(false);
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const touch = (field: string) => setTouched((t) => ({ ...t, [field]: true }));
+  const fieldError = (message: string | null) =>
+    message ? (
+      <p role="alert" className="text-xs font-medium text-destructive">
+        {message}
+      </p>
+    ) : null;
 
   const { data: services, isLoading: servicesLoading } = useQuery({
     queryKey: ["appt-new-services", proId],
@@ -2019,6 +2030,27 @@ function NewAppointmentForm({
       ? formatTime(new Date(when.getTime() + totalDuration * 60000), timeZone)
       : "—";
 
+  const formErrors = {
+    services: selectedServices.length === 0 ? "Selecione ao menos um serviço." : null,
+    employee: !employeeId
+      ? (employees ?? []).length === 0
+        ? "Cadastre um profissional na Equipe para poder agendar."
+        : "Selecione o profissional responsável."
+      : null,
+    client: clientMode === "existing" && !selectedClient ? "Selecione um cliente existente." : null,
+    name:
+      clientMode === "new" && clientName.trim().length < 2 ? "Informe o nome do cliente." : null,
+    phone:
+      clientMode === "new" && !isValidPhoneBR(phone)
+        ? "Telefone incompleto. Use (XX) XXXXX-XXXX."
+        : null,
+    email:
+      clientMode === "new" && email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())
+        ? "Informe um e-mail válido ou deixe em branco."
+        : null,
+    slot: !slot ? "Escolha uma data e horário disponíveis." : null,
+  };
+
   const summaryCard =
     selectedServices.length > 0 ? (
       <div className="stat-card min-w-0 rounded-3xl p-4 sm:p-5 space-y-3">
@@ -2057,39 +2089,24 @@ function NewAppointmentForm({
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (selectedServices.length === 0) {
-          toast.error("Selecione ao menos um serviço.");
-          return;
-        }
-        if (!employeeId) {
-          toast.error(
-            (employees ?? []).length === 0
-              ? "Cadastre um profissional na Equipe para poder agendar."
-              : "Selecione o profissional responsável.",
-          );
+        setAttempted(true);
+        if (
+          formErrors.services ||
+          formErrors.employee ||
+          formErrors.client ||
+          formErrors.name ||
+          formErrors.phone ||
+          formErrors.email ||
+          formErrors.slot
+        ) {
           return;
         }
         const client =
           clientMode === "existing" ? clientOptions.find((c) => c.key === clientKey) : null;
-        if (clientMode === "existing" && !client) {
-          toast.error("Selecione um cliente existente.");
-          return;
-        }
         const finalName = client ? client.name : clientName.trim();
         const finalPhone = client ? client.phone : phone;
         const finalEmail = client ? client.email : email.trim() || null;
-        if (finalName.length < 2) {
-          toast.error("Informe o nome do cliente.");
-          return;
-        }
-        if (!isValidPhoneBR(finalPhone)) {
-          toast.error("Telefone incompleto. Use (XX) XXXXX-XXXX.");
-          return;
-        }
-        if (!slot) {
-          toast.error("Escolha uma data e horário disponíveis.");
-          return;
-        }
+        if (!slot) return;
         const start = slot;
         const ends = new Date(start.getTime() + totalDuration * 60000);
         onSubmit({
@@ -2111,6 +2128,7 @@ function NewAppointmentForm({
           notes: notes.trim() || null,
         });
       }}
+      noValidate
       className="flex w-full min-w-0 flex-col min-h-full lg:h-full"
     >
       <header className="flex items-center justify-between gap-3 mb-5 shrink-0">
@@ -2163,7 +2181,7 @@ function NewAppointmentForm({
                     }}
                     aria-pressed={isSelected}
                     className={cn(
-                      "flex min-w-0 items-center justify-between gap-3 rounded-2xl border p-3 text-left transition-colors duration-150 min-h-[56px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "flex min-w-0 items-center justify-between gap-3 rounded-2xl border p-3 text-left transition duration-150 active:scale-[0.98] min-h-[56px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       isSelected
                         ? "border-medal bg-medal/[0.06] ring-1 ring-inset ring-medal"
                         : "border-border bg-card hover:bg-muted/60",
@@ -2192,6 +2210,7 @@ function NewAppointmentForm({
                 );
               })}
             </div>
+            {attempted && fieldError(formErrors.services)}
             {!servicesLoading && (services ?? []).length === 0 && (
               <UINotice icon={Info} title="Nenhum serviço ativo">
                 Crie um serviço no Catálogo para poder agendar.
@@ -2220,6 +2239,7 @@ function NewAppointmentForm({
                 icon={<User className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />}
               />
             )}
+            {attempted && fieldError(formErrors.employee)}
           </section>
 
           <section className="space-y-3">
@@ -2236,7 +2256,7 @@ function NewAppointmentForm({
                   setClientKey("");
                 }}
                 className={cn(
-                  "min-h-[44px] panel-btn text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "min-h-[44px] panel-btn text-sm font-semibold transition duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   clientMode === "new"
                     ? "bg-medal text-medal-foreground"
                     : "text-muted-foreground hover:text-foreground",
@@ -2248,7 +2268,7 @@ function NewAppointmentForm({
                 type="button"
                 onClick={() => setClientMode("existing")}
                 className={cn(
-                  "min-h-[44px] panel-btn text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "min-h-[44px] panel-btn text-sm font-semibold transition duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   clientMode === "existing"
                     ? "bg-medal text-medal-foreground"
                     : "text-muted-foreground hover:text-foreground",
@@ -2296,6 +2316,7 @@ function NewAppointmentForm({
                     </div>
                   </div>
                 )}
+                {attempted && fieldError(formErrors.client)}
                 {clientOptions.length === 0 && (
                   <UINotice icon={Info} title="Nenhum cliente cadastrado">
                     Escolha "Cliente novo" — o cliente é cadastrado automaticamente ao agendar.
@@ -2310,6 +2331,8 @@ function NewAppointmentForm({
                   required
                   value={clientName}
                   onChange={(e) => setClientName(e.target.value)}
+                  onBlur={() => touch("name")}
+                  error={attempted || touched.name ? formErrors.name : null}
                   autoComplete="name"
                   placeholder="Ex.: Maria Silva"
                 />
@@ -2323,9 +2346,14 @@ function NewAppointmentForm({
                       <PhoneInput
                         value={phone}
                         onChange={setPhone}
+                        onBlur={() => touch("phone")}
+                        aria-invalid={
+                          (attempted || touched.phone) && formErrors.phone ? true : undefined
+                        }
                         className="ui-field-input pl-11"
                       />
                     </span>
+                    {(attempted || touched.phone) && fieldError(formErrors.phone)}
                   </label>
                   <UIInput
                     label="E-mail (opcional)"
@@ -2335,6 +2363,8 @@ function NewAppointmentForm({
                     autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
+                    onBlur={() => touch("email")}
+                    error={attempted || touched.email ? formErrors.email : null}
                     placeholder="cliente@email.com"
                   />
                 </div>
@@ -2361,6 +2391,7 @@ function NewAppointmentForm({
               selectedSlot={slot}
               onPick={setSlot}
             />
+            {attempted && fieldError(formErrors.slot)}
             {totalDuration > 0 && (
               <p className="text-xs text-muted-foreground">
                 {totalDuration} min totais · término às {endTimeLabel}
@@ -2598,7 +2629,7 @@ function AvailabilityPicker({
                     }}
                     data-selected={selected || undefined}
                     data-today={isToday || undefined}
-                    className="h-11 w-full min-w-0 rounded-full text-sm font-medium tabular-nums text-foreground transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-30 data-[today]:ring-1 data-[today]:ring-border data-[selected]:!bg-medal data-[selected]:!text-medal-foreground data-[selected]:ring-0"
+                    className="h-11 w-full min-w-0 rounded-full text-sm font-medium tabular-nums text-foreground transition duration-150 active:scale-95 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-30 data-[today]:ring-1 data-[today]:ring-border data-[selected]:!bg-medal data-[selected]:!text-medal-foreground data-[selected]:ring-0"
                   >
                     {d.getDate()}
                   </button>

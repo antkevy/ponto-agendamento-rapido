@@ -25,6 +25,10 @@ export function ImageUpload({
 }) {
   const [mode, setMode] = useState<"file" | "url">("file");
   const [uploading, setUploading] = useState(false);
+  // Etapa real do envio (sem % inventado): preparar -> enviar -> finalizar.
+  const [uploadStage, setUploadStage] = useState<"preparando" | "enviando" | "finalizando">(
+    "preparando",
+  );
   // Guarda o arquivo que falhou para oferecer nova tentativa segura.
   const [failedFile, setFailedFile] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -48,6 +52,7 @@ export function ImageUpload({
     const problem = imageFileProblem(file);
     if (problem) return toast.error(problem);
     setUploading(true);
+    setUploadStage("preparando");
     setFailedFile(null);
     try {
       // Tentativa nova: descarta o objeto da tentativa anterior.
@@ -59,6 +64,7 @@ export function ImageUpload({
         file,
         folder === "employees" || folder === "logo" ? 512 : 800,
       );
+      setUploadStage("enviando");
       const ext = (prepared.name.split(".").pop() || "png").toLowerCase();
       const path = `${uid}/${folder}/${crypto.randomUUID()}.${ext}`;
       const { error: upErr } = await supabase.storage.from("brand-assets").upload(path, prepared, {
@@ -68,6 +74,7 @@ export function ImageUpload({
       });
       if (upErr) throw upErr;
       uploadedPathRef.current = path;
+      setUploadStage("finalizando");
       const { data: signed, error: signErr } = await supabase.storage
         .from("brand-assets")
         .createSignedUrl(path, TEN_YEARS);
@@ -161,7 +168,13 @@ export function ImageUpload({
                 className="btn-outline-brand !py-2 text-sm w-full disabled:opacity-60 inline-flex items-center justify-center gap-2"
               >
                 {uploading ? (
-                  "Enviando..."
+                  uploadStage === "preparando" ? (
+                    "Preparando imagem…"
+                  ) : uploadStage === "enviando" ? (
+                    "Enviando…"
+                  ) : (
+                    "Finalizando…"
+                  )
                 ) : failedFile ? (
                   <>
                     <RotateCw className="h-3.5 w-3.5" /> Tentar novamente

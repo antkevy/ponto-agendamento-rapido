@@ -38,6 +38,7 @@ import {
 } from "@/lib/onboarding-schedule";
 import { isValidPhoneBR } from "@/lib/phone";
 import { cn } from "@/lib/utils";
+import { formatPriceOnBlur, maskPriceInput } from "@/lib/money-input";
 
 type Pro = NonNullable<NonNullable<ReturnType<typeof useMyProfessional>>["data"]>;
 type StepId = 1 | 2 | 3 | 4 | 5 | 6;
@@ -810,7 +811,8 @@ function ServicesStep({
                 </span>
                 <input
                   value={row.price}
-                  onChange={(e) => updateRow(row.key, { price: e.target.value })}
+                  onChange={(e) => updateRow(row.key, { price: maskPriceInput(e.target.value) })}
+                  onBlur={(e) => updateRow(row.key, { price: formatPriceOnBlur(e.target.value) })}
                   placeholder="40,00"
                   inputMode="decimal"
                   className="ui-field-input"
@@ -984,7 +986,8 @@ function ProductsStep({
               </span>
               <input
                 value={row.price}
-                onChange={(e) => updateRow(row.key, { price: e.target.value })}
+                onChange={(e) => updateRow(row.key, { price: maskPriceInput(e.target.value) })}
+                onBlur={(e) => updateRow(row.key, { price: formatPriceOnBlur(e.target.value) })}
                 placeholder="25,00"
                 inputMode="decimal"
                 className="ui-field-input"

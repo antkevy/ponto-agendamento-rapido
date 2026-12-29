@@ -16,6 +16,7 @@ import { discountConfigInstalled, trimPercent } from "@/lib/discounts";
 import { formatBRL } from "@/lib/booking";
 import { cn } from "@/lib/utils";
 import { HelpLabel } from "@/components/help-tip";
+import { formatPriceOnBlur, maskPercentInput, maskPriceInput } from "@/lib/money-input";
 
 /**
  * Linha completa do dono via RPC get_my_professional (SECURITY DEFINER).
@@ -275,7 +276,8 @@ export function ProductOrderSettings({
                   </span>
                   <input
                     value={feeText}
-                    onChange={(e) => setFeeText(e.target.value)}
+                    onChange={(e) => setFeeText(maskPriceInput(e.target.value))}
+                    onBlur={(e) => setFeeText(formatPriceOnBlur(e.target.value))}
                     inputMode="decimal"
                     placeholder="8,00"
                     className="ui-field-input w-full min-w-0 tabular-nums"
@@ -292,7 +294,8 @@ export function ProductOrderSettings({
                   </span>
                   <input
                     value={freeAboveText}
-                    onChange={(e) => setFreeAboveText(e.target.value)}
+                    onChange={(e) => setFreeAboveText(maskPriceInput(e.target.value))}
+                    onBlur={(e) => setFreeAboveText(formatPriceOnBlur(e.target.value))}
                     inputMode="decimal"
                     placeholder="80,00"
                     className="ui-field-input w-full min-w-0 tabular-nums"
@@ -388,7 +391,7 @@ export function ProductOrderSettings({
                       <span className="mb-1.5 block text-sm font-semibold">Desconto (%)</span>
                       <input
                         value={pixPercentText}
-                        onChange={(e) => setPixPercentText(e.target.value)}
+                        onChange={(e) => setPixPercentText(maskPercentInput(e.target.value))}
                         inputMode="decimal"
                         placeholder="10"
                         className="ui-field-input w-full min-w-0 tabular-nums"
@@ -485,7 +488,13 @@ export function ProductOrderSettings({
                         </span>
                         <input
                           value={qtyValueText}
-                          onChange={(e) => setQtyValueText(e.target.value)}
+                          onChange={(e) =>
+                            setQtyValueText(
+                              config.discounts.qtyType === "percent"
+                                ? maskPercentInput(e.target.value)
+                                : maskPriceInput(e.target.value),
+                            )
+                          }
                           inputMode="decimal"
                           placeholder={config.discounts.qtyType === "percent" ? "10" : "15,00"}
                           className="ui-field-input w-full min-w-0 tabular-nums"

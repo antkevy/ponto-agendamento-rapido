@@ -16,6 +16,7 @@ import { Switch } from "@/components/ui/switch";
 import { formatBRL } from "@/lib/booking";
 import { cn } from "@/lib/utils";
 import { HelpLabel } from "@/components/help-tip";
+import { formatPriceOnBlur, maskPriceInput } from "@/lib/money-input";
 
 const TYPE_OPTIONS: Array<{ value: DepositType; label: string }> = [
   { value: "percent", label: "Porcentagem" },
@@ -249,7 +250,16 @@ export function DepositSettings({ hidePrepayToggle = false }: { hidePrepayToggle
               </span>
               <input
                 value={valueText}
-                onChange={(e) => setValueText(e.target.value)}
+                onChange={(e) =>
+                  setValueText(
+                    config.type === "percent"
+                      ? e.target.value.replace(/\D/g, "").slice(0, 3)
+                      : maskPriceInput(e.target.value),
+                  )
+                }
+                onBlur={(e) => {
+                  if (config.type !== "percent") setValueText(formatPriceOnBlur(e.target.value));
+                }}
                 inputMode="decimal"
                 placeholder={config.type === "percent" ? "30" : "20,00"}
                 className="ui-field-input w-full min-w-0 tabular-nums"
