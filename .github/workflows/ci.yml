@@ -9,9 +9,13 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Menor privilégio: nenhum job escreve no repo (checkout só lê).
+permissions:
+  contents: read
+
 jobs:
   web:
-    name: Lint · Typecheck · Playwright · Build
+    name: Lint · Typecheck · Unit · Audit · Playwright · Build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,6 +26,9 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm run test:unit
+      # Advisory alto/crítico em dependência de produção reprova o CI.
+      - run: npm audit --omit=dev --audit-level=high
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
       - run: npm run build
