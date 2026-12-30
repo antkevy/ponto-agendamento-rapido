@@ -62,8 +62,11 @@ type CatalogTab = (typeof CATALOG_TABS)[number];
  * funcionário redireciona para a tela nova.
  */
 export const Route = createFileRoute("/app/servicos")({
-  validateSearch: (search: Record<string, unknown>) => ({
+  // ?estoque=sem (tarefa rápida de estoque): destaca os produtos sem
+  // estoque na aba Produtos, sem esconder os demais.
+  validateSearch: (search: Record<string, unknown>): { tab?: string; estoque?: "sem" } => ({
     tab: typeof search.tab === "string" ? search.tab : undefined,
+    estoque: search.estoque === "sem" ? ("sem" as const) : undefined,
   }),
   beforeLoad: ({ search }) => {
     if (search.tab === "bloqueios" || search.tab === "horarios") {
@@ -123,7 +126,7 @@ function parsePriceBR(value: string): number | null {
 function Page() {
   const { data: pro, isLoading } = useMyProfessional();
   const { canEdit } = useUserRole();
-  const { tab } = Route.useSearch();
+  const { tab, estoque } = Route.useSearch();
   const navigate = useNavigate();
   const activeTab: CatalogTab = (CATALOG_TABS as readonly string[]).includes(tab ?? "")
     ? (tab as CatalogTab)
@@ -192,7 +195,7 @@ function Page() {
             <ServicosTab pro={pro} readOnly={!canEdit} />
           </TabsContent>
           <TabsContent value="produtos">
-            <ProdutosTab pro={pro} readOnly={!canEdit} />
+            <ProdutosTab pro={pro} readOnly={!canEdit} destacarSemEstoque={estoque === "sem"} />
           </TabsContent>
           <TabsContent value="planos">
             <PlanosTab pro={pro} readOnly={!canEdit} />
@@ -725,7 +728,16 @@ function stockMeta(p: Produto): string[] {
   return [stockState(p.stock_quantity) === "low" ? `Estoque baixo · ${label}` : label];
 }
 
-function ProdutosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
+function ProdutosTab({
+  pro,
+  readOnly,
+  destacarSemEstoque = false,
+}: {
+  pro: Pro;
+  readOnly?: boolean;
+  destacarSemEstoque?: boolean;
+}) {
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const [editing, setEditing] = useState<Partial<Produto> | null>(null);
 
@@ -889,10 +901,48 @@ function ProdutosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
   });
 
   const visible = produtos ?? [];
+  const semEstoque = visible.filter((item) => item.is_active && item.stock_quantity === 0);
+  const destacar = destacarSemEstoque && semEstoque.length > 0;
+  // Deep-link de estoque: rola até o primeiro produto sem estoque uma
+  // vez, depois que a lista carrega (mobile e desktop).
+  const rolouParaEstoque = useRef(false);
+  useEffect(() => {
+    if (!destacar || rolouParaEstoque.current) return;
+    rolouParaEstoque.current = true;
+    document
+      .getElementById(`produto-${semEstoque[0].id}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [destacar, semEstoque]);
 
   return (
     <div className="flex min-w-0 flex-col gap-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-0">
       {readOnly && <ReadOnlyNotice />}
+      {destacar && (
+        <div
+          role="status"
+          className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-[18px] border border-warning/50 bg-warning/10 px-4 py-3 text-sm font-medium text-foreground"
+        >
+          <span className="inline-flex min-w-0 items-center gap-2">
+            <AlertTriangle aria-hidden className="h-4 w-4 shrink-0 text-warning" />
+            {semEstoque.length}{" "}
+            {semEstoque.length === 1 ? "produto sem estoque" : "produtos sem estoque"} em destaque.
+            Toque no produto para preencher.
+          </span>
+          <button
+            type="button"
+            onClick={() =>
+              void navigate({
+                to: "/app/servicos",
+                search: { tab: "produtos" },
+                replace: true,
+              })
+            }
+            className="inline-flex min-h-[44px] items-center font-semibold text-medal hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Limpar destaque
+          </button>
+        </div>
+      )}
       <CatalogCreateCta label="Novo produto" readOnly={readOnly} onCreate={() => setEditing({})} />
       {isLoading ? (
         <ListSkeleton label="Carregando produtos" />
@@ -910,6 +960,8 @@ function ProdutosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
             <CatalogCard
               eager={i < 6}
               key={item.id}
+              anchorId={`produto-${item.id}`}
+              highlight={destacar && item.is_active && item.stock_quantity === 0}
               item={{ ...item, meta: stockMeta(item) }}
               readOnly={readOnly}
               togglePending={toggleActive.isPending}
@@ -1083,6 +1135,8 @@ function CatalogCard({
   togglePending,
   readOnly,
   eager = false,
+  anchorId,
+  highlight = false,
 }: {
   item: CatalogItem;
   onEdit: () => void;
@@ -1090,6 +1144,8 @@ function CatalogCard({
   togglePending?: boolean;
   readOnly?: boolean;
   eager?: boolean;
+  anchorId?: string;
+  highlight?: boolean;
 }) {
   const meta = metaLine(item);
   const toggle =
@@ -1115,10 +1171,12 @@ function CatalogCard({
     );
   return (
     <div
+      id={anchorId}
       className={cn(
         surfaceCls,
-        "flex min-w-0 flex-col overflow-hidden rounded-[18px]",
+        "flex min-w-0 scroll-mt-24 flex-col overflow-hidden rounded-[18px]",
         !item.is_active && "opacity-70",
+        highlight && "ring-2 ring-warning ring-offset-2 ring-offset-background",
       )}
     >
       <button

@@ -23,7 +23,7 @@ import { assertRowsAffected, untypedFrom } from "@/lib/untyped-db";
 import { parseDepositConfig } from "@/lib/deposit";
 import { parseProductSaleConfig } from "@/lib/product-orders";
 import { parseCashbackConfig } from "@/lib/cashback";
-import { zonedDayBounds, zonedTodayKey } from "@/lib/booking";
+import { addDaysToDayKey, zonedDayBounds, zonedTodayKey } from "@/lib/booking";
 import { getStripeConnectStatus, startStripeOnboarding } from "@/lib/stripe-api";
 import { useMyProfessional } from "@/hooks/use-my-professional";
 import { Switch } from "@/components/ui/switch";
@@ -82,7 +82,8 @@ export function useLojaChecklist() {
       // dia seguinte: contava agendamento de depois de amanhã como
       // "amanhã" e perdia os de amanhã mais cedo que a hora atual.
       const timeZone = (pro as { timezone?: string | null } | null)?.timezone ?? null;
-      const [year, month, day] = zonedTodayKey(timeZone).split("-").map(Number);
+      const todayKey = zonedTodayKey(timeZone);
+      const [year, month, day] = todayKey.split("-").map(Number);
       const { start: tomorrow, end: tomorrowEnd } = zonedDayBounds(year, month, day + 1, timeZone);
       const [horariosRes, servicos, equipe, produtosRes, amanhaRes] = await Promise.all([
         untypedFrom<Array<{ weekday: number; end_time: string | null }>>(db.horarios)
@@ -118,6 +119,8 @@ export function useLojaChecklist() {
         horarios: horariosRows.length,
         sabadoIncompleto: !horariosRows.some((h) => h.weekday === 6 && h.end_time),
         amanha: amanhaRes.data?.length ?? 0,
+        // Chave do dia de amanhã p/ o deep-link abrir a agenda já nele.
+        amanhaDia: addDaysToDayKey(todayKey, 1),
         servicos,
         equipe,
         produtosAtivos: produtosAtivos.length,
@@ -189,7 +192,10 @@ export function useLojaChecklist() {
         productSalesEnabled && (c?.produtosAtivos ?? 0) > 0 && (c?.produtosSemEstoque ?? 0) === 0,
       icon: ShoppingBag,
       to: "/app/servicos",
-      search: { tab: "produtos" },
+      search:
+        (c?.produtosSemEstoque ?? 0) > 0
+          ? { tab: "produtos", estoque: "sem" }
+          : { tab: "produtos" },
       action: (c?.produtosAtivos ?? 0) > 0 ? "Revisar" : "Adicionar",
     },
   ];
@@ -202,6 +208,7 @@ export function useLojaChecklist() {
     produtosSemEstoque: c?.produtosSemEstoque ?? 0,
     sabadoIncompleto: c?.sabadoIncompleto ?? false,
     amanha: c?.amanha ?? 0,
+    amanhaDia: c?.amanhaDia,
     productSalesEnabled,
   };
 }
@@ -371,7 +378,8 @@ export function LojaChecklist() {
 
 /** Coluna/alerta "Para resolver": só pendência real detectada. */
 export function ParaResolver() {
-  const { items, loading, produtosSemEstoque, sabadoIncompleto, amanha } = useLojaChecklist();
+  const { items, loading, produtosSemEstoque, sabadoIncompleto, amanha, amanhaDia } =
+    useLojaChecklist();
   type Task = {
     key: string;
     title: string;
@@ -389,6 +397,7 @@ export function ParaResolver() {
       title: "Confirmar agendamentos de amanhã",
       desc: `${amanha} ${amanha === 1 ? "cliente agendado" : "clientes agendados"} para amanhã. Confira a agenda e confirme com cada um.`,
       to: "/app/agendamentos",
+      search: amanhaDia ? { dia: amanhaDia } : undefined,
       action: "Confirmar agora",
       icon: Clock,
       tone: "warning",
@@ -399,7 +408,7 @@ export function ParaResolver() {
       title: `Falta preencher: estoque de ${produtosSemEstoque} ${produtosSemEstoque === 1 ? "produto" : "produtos"}`,
       desc: `Você tem ${produtosSemEstoque} ${produtosSemEstoque === 1 ? "produto" : "produtos"} sem quantidade em estoque.`,
       to: "/app/servicos",
-      search: { tab: "produtos" },
+      search: { tab: "produtos", estoque: "sem" },
       action: "Resolver",
       icon: AlertTriangle,
       tone: "warning",
@@ -410,6 +419,7 @@ export function ParaResolver() {
       title: "Horário de sábado incompleto",
       desc: "Você ainda não definiu o horário de sábado. Se não atende nesse dia, pode ignorar.",
       to: "/app/disponibilidade",
+      search: { dia: "6" },
       action: "Revisar agora",
       icon: FileClock,
       tone: "medal",

@@ -17,6 +17,7 @@ import {
   computeSlots,
   WEEKDAYS_PT,
   WEEKDAYS_PT_SHORT,
+  parseDayKeyParam,
   zonedDateKey,
   zonedDayBounds,
   zonedTodayKey,
@@ -79,9 +80,15 @@ import {
 } from "@/components/ui-kit";
 
 export const Route = createFileRoute("/app/agendamentos")({
-  // ?novo=true abre direto o formulário (botão "+ Novo agendamento" do Início).
-  validateSearch: (search: Record<string, unknown>): { novo?: true } =>
-    search.novo === true || search.novo === "1" || search.novo === 1 ? { novo: true } : {},
+  // ?novo=true abre direto o formulário (botão "+ Novo agendamento" do
+  // Início); ?dia=AAAA-MM-DD abre a agenda já nesse dia (tarefa rápida
+  // "Confirmar agendamentos de amanhã"). Dia inválido é ignorado.
+  validateSearch: (search: Record<string, unknown>): { novo?: true; dia?: string } => ({
+    ...(search.novo === true || search.novo === "1" || search.novo === 1
+      ? { novo: true as const }
+      : {}),
+    ...(parseDayKeyParam(search.dia) ? { dia: parseDayKeyParam(search.dia) } : {}),
+  }),
   head: () =>
     privatePageMetadata(
       "Agendamentos — Zodyn",
@@ -109,6 +116,15 @@ function dayKeyAdd(key: string, days: number): string {
   const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
   const dd = String(date.getUTCDate()).padStart(2, "0");
   return `${date.getUTCFullYear()}-${mm}-${dd}`;
+}
+
+/** Período inicial que cobre a chave de dia do deep-link. */
+function rangeForDayKey(key: string | undefined): Filter {
+  if (!key) return "week";
+  const today = zonedTodayKey(null);
+  if (key < today || key >= dayKeyAdd(today, 30)) return "all";
+  if (key >= dayKeyAdd(today, 7)) return "month";
+  return "week";
 }
 
 /** 0=domingo..6=sábado da chave de dia. */
@@ -182,7 +198,10 @@ function minutesLabel(minutes: number): string {
 
 function Page() {
   const { data: pro, isLoading } = useMyProfessional();
-  const [range, setRange] = useState<Filter>("week");
+  const { novo, dia } = Route.useSearch();
+  // Período inicial precisa cobrir o dia do deep-link: "week" (padrão)
+  // cobre amanhã; dia distante/passado via URL abre em mês/todos.
+  const [range, setRange] = useState<Filter>(() => rangeForDayKey(dia));
   const [status, setStatus] = useState<StatusFilter>("all");
   const [search, setSearch] = useState("");
   // Filtragem/lista usam o valor adiado: digitar não re-renderiza a página
@@ -197,7 +216,7 @@ function Page() {
   const [showAllFreeGrid, setShowAllFreeGrid] = useState(false);
   // Dia selecionado no seletor: undefined = hoje (padrão da referência),
   // null = período inteiro (chips Hoje/7 dias/30 dias/Todos mandam).
-  const [dayKey, setDayKey] = useState<string | null | undefined>(undefined);
+  const [dayKey, setDayKey] = useState<string | null | undefined>(dia);
   // Slot livre tocado: abre o formulário já com esse horário.
   const [prefill, setPrefill] = useState<{
     slot: Date;
@@ -222,8 +241,18 @@ function Page() {
   // Período é o chip visível no topo; só profissional/status contam
   // como filtro escondido no botão Filtros.
   const activeFilters = (employeeFilter !== "all" ? 1 : 0) + (status !== "all" ? 1 : 0);
-  const { novo } = Route.useSearch();
   const [creating, setCreating] = useState(novo === true);
+  // Deep-link com a agenda já aberta (ex.: tarefa rápida de novo):
+  // troca o dia selecionado quando o parâmetro muda.
+  useEffect(() => {
+    if (!dia) return;
+    setDayKey(dia);
+    setRange((current) => {
+      const order: Filter[] = ["today", "week", "month", "all"];
+      const needed = rangeForDayKey(dia);
+      return order.indexOf(needed) > order.indexOf(current) ? needed : current;
+    });
+  }, [dia]);
   const [detail, setDetail] = useState<Appt | null>(null);
   const qc = useQueryClient();
 

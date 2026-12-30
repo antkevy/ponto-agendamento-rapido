@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { db } from "@/lib/db-tables";
@@ -62,7 +62,16 @@ export type EditandoHorario = {
  * do dia. Horários próprios de cada pessoa ficam só em Equipe, com o
  * mesmo formulário.
  */
-export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
+export function HorariosTab({
+  pro,
+  readOnly,
+  highlightWeekday,
+}: {
+  pro: Pro;
+  readOnly?: boolean;
+  /** Deep-link: dia da semana (0=dom..6=sáb) p/ rolar e destacar. */
+  highlightWeekday?: number;
+}) {
   const qc = useQueryClient();
   const [addingWeekday, setAddingWeekday] = useState<number | null>(null);
   const [editing, setEditing] = useState<EditandoHorario | null>(null);
@@ -203,6 +212,16 @@ export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean })
     onError: (e: Error) => toast.error(e.message),
   });
 
+  // Deep-link de dia: rola até a linha do dia uma vez, após carregar.
+  const rolouParaDia = useRef(false);
+  useEffect(() => {
+    if (highlightWeekday === undefined || isLoading || rolouParaDia.current) return;
+    rolouParaDia.current = true;
+    document
+      .getElementById(`horario-dia-${highlightWeekday}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [highlightWeekday, isLoading]);
+
   if (isLoading) return <ListSkeleton rows={5} label="Carregando horários" />;
   if (isError) {
     return (
@@ -264,7 +283,16 @@ export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean })
       );
     };
     return (
-      <section key={wd} className={cn(surfaceCls, "p-4 sm:px-5", className)}>
+      <section
+        key={wd}
+        id={`horario-dia-${wd}`}
+        className={cn(
+          surfaceCls,
+          "scroll-mt-24 p-4 sm:px-5",
+          wd === highlightWeekday && "ring-2 ring-warning ring-offset-2 ring-offset-background",
+          className,
+        )}
+      >
         <div className="flex min-w-0 items-center gap-3">
           <div className="min-w-0 flex-1">
             <h3 className="truncate text-base font-bold tracking-tight text-foreground">{label}</h3>
@@ -440,6 +468,7 @@ export function HorariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean })
           const key = days[0];
           const expanded =
             expandedGroups.has(key) ||
+            (highlightWeekday !== undefined && days.includes(highlightWeekday)) ||
             (addingWeekday !== null && days.includes(addingWeekday)) ||
             (editing !== null && days.includes(editing.weekday)) ||
             (closingWeekday !== null && days.includes(closingWeekday));

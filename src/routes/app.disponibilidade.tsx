@@ -16,8 +16,19 @@ import { ListSkeleton } from "@/components/catalogo-shared";
  * formulário de bloqueio.
  */
 export const Route = createFileRoute("/app/disponibilidade")({
-  validateSearch: (search: Record<string, unknown>) => ({
+  // ?dia=0..6 (tarefa rápida "Horário de sábado incompleto" = dia 6):
+  // abre já rolado e destacado na linha daquele dia da semana.
+  validateSearch: (search: Record<string, unknown>): { tab?: string; dia?: number } => ({
     tab: typeof search.tab === "string" ? search.tab : undefined,
+    dia:
+      typeof search.dia === "string" && /^[0-6]$/.test(search.dia)
+        ? Number(search.dia)
+        : typeof search.dia === "number" &&
+            Number.isInteger(search.dia) &&
+            search.dia >= 0 &&
+            search.dia <= 6
+          ? search.dia
+          : undefined,
   }),
   head: () =>
     privatePageMetadata(
@@ -30,7 +41,7 @@ export const Route = createFileRoute("/app/disponibilidade")({
 function Page() {
   const { data: pro, isLoading } = useMyProfessional();
   const { canEdit } = useUserRole();
-  const { tab } = Route.useSearch();
+  const { tab, dia } = Route.useSearch();
 
   return (
     <AppShell title="Horários de funcionamento" description="Quando sua loja atende">
@@ -40,7 +51,7 @@ function Page() {
         <OnboardingCard />
       ) : (
         <div className="min-w-0 space-y-3 sm:space-y-4">
-          <HorariosTab pro={pro} readOnly={!canEdit} />
+          <HorariosTab pro={pro} readOnly={!canEdit} highlightWeekday={dia} />
           <BloqueiosTab pro={pro} readOnly={!canEdit} defaultOpen={tab === "bloqueios"} />
         </div>
       )}

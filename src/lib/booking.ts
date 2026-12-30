@@ -201,6 +201,29 @@ export function zonedTodayKey(timeZone?: string | null): string {
   return zonedDateKey(new Date(), timeZone);
 }
 
+/**
+ * Valida um parâmetro de dia "AAAA-MM-DD" (deep-link da agenda):
+ * formato exato e data civil real (2026-02-30 não passa). Qualquer
+ * outra coisa vira undefined e a tela usa o padrão (hoje).
+ */
+export function parseDayKeyParam(value: unknown): string | undefined {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  const real =
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+  return real ? value : undefined;
+}
+
+/** Soma dias civis a uma chave "AAAA-MM-DD" sem depender de fuso. */
+export function addDaysToDayKey(key: string, days: number): string {
+  const [year, month, day] = key.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day + days));
+  const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(date.getUTCDate()).padStart(2, "0");
+  return `${date.getUTCFullYear()}-${mm}-${dd}`;
+}
+
 /** Minuto (0–59) da hora civil em determinado fuso IANA. */
 export function minuteInTimeZone(d: Date, timeZone?: string | null): number {
   if (!isValidTimeZone(timeZone)) return d.getMinutes();
