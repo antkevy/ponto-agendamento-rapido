@@ -21,10 +21,17 @@ function isAuthError(error: unknown): boolean {
 function cspNonceFromContext(): string | undefined {
   try {
     const context = getGlobalStartContext() as { cspNonce?: unknown } | undefined;
-    return typeof context?.cspNonce === "string" ? context.cspNonce : undefined;
+    if (typeof context?.cspNonce === "string") return context.cspNonce;
   } catch {
-    return undefined;
+    // Sem contexto de request: cai para a meta do HTML servido.
   }
+  // Cliente: o servidor emite <meta property="csp-nonce"> com o nonce da
+  // requisição. Ler o mesmo valor evita mismatch de hidratação nos
+  // scripts carimbados (servidor com nonce, cliente sem).
+  if (typeof document !== "undefined") {
+    return document.querySelector('meta[property="csp-nonce"]')?.getAttribute("content") ?? undefined;
+  }
+  return undefined;
 }
 
 export const getRouter = () => {

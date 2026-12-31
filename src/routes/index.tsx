@@ -1237,7 +1237,9 @@ function Landing() {
               Privacidade
             </Link>
           </span>
-          <span className="text-xs">
+          {/* Ano pode divergir servidor/cliente na virada (fuso): sem
+              suppress, a hidratação inteira regenera por 1 dígito. */}
+          <span className="text-xs" suppressHydrationWarning>
             © {new Date().getFullYear()} Zodyn. Todos os direitos reservados.
           </span>
         </div>
