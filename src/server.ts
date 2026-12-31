@@ -11,6 +11,7 @@ import {
   rateLimitRequestDistributed,
 } from "./lib/rate-limit";
 import { setPublicRuntimeEnv } from "./lib/runtime-env";
+import { cspHeader, localSupabaseOrigin } from "./lib/csp";
 import {
   handleDepositCheckout,
   handleCouponValidate,
@@ -119,50 +120,28 @@ function withSecurityHeaders(response: Response, pathname?: string): Response {
   ) {
     headers.set("x-robots-tag", "noindex, nofollow");
   }
-  // CSP enforcing por padrão (auditoria 2026-12-27): diretivas conferidas
-  // contra tudo que o app carrega — fontes self-hosted (@fontsource),
-  // imagens só do Storage (signed URLs) + tiles OSM/ArcGIS do seletor de
-  // localização, Turnstile script+frame, Stripe só frame (checkout é
-  // redirect). APP_ENABLE_CSP=report volta a Report-Only; =0 é o
-  // kill-switch imediato se algo quebrar em produção.
-  // 'unsafe-inline' em script cobre o bootstrap inline do TanStack/Vite
-  // até haver nonce.
-  const cspMode = process.env.APP_ENABLE_CSP;
-  if (cspMode !== "0") {
+  // CSP enforcing por padrão: diretivas conferidas contra tudo que o
+  // app carrega — fontes self-hosted (@fontsource), imagens só do
+  // Storage (signed URLs) + tiles OSM/ArcGIS do seletor de localização,
+  // Turnstile script+frame, Stripe só frame (checkout é redirect).
+  // HTML do SSR já chega com CSP de nonce do middleware (src/start.ts):
+  // preservar, nunca sobrescrever — o nonce do header tem que ser o
+  // mesmo carimbado nos scripts. Aqui só nasce a CSP das respostas sem
+  // nonce (API, página de erro estática), sem 'unsafe-inline' em
+  // script-src porque nenhuma delas tem script inline.
+  // APP_ENABLE_CSP=report volta a Report-Only; =0 é o kill-switch.
+  const alreadyHasCsp =
+    headers.has("content-security-policy") || headers.has("content-security-policy-report-only");
+  if (!alreadyHasCsp) {
     // Dev/E2E: Supabase local (mock do Playwright em 127.0.0.1:54321)
     // precisa entrar no connect-src, senão o CSP enforcing bloqueia o
     // fetch antes do mock responder. Em produção SUPABASE_URL é
     // *.supabase.co (já liberado) e nada muda.
-    let localSupabase = "";
-    try {
-      const supabaseUrl = new URL(process.env.SUPABASE_URL ?? "");
-      if (["localhost", "127.0.0.1", "::1"].includes(supabaseUrl.hostname)) {
-        localSupabase = ` ${supabaseUrl.origin}`;
-      }
-    } catch {
-      // SUPABASE_URL ausente/inválida: CSP segue só com as origens fixas.
-    }
-    const csp = [
-      "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
-      "style-src 'self' 'unsafe-inline'",
-      "font-src 'self' data:",
-      "img-src 'self' data: blob: https://*.supabase.co https://tile.openstreetmap.org https://server.arcgisonline.com",
-      `connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org${localSupabase}`,
-      "frame-src https://challenges.cloudflare.com https://*.stripe.com",
-      "worker-src 'self' blob:",
-      "manifest-src 'self'",
-      "media-src 'self' blob:",
-      "object-src 'none'",
-      "frame-ancestors 'none'",
-      "base-uri 'self'",
-      "form-action 'self'",
-      "upgrade-insecure-requests",
-    ].join("; ");
-    headers.set(
-      cspMode === "report" ? "content-security-policy-report-only" : "content-security-policy",
-      csp,
-    );
+    const header = cspHeader(process.env.APP_ENABLE_CSP, {
+      localSupabaseOrigin: localSupabaseOrigin(process.env.SUPABASE_URL),
+      dev: process.env.NODE_ENV !== "production",
+    });
+    if (header) headers.set(header[0], header[1]);
   }
   return new Response(response.body, {
     status: response.status,

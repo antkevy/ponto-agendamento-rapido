@@ -1,5 +1,6 @@
 import { QueryCache, QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
+import { getGlobalStartContext } from "@tanstack/react-start";
 import { routeTree } from "./routeTree.gen";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -10,6 +11,20 @@ function isAuthError(error: unknown): boolean {
   if (String(e.code ?? "") === "401") return true;
   const message = String(e.message ?? "").toLowerCase();
   return message.includes("jwt expired") || message.includes("invalid jwt");
+}
+
+/**
+ * Nonce CSP da requisição (middleware em src/start.ts). No cliente e
+ * fora do ciclo de request (prerender/teste) não há contexto: undefined
+ * e o framework não carimba nada — o HTML servido já veio carimbado.
+ */
+function cspNonceFromContext(): string | undefined {
+  try {
+    const context = getGlobalStartContext() as { cspNonce?: unknown } | undefined;
+    return typeof context?.cspNonce === "string" ? context.cspNonce : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export const getRouter = () => {
@@ -41,6 +56,9 @@ export const getRouter = () => {
   const router = createRouter({
     routeTree,
     context: { queryClient },
+    // Carimba nonce nos scripts/styles/links do framework (bootstrap,
+    // dehydration, HeadContent, Scripts) e emite <meta csp-nonce>.
+    ssr: { nonce: cspNonceFromContext() },
     scrollRestoration: true,
     // Landing/entrar: chunk da rota baixa no hover/focus/touchstart, não só
     // no clique. "intent" (não viewport/render) para não baixar tudo sempre

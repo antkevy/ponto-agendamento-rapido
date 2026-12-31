@@ -126,6 +126,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function RootShell({ children }: { children: ReactNode }) {
+  // Mesmo nonce do header CSP (middleware em src/start.ts via router):
+  // sem ele, script-src sem 'unsafe-inline' bloquearia os boots abaixo.
+  const nonce = useRouter().options.ssr?.nonce;
   return (
     <html lang="pt-BR" suppressHydrationWarning>
       <head>
@@ -133,10 +136,10 @@ function RootShell({ children }: { children: ReactNode }) {
             já nasce clara (fundo branco) ou escura, sem flash. O script
             mexe na classe do <html> antes do React, daí o
             suppressHydrationWarning acima. */}
-        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
-        <script dangerouslySetInnerHTML={{ __html: AUTH_LINK_BOOT_SCRIPT }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: AUTH_LINK_BOOT_SCRIPT }} />
         <HeadContent />
-        <script dangerouslySetInnerHTML={{ __html: publicRuntimeEnvScript() }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: publicRuntimeEnvScript() }} />
       </head>
       <body>
         {children}
