@@ -611,7 +611,7 @@ function Landing() {
               src="/raposa-hero-acenando-mobile.svg"
               alt=""
               aria-hidden="true"
-              className="pointer-events-none absolute -right-1 top-10 w-[7.35rem] select-none drop-shadow-[0_18px_24px_rgba(32,3,12,0.45)] min-[430px]:w-[9.8rem] sm:-right-1 sm:top-2 sm:w-[12.6rem] lg:hidden"
+              className="pointer-events-none absolute -right-1 top-10 w-[9.55rem] select-none drop-shadow-[0_18px_24px_rgba(32,3,12,0.45)] min-[430px]:w-[12.75rem] sm:-right-1 sm:top-2 sm:w-[16.45rem] lg:hidden"
             />
             <p className="animate-fade-in-up inline-flex items-center gap-3.5 text-[11px] sm:text-xs font-semibold uppercase tracking-[0.16em] text-white/75 lg:text-[#8E1837] lg:dark:text-[#E11D48]">
               Agendamento para o Brasil
