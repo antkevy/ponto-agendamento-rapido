@@ -29,7 +29,9 @@ function cspNonceFromContext(): string | undefined {
   // requisição. Ler o mesmo valor evita mismatch de hidratação nos
   // scripts carimbados (servidor com nonce, cliente sem).
   if (typeof document !== "undefined") {
-    return document.querySelector('meta[property="csp-nonce"]')?.getAttribute("content") ?? undefined;
+    return (
+      document.querySelector('meta[property="csp-nonce"]')?.getAttribute("content") ?? undefined
+    );
   }
   return undefined;
 }
