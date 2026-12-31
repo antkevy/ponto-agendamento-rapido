@@ -608,7 +608,7 @@ function Landing() {
           {/* Coluna esquerda: texto e CTAs */}
           <div className="relative text-left lg:pr-8">
             <img
-              src="/raposa-hero-pronta.svg?v=pb2"
+              src="/raposa-hero-acenando-mobile.svg"
               alt=""
               aria-hidden="true"
               className="pointer-events-none absolute -right-1 top-10 w-[5.25rem] select-none drop-shadow-[0_18px_24px_rgba(32,3,12,0.45)] min-[430px]:w-[7rem] sm:-right-1 sm:top-2 sm:w-[9rem] lg:hidden"
@@ -668,7 +668,7 @@ function Landing() {
           >
             <div className="relative w-full max-w-[30rem] flex flex-col items-center">
               <img
-                src="/raposa-hero-pronta.svg?v=pb2"
+                src="/raposa-hero-acenando.svg"
                 alt="Raposa mascote do Zodyn acenando"
                 className="h-[25rem] xl:h-[28rem] w-auto select-none drop-shadow-[0_30px_35px_rgba(32,3,12,0.45)]"
               />
@@ -940,7 +940,9 @@ function Landing() {
                   className="absolute -inset-8 rounded-full bg-[#F3D9E0]/70 dark:bg-[#B3123F]/20 blur-2xl"
                 />
                 <img
-                  src="/raposa-como-funciona-pronta.svg?v=pb2"
+                  src="/raposa-como-funciona-celular.svg"
+                  srcSet="/raposa-como-funciona-celular-mobile.svg 374w, /raposa-como-funciona-celular.svg 539w"
+                  sizes="(max-width: 640px) 374px, 539px"
                   alt="Raposa mascote do Zodyn mostrando o agendamento no celular"
                   loading="lazy"
                   className="relative z-10 mx-auto -mb-3 h-36 w-auto sm:-mb-5 select-none drop-shadow-[0_22px_26px_rgba(110,11,40,0.35)] sm:h-52 lg:absolute lg:right-8 lg:top-0 lg:mx-0 lg:mb-0 lg:-translate-y-[88%]"
@@ -1201,7 +1203,9 @@ function Landing() {
                 >
                   <div className="absolute inset-6 rounded-full bg-[#F2A7BB]/25 blur-xl" />
                   <img
-                    src="/raposa-cta-pronta.svg?v=pb2"
+                    src="/raposa-cta-joinha.svg"
+                    srcSet="/raposa-cta-joinha-mobile.svg 421w, /raposa-cta-joinha.svg 606w"
+                    sizes="(max-width: 640px) 421px, 606px"
                     alt="Raposa mascote do Zodyn comemorando"
                     loading="lazy"
                     className="relative mx-auto h-56 w-auto sm:h-72 select-none drop-shadow-[0_26px_30px_rgba(32,3,12,0.5)] lg:h-80"
