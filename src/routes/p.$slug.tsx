@@ -1,5 +1,5 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState, useEffect } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -401,7 +401,9 @@ function SafeImage({
       onLoad={() => setLoadedSrc(src)}
       onError={() => setFailedSrc(src)}
       data-loaded={loadedSrc === src || undefined}
-      className={`${imgClassName} bg-muted`}
+      // Fade-in sobre o placeholder do mesmo tamanho (bg-muted): a foto
+      // aparece suave em vez de estalar; sem blur-up decorativo.
+      className={`${imgClassName} bg-muted opacity-0 transition-opacity duration-300 data-[loaded]:opacity-100`}
     />
   );
 }
@@ -2667,11 +2669,63 @@ function WhenStep({
     return empAvail.length > 0 ? empAvail : proAvail;
   }, [employee, empAvail, proAvail]);
 
-  // Limites do mês no fuso do negócio: o grid é civil, as consultas são instantes.
-  const { start: rangeStart, end: rangeEnd } = useMemo(
-    () => zonedMonthBounds(monthStart.getFullYear(), monthStart.getMonth() + 1, pro.timezone),
-    [monthStart, pro.timezone],
-  );
+  const queryClient = useQueryClient();
+  // Fetchers compartilhados entre as queries da tela e o prefetch em idle
+  // (próximo mês/dias): mesma queryKey + mesma função, sem drift.
+  const fetchBlocks = async (month: Date) => {
+    const { start, end } = zonedMonthBounds(
+      month.getFullYear(),
+      month.getMonth() + 1,
+      pro.timezone,
+    );
+    const { data, error } = await supabase
+      .from(db.bloqueios)
+      .select("starts_at,ends_at")
+      .eq("professional_id", pro.id)
+      .lt("starts_at", end.toISOString())
+      .gt("ends_at", start.toISOString());
+    if (error) throw error;
+    return data as Block[];
+  };
+  const fetchEmpBlocks = async (month: Date) => {
+    const { start, end } = zonedMonthBounds(
+      month.getFullYear(),
+      month.getMonth() + 1,
+      pro.timezone,
+    );
+    const { data, error } = await supabase
+      .from(db.bloqueiosFuncionario)
+      .select("starts_at,ends_at")
+      .eq("employee_id", employee!.id)
+      .lt("starts_at", end.toISOString())
+      .gt("ends_at", start.toISOString());
+    if (error) throw error;
+    return data as Block[];
+  };
+  const fetchBusy = async (day: Date) => {
+    const { start: from, end: to } = zonedDayBounds(
+      day.getFullYear(),
+      day.getMonth() + 1,
+      day.getDate(),
+      pro.timezone,
+    );
+    if (employee) {
+      const { data, error } = await supabase.rpc("get_employee_busy_slots", {
+        _employee_id: employee.id,
+        _from: from.toISOString(),
+        _to: to.toISOString(),
+      });
+      if (error) throw error;
+      return (data as BusySlot[]) ?? [];
+    }
+    const { data, error } = await supabase.rpc("get_busy_slots", {
+      _professional_id: pro.id,
+      _from: from.toISOString(),
+      _to: to.toISOString(),
+    });
+    if (error) throw error;
+    return (data as BusySlot[]) ?? [];
+  };
 
   const {
     data: proBlocks,
@@ -2682,16 +2736,7 @@ function WhenStep({
     queryKey: ["public-blocks", pro.id, monthStart.toISOString()],
     staleTime: 0,
     refetchOnMount: "always",
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from(db.bloqueios)
-        .select("starts_at,ends_at")
-        .eq("professional_id", pro.id)
-        .lt("starts_at", rangeEnd.toISOString())
-        .gt("ends_at", rangeStart.toISOString());
-      if (error) throw error;
-      return data as Block[];
-    },
+    queryFn: () => fetchBlocks(monthStart),
   });
 
   const {
@@ -2704,16 +2749,7 @@ function WhenStep({
     staleTime: 0,
     refetchOnMount: "always",
     enabled: !!employee,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from(db.bloqueiosFuncionario)
-        .select("starts_at,ends_at")
-        .eq("employee_id", employee!.id)
-        .lt("starts_at", rangeEnd.toISOString())
-        .gt("ends_at", rangeStart.toISOString());
-      if (error) throw error;
-      return data as Block[];
-    },
+    queryFn: () => fetchEmpBlocks(monthStart),
   });
 
   const {
@@ -2726,31 +2762,44 @@ function WhenStep({
     enabled: !!selectedDay,
     staleTime: 0,
     refetchOnMount: "always",
-    queryFn: async () => {
-      const { start: from, end: to } = zonedDayBounds(
-        selectedDay!.getFullYear(),
-        selectedDay!.getMonth() + 1,
-        selectedDay!.getDate(),
-        pro.timezone,
-      );
-      if (employee) {
-        const { data, error } = await supabase.rpc("get_employee_busy_slots", {
-          _employee_id: employee.id,
-          _from: from.toISOString(),
-          _to: to.toISOString(),
-        });
-        if (error) throw error;
-        return (data as BusySlot[]) ?? [];
-      }
-      const { data, error } = await supabase.rpc("get_busy_slots", {
-        _professional_id: pro.id,
-        _from: from.toISOString(),
-        _to: to.toISOString(),
-      });
-      if (error) throw error;
-      return (data as BusySlot[]) ?? [];
-    },
+    queryFn: () => fetchBusy(selectedDay!),
   });
+
+  // Deixa o próximo pronto: em idle, aquece bloqueios do mês seguinte e
+  // horários ocupados dos próximos 3 dias. Trocar de mês/dia mostra o
+  // cache na hora (o refetchOnMount continua conferindo em segundo plano).
+  // Só idle para não competir com o carregamento da tela.
+  useEffect(() => {
+    const warm = () => {
+      const nextMonth = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 1);
+      void queryClient.prefetchQuery({
+        queryKey: ["public-blocks", pro.id, nextMonth.toISOString()],
+        queryFn: () => fetchBlocks(nextMonth),
+      });
+      if (employee) {
+        void queryClient.prefetchQuery({
+          queryKey: ["public-emp-blocks", employee.id, nextMonth.toISOString()],
+          queryFn: () => fetchEmpBlocks(nextMonth),
+        });
+      }
+      const base = selectedDay ?? new Date();
+      for (let i = 1; i <= 3; i++) {
+        const day = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
+        void queryClient.prefetchQuery({
+          queryKey: ["public-busy", pro.id, employee?.id ?? "none", day.toISOString()],
+          queryFn: () => fetchBusy(day),
+        });
+      }
+    };
+    const idle = window.requestIdleCallback?.(warm, { timeout: 3000 });
+    const timer = idle === undefined ? window.setTimeout(warm, 2000) : undefined;
+    return () => {
+      if (idle !== undefined) window.cancelIdleCallback?.(idle);
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+    // fetchBlocks/fetchEmpBlocks/fetchBusy fecham sobre pro/employee atuais.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queryClient, pro.id, employee?.id, monthStart, selectedDay]);
 
   const daysGrid = useMemo(() => {
     const first = new Date(monthStart);

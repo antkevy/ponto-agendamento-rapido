@@ -238,6 +238,10 @@ export function LojaChecklist() {
   const { pro, items, doneCount, loading, productSalesEnabled } = useLojaChecklist();
   const qc = useQueryClient();
   const [savingProducts, setSavingProducts] = useState(false);
+  // Otimista só neste switch simples/reversível: mostra o novo estado na
+  // hora e volta atrás se o servidor recusar. Prepay/cashback (pagamento)
+  // continuam esperando o servidor, de propósito.
+  const [optimisticProducts, setOptimisticProducts] = useState<boolean | null>(null);
   const firstPending = items.find((i) => !i.done)?.key;
   const total = items.length;
   const percent = Math.round((doneCount / total) * 100);
@@ -245,6 +249,7 @@ export function LojaChecklist() {
 
   async function toggleProducts(next: boolean) {
     if (!pro?.id) return;
+    setOptimisticProducts(next);
     setSavingProducts(true);
     try {
       assertRowsAffected(
@@ -257,9 +262,11 @@ export function LojaChecklist() {
       await qc.invalidateQueries({ queryKey: ["public-store-config"] });
       toast.success(next ? "Venda de produtos ativada." : "Venda de produtos desativada.");
     } catch {
+      setOptimisticProducts(null);
       toast.error("Não foi possível salvar. Tente de novo em instantes.");
     } finally {
       setSavingProducts(false);
+      setOptimisticProducts(null);
     }
   }
 
@@ -322,7 +329,7 @@ export function LojaChecklist() {
                     <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
                   )}
                   <Switch
-                    checked={productSalesEnabled}
+                    checked={optimisticProducts ?? productSalesEnabled}
                     disabled={savingProducts || loading}
                     onCheckedChange={(v: boolean) => void toggleProducts(v)}
                     aria-label="Produtos para vender"
@@ -647,7 +654,13 @@ export function PagamentosSimples() {
               ) : (
                 <ExternalLink className="h-4 w-4" />
               )}
-              {pixAtivo ? "Conta Stripe" : connect.data?.connected ? "Continuar" : "Ativar"}
+              {onboarding.isPending
+                ? "Abrindo a Stripe…"
+                : pixAtivo
+                  ? "Conta Stripe"
+                  : connect.data?.connected
+                    ? "Continuar"
+                    : "Ativar"}
             </button>
           </div>
         </div>

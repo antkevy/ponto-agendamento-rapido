@@ -748,7 +748,7 @@ export function LocationMapPicker({
           ) : (
             <Search className="h-4 w-4" />
           )}
-          Buscar endereço no mapa
+          {searching ? "Buscando endereço…" : "Buscar endereço no mapa"}
         </button>
         {value && (
           <>

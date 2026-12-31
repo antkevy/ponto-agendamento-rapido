@@ -73,7 +73,7 @@ export function StripeConnectSettings() {
               ) : (
                 <ExternalLink className="h-4 w-4" />
               )}
-              Conectar com Stripe
+              {onboarding.isPending ? "Abrindo a Stripe…" : "Conectar com Stripe"}
             </button>
           </div>
         </div>
@@ -96,7 +96,11 @@ export function StripeConnectSettings() {
             ) : (
               <ExternalLink className="h-4 w-4" />
             )}
-            {data?.needsReconnect ? "Conectar conta real" : "Conectar com Stripe"}
+            {onboarding.isPending
+              ? "Abrindo a Stripe…"
+              : data?.needsReconnect
+                ? "Conectar conta real"
+                : "Conectar com Stripe"}
           </button>
         </div>
       ) : (
@@ -121,7 +125,11 @@ export function StripeConnectSettings() {
               ) : (
                 <ExternalLink className="h-4 w-4" />
               )}
-              {active ? "Abrir painel Stripe" : "Continuar onboarding"}
+              {onboarding.isPending
+                ? "Abrindo a Stripe…"
+                : active
+                  ? "Abrir painel Stripe"
+                  : "Continuar onboarding"}
             </button>
           </div>
         </div>

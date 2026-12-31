@@ -148,7 +148,7 @@ export function PushOptIn({
             ) : (
               <Bell className="h-4 w-4" />
             )}
-            Ativar notificações
+            {state === "loading" ? "Ativando notificações…" : "Ativar notificações"}
           </button>
         </>
       )}

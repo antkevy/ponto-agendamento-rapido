@@ -59,7 +59,10 @@ export async function prepareImageForUpload(file: File, maxDimension = 800): Pro
     if (typeof createImageBitmap !== "function" || typeof document === "undefined") return file;
     const bitmap = await createImageBitmap(file);
     const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
-    if (scale === 1 && file.size <= 300 * 1024) {
+    // WebP pequeno já está otimizado. PNG/JPEG mesmo abaixo de 300 KB
+    // ainda tenta reencodar: foto de câmera em JPEG/PNG costuma cair
+    // muito em WebP; se não cair, o original é mantido (abaixo).
+    if (scale === 1 && file.type === "image/webp" && file.size <= 300 * 1024) {
       bitmap.close();
       return file;
     }

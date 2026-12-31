@@ -42,6 +42,10 @@ export const getRouter = () => {
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
+    // Landing/entrar: chunk da rota baixa no hover/focus/touchstart, não só
+    // no clique. "intent" (não viewport/render) para não baixar tudo sempre
+    // no mobile com dados móveis.
+    defaultPreload: "intent",
     // Alinhado ao staleTime das queries: sem isso o prefetch em idle/intent
     // era considerado velho na hora e a aba refazia o trabalho ao abrir.
     defaultPreloadStaleTime: 30_000,

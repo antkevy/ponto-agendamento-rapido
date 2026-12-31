@@ -17,6 +17,7 @@ import { publicRuntimeEnvScript } from "../lib/runtime-env";
 import { THEME_BOOT_SCRIPT } from "../lib/theme-boot";
 import { supabase } from "../integrations/supabase/client";
 import { installPendingScroll } from "../lib/scroll-to-pending";
+import { OfflineBanner } from "../components/offline-banner";
 
 // Links de convite/recuperação do Supabase Auth caem na Site URL (raiz)
 // com os tokens no hash (#access_token=...&type=invite|recovery). Este
@@ -174,6 +175,7 @@ function RootComponent() {
       <SessionSync />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
+      <OfflineBanner />
       <Toaster position="top-center" richColors closeButton />
     </QueryClientProvider>
   );
