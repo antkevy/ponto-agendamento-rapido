@@ -12,6 +12,7 @@ import { HorarioForm, type EditandoHorario } from "@/components/disponibilidade-
 import { optimizedImageUrl } from "@/lib/image";
 import { ImageUpload } from "@/components/image-upload";
 import { Modal } from "@/components/modal";
+import { useConfirmDialog } from "@/components/use-confirm-dialog";
 import {
   AlertTriangle,
   CalendarOff,
@@ -57,6 +58,7 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
   const [editorTab, setEditorTab] = useState<"data" | "services" | "hours" | "blocks">("data");
   const [creating, setCreating] = useState(false);
   const [search, setSearch] = useState("");
+  const { askConfirm, confirmDialog } = useConfirmDialog();
 
   const {
     data: employees,
@@ -339,12 +341,13 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
                         disabled={remove.isPending}
                         onClick={(event) => {
                           event.stopPropagation();
-                          if (
-                            confirm(
-                              `Excluir ${e.name}? Os agendamentos passados dele serão preservados.`,
-                            )
-                          )
-                            remove.mutate(e.id);
+                          askConfirm({
+                            title: `Excluir ${e.name}?`,
+                            description:
+                              "Os agendamentos passados dele serão preservados. Ele sai da equipe e da página pública.",
+                            confirmLabel: "Excluir pessoa",
+                            onConfirm: () => remove.mutate(e.id),
+                          });
                         }}
                         aria-label={`Excluir ${e.name}`}
                         title="Excluir"
@@ -386,6 +389,7 @@ export function FuncionariosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolea
           <NewEmployeeForm onSubmit={(v) => create.mutate(v)} saving={create.isPending} />
         </Modal>
       )}
+      {confirmDialog}
       {editing && (
         <Modal onClose={() => setEditing(null)}>
           <EmployeeEditor
@@ -1142,6 +1146,7 @@ function EmployeeBlocksTab({ employee }: { employee: Employee }) {
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [reason, setReason] = useState("");
+  const { askConfirm, confirmDialog } = useConfirmDialog();
 
   const {
     data: blocks,
@@ -1258,10 +1263,14 @@ function EmployeeBlocksTab({ employee }: { employee: Employee }) {
               <button
                 type="button"
                 disabled={remove.isPending}
-                onClick={() => {
-                  if (confirm("Excluir este bloqueio? O horário volta a ficar disponível."))
-                    remove.mutate(b.id);
-                }}
+                onClick={() =>
+                  askConfirm({
+                    title: "Excluir este bloqueio?",
+                    description: `${new Date(b.starts_at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} → ${new Date(b.ends_at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}${b.reason ? ` · ${b.reason}` : ""}. O horário volta a ficar disponível.`,
+                    confirmLabel: "Excluir bloqueio",
+                    onConfirm: () => remove.mutate(b.id),
+                  })
+                }
                 aria-label="Excluir bloqueio"
                 className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
@@ -1317,6 +1326,7 @@ function EmployeeBlocksTab({ employee }: { employee: Employee }) {
           {add.isPending ? "Salvando..." : "Adicionar bloqueio"}
         </button>
       </form>
+      {confirmDialog}
     </div>
   );
 }

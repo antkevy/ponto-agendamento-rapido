@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
+import { useConfirmDialog } from "@/components/use-confirm-dialog";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { SubscriptionCard } from "@/components/subscription-card";
@@ -56,6 +57,7 @@ function Page() {
   const { data: pro, isLoading: loadingProfessional } = useMyProfessional();
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
+  const { askConfirm, confirmDialog } = useConfirmDialog();
   // Debounce: sem isso cada tecla dispara uma RPC do dashboard.
   const [debouncedSearch, setDebouncedSearch] = useState("");
   useEffect(() => {
@@ -289,15 +291,14 @@ function Page() {
                                 : "ready"
                           }
                           cancelPending={cancel.isPending}
-                          onCancel={() => {
-                            if (
-                              confirm(
-                                `Cancelar o plano de ${sub.client_name}? O acesso continua até o fim do período pago.`,
-                              )
-                            ) {
-                              cancel.mutate(sub.id);
-                            }
-                          }}
+                          onCancel={() =>
+                            askConfirm({
+                              title: `Cancelar o plano de ${sub.client_name}?`,
+                              description: `${sub.plan_name}. O acesso continua até o fim do período pago.`,
+                              confirmLabel: "Cancelar plano",
+                              onConfirm: () => cancel.mutate(sub.id),
+                            })
+                          }
                         />
                       }
                     />
@@ -331,6 +332,7 @@ function Page() {
           )
         )}
       </div>
+      {confirmDialog}
     </AppShell>
   );
 }

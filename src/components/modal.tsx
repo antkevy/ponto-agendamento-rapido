@@ -1,8 +1,31 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Pilha de modais abertos: só o do topo responde a Escape/Tab (SheetSelect ou
+ * ConfirmDialog dentro de outro modal não fecha os dois de uma vez) e o
+ * scroll do body só volta quando o último fecha. A ordem é por profundidade
+ * na árvore (contexto), não por ordem de effect — effects rodam do filho
+ * para o pai, o que inverteria a pilha no aninhado.
+ */
+const ModalDepthContext = createContext(0);
+type ModalEntry = { id: symbol; depth: number; seq: number };
+const modalStack: ModalEntry[] = [];
+let modalSeq = 0;
+let savedBodyOverflow: string | null = null;
+
+function topModal(): ModalEntry | undefined {
+  return modalStack.reduce<ModalEntry | undefined>(
+    (top, entry) =>
+      !top || entry.depth > top.depth || (entry.depth === top.depth && entry.seq > top.seq)
+        ? entry
+        : top,
+    undefined,
+  );
+}
 
 /**
  * Modal acessível: fecha com Escape, mantém o foco dentro enquanto aberto,
@@ -28,20 +51,28 @@ export function Modal({
   contentClassName?: string;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  const depth = useContext(ModalDepthContext);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     const dialog = dialogRef.current;
+    const entry: ModalEntry = { id: Symbol("modal"), depth, seq: modalSeq++ };
+    modalStack.push(entry);
+    const isTop = () => topModal() === entry;
     const focusable = () =>
       Array.from(dialog?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []).filter(
         (el) => el.getClientRects().length > 0,
       );
 
-    (focusable()[0] ?? dialog)?.focus();
+    if (isTop()) (focusable()[0] ?? dialog)?.focus();
 
     function onKeyDown(event: KeyboardEvent) {
+      if (!isTop()) return;
+      // Sem isto, fechar o modal do topo desmonta ele entre um listener e
+      // outro do mesmo Escape e o pai, virando topo, fecha junto.
+      if (event.key === "Escape" || event.key === "Tab") event.stopImmediatePropagation();
       if (event.key === "Escape") {
         event.preventDefault();
         onCloseRef.current();
@@ -66,14 +97,19 @@ export function Modal({
     }
 
     document.addEventListener("keydown", onKeyDown);
-    const previousOverflow = document.body.style.overflow;
+    if (savedBodyOverflow === null) savedBodyOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      document.body.style.overflow = previousOverflow;
+      const index = modalStack.indexOf(entry);
+      if (index >= 0) modalStack.splice(index, 1);
+      if (modalStack.length === 0) {
+        document.body.style.overflow = savedBodyOverflow ?? "";
+        savedBodyOverflow = null;
+      }
       previous?.focus?.();
     };
-  }, []);
+  }, [depth]);
 
   return (
     <div
@@ -108,7 +144,7 @@ export function Modal({
             className="absolute left-1/2 top-2 z-10 h-1.5 w-12 -translate-x-1/2 rounded-full bg-foreground/25 sm:hidden"
           />
         )}
-        {children}
+        <ModalDepthContext.Provider value={depth + 1}>{children}</ModalDepthContext.Provider>
         {!hideFooter && (
           <button onClick={onClose} className="btn-outline-brand mt-3 w-full !rounded-full">
             Cancelar

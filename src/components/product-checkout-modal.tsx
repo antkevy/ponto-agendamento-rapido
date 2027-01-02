@@ -17,6 +17,8 @@ import {
   X,
 } from "lucide-react";
 import { Modal } from "@/components/modal";
+import { InlineError } from "@/components/inline-error";
+import { friendlyPublicError } from "@/lib/public-error";
 import { PhoneInput } from "@/components/phone-input";
 import { Turnstile } from "@/components/turnstile";
 import { CashbackBalance, type CashbackBalanceInfo } from "@/components/cashback-balance";
@@ -133,6 +135,7 @@ export function ProductCheckoutModal({
     remoteSiteKey;
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaKey, setCaptchaKey] = useState(0);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const cartItems = useMemo(
     () =>
@@ -247,7 +250,7 @@ export function ProductCheckoutModal({
     } catch (error) {
       setAppliedCoupon(null);
       setAppliedCouponFingerprint(null);
-      setCouponError(error instanceof Error ? error.message : "Cupom inválido.");
+      setCouponError(friendlyPublicError(error, "Cupom inválido. Confira o código."));
     } finally {
       setApplyingCoupon(false);
     }
@@ -315,7 +318,7 @@ export function ProductCheckoutModal({
       window.location.href = result.url;
     },
     onError: (e: Error) => {
-      toast.error(e.message);
+      setSubmitError(friendlyPublicError(e, "Não foi possível abrir o pagamento. Tente de novo."));
       setCaptchaToken(null);
       setCaptchaKey((key) => key + 1);
     },
@@ -720,13 +723,20 @@ export function ProductCheckoutModal({
           </div>
         )}
 
+        {submitError && (
+          <InlineError message={submitError} onDismiss={() => setSubmitError(null)} />
+        )}
+
         <UIButton
           type="button"
           size="lg"
           fullWidth
           icon={CreditCard}
           disabled={checkout.isPending || cartItems.length === 0}
-          onClick={() => checkout.mutate()}
+          onClick={() => {
+            setSubmitError(null);
+            checkout.mutate();
+          }}
         >
           {checkout.isPending
             ? "Abrindo pagamento..."

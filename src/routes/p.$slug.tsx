@@ -33,6 +33,8 @@ import {
 } from "@/lib/booking";
 import { PhoneInput } from "@/components/phone-input";
 import { Modal } from "@/components/modal";
+import { InlineError } from "@/components/inline-error";
+import { friendlyPublicError } from "@/lib/public-error";
 import { CaptchaField } from "@/components/captcha-field";
 import { requireCaptchaTokenProd } from "@/lib/captcha-client";
 import { Turnstile } from "@/components/turnstile";
@@ -429,6 +431,11 @@ function validateContactFields(contact: {
 
 function firstContactError(errors: ContactFieldErrors): string | null {
   return errors.name ?? errors.phone ?? errors.email ?? null;
+}
+
+/** Erro de campo já aparece inline no input; não duplicar em aviso/toast. */
+function isContactFieldError(message: string): boolean {
+  return message.startsWith("Informe ");
 }
 
 function subscriptionBenefitKey(item: SubscriptionBenefit): string {
@@ -848,6 +855,7 @@ function BookingPage() {
   // Autoatendimento do assinante: portal do Stripe (cancelar, trocar cartão...).
   const [portalCaptchaToken, setPortalCaptchaToken] = useState<string | null>(null);
   const [portalCaptchaKey, setPortalCaptchaKey] = useState(0);
+  const [portalError, setPortalError] = useState<string | null>(null);
   const benefitPortal = useMutation({
     mutationFn: (subscriptionId: string) => {
       requireCaptchaTokenProd(portalCaptchaToken);
@@ -861,7 +869,9 @@ function BookingPage() {
       window.location.href = url;
     },
     onError: (e: Error) => {
-      toast.error(e.message);
+      setPortalError(
+        friendlyPublicError(e, "Não foi possível abrir o gerenciamento do plano. Tente de novo."),
+      );
       setPortalCaptchaToken(null);
       setPortalCaptchaKey((key) => key + 1);
     },
@@ -1562,6 +1572,9 @@ function BookingPage() {
                       serviço novamente.
                     </UINotice>
                   )}
+                  {portalError && (
+                    <InlineError message={portalError} onDismiss={() => setPortalError(null)} />
+                  )}
                   {benefits.length > 0 && (
                     <CaptchaField onToken={setPortalCaptchaToken} resetKey={portalCaptchaKey} />
                   )}
@@ -1620,11 +1633,7 @@ function BookingPage() {
             </div>
 
             {loadingServices ? (
-              <div className="space-y-3">
-                {[0, 1, 2].map((i) => (
-                  <div key={i} className="skeleton h-24" />
-                ))}
-              </div>
+              <PublicCardSkeleton rows={3} label="Carregando serviços" />
             ) : (services ?? []).length === 0 ? (
               <EmptyState
                 icon={Tag}
@@ -1794,11 +1803,7 @@ function BookingPage() {
 
                 {/* Planos mensais */}
                 {loadingPlanos ? (
-                  <div className="space-y-3">
-                    {[0, 1].map((i) => (
-                      <div key={i} className="skeleton h-24" />
-                    ))}
-                  </div>
+                  <PublicCardSkeleton rows={2} label="Carregando planos" />
                 ) : planos && planos.length > 0 ? (
                   <div id="catalogo-planos" className="scroll-mt-24">
                     <div className="flex items-start justify-between gap-3">
@@ -1862,11 +1867,7 @@ function BookingPage() {
 
                 {/* Produtos */}
                 {loadingProdutos ? (
-                  <div className="space-y-3">
-                    {[0, 1].map((i) => (
-                      <div key={i} className="skeleton h-24" />
-                    ))}
-                  </div>
+                  <PublicCardSkeleton rows={2} label="Carregando produtos" />
                 ) : produtos && produtos.length > 0 ? (
                   <div id="catalogo-produtos" className="scroll-mt-24">
                     <div className="flex items-start justify-between gap-3">
@@ -2411,6 +2412,7 @@ function PlanCheckoutModal({
   const [fieldErrors, setFieldErrors] = useState<ContactFieldErrors>({});
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaKey, setCaptchaKey] = useState(0);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const checkout = useMutation({
     mutationFn: async () => {
@@ -2421,6 +2423,7 @@ function PlanCheckoutModal({
         throw new Error(firstError);
       }
       setFieldErrors({});
+      setSubmitError(null);
       requireCaptchaTokenProd(captchaToken);
       const result = await startPlanCheckout({
         plan_id: plan.id,
@@ -2432,7 +2435,11 @@ function PlanCheckoutModal({
       window.location.href = result.url;
     },
     onError: (e: Error) => {
-      toast.error(e.message);
+      if (!isContactFieldError(e.message)) {
+        setSubmitError(
+          friendlyPublicError(e, "Não foi possível abrir o pagamento do plano. Tente de novo."),
+        );
+      }
       setCaptchaToken(null);
       setCaptchaKey((key) => key + 1);
     },
@@ -2526,6 +2533,9 @@ function PlanCheckoutModal({
           placeholder="seu@email.com"
         />
         <CaptchaField onToken={setCaptchaToken} resetKey={captchaKey} />
+        {submitError && (
+          <InlineError message={submitError} onDismiss={() => setSubmitError(null)} />
+        )}
         <UIButton
           type="button"
           size="lg"
@@ -2545,6 +2555,29 @@ function PlanCheckoutModal({
         </button>
       </div>
     </Modal>
+  );
+}
+
+/** Skeleton na forma do card de lista (foto + nome/meta + preço/pílula). */
+function PublicCardSkeleton({ rows = 3, label }: { rows?: number; label: string }) {
+  return (
+    <div className="space-y-3" role="status" aria-label={label}>
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} aria-hidden className="ui-card rounded-[1.75rem] p-4">
+          <div className="flex items-center gap-3.5">
+            <div className="skeleton h-14 w-14 shrink-0 !rounded-2xl" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="skeleton h-4 w-2/5 max-w-full" />
+              <div className="skeleton h-3 w-3/5 max-w-full" />
+            </div>
+            <div className="flex shrink-0 flex-col items-end gap-1.5">
+              <div className="skeleton h-5 w-16" />
+              <div className="skeleton h-8 w-20 !rounded-full" />
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -3362,6 +3395,12 @@ function FormStep({
   const captchaUnavailable = captchaRequired && !captchaSiteKey;
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaKey, setCaptchaKey] = useState(0);
+  // Erro de pagamento/agendamento fica inline no formulário até fechar ou
+  // tentar de novo — toast sozinho some em ~4s e o cliente perde a causa.
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const showSubmitError = (e: Error, fallback: string) => {
+    if (!isContactFieldError(e.message)) setSubmitError(friendlyPublicError(e, fallback));
+  };
 
   const benefitServiceId = benefit?.serviceId ?? null;
 
@@ -3480,13 +3519,7 @@ function FormStep({
       onDone(id, accessCode, benefit?.planName ?? null);
     },
     onError: (e: Error) => {
-      const msg =
-        e.message.includes("no_overlap_confirmed") ||
-        e.message.includes("no_conflito_agendamentos") ||
-        e.message.includes("exclusion")
-          ? "Esse horário acabou de ser reservado. Escolha outro."
-          : e.message;
-      toast.error(msg);
+      showSubmitError(e, "Não foi possível confirmar o agendamento. Tente de novo.");
     },
     onSettled: () => {
       setCaptchaToken(null);
@@ -3517,7 +3550,7 @@ function FormStep({
       });
       window.location.href = result.url;
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => showSubmitError(e, "Não foi possível abrir o pagamento. Tente de novo."),
     onSettled: () => {
       setCaptchaToken(null);
       setCaptchaKey((k) => k + 1);
@@ -3552,7 +3585,7 @@ function FormStep({
       });
       window.location.href = result.url;
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: (e: Error) => showSubmitError(e, "Não foi possível abrir o pagamento. Tente de novo."),
     onSettled: () => {
       setCaptchaToken(null);
       setCaptchaKey((k) => k + 1);
@@ -3596,6 +3629,7 @@ function FormStep({
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
+            setSubmitError(null);
             if (payFull || depositCents > 0) depositCheckout.mutate();
             else create.mutate();
           }}
@@ -3773,6 +3807,10 @@ function FormStep({
                 atendimento.
               </p>
             </div>
+          )}
+
+          {submitError && (
+            <InlineError message={submitError} onDismiss={() => setSubmitError(null)} />
           )}
 
           <div className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 rounded-full border border-border bg-card p-1.5 shadow-lg">

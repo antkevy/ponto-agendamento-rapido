@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, ChevronRight, Plus, Search, User, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
+import { Modal } from "@/components/modal";
 import { OnboardingCard } from "@/components/onboarding-card";
 import { EmptyState } from "@/components/empty-state";
 import { useMyProfessional } from "@/hooks/use-my-professional";
@@ -552,80 +553,71 @@ function Page() {
       )}
 
       {selected && (
-        <div
-          className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Detalhe de ${selected.name}`}
-          onClick={() => setSelected(null)}
+        <Modal
+          onClose={() => setSelected(null)}
+          hideFooter
+          variant="sheet"
+          size="lg"
+          ariaLabel={`Detalhe de ${selected.name}`}
         >
-          <div
-            className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-card p-5 text-foreground shadow-2xl sm:rounded-3xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="break-words text-xl font-bold">{selected.name}</h2>
-                <p className="mt-1 break-all text-sm text-muted-foreground">
-                  {selected.phone
-                    ? displayPhoneBR(selected.phone)
-                    : selected.email || "Sem contato"}
-                </p>
-                {selected.email && selected.phone && (
-                  <p className="break-all text-sm text-muted-foreground">{selected.email}</p>
-                )}
-              </div>
-              <button
-                type="button"
-                aria-label="Fechar"
-                onClick={() => setSelected(null)}
-                className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-muted"
-              >
-                <X className="h-5 w-5" />
-              </button>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="break-words text-xl font-bold">{selected.name}</h2>
+              <p className="mt-1 break-all text-sm text-muted-foreground">
+                {selected.phone ? displayPhoneBR(selected.phone) : selected.email || "Sem contato"}
+              </p>
+              {selected.email && selected.phone && (
+                <p className="break-all text-sm text-muted-foreground">{selected.email}</p>
+              )}
             </div>
-            {(() => {
-              const v = visits?.get(phoneKey(selected.phone));
-              return v ? (
-                <p className="mt-3 text-sm font-semibold">
-                  {v.count} {v.count === 1 ? "visita" : "visitas"} • {formatBRL(v.totalCents)} total
-                  • {lastVisitLabel(v.lastAt)}
-                </p>
-              ) : (
-                <p className="mt-3 text-sm text-muted-foreground">
-                  Ainda sem atendimento concluído
-                </p>
-              );
-            })()}
-            <h3 className="mt-5 font-bold">Histórico</h3>
-            {historyPending ? (
-              <p className="mt-2 text-sm text-muted-foreground">Carregando…</p>
-            ) : !history?.length ? (
-              <p className="mt-2 text-sm text-muted-foreground">Nenhum agendamento encontrado.</p>
-            ) : (
-              <ul className="mt-2 divide-y divide-border">
-                {history.map((h) => (
-                  <li key={h.id} className="flex items-center justify-between gap-3 py-3">
-                    <div className="min-w-0">
-                      <p className="break-words font-semibold">{h.service_snapshot_name}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {new Date(h.starts_at).toLocaleString("pt-BR", {
-                          dateStyle: "short",
-                          timeStyle: "short",
-                          timeZone: pro?.timezone ?? undefined,
-                        })}{" "}
-                        • {h.status}
-                      </p>
-                    </div>
-                    <span className="shrink-0 font-semibold">
-                      {formatBRL(h.service_snapshot_price_cents ?? 0)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <button
+              type="button"
+              aria-label="Fechar"
+              onClick={() => setSelected(null)}
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-muted"
+            >
+              <X className="h-5 w-5" />
+            </button>
           </div>
-        </div>
+          {(() => {
+            const v = visits?.get(phoneKey(selected.phone));
+            return v ? (
+              <p className="mt-3 text-sm font-semibold">
+                {v.count} {v.count === 1 ? "visita" : "visitas"} • {formatBRL(v.totalCents)} total •{" "}
+                {lastVisitLabel(v.lastAt)}
+              </p>
+            ) : (
+              <p className="mt-3 text-sm text-muted-foreground">Ainda sem atendimento concluído</p>
+            );
+          })()}
+          <h3 className="mt-5 font-bold">Histórico</h3>
+          {historyPending ? (
+            <p className="mt-2 text-sm text-muted-foreground">Carregando…</p>
+          ) : !history?.length ? (
+            <p className="mt-2 text-sm text-muted-foreground">Nenhum agendamento encontrado.</p>
+          ) : (
+            <ul className="mt-2 divide-y divide-border">
+              {history.map((h) => (
+                <li key={h.id} className="flex items-center justify-between gap-3 py-3">
+                  <div className="min-w-0">
+                    <p className="break-words font-semibold">{h.service_snapshot_name}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {new Date(h.starts_at).toLocaleString("pt-BR", {
+                        dateStyle: "short",
+                        timeStyle: "short",
+                        timeZone: pro?.timezone ?? undefined,
+                      })}{" "}
+                      • {h.status}
+                    </p>
+                  </div>
+                  <span className="shrink-0 font-semibold">
+                    {formatBRL(h.service_snapshot_price_cents ?? 0)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Modal>
       )}
     </AppShell>
   );

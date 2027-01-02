@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { Modal } from "@/components/modal";
 import { Reveal } from "@/components/reveal";
 import { cn } from "@/lib/utils";
 import {
@@ -700,44 +701,39 @@ function Landing() {
 
       {/* Modal de demonstração */}
       {demoOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Demonstração da agenda Zodyn"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-sm p-4"
-          onClick={() => setDemoOpen(false)}
+        <Modal
+          onClose={() => setDemoOpen(false)}
+          hideFooter
+          variant="sheet"
+          ariaLabel="Demonstração da agenda Zodyn"
+          contentClassName="bg-background p-4 sm:p-8"
         >
-          <div
-            className="relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-3xl bg-background p-4 sm:p-8 shadow-2xl border border-border"
-            onClick={(e) => e.stopPropagation()}
+          <button
+            type="button"
+            onClick={() => setDemoOpen(false)}
+            aria-label="Fechar demonstração"
+            className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
           >
-            <button
-              type="button"
-              onClick={() => setDemoOpen(false)}
-              aria-label="Fechar demonstração"
-              className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-            >
-              <X className="h-4 w-4" />
-            </button>
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#8E1837] dark:text-[#E11D48]">
-              Prévia da agenda
-            </p>
-            <h2 className="mt-1.5 text-xl font-bold tracking-tight text-foreground">
-              Assim seus clientes agendam
-            </h2>
-            <div className="mt-6">
-              <BookingPreview inModal />
-            </div>
-            <Link
-              to="/cadastrar"
-              onClick={() => setDemoOpen(false)}
-              className="mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#7F0D2D] px-6 text-sm font-semibold text-white hover:bg-[#680A24] transition-colors"
-            >
-              Criar minha agenda grátis
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+            <X className="h-4 w-4" />
+          </button>
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#8E1837] dark:text-[#E11D48]">
+            Prévia da agenda
+          </p>
+          <h2 className="mt-1.5 text-xl font-bold tracking-tight text-foreground">
+            Assim seus clientes agendam
+          </h2>
+          <div className="mt-6">
+            <BookingPreview inModal />
           </div>
-        </div>
+          <Link
+            to="/cadastrar"
+            onClick={() => setDemoOpen(false)}
+            className="mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#7F0D2D] px-6 text-sm font-semibold text-white hover:bg-[#680A24] transition-colors"
+          >
+            Criar minha agenda grátis
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </Modal>
       )}
 
       {/* Categories marquee */}

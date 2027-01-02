@@ -7,6 +7,7 @@ import { db } from "@/lib/db-tables";
 import { BrandLogo } from "@/components/brand-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Modal } from "@/components/modal";
+import { useConfirmDialog } from "@/components/use-confirm-dialog";
 import { useBookingTheme } from "@/hooks/use-booking-theme";
 import { ClientSubscriptions } from "@/components/client-subscriptions";
 import type { ProfessionalTheme } from "@/lib/appearance";
@@ -396,6 +397,7 @@ function AppointmentList({
   onReschedule: (r: Row) => void;
 }) {
   const [historyOpen, setHistoryOpen] = useState(false);
+  const { askConfirm, confirmDialog } = useConfirmDialog();
 
   // `now` precisa avançar: com o valor congelado no mount, agendamentos que
   // passam da marca de 24h continuavam "canceláveis" indefinidamente.
@@ -464,9 +466,14 @@ function AppointmentList({
                     <CalendarCheck2 className="h-4 w-4" /> Reagendar
                   </button>
                   <button
-                    onClick={() => {
-                      if (confirm("Cancelar este agendamento?")) cancel.mutate(r.id);
-                    }}
+                    onClick={() =>
+                      askConfirm({
+                        title: `Cancelar seu agendamento em ${r.professional_business_name}?`,
+                        description: `${displayServiceName(r.service_name)} · ${new Date(r.starts_at).toLocaleString("pt-BR", { dateStyle: "medium", timeStyle: "short", timeZone: r.professional_timezone })}. Você poderá agendar outro horário depois.`,
+                        confirmLabel: "Cancelar agendamento",
+                        onConfirm: () => cancel.mutate(r.id),
+                      })
+                    }
                     className="btn-outline-brand inline-flex items-center gap-1 !py-2 text-sm text-destructive shrink-0"
                   >
                     <X className="h-4 w-4" />
@@ -524,6 +531,7 @@ function AppointmentList({
           )}
         </div>
       )}
+      {confirmDialog}
     </div>
   );
 }

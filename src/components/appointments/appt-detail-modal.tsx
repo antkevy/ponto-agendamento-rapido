@@ -14,6 +14,7 @@ import type { LucideIcon } from "lucide-react";
 import { formatBRL, formatLongDate, formatTime } from "@/lib/booking";
 import { displayPhoneBR } from "@/lib/phone";
 import { Modal } from "@/components/modal";
+import { useConfirmDialog } from "@/components/use-confirm-dialog";
 import { UITextarea, UINotice } from "@/components/ui-kit";
 import { ROW_BORDER, type Appt } from "./types";
 import { StatusBadge } from "./status-badge";
@@ -87,6 +88,7 @@ export function ApptDetailModal({
     .map((w) => w.charAt(0).toUpperCase())
     .join("");
   const [notesDraft, setNotesDraft] = useState(a.notes ?? "");
+  const { askConfirm, confirmDialog } = useConfirmDialog();
   const notesChanged = notesDraft.trim() !== (a.notes ?? "").trim();
 
   return (
@@ -230,9 +232,14 @@ export function ApptDetailModal({
                 Concluir
               </button>
               <button
-                onClick={() => {
-                  if (confirm("Cancelar este agendamento?")) onUpdate("cancelled");
-                }}
+                onClick={() =>
+                  askConfirm({
+                    title: `Cancelar o agendamento de ${a.client_name}?`,
+                    description: `${a.service_snapshot_name} · ${formatLongDate(start, timeZone)} às ${formatTime(start, timeZone)}. O horário fica livre para outro cliente.`,
+                    confirmLabel: "Cancelar agendamento",
+                    onConfirm: () => onUpdate("cancelled"),
+                  })
+                }
                 className="btn-outline-brand inline-flex items-center justify-center gap-2 !rounded-full text-destructive"
               >
                 <X className="h-5 w-5 shrink-0" />
@@ -242,6 +249,7 @@ export function ApptDetailModal({
           )}
         </div>
       </div>
+      {confirmDialog}
     </Modal>
   );
 }

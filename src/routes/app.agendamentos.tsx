@@ -68,6 +68,7 @@ import {
 } from "@/components/appointments";
 import { PhoneInput } from "@/components/phone-input";
 import { Modal } from "@/components/modal";
+import { useConfirmDialog } from "@/components/use-confirm-dialog";
 import { SheetSelect } from "@/components/sheet-select";
 import { EmptyState } from "@/components/empty-state";
 import {
@@ -1642,8 +1643,10 @@ function ApptQuickActions({
 }) {
   const starts = new Date(a.starts_at).getTime();
   const confirmed = a.status === "confirmed";
+  const { askConfirm, confirmDialog } = useConfirmDialog();
+  // Ícone + rótulo visível: title= é hover-only e no mobile nunca aparece.
   const btn =
-    "grid min-h-[44px] min-w-[44px] shrink-0 place-items-center panel-btn text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+    "inline-flex min-h-[44px] shrink-0 items-center gap-1.5 panel-btn px-2.5 text-xs font-semibold text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
   return (
     <div className="flex shrink-0 items-center">
       <button
@@ -1656,35 +1659,41 @@ function ApptQuickActions({
           );
         }}
         aria-label={`Enviar mensagem para ${a.client_name}`}
-        title="Mensagem"
         className={btn}
       >
         <MessageSquare className="h-4 w-4" />
+        Mensagem
       </button>
       {confirmed && starts <= Date.now() && (
         <button
           type="button"
           onClick={() => onUpdate("completed")}
           aria-label={`Concluir agendamento de ${a.client_name}`}
-          title="Concluir"
           className={btn}
         >
           <CheckCheck className="h-4 w-4" />
+          Concluir
         </button>
       )}
       {confirmed && starts > Date.now() && (
         <button
           type="button"
-          onClick={() => {
-            if (confirm("Cancelar este agendamento?")) onUpdate("cancelled");
-          }}
+          onClick={() =>
+            askConfirm({
+              title: `Cancelar o agendamento de ${a.client_name}?`,
+              description: `${a.service_snapshot_name} · ${formatTime(new Date(a.starts_at), timeZone)}. O horário fica livre para outro cliente.`,
+              confirmLabel: "Cancelar agendamento",
+              onConfirm: () => onUpdate("cancelled"),
+            })
+          }
           aria-label={`Cancelar agendamento de ${a.client_name}`}
-          title="Cancelar"
           className={cn(btn, "hover:bg-destructive/10 hover:text-destructive")}
         >
           <X className="h-4 w-4" />
+          Cancelar
         </button>
       )}
+      {confirmDialog}
     </div>
   );
 }

@@ -22,6 +22,7 @@ import { clearDraft, loadDraft, saveDraft } from "@/lib/draft";
 import { cn } from "@/lib/utils";
 import { Switch } from "@/components/ui/switch";
 import { Modal } from "@/components/modal";
+import { useConfirmDialog } from "@/components/use-confirm-dialog";
 import { SheetSelect } from "@/components/sheet-select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/empty-state";
@@ -214,6 +215,7 @@ function Page() {
 function ServicosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
   const qc = useQueryClient();
   const [editing, setEditing] = useState<Partial<Service> | null>(null);
+  const { askConfirm, confirmDialog } = useConfirmDialog();
 
   const {
     data: services,
@@ -398,12 +400,17 @@ function ServicosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
           {editing.id && !readOnly && (
             <button
               type="button"
-              onClick={() => {
-                if (confirm("Excluir este serviço?")) {
-                  remove.mutate(editing.id!);
-                  setEditing(null);
-                }
-              }}
+              onClick={() =>
+                askConfirm({
+                  title: `Excluir ${editing.name ?? "este serviço"}?`,
+                  description: "Ele sai da página pública e não poderá mais ser agendado.",
+                  confirmLabel: "Excluir serviço",
+                  onConfirm: () => {
+                    remove.mutate(editing.id!);
+                    setEditing(null);
+                  },
+                })
+              }
               className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-1.5 text-sm font-semibold text-destructive hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Trash2 className="h-4 w-4" /> Excluir
@@ -411,6 +418,7 @@ function ServicosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
           )}
         </Modal>
       )}
+      {confirmDialog}
     </div>
   );
 }
@@ -418,6 +426,7 @@ function ServicosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
 function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
   const qc = useQueryClient();
   const [editing, setEditing] = useState<Partial<Plano> | null>(null);
+  const { askConfirm, confirmDialog } = useConfirmDialog();
 
   const {
     data: planos,
@@ -704,12 +713,17 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
           {editing.id && !planReadOnly && (
             <button
               type="button"
-              onClick={() => {
-                if (confirm("Excluir este plano?")) {
-                  remove.mutate(editing.id!);
-                  setEditing(null);
-                }
-              }}
+              onClick={() =>
+                askConfirm({
+                  title: `Excluir ${editing.name ?? "este plano"}?`,
+                  description: "Ele sai da página pública e não poderá mais ser assinado.",
+                  confirmLabel: "Excluir plano",
+                  onConfirm: () => {
+                    remove.mutate(editing.id!);
+                    setEditing(null);
+                  },
+                })
+              }
               className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-1.5 text-sm font-semibold text-destructive hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Trash2 className="h-4 w-4" /> Excluir
@@ -717,6 +731,7 @@ function PlanosTab({ pro, readOnly }: { pro: Pro; readOnly?: boolean }) {
           )}
         </Modal>
       )}
+      {confirmDialog}
     </div>
   );
 }
@@ -740,6 +755,7 @@ function ProdutosTab({
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [editing, setEditing] = useState<Partial<Produto> | null>(null);
+  const { askConfirm, confirmDialog } = useConfirmDialog();
 
   const {
     data: produtos,
@@ -978,12 +994,17 @@ function ProdutosTab({
           {editing.id && !readOnly && (
             <button
               type="button"
-              onClick={() => {
-                if (confirm("Excluir este produto?")) {
-                  remove.mutate(editing.id!);
-                  setEditing(null);
-                }
-              }}
+              onClick={() =>
+                askConfirm({
+                  title: `Excluir ${editing.name ?? "este produto"}?`,
+                  description: "Ele sai da página pública e não poderá mais ser comprado.",
+                  confirmLabel: "Excluir produto",
+                  onConfirm: () => {
+                    remove.mutate(editing.id!);
+                    setEditing(null);
+                  },
+                })
+              }
               className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-1.5 text-sm font-semibold text-destructive hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Trash2 className="h-4 w-4" /> Excluir
@@ -991,6 +1012,7 @@ function ProdutosTab({
           )}
         </Modal>
       )}
+      {confirmDialog}
     </div>
   );
 }

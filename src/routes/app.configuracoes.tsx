@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
+import { Modal } from "@/components/modal";
 import { OnboardingCard } from "@/components/onboarding-card";
 import { useMyProfessional } from "@/hooks/use-my-professional";
 import { useAuth } from "@/hooks/use-auth";
@@ -138,8 +139,6 @@ function Page() {
   const formRef = useRef(form);
   const baselineRef = useRef(baseline);
   const tabsWrapRef = useRef<HTMLDivElement>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const returnFocusRef = useRef<HTMLElement | null>(null);
   const firstTabScrollRef = useRef(true);
 
   useEffect(() => {
@@ -199,33 +198,6 @@ function Page() {
     });
     firstTabScrollRef.current = false;
   }, [activeTab, proId]);
-
-  useEffect(() => {
-    if (!pendingTab) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setPendingTab(null);
-        returnFocusRef.current?.focus();
-        return;
-      }
-      if (e.key !== "Tab") return;
-      // Mantém o foco dentro do diálogo enquanto ele está aberto.
-      const buttons =
-        dialogRef.current?.querySelectorAll<HTMLButtonElement>("button:not([disabled])");
-      if (!buttons || buttons.length === 0) return;
-      const first = buttons[0];
-      const last = buttons[buttons.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [pendingTab]);
 
   const isDirty = isDirtyForm(form, baseline);
   const showSaveBar = isDirty && FORM_TABS.includes(activeTab);
@@ -292,8 +264,6 @@ function Page() {
     // então trocar entre elas não esconde nada. Sair para uma aba de ações
     // próprias com alteração pendente pede confirmação antes.
     if (isDirty && FORM_TABS.includes(activeTab) && !FORM_TABS.includes(next)) {
-      returnFocusRef.current =
-        document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setPendingTab(next);
       return;
     }
@@ -301,8 +271,8 @@ function Page() {
   }
 
   function closePending() {
+    // O Modal restaura o foco para a aba que abriu o aviso.
     setPendingTab(null);
-    returnFocusRef.current?.focus();
   }
 
   /* Completude do perfil: só os campos opcionais que o cliente vê. */
@@ -849,19 +819,13 @@ function Page() {
             )}
 
             {pendingTab && (
-              <div
-                className="fixed inset-0 z-50 flex animate-in items-end justify-center bg-black/50 p-4 duration-200 fade-in-0 sm:items-center"
-                onClick={closePending}
+              <Modal
+                onClose={closePending}
+                hideFooter
+                variant="sheet"
+                ariaLabel="Alterações não salvas"
               >
-                <div
-                  ref={dialogRef}
-                  role="alertdialog"
-                  aria-modal="true"
-                  aria-labelledby="config-unsaved-title"
-                  aria-describedby="config-unsaved-description"
-                  className="w-full max-w-sm space-y-4 rounded-3xl border border-border bg-card p-5 text-foreground shadow-[var(--shadow-card)]"
-                  onClick={(e) => e.stopPropagation()}
-                >
+                <div className="space-y-4 pt-2">
                   <div>
                     <h3 id="config-unsaved-title" className="text-lg font-bold tracking-tight">
                       Alterações não salvas
@@ -899,7 +863,7 @@ function Page() {
                     </button>
                   </div>
                 </div>
-              </div>
+              </Modal>
             )}
           </div>
         </form>
